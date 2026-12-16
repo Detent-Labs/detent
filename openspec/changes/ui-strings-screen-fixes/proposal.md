@@ -31,7 +31,7 @@ None.
 ## Impact
 
 - Code: `packages/web/src/areas/admin/screens/UiStringsScreen.tsx` and `uiStringsLogic.ts`.
-- Catalog: five new keys in `packages/web/src/i18n/catalogs/admin.ts`, in `en` and `de`.
+- Catalog: six new keys in `packages/web/src/i18n/catalogs/admin.ts`, in `en` and `de`.
 - Tests: `packages/web/test/admin-uiStringsLogic.test.ts` gains cases. `e2e/admin-edits.e2e.ts` gains two flows.
 - Docs: `docs/browser-checks.md` gains one entry for what only a person can judge. `docs/decisions.md` records two follow-ups. They are the nav overflow and a guard for leaving an editor.
 - No engine code, HTTP route, definition contract or dependency changes. The stored override rows stay as they are.
