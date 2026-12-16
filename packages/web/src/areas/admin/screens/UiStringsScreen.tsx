@@ -50,6 +50,25 @@ const styles = stylex.create({
   checkbox: {
     borderWidth: 0,
     accentColor: colors.accent,
+    scrollMarginBlockEnd: "5rem",
+  },
+  overrideInput: {
+    scrollMarginBlockEnd: "5rem",
+  },
+  footer: {
+    position: "sticky",
+    bottom: 0,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: colors.border,
+    paddingBlock: 12,
+  },
+  footerRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: space.s2,
+    alignItems: "center",
   },
   field: {
     display: "flex",
@@ -134,13 +153,15 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string | undefined>(undefined);
+  const [loadError, setLoadError] = useState<string | undefined>(undefined);
+  const [saveError, setSaveError] = useState<string | undefined>(undefined);
   /** Unsaved input. `load` reads the ref when an answer arrives; the state drives the callout. */
   const dirtyRef = useRef(false);
   const [dirty, setDirty] = useState(false);
   const [gate] = useState(createLatestGate);
   const { reloadToken, refresh } = useRefresh();
-  const fail = useFail(onUnauthorized, (err) => setError(describeCaughtError(err, uiLocale)));
+  const failLoad = useFail(onUnauthorized, (err) => setLoadError(describeCaughtError(err, uiLocale)));
+  const failSave = useFail(onUnauthorized, (err) => setSaveError(describeCaughtError(err, uiLocale)));
 
   const touch = () => {
     dirtyRef.current = true;
@@ -158,6 +179,7 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
     dirtyRef.current = false;
     setDirty(false);
     setSaved(false);
+    setSaveError(undefined);
     if (copiesRef.current) {
       const { copies: rebased } = absorbServerCopy(copiesRef.current, copiesRef.current.latest, false);
       copiesRef.current = rebased;
@@ -172,13 +194,13 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
    * started before a save never overwrites the copy the save produced.
    *
    * The chrome's locale is no dependency: a draft is the same text in any
-   * chrome language, and `fail` reads it through its own ref.
+   * chrome language, and `failLoad` reads it through its own ref.
    */
   const load = useCallback(
     async (reseed = false) => {
       const isCurrent = gate.next();
       setLoading(true);
-      setError(undefined);
+      setLoadError(undefined);
       try {
         const next = await listUiStringOverrides(token);
         if (!isCurrent()) return;
@@ -191,12 +213,12 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
           setDirty(false);
         }
       } catch (err) {
-        if (isCurrent()) fail(err);
+        if (isCurrent()) failLoad(err);
       } finally {
         if (isCurrent()) setLoading(false);
       }
     },
-    [token, fail, gate],
+    [token, failLoad, gate],
   );
 
   // A new `load` identity means a new token, which forces a reseed. A bare
@@ -227,7 +249,7 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
 
   const save = async () => {
     setSaving(true);
-    setError(undefined);
+    setSaveError(undefined);
     try {
       for (const write of writes) {
         await putUiStringOverride(area, locale, write.key, write.value, token);
@@ -243,7 +265,7 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
       // the inputs never show the pre-save stored value.
       await load(true);
     } catch (err) {
-      fail(err);
+      failSave(err);
     } finally {
       setSaving(false);
     }
@@ -252,8 +274,9 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
   return (
     <main {...stylex.props(styles.screen)}>
       <h1>{t(uiLocale, "uiStrings.title")}</h1>
+      <p {...stylex.props(styles.note)}>{t(uiLocale, "uiStrings.note")}</p>
 
-      {error && <ErrorBanner error={error} locale={uiLocale} onRetry={refresh} retryDisabled={loading} />}
+      {loadError && <ErrorBanner error={loadError} locale={uiLocale} onRetry={refresh} retryDisabled={loading} />}
 
       <div {...stylex.props(styles.controls)}>
         <label {...stylex.props(styles.field)}>
@@ -333,6 +356,7 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
                 </td>
                 <td {...stylex.props(styles.td)}>
                   <input
+                    {...stylex.props(styles.overrideInput)}
                     value={drafts[row.key] ?? row.stored}
                     onChange={(e) => {
                       touch();
@@ -351,16 +375,17 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
         </table>
       )}
 
-      <div {...stylex.props(styles.controls)}>
-        <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={saving || writes.length === 0}>
-          {saving ? t(uiLocale, "common.saving") : t(uiLocale, "common.saveChanges")}
-        </button>
-        <span {...stylex.props(styles.note)} aria-live="polite">
-          {saved ? t(uiLocale, "common.saved") : writes.length > 0 ? tFill(uiLocale, "uiStrings.unsaved", { n: writes.length }) : ""}
-        </span>
-      </div>
-
-      <p {...stylex.props(styles.note)}>{t(uiLocale, "uiStrings.note")}</p>
+      <footer {...stylex.props(styles.footer)}>
+        {saveError && <ErrorBanner error={saveError} locale={uiLocale} />}
+        <div {...stylex.props(styles.footerRow)}>
+          <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={saving || writes.length === 0}>
+            {saving ? t(uiLocale, "common.saving") : t(uiLocale, "common.saveChanges")}
+          </button>
+          <span {...stylex.props(styles.note)} aria-live="polite">
+            {saved ? t(uiLocale, "common.saved") : writes.length > 0 ? tFill(uiLocale, "uiStrings.unsaved", { n: writes.length }) : ""}
+          </span>
+        </div>
+      </footer>
     </main>
   );
 }
