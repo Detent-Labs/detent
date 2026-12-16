@@ -2470,6 +2470,29 @@ The change repaired the Who acts section and left four points to a later change.
   so, while `src/runtime/instances.ts:197` does apply one. Risk (Low): a
   defaulted technical field may read as unwritten.
 
+## Open from ui-strings-screen-fixes (needs its own OpenSpec change)
+
+The change repaired the UI-strings screen and left two points to a later change.
+
+- **UISTR-1: the admin area nav overflows a narrow window.** It holds eight
+  buttons in a flex row that does not wrap. It measured 906px at a 390px window
+  on 2026-12-16. Every admin page therefore scrolls sideways on a phone. The
+  `unified-shell` requirement "The header wraps at every width" permits it
+  today. Risk (Medium): an operator on a phone reaches the right-hand areas
+  only by a sideways scroll.
+
+  Upgrade entry: a wrapping or collapsing nav in
+  `packages/web/src/shell/navStyles.ts`. The fix belongs to `unified-shell`.
+  It reaches every area, since all of them share that nav.
+- **UISTR-2: no admin editor asks before the operator leaves it with unsaved
+  input.** The area nav, the account menu and the browser Back button all
+  discard it. The UI-strings screen asks on an area or locale switch only. The
+  data list detail screen shares the gap. Risk (Medium): an operator loses
+  typed input with no warning.
+
+  Upgrade entry: one shared leave guard for the admin editors, covering the
+  shell navigation and the browser Back button.
+
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 
 Each entry below names a cut somebody proposed, the reason a reviewer refused
