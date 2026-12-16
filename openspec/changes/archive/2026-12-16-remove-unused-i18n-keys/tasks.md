@@ -28,11 +28,11 @@
 
 - [x] 4.1 Run `bun run typecheck`, then `bun run build`. Verify: both exit 0.
 - [x] 4.2 Run the full `bun test` with `DATABASE_URL` set, through `scripts/test-gated.sh`. Verify: no failure, and the gate accepts the run.
-- [ ] 4.3 After the last commit, run `sh scripts/gates/range.sh < /dev/null | sh scripts/gates/prose.sh` on the host. Verify: it exits 0.
-- [ ] 4.4 Run the same range through `sh scripts/gates/whitespace.sh` on the host. Verify: it exits 0.
-- [ ] 4.5 Build the web package and restart `bun run serve`. Then open the admin UI-strings screen in a real browser.
-- [ ] 4.6 On that screen, verify: the studio area lists `app.draftIncomplete` and no `app.title`. The admin area lists `common.loading` and no `common.failed`. The app area lists `tasks.title` and no `login.title`.
-- [ ] 4.7 Run `/impeccable critique` and `/impeccable audit` on the UI-strings screen. Verify: neither reports a finding this change caused.
+- [x] 4.3 After the last commit, run `sh scripts/gates/range.sh < /dev/null | sh scripts/gates/prose.sh` on the host. Verify: it exits 0.
+- [x] 4.4 Run the same range through `sh scripts/gates/whitespace.sh` on the host. Verify: it exits 0.
+- [x] 4.5 Build the web package and restart `bun run serve`. Then open the admin UI-strings screen in a real browser.
+- [x] 4.6 On that screen, verify: the studio area lists `app.draftIncomplete` and no `app.title`. The admin area lists `common.loading` and no `common.failed`. The app area lists `tasks.title` and no `login.title`.
+- [x] 4.7 Run `/impeccable critique` and `/impeccable audit` on the UI-strings screen. Verify: neither reports a finding this change caused.
 
 ## Workflow follow-up
 
