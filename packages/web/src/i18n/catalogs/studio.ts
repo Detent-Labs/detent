@@ -16,10 +16,8 @@
  * the step's raw JSON.
  */
 export const en = {
-  "app.title": "Process Studio",
   "app.draftIncomplete": "Some checks cannot run yet. Open Checks and fix what it lists.",
   "app.screenLoading": "Loading the screen…",
-  "app.processLegend": "Process",
 
   // The one dialog form's own words (`panels/shared/StudioDialog.tsx`).
   "dialog.cancel": "Cancel",
@@ -804,8 +802,6 @@ export const en = {
   "stepSections.noAssignmentWarning":
     "Nobody is set to act on this step. Only the starter or an admin can act on it, and it stays out of everyone's My-tasks inbox. Publishing still works.",
   "stepSections.subprocess": "Which process it calls",
-  "stepSections.pathsEmptyTerminal": "A step that ends the process has no way out.",
-  "stepSections.noIssues": "No issues on this step.",
   "stepSections.setInitialStep": "Set as the process's first step",
   "stepSections.outcomePlaceholder": "choose how it ended…",
   "stepSections.isInitialStep": "This is the process's first step.",

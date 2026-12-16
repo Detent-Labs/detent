@@ -33,7 +33,6 @@ describe("step page vocabulary", () => {
       ["stepSections.outcomePlaceholder", "choose how it ended…"],
       ["stepSections.outcomeHint", "The name counts only when another process calls this one."],
       ["stepSections.terminalNoPathsOrTimers", "A step that ends the process has no way out and no time limit."],
-      ["stepSections.pathsEmptyTerminal", "A step that ends the process has no way out."],
       ["stepSections.noSelection", "Select a step or a way out to edit it."],
       ["steps.onEntryLegend", "What happens when entered"],
       ["steps.onExitLegend", "What happens when left"],
