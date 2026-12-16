@@ -116,11 +116,25 @@ test("a UI-strings switch asks before it drops unsaved input", async ({ page }) 
   await expect(inputs.nth(1)).toHaveValue("second typed");
 
   // Step 3: an accepted confirm switches and drops the input.
+  let areaMessage = "";
   page.once("dialog", (dialog) => {
+    areaMessage = dialog.message();
     void dialog.accept();
   });
   await areaPicker.selectOption("studio");
   await expect(areaPicker).toHaveValue("studio");
+  expect(areaMessage, "the area switch's confirm message").toContain("(2)");
   await expect(inputs.first()).toHaveValue("");
   await expect(status).toHaveText("");
+
+  // Back on the first area, the dropped input stays dropped. No dialog may fire.
+  page.once("dialog", (dialog) => {
+    areaMessage = `unexpected: ${dialog.message()}`;
+    void dialog.dismiss();
+  });
+  await areaPicker.selectOption("shell");
+  await expect(areaPicker).toHaveValue("shell");
+  await expect(inputs.first()).toHaveValue("");
+  await expect(inputs.nth(1)).toHaveValue("");
+  expect(areaMessage, "a dialog fired on the switch back").not.toContain("unexpected");
 });
