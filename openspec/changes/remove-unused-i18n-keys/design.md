@@ -39,7 +39,11 @@ The guard reads every `.ts` and `.tsx` file under `packages/web/src/`. It skips 
 - declaration files ending in `.d.ts`;
 - everything outside `src/`, which covers `packages/web/test/` and the repository's `e2e/`.
 
-The guard then scopes the readers per area. A shell key may have its reader anywhere in that corpus. A key of the `app`, `admin`, `reporting` or `studio` area needs its reader under `src/areas/<area>/`. Each area reads its keys through its own `catalog.ts`, and no area imports another area's catalog. A pooled corpus hides a key that an area copied from another catalog. The seven app keys are that case: the shell reads `login.title`, and no app screen does.
+The guard then scopes the readers per area. A shell key may have its reader anywhere in that corpus. A key of the `app`, `admin`, `reporting` or `studio` area needs its reader under `src/areas/<area>/`. Each area reads its keys through its own `catalog.ts`. The admin UI-strings screen reads `BUILTIN_CATALOGS` as a whole, and it has no key literal. So no area reads another area's keys.
+
+A pooled corpus hides a key that an area copied from another catalog. The seven app keys are that case: the shell reads `login.title`, and no app screen does.
+
+The detection function takes the area as its first argument: `findUnreadKeys(area, keys, sources)`. Each source carries its path relative to `src/`. The function keeps the sources in scope for that area and ignores the rest. The inline cases from group 1 pass the area `shell`, so their result does not change.
 
 ### D3. What counts as a reader
 
@@ -56,7 +60,9 @@ The spec states the first-part rule. The character and dot conditions narrow the
 
 The first-part rule excludes templates such as `` `${path}.fields` ``. Those build JSON paths, and they would match keys such as `condition.group.fields` by accident. The prototype found 24 of them. Dropping them changed no verdict, so they only hide dead keys.
 
-A literal inside a TypeScript type does not count. The walk skips every node whose type name starts with `TS` and ends with `Type`. It also skips `TSTypeAnnotation`, `TSInterfaceDeclaration`, `TSTypeAliasDeclaration` and `TSModuleDeclaration`. So `type K = "stepsRail.addStep"` and `interface I { "a.b": string }` read no key. The value in `"e.f" as string` still counts. Skipping these nodes changes no verdict today.
+A literal inside a TypeScript type does not count. The walk does not descend into the properties that hold only a type: `typeAnnotation`, `typeArguments`, `typeParameters`, `returnType`, `superTypeArguments` and `implements`. It also skips `TSInterfaceDeclaration` and `TSTypeAliasDeclaration`. It skips a `TSModuleDeclaration` only when it carries the `declare` flag.
+
+So `type K = "stepsRail.addStep"`, `interface I { "a.b": string }` and `x as { "a.b": string }` read no key. The value in `"e.f" as string` or `"e.f" satisfies string` still counts. So does an enum initializer, and so does a value inside a `namespace` block. Skipping these changes no verdict today.
 
 A `+` concatenation such as `"fieldKind." + kind` does not count. The tree holds none today. A future one fails the guard, and its author writes a template instead.
 
@@ -75,6 +81,8 @@ The test file exports two functions: the detection function and the corpus funct
 - the function reports a key named only in a comment;
 - the function reports a key named only in a TypeScript type;
 - the function reports a key named only as a quoted property name in an interface;
+- the function reports a key named only in the type of an `as` expression;
+- the function passes the key that the value of that same `as` expression holds;
 - the function reports an app key that only a file outside `src/areas/app/` reads;
 - the function passes a shell key that the same outside file reads.
 
@@ -96,6 +104,7 @@ The change removes strings that no screen renders. No screen gains or loses a co
 - [A screen builds a key from a shape the rule cannot read] → The guard fails and names the key. A lookup table of key fragments is one such shape. The author then writes the key as a literal. The other way out is the exemption list from Non-Goals, with a reason.
 - [A D3 pattern matches a dead key by accident] → The guard then stays green. The first-part rule removes the widest patterns. A false green costs one dead key and breaks no screen.
 - [An operator stored an override for one of the twelve keys] → The row stays in the database. The UI-strings screen lists only catalog keys, so it no longer shows the row. An operator cannot clear it there. It still ships in the public read and counts toward the row bound of 2000. A PUT to `/admin/ui-strings` with a null value clears it. The change deletes no stored row.
+- [An area file reads a copied key through the shell's lookup] → The literal then sits in the area's folder. The area's own copy then counts as read. The guard stays green for that copy. The copy costs one catalog entry and breaks no screen.
 - [A shared file outside an area's folder starts to read that area's keys] → The guard fails and names the key. Today no such file exists. The reader then moves into the area's folder, or the scope rule in D2 gains that file.
 
 ## Migration Plan
@@ -104,4 +113,4 @@ None. The change deletes no stored data and touches no engine code. A rollback i
 
 ## Open Questions
 
-- Should the UI-strings screen list a stored override whose key no catalog declares, so an operator can clear it? This change leaves such a row unlisted, as Risks describes. The question reaches beyond these five keys, so a later change answers it.
+- Should the UI-strings screen list a stored override whose key no catalog declares, so an operator can clear it? This change leaves such a row unlisted, as Risks describes. The question reaches beyond these twelve keys, so a later change answers it.
