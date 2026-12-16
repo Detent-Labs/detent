@@ -11,7 +11,7 @@ import { createLatestGate } from "../../../shell/latestGate.js";
 import { loadUiStringOverrides } from "../../../i18n/overrides.js";
 import { ServerCopyNote } from "../ServerCopyNote.js";
 import { absorbServerCopy, serverCopyChanged, type ServerCopies } from "./serverCopy.js";
-import { OVERRIDABLE_AREAS, localesOf, rowsFor, pendingWrites, sameOverrides, initialLocale } from "./uiStringsLogic.js";
+import { OVERRIDABLE_AREAS, localesOf, rowsFor, pendingWrites, sameOverrides, initialLocale, filterRows } from "./uiStringsLogic.js";
 import { t, tFill } from "../catalog.js";
 import type { UiLocale } from "../../../i18n/locale.js";
 
@@ -38,6 +38,18 @@ const styles = stylex.create({
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: colors.border,
+  },
+  checkField: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s1,
+    fontFamily: fonts.body,
+    fontSize: "0.9rem",
+    color: colors.text,
+  },
+  checkbox: {
+    borderWidth: 0,
+    accentColor: colors.accent,
   },
   field: {
     display: "flex",
@@ -116,6 +128,8 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
   const copiesRef = useRef<ServerCopies<UiStringOverrideMap> | undefined>(undefined);
   /** The newest server copy. A draft may have started from an older one. */
   const overrides = copies?.latest ?? {};
+  const [query, setQuery] = useState("");
+  const [onlyChanged, setOnlyChanged] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -197,6 +211,7 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
   const locales = localesOf(area);
   const rows = rowsFor(area, locale, overrides);
   const writes = pendingWrites(rows, drafts);
+  const listed = filterRows(rows, drafts, query, onlyChanged);
 
   // Studio ships `en` alone, so switching to it from a `de` selection would
   // otherwise list a locale that area has no catalog for, and show no rows.
@@ -270,7 +285,25 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
             ))}
           </select>
         </label>
+        <label {...stylex.props(styles.field)}>
+          {t(uiLocale, "uiStrings.search")}
+          <input
+            {...stylex.props(styles.controlsField)}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
+        <label {...stylex.props(styles.checkField)}>
+          <input {...stylex.props(styles.checkbox)} type="checkbox" checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} />
+          {t(uiLocale, "uiStrings.onlyChanged")}
+        </label>
       </div>
+      <p {...stylex.props(styles.note)} role="status">
+        {tFill(uiLocale, "uiStrings.matchCount", { shown: listed.length, total: rows.length })}
+      </p>
 
       <ServerCopyNote
         message={dirty && serverCopyChanged(copies, (a, b) => sameOverrides(a, b, area, locale)) ? t(uiLocale, "uiStrings.serverChanged") : undefined}
@@ -280,6 +313,8 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
 
       {rows.length === 0 ? (
         <p {...stylex.props(styles.empty)}>{t(uiLocale, "uiStrings.emptyCatalog")}</p>
+      ) : listed.length === 0 ? (
+        <p {...stylex.props(styles.empty)}>{t(uiLocale, "uiStrings.noMatch")}</p>
       ) : (
         <table {...stylex.props(styles.table)}>
           <thead>
@@ -290,10 +325,12 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {listed.map((row) => (
               <tr key={row.key}>
                 <td {...stylex.props(styles.td)}>{row.key}</td>
-                <td {...stylex.props(styles.td)}>{row.builtin}</td>
+                <td {...stylex.props(styles.td)}>
+                  <span lang={locale}>{row.builtin}</span>
+                </td>
                 <td {...stylex.props(styles.td)}>
                   <input
                     value={drafts[row.key] ?? row.stored}
@@ -302,6 +339,7 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
                       setDrafts((prev) => ({ ...prev, [row.key]: e.target.value }));
                     }}
                     aria-label={tFill(uiLocale, "uiStrings.overrideAria", { key: row.key })}
+                    lang={locale}
                     placeholder={row.builtin}
                     autoComplete="off"
                     spellCheck={false}
