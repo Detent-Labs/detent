@@ -211,6 +211,24 @@ word. `ROADMAP.md` carries stage-by-stage status.
   for it with the row lock held. `resolveStepAssignment`
   (`src/engine/registry.ts`) and `commitTransition`
   (`src/engine/transition.ts`) point here.
+- The field `ActionOutcome.resolvedHandler` records the action type, and two
+  texts promise more. The rule file `.claude/rules/process-contract.md:393`
+  says the record holds "the actually-resolved handler build". The
+  `http-wrapper` spec says the record carries "resolved handler builds"
+  (`openspec/specs/http-wrapper/spec.md:952`). The outbox writes
+  `resolvedHandler: row.action.type` (`src/engine/outbox.ts:164`).
+
+  A deployment that changes a handler's code therefore leaves no trace in
+  the record. Either a delivery records a build identifier, or both texts
+  shrink to the type. A build identifier needs a source first: the `VERSION`
+  file, a version each `HandlerDef` declares, or a hash of the handler
+  module. The `action-handlers` spec asks only for `resolvedHandler` and does
+  not mention a build (`openspec/specs/action-handlers/spec.md:64`).
+
+  The stress test behind "Service operations bind by copy" found this on
+  2026-12-17. A copied operation keeps its own id and version in the body, so
+  its audit does not depend on this field. A registry handler's audit still
+  does.
 
 ## Decided, not yet built (each needs its own OpenSpec change)
 - **A non-studio surface for a pure Owner, and write-time eligibility
@@ -619,6 +637,57 @@ word. `ROADMAP.md` carries stage-by-stage status.
   Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
   before 1.0. Shape: an advisory lock around `initSchema`, which retires
   that runbook rule.
+- **Service operations bind by copy.** The owner decided this on 2026-12-17.
+  Predictability outranks fix propagation.
+
+  An operation describes one call to an outside service. It has three
+  layers. The contract states inputs, outputs, their types and the outcomes.
+  The implementation states the method, the path and the request template.
+  It also states how a response maps to outputs and outcomes. The connection
+  states the base URL, the credentials and the timeout.
+
+  The studio keeps a library of operations. An author inserts one from the
+  library. The contract and the implementation then sit in `ProcessBody` as
+  a copy, and the engine never reads the library. The copy keeps the
+  operation's id and version.
+
+  So the `definitionHash` covers the whole outbound call. An exported body
+  stays self-contained, and a hand-authored body can state the operation
+  inline. The change that builds this decides one detail: the studio copies
+  at insert, or the compile pass copies at publish.
+
+  The connection stays outside the body. It is an operator object, and an
+  operator can edit it without a publish. A token rotation or a new
+  production URL must reach every process at once.
+
+  A fix to an implementation reaches a running instance only through a new
+  process version and a migration. The studio shows when the library holds
+  a newer version than the copy. It offers to update every process that
+  uses the operation.
+
+  Rejected: a reference by id alone. A renamed output then writes nothing,
+  and the instance waits at its wait-state with no error. A publish-time
+  mapping check proves nothing about later runs. Two instances with one
+  `definitionHash` could behave differently.
+
+  Also rejected: a binding that pins the contract and floats the
+  implementation, the way `latest-at-spawn` floats a subprocess child. It
+  would let a fix reach running instances without a migration. The owner
+  chose a deliberate publish for every change to an outbound call instead.
+  The door stays open: a copied operation keeps its id and version, so a
+  later change can read it as a pinned reference.
+
+  Three parts come first. The `http.request` handler needs a CEL mapping
+  from instance data into its URL and body (`src/handlers/http.ts`). A
+  connection store replaces the `{ env }` header reference, the upgrade its
+  `ponytail:` comment names. Each operation declares a response schema. The
+  studio can then offer a picker for `Action.output`, and publish can
+  type-check it. The CEL check registers `result` as `dyn` today
+  (`src/cel/check.ts:142`).
+
+  Open: whether a service call looks like a subprocess call in the studio.
+  The contract would then take the shape of `ProcessContract`, and the
+  subprocess mapping editor would serve both.
 
 ## Accepted risks (decided, nothing to build)
 
