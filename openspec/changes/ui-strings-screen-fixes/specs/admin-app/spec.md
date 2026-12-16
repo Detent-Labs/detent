@@ -34,25 +34,13 @@ A switch without unsaved input SHALL happen at once, with no question.
 
 The UI-strings screen SHALL offer a search field. A row SHALL stay listed when the search text occurs in its key or its shipped wording. A match in its stored override or its unsaved input SHALL count too. The match SHALL ignore letter case.
 
-A checkbox SHALL narrow the list to rows that hold a stored override. Rows the operator typed into since the last save or switch SHALL stay listed too. The screen SHALL count the listed rows against the slice's total.
+The screen SHALL count the listed rows against the slice's total.
 
 #### Scenario: The search matches the shipped wording
 
 - **WHEN** the operator types `publish` into the search field on the `studio` slice
 - **THEN** every listed row contains `publish`, ignoring case, in its key, its shipped wording, its stored override or its unsaved input
 - **AND** the count reads the number of listed rows against the slice's total
-
-#### Scenario: The checkbox lists overridden and edited rows
-
-- **WHEN** one key holds a stored override and the operator has typed into a second key
-- **AND** the operator ticks the checkbox
-- **THEN** the screen lists exactly those two rows
-
-#### Scenario: A typed row stays listed while its input empties
-
-- **WHEN** the operator has ticked the checkbox and types into a key with no stored override
-- **AND** the operator clears that input again
-- **THEN** the row stays listed and its input keeps the focus
 
 #### Scenario: A filter with no match says so
 
@@ -66,6 +54,22 @@ A checkbox SHALL narrow the list to rows that hold a stored override. Rows the o
 - **AND** changes the search so that the key's row no longer shows
 - **AND** saves
 - **THEN** the system stores the typed override for that key
+
+### Requirement: The UI-strings screen narrows its rows to changed keys
+
+The UI-strings screen SHALL offer a checkbox that narrows the list to rows holding a stored override. Rows the operator typed into since the drafts last cleared SHALL stay listed too. A save, a switch or a discard clears the drafts. The checkbox SHALL combine with the search text.
+
+#### Scenario: The checkbox lists overridden and edited rows
+
+- **WHEN** one key holds a stored override and the operator has typed into a second key
+- **AND** the operator ticks the checkbox
+- **THEN** the screen lists exactly those two rows
+
+#### Scenario: A typed row stays listed while its input empties
+
+- **WHEN** the operator has ticked the checkbox and types into a key with no stored override
+- **AND** the operator clears that input again
+- **THEN** the row stays listed and its input keeps the focus
 
 ### Requirement: The UI-strings screen keeps its save action in view
 

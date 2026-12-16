@@ -12,7 +12,7 @@ The save action sits under the whole table. At a 390px window the table runs 578
 
 - **Guard unsaved input on a switch.** With unsaved overrides, a change of area or locale asks first. The question names the number of changes the switch drops. A cancel keeps the selection and the input as they were.
 - **Find a key.** A search field filters the rows. It matches the key, the shipped wording, the stored override and the unsaved input. A checkbox narrows the list to keys with an override or typed input. A count reads how many keys of the slice show. A filter with no match says so in words.
-- **Keep the save action in view.** A footer at the window's bottom holds the save button and the count. The footer stays there while the table scrolls.
+- **Keep the save action in view.** A footer at the window's bottom holds the save button and the unsaved count. The footer stays there while the table scrolls.
 - **Open on the operator's language.** The screen opens on the locale of the interface, when the area ships it.
 - **Fit a narrow window.** Below 40rem each row stacks into one column. The screen's content stays inside its column at 390px. The admin area nav overflows a 390px window on its own, at 906px. That belongs to the shell and stays out of this change.
 - **Mark the language of the wording.** The shipped wording and the override input carry the `lang` of the locale on screen.
