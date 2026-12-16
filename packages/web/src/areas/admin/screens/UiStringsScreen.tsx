@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { layout, colors, fonts, space } from "form-ui/tokens.stylex";
 import { listUiStringOverrides, putUiStringOverride } from "../api/client.js";
@@ -18,6 +18,9 @@ import type { UiLocale } from "../../../i18n/locale.js";
 /** Scroll clearance above the sticky footer, so a focused control never hides under it. */
 const FOOTER_CLEARANCE = "5rem";
 
+/** One height for the filter bar's selects, search and checkbox field. */
+const CONTROL_HEIGHT = "2.25rem";
+
 /** `app.css`'s screen/controls/field/table/note rules, as StyleX. `field`
  * merges `.admin-field`'s two source declarations (design.md D12). */
 const styles = stylex.create({
@@ -33,9 +36,11 @@ const styles = stylex.create({
     flexWrap: "wrap",
     gap: space.s2,
     marginBottom: space.s3,
-    alignItems: "center",
+    alignItems: "flex-end",
   },
   controlsField: {
+    blockSize: CONTROL_HEIGHT,
+    boxSizing: "border-box",
     backgroundColor: colors.surface,
     color: colors.text,
     borderWidth: 1,
@@ -44,6 +49,7 @@ const styles = stylex.create({
     fontSize: 14,
   },
   checkField: {
+    blockSize: CONTROL_HEIGHT,
     display: "flex",
     alignItems: "center",
     gap: space.s2,
@@ -100,6 +106,7 @@ const styles = stylex.create({
   table: {
     display: { default: "table", "@media (max-width: 40rem)": "block" },
     position: "relative",
+    tableLayout: { default: "fixed", "@media (max-width: 40rem)": "auto" },
     width: "100%",
     borderCollapse: "collapse",
     fontSize: "0.9rem",
@@ -137,8 +144,14 @@ const styles = stylex.create({
   },
   keyCell: {
     fontFamily: fonts.mono,
-    overflowWrap: "anywhere",
+    overflowWrap: { default: "break-word", "@media (max-width: 40rem)": "anywhere" },
   },
+  lastRow: {
+    borderBottomWidth: 0,
+  },
+  colKey: { width: "28%" },
+  colShipped: { width: "36%" },
+  colDeployment: { width: "36%" },
   th: {
     textAlign: "left",
     fontFamily: fonts.body,
@@ -153,7 +166,8 @@ const styles = stylex.create({
   },
   td: {
     display: { default: "table-cell", "@media (max-width: 40rem)": "block" },
-    padding: space.s2,
+    paddingBlock: space.s2,
+    paddingInline: { default: space.s2, "@media (max-width: 40rem)": 0 },
     borderBottomWidth: { default: 1, "@media (max-width: 40rem)": 0 },
     borderBottomStyle: "solid",
     borderBottomColor: colors.border,
@@ -387,29 +401,53 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
       {rows.length === 0 ? (
         <p {...stylex.props(styles.empty)}>{t(uiLocale, "uiStrings.emptyCatalog")}</p>
       ) : listed.length === 0 ? (
-        <p {...stylex.props(styles.empty)}>{t(uiLocale, "uiStrings.noMatch")}</p>
+        <div {...stylex.props(styles.empty)}>
+          <p>{t(uiLocale, "uiStrings.noMatch")}</p>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              setQuery("");
+              setOnlyChanged(false);
+            }}
+          >
+            {t(uiLocale, "uiStrings.clearFilter")}
+          </button>
+        </div>
       ) : (
         <table {...stylex.props(styles.table)} role="table">
           <thead {...stylex.props(styles.thead)} role="rowgroup">
             <tr {...stylex.props(styles.tr)} role="row">
-              <th {...stylex.props(styles.th)} role="columnheader">{t(uiLocale, "uiStrings.colKey")}</th>
-              <th {...stylex.props(styles.th)} role="columnheader">{t(uiLocale, "uiStrings.colShipped")}</th>
-              <th {...stylex.props(styles.th)} role="columnheader">{t(uiLocale, "uiStrings.colDeployment")}</th>
+              <th {...stylex.props(styles.th, styles.colKey)} role="columnheader">{t(uiLocale, "uiStrings.colKey")}</th>
+              <th {...stylex.props(styles.th, styles.colShipped)} role="columnheader">{t(uiLocale, "uiStrings.colShipped")}</th>
+              <th {...stylex.props(styles.th, styles.colDeployment)} role="columnheader">{t(uiLocale, "uiStrings.colDeployment")}</th>
             </tr>
           </thead>
           <tbody {...stylex.props(styles.tbody)} role="rowgroup">
-            {listed.map((row) => (
-              <tr key={row.key} {...stylex.props(styles.tr)} role="row">
-                <td {...stylex.props(styles.td, styles.keyCell)} role="cell">
-                  {row.key}
+            {listed.map((row, index) => {
+              const last = index === listed.length - 1;
+              return (
+              <tr key={row.key} {...stylex.props(styles.tr, last && styles.lastRow)} role="row">
+                <td {...stylex.props(styles.td, styles.keyCell, last && styles.lastRow)} role="cell">
+                  {/* A break opportunity after each dot; the cell's text stays the key. */}
+                  {row.key.split(".").map((part, i) => (
+                    <Fragment key={i}>
+                      {i > 0 && (
+                        <>
+                          .<wbr />
+                        </>
+                      )}
+                      {part}
+                    </Fragment>
+                  ))}
                 </td>
-                <td {...stylex.props(styles.td)} role="cell">
+                <td {...stylex.props(styles.td, last && styles.lastRow)} role="cell">
                   <span {...stylex.props(styles.stackCaption)} aria-hidden="true">
                     {t(uiLocale, "uiStrings.colShipped")}
                   </span>
                   <span lang={locale}>{row.builtin}</span>
                 </td>
-                <td {...stylex.props(styles.td)} role="cell">
+                <td {...stylex.props(styles.td, last && styles.lastRow)} role="cell">
                   <span {...stylex.props(styles.stackCaption)} aria-hidden="true">
                     {t(uiLocale, "uiStrings.colDeployment")}
                   </span>
@@ -428,7 +466,8 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
                   />
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       )}
