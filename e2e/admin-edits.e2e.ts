@@ -10,6 +10,9 @@
  *   the Users screen loaded the whole directory on every focus. The second test
  *   asserts that a focus within 30 seconds of the load sends no directory
  *   request, while the Refresh button still sends one.
+ * - `UiStringsScreen.tsx:142-152`: an area or locale switch dropped unsaved
+ *   input with no question. The third test switches with and without input and
+ *   asserts the confirm, its count and what each answer keeps.
  */
 import type { Page, Request, Response } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
@@ -73,4 +76,51 @@ test("a focus within 30 seconds does not reload the Users directory", async ({ p
   // The counter sees requests, and the Refresh button is never throttled.
   await page.getByRole("main").getByRole("button", { name: "Refresh", exact: true }).click();
   await expect.poll(() => reads, "directory reads after Refresh").toBeGreaterThan(0);
+});
+
+test("a UI-strings switch asks before it drops unsaved input", async ({ page }) => {
+  const firstRead = nextApiRead(page, "/admin/ui-strings");
+  await page.goto("/admin/ui-strings");
+  await handled(page, firstRead);
+
+  const areaPicker = page.getByRole("combobox", { name: "Area" });
+  const localePicker = page.getByRole("combobox", { name: "Locale" });
+  const inputs = page.getByRole("table").getByRole("textbox");
+  const status = page.locator("main span[aria-live='polite']");
+
+  // Step 1: no input, no question.
+  let asked = false;
+  page.once("dialog", (dialog) => {
+    asked = true;
+    void dialog.dismiss();
+  });
+  await localePicker.selectOption("de");
+  await expect(localePicker).toHaveValue("de");
+  await expect(inputs.first()).toBeVisible();
+  expect(asked, "a dialog fired on a switch with no unsaved input").toBe(false);
+  page.removeAllListeners("dialog");
+  await localePicker.selectOption("en");
+
+  // Step 2: two inputs, a dismissed confirm keeps everything.
+  await inputs.nth(0).fill("first typed");
+  await inputs.nth(1).fill("second typed");
+  let message = "";
+  page.once("dialog", (dialog) => {
+    message = dialog.message();
+    void dialog.dismiss();
+  });
+  await localePicker.selectOption("de").catch(() => undefined);
+  await expect.poll(() => message, "the confirm message").toContain("(2)");
+  await expect(localePicker).toHaveValue("en");
+  await expect(inputs.nth(0)).toHaveValue("first typed");
+  await expect(inputs.nth(1)).toHaveValue("second typed");
+
+  // Step 3: an accepted confirm switches and drops the input.
+  page.once("dialog", (dialog) => {
+    void dialog.accept();
+  });
+  await areaPicker.selectOption("studio");
+  await expect(areaPicker).toHaveValue("studio");
+  await expect(inputs.first()).toHaveValue("");
+  await expect(status).toHaveText("");
 });
