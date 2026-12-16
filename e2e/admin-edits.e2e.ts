@@ -179,6 +179,7 @@ test("a UI-strings draft hidden by the search still saves", async ({ page }) => 
   await expect(page.getByText("No key matches this filter.")).toBeVisible();
   await page.getByRole("button", { name: "Clear filter" }).click();
   await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
   await search.fill("zzz-no-key-has-this");
   await expect(page.getByText("No key matches this filter.")).toBeVisible();
 

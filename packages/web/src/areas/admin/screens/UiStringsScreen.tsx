@@ -212,6 +212,7 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
   /** The newest server copy. A draft may have started from an older one. */
   const overrides = copies?.latest ?? {};
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const [onlyChanged, setOnlyChanged] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -376,6 +377,7 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
           <span {...stylex.props(styles.label)}>{t(uiLocale, "uiStrings.search")}</span>
           <input
             {...stylex.props(styles.controlsField)}
+            ref={searchRef}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -409,6 +411,7 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
             onClick={() => {
               setQuery("");
               setOnlyChanged(false);
+              searchRef.current?.focus();
             }}
           >
             {t(uiLocale, "uiStrings.clearFilter")}
