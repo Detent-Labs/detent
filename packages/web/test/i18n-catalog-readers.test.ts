@@ -40,6 +40,7 @@ function escapeRegExp(text: string): string {
 /** The exact key literals and the key patterns one source reads. */
 function readersIn(source: string, file: string): { literals: Set<string>; patterns: RegExp[] } {
   const parsed = parseSync(file, source, { lang: file.endsWith(".tsx") ? "tsx" : "ts" });
+  if (parsed.errors.length > 0) throw new Error(`${file} does not parse: ${parsed.errors[0].message}`);
   const literals = new Set<string>();
   const patterns: RegExp[] = [];
 
@@ -73,12 +74,19 @@ function readersIn(source: string, file: string): { literals: Set<string>; patte
   return { literals, patterns };
 }
 
-/** The keys no source in `sources` reads. Each source is parsed as TSX. */
-export function findUnreadKeys(keys: string[], sources: string[]): string[] {
+/** One source file: its name decides the parse language (`.tsx` or `.ts`). */
+export interface SourceFile {
+  file: string;
+  source: string;
+}
+
+/** The keys no source in `sources` reads. A bare string stands for a `.tsx` file. */
+export function findUnreadKeys(keys: string[], sources: (string | SourceFile)[]): string[] {
   const literals = new Set<string>();
   const patterns: RegExp[] = [];
-  sources.forEach((source, index) => {
-    const found = readersIn(source, `source-${index}.tsx`);
+  sources.forEach((entry, index) => {
+    const { file, source } = typeof entry === "string" ? { file: `source-${index}.tsx`, source: entry } : entry;
+    const found = readersIn(source, file);
     for (const literal of found.literals) literals.add(literal);
     patterns.push(...found.patterns);
   });
@@ -127,6 +135,15 @@ describe("the catalog reader scan itself", () => {
     expect(findUnreadKeys(["fieldKind.text"], [source])).toEqual(["fieldKind.text"]);
   });
 
+  it("parses a .ts source with a generic arrow and counts its literal", () => {
+    const source = { file: "inline.ts", source: 'const id = <T>(x: T) => x;\nexport const X = id("a.b");' };
+    expect(findUnreadKeys(["a.b"], [source])).toEqual([]);
+  });
+
+  it("throws on a source with a syntax error, naming the file", () => {
+    expect(() => findUnreadKeys(["a.b"], [{ file: "broken.ts", source: "export const X = ;" }])).toThrow("broken.ts");
+  });
+
   it("passes a key inside a parenthesized literal and a JSX attribute", () => {
     expect(findUnreadKeys(["a.b", "c.d"], ['export const X = ("a.b");', 'export const Y = () => <p title="c.d" />;'])).toEqual([]);
   });
@@ -142,7 +159,7 @@ describe("the reader corpus", () => {
 
 describe("builtin catalog keys", () => {
   it("have a reader in the production source", () => {
-    const sources = readerCorpus().map((f) => readFileSync(join(SRC, f), "utf8"));
+    const sources = readerCorpus().map((file) => ({ file, source: readFileSync(join(SRC, file), "utf8") }));
     const unread: string[] = [];
     for (const [area, catalog] of Object.entries(BUILTIN_CATALOGS as Record<string, Record<string, Record<string, string>>>)) {
       for (const key of findUnreadKeys(Object.keys(catalog.en), sources)) unread.push(`${area}/${key}`);
