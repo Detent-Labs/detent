@@ -10,7 +10,7 @@
 
 - [ ] 2.1 Add `uiStrings.switchConfirm` to both locale maps of `admin.ts`, per design.md D9. In the same task, guard both pickers with `window.confirm`, per design.md D1. Verify: typecheck passes, and the full suite passes the guard test.
 - [ ] 2.2 Seed the locale state from `initialLocale(OVERRIDABLE_AREAS[0], uiLocale)`. Verify: typecheck passes.
-- [ ] 2.3 Add the switch flow to `e2e/admin-edits.e2e.ts`, with the three steps of design.md D10. It cites `UiStringsScreen.tsx:142-152` in its header comment. Verify: `bun run e2e` passes the new flow.
+- [ ] 2.3 Add the switch flow to `e2e/admin-edits.e2e.ts`, with the three steps of design.md D10. It cites `UiStringsScreen.tsx:142-152` in its header comment. Verify: typecheck passes, and `bun run e2e` passes the new flow.
 
 ## 3. Filter
 
@@ -31,12 +31,12 @@
 - [ ] 5.1 Stack each row below 40rem, per design.md D5. Hide the header row with the copied style, keyed on the media query. Give the table `position: relative`, and move the hairline to the `tr`. Verify: typecheck passes.
 - [ ] 5.2 Set the explicit roles `table`, `rowgroup`, `row`, `columnheader` and `cell`, per design.md D5. Add the two `aria-hidden` captions, shown only below 40rem. Verify: typecheck passes.
 - [ ] 5.3 Set the key cell to `fonts.mono` with `overflow-wrap: anywhere`. The override input fills its cell. Move the label text into a span with the Label style, and give `controlsField` 14px, per design.md D8. Verify: typecheck passes.
-- [ ] 5.4 Add the width flow to `e2e/admin-edits.e2e.ts`, per design.md D10. It asserts on `main` and cites `UiStringsScreen.tsx:57-61` in its header comment. Verify: `bun run e2e` passes the new flow.
+- [ ] 5.4 Add the width flow to `e2e/admin-edits.e2e.ts`, per design.md D10. It asserts on `main` through a string expression and cites `UiStringsScreen.tsx:57-61`. Verify: typecheck passes, and `bun run e2e` passes the new flow.
 - [ ] 5.5 Add one entry to `docs/browser-checks.md` with the checklist steps of design.md D10. Verify: the antislop linter reports no new finding in that file.
 
 ## 6. Follow-ups
 
-- [ ] 6.1 Add a section "Open from ui-strings-screen-fixes" to `docs/decisions.md`, before "Refused simplifications". It holds two entries. One is the admin area nav's overflow at 390px, with the measured 906px. The other is a guard for leaving any admin editor with unsaved input. Verify: the prose gate exits 0.
+- [ ] 6.1 Add the section `## Open from ui-strings-screen-fixes (needs its own OpenSpec change)` to `docs/decisions.md`, directly above `## Refused simplifications`. It holds two entries. One is the admin area nav's overflow at 390px, with the measured 906px. The other is a guard for leaving any admin editor with unsaved input. Verify: `antislop check docs/decisions.md` reports no more findings than before the task.
 
 ## 7. Verification
 

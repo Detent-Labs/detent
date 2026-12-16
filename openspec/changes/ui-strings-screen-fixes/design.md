@@ -59,7 +59,7 @@ Alternatives:
 
 `filterRows(rows, drafts, query, onlyChanged)` returns the rows to list. The function trims the query and lowercases it with `toLowerCase()`. A row matches when the query occurs in its key, builtin value, stored value or draft. An empty query matches every row.
 
-`onlyChanged` keeps a row in two cases: `row.stored !== ""`, or `Object.hasOwn(drafts, row.key)`. A row the operator typed into stays listed until a switch, a save or the callout's button clears the drafts. It stays even when its input returns to the stored text or to empty. The row the operator types in therefore never leaves the list under the cursor, and the focused input stays mounted.
+`onlyChanged` keeps a row in two cases: `row.stored !== ""`, or `Object.hasOwn(drafts, row.key)`. A row the operator typed into stays listed until the drafts clear. A switch, a save or the callout's button clears them. It stays even when its input returns to the stored text or to empty. The row the operator types in therefore never leaves the list under the cursor, and the focused input stays mounted.
 
 The screen computes `writes` from all rows of the slice, never from the filtered rows. A hidden draft therefore still counts in the footer and still saves (spec scenario "Hidden input still saves").
 
@@ -75,7 +75,9 @@ When the filter lists no row, the empty sentence `uiStrings.noMatch` stands in p
 
 ### D4. The footer is a sticky row inside `main`, and holds a save failure
 
-A `<footer>` element closes `main`. It takes `position: sticky` at `bottom: 0`, on the `colors.surface` ground. A 1px hairline in `colors.border` runs along its top, with 12px of block padding inside. It holds the primary button and the polite status text, as the bottom `controls` row does today. It shows at all times. With no pending write the button stays disabled, so the layout keeps still when the operator types the first key.
+A `<footer>` element closes `main`. It takes `position: sticky` at `bottom: 0`, on the `colors.surface` ground. A 1px hairline in `colors.border` runs along its top, with 12px of block padding inside. It holds the primary button and the polite status text, as the bottom `controls` row does today.
+
+The footer's row takes the `controls` gap and alignment with no bottom margin. The footer then stands about 64px tall, and 5rem clears it. It shows at all times. With no pending write the button stays disabled, so the layout keeps still when the operator types the first key.
 
 The document is the scroll container: `main` sits in the shell's flex column, and no ancestor sets `overflow`. Sticky positioning therefore pins the footer to the window's bottom edge mid-list and keeps it in the flow. At the end of the list it sits after the last row and covers none of it. The spec scenario "The last row stays readable" asks for that.
 
@@ -97,7 +99,7 @@ Chromium and WebKit drop a table's semantics from the accessibility tree once CS
 
 A stacked row needs visible captions, since the header row is hidden. Two `<span aria-hidden="true">` captions print `uiStrings.colShipped` over the shipped wording and `uiStrings.colDeployment` over the input. They take the Legend style and show only below 40rem. The column headers already name each cell to a screen reader. So the captions stay out of the accessibility tree.
 
-Below 40rem the 1px hairline moves from each `td` to the `tr`, so a stacked row draws one rule. The key cell takes the mono face and `overflow-wrap: anywhere`. Without it a long key holds the column wider than a 390px window. The longest studio key, `assignmentStrategy.org.manager-of-starter.note`, runs 47 characters. The override input takes `width: 100%` and `box-sizing: border-box` in both layouts.
+Below 40rem the 1px hairline moves from each `td` to the `tr`, so a stacked row draws one rule. The key cell takes the mono face and `overflow-wrap: anywhere`. Without it a long key holds the column wider than a 390px window. The longest studio key, `assignmentStrategy.org.manager-of-starter.note`, runs 46 characters. The override input takes `width: 100%` and `box-sizing: border-box` in both layouts.
 
 The breakpoint has two precedents. `DESIGN.md` drops an app register row to one column below 40rem. The studio's `ChangeList.tsx` stacks its grid at the same width. No admin table stacks yet.
 
@@ -136,13 +138,15 @@ The guard test `i18n-catalog-readers.test.ts` fails for a key with no reader. Ea
 - **`bun:test`.** `filterRows` and `initialLocale` are pure. Their cases go into `admin-uiStringsLogic.test.ts`. The `de`-first seed they guard against sits at `UiStringsScreen.tsx:114`.
 - **Smoke flow, switch.** The code that drops drafts sits at `UiStringsScreen.tsx:142-152`. Only a page can observe the drop, and no visual judgment enters. Playwright dismisses a dialog by default, so each step registers its own `page.once("dialog")` handler.
   - First the flow picks another locale with no input, and asserts that no `dialog` event fired.
-  - It then types into two inputs and picks another locale. The handler asserts that the message contains `(2)`, and dismisses it. The flow asserts the locale picker and both inputs.
-  - Last, with a handler that accepts, the flow picks another area. It asserts that the first row's input is empty and the footer shows no unsaved count.
-- **Smoke flow, width.** The table style with no narrow layout sits at `UiStringsScreen.tsx:57-61`. A second flow opens the `studio` slice in a 390px viewport. It asserts that the `scrollWidth` of `page.getByRole("main")` equals its `clientWidth`. `main` keeps `overflow: visible`, so its `scrollWidth` still counts an overflowing descendant.
+  - It then types into two inputs and picks another locale. The handler records the message and dismisses the dialog. The flow then asserts that the message contains `(2)`, and checks the locale picker and both inputs.
+  - Last, with a handler that accepts, the flow picks another area. It asserts that the area picker shows that area and the first row's input is empty. The status text shows no unsaved count.
+- **Smoke flow, width.** The table style with no narrow layout sits at `UiStringsScreen.tsx:57-61`. A second flow opens the `studio` slice in a 390px viewport. It asserts that the `scrollWidth` of `page.getByRole("main")` equals its `clientWidth`. The e2e tsconfig has no DOM lib. So the read runs as a string expression, as `focusWindow` does. `main` keeps `overflow: visible`, so its `scrollWidth` still counts an overflowing descendant.
 - **Checklist.** `docs/browser-checks.md` gains one entry for what needs a human eye.
-  - The footer at the bottom edge, in both color schemes.
+  - The footer at the bottom edge mid-list, in both color schemes. Scrolled to the end, the last row shows whole above the footer.
   - A Tab run down the inputs, in Chromium and Firefox: each focused input and its ring show above the footer.
-  - A typed key, then a search nothing matches. The no-match sentence shows. The footer still reads 1 unsaved, and Save stays enabled.
+  - Type into one key, then search for text nothing matches. The no-match sentence shows, and the count reads `0 of N keys`. The footer reads 1 unsaved. Save, clear the search, and the key's input holds the typed text.
+  - Type `publish` into the search on the `studio` slice. The count reads the listed rows against the slice's total.
+  - Tick the checkbox, type into a key with no stored override, and clear it again. The row stays listed, and the input keeps the focus.
   - At 390px, the DevTools Accessibility pane shows a table, rows and column headers, and each stacked row reads one rule.
   - On an English interface editing `de`: the shipped-wording span and the input carry `lang="de"`, and a German screen reader voice reads them.
   - A note for `playwright-cli`: the switch raises a native confirm. Answer it with `dialog-dismiss` or `dialog-accept` before the next read.
@@ -153,8 +157,9 @@ The guard test `i18n-catalog-readers.test.ts` fails for a key with no reader. Ea
 - [Explicit roles repeat the native table roles.] → They match exactly, so a wide window reads the same. The repetition is the known repair for the `display` switch.
 - [The count's `role="status"` speaks after each keystroke.] → A polite region waits for the reader to pause, and a count is short.
 - [A sticky footer takes about 4rem of the window.] → It holds one control and one line. At 390px the rows keep most of the height.
-- [A save failure makes the footer taller than 5rem.] → The focus sits on the save button then. The next Tab into the rows may land under the banner until the failure clears.
-- [A row matched only by its draft leaves the list when the operator types the query away.] → Accepted. The search text names what to keep, and the footer count still includes the row.
+- [A save failure makes the footer taller than 5rem.] → A save disables its button. The focus falls back to the document. The next Tab into the rows may land under the banner until the failure clears.
+- [An engine ignores `scroll-margin` on a focus scroll.] → The checklist's Tab run catches it. The fallback is `scroll-padding-block-end` on `html` in `shell/global.css`. That reaches every screen, so it needs its own change.
+- [A row may show only through its draft.] → Typing it away from the search drops the row and its focus. Accepted. The operator found that row through the search, and the footer count still includes it.
 - [A save failure could go stale on screen.] → Each new save clears `saveError` at its start. Today `save` clears `error` the same way. A switch of area or locale clears it too.
 - [A phone still scrolls the admin header sideways.] → The owner scoped this change to `main`. Task 6.1 records the nav overflow as a follow-up for the shell.
 
