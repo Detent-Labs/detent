@@ -17,14 +17,12 @@
 
 ## 3. Scope the readers per area
 
-- [ ] 3.1 In the guard, scope the readers per area as design.md D2 states. Verify: the real-tree case reports the seven app keys from proposal.md.
-- [ ] 3.2 For now, the real-tree case asserts the dead list equals those seven `area/key` names. Verify: the full suite passes.
-- [ ] 3.3 Skip the TypeScript type nodes that design.md D3 lists. Verify: the real-tree result stays the same.
-- [ ] 3.4 Add the three new inline cases from design.md D5. Verify: each case passes in the full-suite run.
-- [ ] 3.5 Delete the seven app keys from both locale maps in `packages/web/src/i18n/catalogs/app.ts`. Verify: the parity test passes.
-- [ ] 3.6 Change the real-tree case to assert an empty dead list again. Verify: the full suite passes.
-- [ ] 3.7 In `docs/decisions.md`, re-point the `admin.ts:120` citation to `:119`, and `:393` to `:391`. Verify: both lines hold `users.colEmail`.
-- [ ] 3.8 In the guard's header comment, cite the capability `ui-string-overrides` instead of the change folder. Verify: it names no `openspec/changes/` path.
+- [ ] 3.1 Scope the readers per area with the signature from design.md D2. The real-tree case asserts the seven app `area/key` names from proposal.md for now. Verify: the full suite passes.
+- [ ] 3.2 Skip the TypeScript type positions that design.md D3 lists. Verify: the real-tree result stays the same.
+- [ ] 3.3 Add the five new inline cases from design.md D5. Verify: each case passes in the full-suite run.
+- [ ] 3.4 Delete the seven app keys from both locale maps in `app.ts`. The real-tree case asserts an empty dead list again. Verify: typecheck and the full suite pass.
+- [ ] 3.5 In `docs/decisions.md`, re-point the `admin.ts:120` citation to `:119`, and `:393` to `:391`. Verify: both lines hold `users.colEmail`.
+- [ ] 3.6 Rewrite the guard's header comment. It cites the capability `ui-string-overrides` and describes the per-area scope. Verify: it names no change folder and no design.md.
 
 ## 4. Verification
 
