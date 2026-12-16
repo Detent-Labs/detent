@@ -2470,6 +2470,65 @@ The change repaired the Who acts section and left four points to a later change.
   so, while `src/runtime/instances.ts:197` does apply one. Risk (Low): a
   defaulted technical field may read as unwritten.
 
+## Open from ui-strings-screen-fixes (needs its own OpenSpec change)
+
+The change repaired the UI-strings screen and left seven points to a later change.
+
+- **UISTR-1: the admin area nav overflows a narrow window.** It holds eight
+  buttons in a flex row that does not wrap. It measured 906px at a 390px window
+  on 2026-12-16. Every admin page therefore scrolls sideways on a phone. The
+  `unified-shell` requirement "The header wraps at every width" permits it
+  today. Risk (Medium): an operator on a phone reaches the right-hand areas
+  only by a sideways scroll. The document measured 1128px wide at 390px with a
+  German interface.
+
+  Upgrade entry: a wrapping or collapsing nav in
+  `packages/web/src/shell/navStyles.ts`. The fix belongs to `unified-shell`.
+  It reaches every area, since all of them share that nav.
+- **UISTR-2: no admin editor asks before the operator leaves it with unsaved
+  input.** The area nav, the account menu and the browser Back button all
+  discard it. The UI-strings screen asks on an area or locale switch only. The
+  data list detail screen shares the gap. Risk (Medium): an operator loses
+  typed input with no warning.
+
+  Upgrade entry: one shared leave guard for the admin editors, covering the
+  shell navigation and the browser Back button.
+
+- **UISTR-3: Enter in an override does not save.** The table and the footer
+  sit outside a form. A keyboard operator who edits row 5 tabs past every row
+  to reach Save. Risk (Medium): slow keyboard editing across a long list.
+
+  Upgrade entry: wrap the table and footer in a `<form onSubmit>` in
+  `UiStringsScreen.tsx`.
+- **UISTR-4: the page language never follows the interface language.**
+  `packages/web/index.html` fixes `<html lang="en">`, so a screen reader voices
+  a German interface as English (WCAG 3.1.1, Level A). It reaches every
+  screen. Risk (High): German users of assistive technology hear the wrong
+  voice.
+
+  Upgrade entry: the shell sets `document.documentElement.lang` on boot and on
+  each language change. The fix belongs to `unified-shell`.
+- **UISTR-5: focus falls to the document after a save.** The Save button
+  disables itself while it saves. A keyboard operator loses their place, after
+  a failed save too. Risk (Medium): the operator tabs from the top again.
+
+  Upgrade entry: keep the button focusable with `aria-disabled` and a guard
+  in `save`, or restore focus to it afterwards.
+- **UISTR-6: the placeholder reads at low contrast.** It repeats the shipped
+  wording in the user agent's grey, at 4.12:1 in the light scheme and 3.60:1 in
+  the dark one. No `::placeholder` rule exists. Risk (Medium): grey is the only
+  cue that separates "no override" from a typed override.
+
+  Upgrade entry: a global `::placeholder` rule in
+  `packages/web/src/shell/global.css` that uses the muted text token.
+- **UISTR-7: the column headers scroll away, and the slice is not in the
+  address.** Mid-list in 1223 studio rows, nothing names the override column.
+  Area, locale and search stay out of the URL, so a reload or Back opens
+  `shell` again. Risk (Low): extra scrolling and a lost view.
+
+  Upgrade entry: a sticky `th` at 40rem and wider, and `area`, `locale` and
+  `q` mirrored into the search params.
+
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 
 Each entry below names a cut somebody proposed, the reason a reviewer refused

@@ -934,6 +934,44 @@ playwright-cli -s=<worktree-name> run-code "async page => { await page.emulateMe
 
 Pass: the rule and the text keep readable contrast.
 
+### UI strings: footer, filter, narrow layout and language (`ui-strings-screen-fixes`)
+
+Source: `ui-strings-screen-fixes` task 5.5.
+
+`e2e/admin-edits.e2e.ts` covers the switch confirm and the 390px width. This
+walk covers what those flows cannot judge. Open Operations, then UI strings.
+
+With the `shell` area open, scroll to the middle of the list. Pass: the footer
+stands at the bottom edge, in the light and the dark scheme. Scroll to the end.
+Pass: the last row shows whole above the footer.
+
+Press Tab down the inputs, in Chromium and Firefox. Pass: each focused input
+and its ring show above the footer.
+
+Type into one key, then search for text that nothing matches. Pass: the
+no-match sentence shows, the count reads `0 of N keys`, and the footer reads
+1 unsaved. Save, then clear the search. Pass: the key's input holds the typed
+text.
+
+Switch to the `studio` area and type `publish` into the search. Pass: the
+count reads the listed rows against the area's total.
+
+Tick "Only changed keys". Type into a key with no stored override, then clear
+it again. Pass: the row stays listed, and its input keeps the focus.
+
+Narrow the window to 390px and open the DevTools Accessibility pane. Pass: it
+shows a table, rows and column headers. Each stacked row reads one rule, and
+the shipped wording and the input each carry a caption.
+
+On an English interface, edit the `de` locale. Pass: the shipped-wording span
+and the input carry `lang="de"`, and a German screen reader voice reads them.
+
+Open `studio` at a 768px window, then at 960px. Pass: the override column holds
+about 36% of the table, and a key breaks only after a dot.
+
+A switch raises a native confirm. In `playwright-cli`, answer it with
+`dialog-dismiss` or `dialog-accept` before the next read.
+
 ### The instance header and the Discard confirmation (`fix-admin-instance-and-outbox-screens`)
 
 Source: `fix-admin-instance-and-outbox-screens` task 5.2.

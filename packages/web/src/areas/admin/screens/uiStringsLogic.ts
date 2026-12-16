@@ -68,3 +68,26 @@ export function pendingWrites(rows: OverrideRow[], drafts: Record<string, string
   }
   return writes;
 }
+
+/**
+ * The rows the screen lists. A row matches a query that occurs, ignoring case
+ * and surrounding whitespace, in its key, builtin value, stored value or draft.
+ * With `onlyChanged`, a row stays when it holds a stored override or the
+ * operator typed into it, even if the input returned to empty, so the row under
+ * the cursor never leaves the list. Both filters must pass.
+ */
+export function filterRows(rows: OverrideRow[], drafts: Record<string, string>, query: string, onlyChanged: boolean): OverrideRow[] {
+  const needle = query.trim().toLowerCase();
+  return rows.filter((row) => {
+    if (onlyChanged && row.stored === "" && !Object.hasOwn(drafts, row.key)) return false;
+    if (needle === "") return true;
+    const draft = Object.hasOwn(drafts, row.key) ? drafts[row.key]! : "";
+    return [row.key, row.builtin, row.stored, draft].some((text) => text.toLowerCase().includes(needle));
+  });
+}
+
+/** The locale the screen opens on: the interface locale when the area ships it, else the area's first locale, else `en`. */
+export function initialLocale(area: string, uiLocale: string): string {
+  const locales = localesOf(area);
+  return locales.includes(uiLocale) ? uiLocale : (locales[0] ?? "en");
+}
