@@ -439,7 +439,7 @@ word. `ROADMAP.md` carries stage-by-stage status.
   the password editor row's `colSpan` grows from 5 to 6
   (`packages/web/src/areas/admin/screens/UsersScreen.tsx:609`). One catalog
   key, `users.colName`, lands in the en and de maps of
-  `packages/web/src/i18n/catalogs/admin.ts:120` and `:393`, both reading
+  `packages/web/src/i18n/catalogs/admin.ts:119` and `:391`, both reading
   "Name". The delta belongs to `admin-app`, and `admin-operations-api` stays
   unchanged, since the API already ships the field. Editing a name stays on
   the profile page and `PATCH /admin/users/:userId/name`.
