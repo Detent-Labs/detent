@@ -40,12 +40,12 @@
 
 ## 7. Mid-width layout and polish
 
-- [ ] 7.1 Fix the wide table's columns and break keys at their dots, per design.md D11. Verify: typecheck passes.
-- [ ] 7.2 Align the filter bar, drop the last row's hairline and the stacked inset, per design.md D11. Verify: typecheck passes.
-- [ ] 7.3 Add `uiStrings.clearFilter` to both locale maps, with its ghost button in the no-match state, per design.md D11. Verify: the full suite passes the guard test.
-- [ ] 7.4 Extend the hidden-draft e2e flow: after the no-match assertion, press the clear control and assert the search is empty. Verify: `bun run e2e` passes.
-- [ ] 7.5 Add UISTR-3 to UISTR-7 to `docs/decisions.md`, and the German nav width to UISTR-1, per design.md D11. Verify: `antislop check docs/decisions.md` reports no more findings than before the task.
-- [ ] 7.6 Add a step to the `docs/browser-checks.md` entry for 768px and 960px. The override column holds its 36%, and keys break only at dots. Verify: the file's antislop count does not rise.
+- [x] 7.1 Fix the wide table's columns and break keys at their dots, per design.md D11. Verify: typecheck passes.
+- [x] 7.2 Align the filter bar, drop the last row's hairline and the stacked inset, per design.md D11. Verify: typecheck passes.
+- [x] 7.3 Add `uiStrings.clearFilter` to both locale maps, with its ghost button in the no-match state, per design.md D11. Verify: the full suite passes the guard test.
+- [x] 7.4 Extend the hidden-draft e2e flow: after the no-match assertion, press the clear control and assert the search is empty. Verify: `bun run e2e` passes.
+- [x] 7.5 Add UISTR-3 to UISTR-7 to `docs/decisions.md`, and the German nav width to UISTR-1, per design.md D11. Verify: `antislop check docs/decisions.md` reports no more findings than before the task.
+- [x] 7.6 Add a step to the `docs/browser-checks.md` entry for 768px and 960px. The override column holds its 36%, and keys break only at dots. Verify: the file's antislop count does not rise.
 
 ## 8. Verification
 

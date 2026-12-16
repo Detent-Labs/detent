@@ -177,6 +177,10 @@ test("a UI-strings draft hidden by the search still saves", async ({ page }) => 
   const search = page.getByRole("searchbox", { name: "Search" });
   await search.fill("zzz-no-key-has-this");
   await expect(page.getByText("No key matches this filter.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear filter" }).click();
+  await expect(search).toHaveValue("");
+  await search.fill("zzz-no-key-has-this");
+  await expect(page.getByText("No key matches this filter.")).toBeVisible();
 
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(status).toHaveText("Saved.");

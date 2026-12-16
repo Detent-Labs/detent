@@ -966,6 +966,9 @@ the shipped wording and the input each carry a caption.
 On an English interface, edit the `de` locale. Pass: the shipped-wording span
 and the input carry `lang="de"`, and a German screen reader voice reads them.
 
+Open `studio` at a 768px window, then at 960px. Pass: the override column holds
+about 36% of the table, and a key breaks only after a dot.
+
 A switch raises a native confirm. In `playwright-cli`, answer it with
 `dialog-dismiss` or `dialog-accept` before the next read.
 
