@@ -969,10 +969,10 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
 - **FIELDS-6: the entity rail is a flat list of tab stops.** IT Offboarding's
   rail holds 51 entries plus "+ Add field". That makes 52 tab stops, with no
   arrow keys and no filter. Its landmark is a `nav` named "Editors"
-  (`panelsScreen.railLabel`, `packages/web/src/i18n/catalogs/studio.ts:534`).
+  (`panelsScreen.railLabel`, `packages/web/src/i18n/catalogs/studio.ts:727`).
   An entry's check badge reads "1 issues" for one check
   (`panels/EntityTabs.tsx:326`), from the key `panelsScreen.issueMark`
-  (`packages/web/src/i18n/catalogs/studio.ts:537`). Risk (Low): a keyboard
+  (`packages/web/src/i18n/catalogs/studio.ts:730`). Risk (Low): a keyboard
   user presses Tab up to 52 times to cross the rail.
 - **FIELDS-7: the Fields tab's headings and checks lack structure.** The
   outline jumps from the header bar's `h1` to the field's `h3`. They sit at
