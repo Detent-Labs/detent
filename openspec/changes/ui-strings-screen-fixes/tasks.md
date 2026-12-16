@@ -38,15 +38,24 @@
 
 - [ ] 6.1 Add the section `## Open from ui-strings-screen-fixes (needs its own OpenSpec change)` to `docs/decisions.md`, directly above `## Refused simplifications`. It holds two entries. One is the admin area nav's overflow at 390px, with the measured 906px. The other is a guard for leaving any admin editor with unsaved input. Verify: `antislop check docs/decisions.md` reports no more findings than before the task.
 
-## 7. Verification
+## 7. Mid-width layout and polish
 
-- [ ] 7.1 Run `bun run lint`, then `bun run typecheck`, then `bun run build`. Verify: all three exit 0.
-- [ ] 7.2 Run the full `bun test` with `DATABASE_URL` set, through `scripts/test-gated.sh`. Verify: no failure, and the gate accepts the run.
-- [ ] 7.3 Run `bun run e2e` once, with the whole smoke suite. Verify: every flow passes.
-- [ ] 7.4 After the last commit, run `sh scripts/gates/range.sh < /dev/null | sh scripts/gates/prose.sh` on the host. Verify: it exits 0.
-- [ ] 7.5 Run the same range through `sh scripts/gates/whitespace.sh` on the host. Verify: it exits 0.
-- [ ] 7.6 Build the web package, restart the server with `bash scripts/dev-up.sh`, and walk the new `docs/browser-checks.md` entry in a real browser. Verify: each step passes, in English and in German.
-- [ ] 7.7 Run `/impeccable critique` and `/impeccable audit` on `/admin/ui-strings`. Verify: no finding of the proposal's list remains, and no new finding comes from this change.
+- [ ] 7.1 Fix the wide table's columns and break keys at their dots, per design.md D11. Verify: typecheck passes.
+- [ ] 7.2 Align the filter bar, drop the last row's hairline and the stacked inset, per design.md D11. Verify: typecheck passes.
+- [ ] 7.3 Add `uiStrings.clearFilter` to both locale maps, with its ghost button in the no-match state, per design.md D11. Verify: the full suite passes the guard test.
+- [ ] 7.4 Extend the hidden-draft e2e flow: after the no-match assertion, press the clear control and assert the search is empty. Verify: `bun run e2e` passes.
+- [ ] 7.5 Add UISTR-3 to UISTR-7 to `docs/decisions.md`, and the German nav width to UISTR-1, per design.md D11. Verify: `antislop check docs/decisions.md` reports no more findings than before the task.
+- [ ] 7.6 Add a step to the `docs/browser-checks.md` entry for 768px and 960px. The override column holds its 36%, and keys break only at dots. Verify: the file's antislop count does not rise.
+
+## 8. Verification
+
+- [ ] 8.1 Run `bun run lint`, then `bun run typecheck`, then `bun run build`. Verify: all three exit 0.
+- [ ] 8.2 Run the full `bun test` with `DATABASE_URL` set, through `scripts/test-gated.sh`. Verify: no failure, and the gate accepts the run.
+- [ ] 8.3 Run `bun run e2e` once, with the whole smoke suite. Verify: every flow passes.
+- [ ] 8.4 After the last commit, run `sh scripts/gates/range.sh < /dev/null | sh scripts/gates/prose.sh` on the host. Verify: it exits 0.
+- [ ] 8.5 Run the same range through `sh scripts/gates/whitespace.sh` on the host. Verify: it exits 0.
+- [ ] 8.6 Build the web package, restart the server with `bash scripts/dev-up.sh`, and walk the new `docs/browser-checks.md` entry in a real browser. Verify: each step passes, in English and in German.
+- [ ] 8.7 Run `/impeccable critique` and `/impeccable audit` on `/admin/ui-strings`. Verify: no finding of the proposal's list remains, and no new finding comes from this change.
 
 ## Workflow follow-up
 

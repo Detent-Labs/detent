@@ -151,6 +151,19 @@ The guard test `i18n-catalog-readers.test.ts` fails for a key with no reader. Ea
   - On an English interface editing `de`: the shipped-wording span and the input carry `lang="de"`, and a German screen reader voice reads them.
   - A note for `playwright-cli`: the switch raises a native confirm. Answer it with `dialog-dismiss` or `dialog-accept` before the next read.
 
+### D11. The wide table fixes its columns, and a key breaks at its dots
+
+The design review of 2026-12-16 measured two faults the first layout brought. Between 40rem and 60rem the override input was the narrowest column. It measured about 124px. Keys broke inside a word, as in `access.addPlacehol` over `der`. The owner chose to fix both in this change, with four small repairs beside them.
+
+- **Columns.** At 40rem and wider, the table takes `tableLayout: "fixed"`. Its columns take 28% for the key, 36% for the shipped wording and 36% for the override. The override column then owns its width, and no filter keystroke moves it.
+- **Key breaks.** The key prints with a `<wbr>` after each `.`. A long key then breaks at a segment boundary. `overflow-wrap: anywhere` applies only below 40rem. The wide layout falls back to `overflow-wrap: break-word` for one long segment.
+- **Filter bar.** The `controls` row aligns its items at the bottom. The checkbox field takes the height of one control, and `controlsField` sets one `blockSize` for the selects and the search.
+- **End rule.** The last row draws no bottom hairline, since the footer's hairline closes the list.
+- **Stacked inset.** Below 40rem each `td` drops its inline padding, so a stacked row stands flush left with the filter bar.
+- **Clear filter.** The no-match sentence gets a ghost button, `uiStrings.clearFilter`. It empties the search and unticks the checkbox. Its texts read "Clear filter" and "Filter leeren".
+
+The review's other findings go to `docs/decisions.md` as UISTR-3 to UISTR-7. They cover Enter to save, the page-level `lang` and the focus after a save. They also cover the placeholder contrast, sticky headers and the slice in the address. UISTR-1 gains the German nav width.
+
 ## Risks / Trade-offs
 
 - [A native confirm lacks the dialog form.] → Every other admin confirmation is native too. Consistency inside the area outranks one screen's polish. A move of all admin confirms to a dialog is its own change.

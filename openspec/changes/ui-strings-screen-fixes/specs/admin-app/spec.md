@@ -47,6 +47,7 @@ The screen SHALL count the listed rows against the slice's total.
 - **WHEN** no row matches the search text
 - **THEN** the screen says in words that no key matches the filter
 - **AND** the screen shows no empty table
+- **AND** the screen offers a control that empties the search and unticks the checkbox
 
 #### Scenario: Hidden input still saves
 
