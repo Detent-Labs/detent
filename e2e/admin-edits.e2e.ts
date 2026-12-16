@@ -10,14 +10,14 @@
  *   the Users screen loaded the whole directory on every focus. The second test
  *   asserts that a focus within 30 seconds of the load sends no directory
  *   request, while the Refresh button still sends one.
- * - `UiStringsScreen.tsx:142-152`: an area or locale switch dropped unsaved
+ * - `UiStringsScreen.tsx:142-152` at c43193e8 (`switchSlice` dropped the drafts): an area or locale switch dropped unsaved
  *   input with no question. The third test switches with and without input and
  *   asserts the confirm, its count and what each answer keeps.
- * - `UiStringsScreen.tsx:57-61`: the table had no narrow layout, so a long key
+ * - `UiStringsScreen.tsx:57-61` at c43193e8 (the `table` style had no narrow layout): the table had no narrow layout, so a long key
  *   widened the page past a 390px window. The fourth test reads the `main`
  *   element's `scrollWidth` against its `clientWidth` there.
  */
-import type { Page, Request, Response } from "@playwright/test";
+import type { Dialog, Page, Request, Response } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 
 /** A `GET` the page sends with fetch. The page document shares the path with the API route, so the resource type tells the two apart. */
@@ -91,17 +91,18 @@ test("a UI-strings switch asks before it drops unsaved input", async ({ page }) 
   const inputs = page.getByRole("table").getByRole("textbox");
   const status = page.locator("main span[aria-live='polite']");
 
-  // Step 1: no input, no question.
+  // Step 1: no input, no question. The operator reads English, so the screen opens on `en`.
+  await expect(localePicker).toHaveValue("en");
   let asked = false;
-  page.once("dialog", (dialog) => {
+  const noQuestion = (dialog: Dialog) => {
     asked = true;
     void dialog.dismiss();
-  });
+  };
+  page.on("dialog", noQuestion);
   await localePicker.selectOption("de");
   await expect(localePicker).toHaveValue("de");
-  await expect(inputs.first()).toBeVisible();
   expect(asked, "a dialog fired on a switch with no unsaved input").toBe(false);
-  page.removeAllListeners("dialog");
+  page.off("dialog", noQuestion);
   await localePicker.selectOption("en");
 
   // Step 2: two inputs, a dismissed confirm keeps everything.
@@ -112,7 +113,7 @@ test("a UI-strings switch asks before it drops unsaved input", async ({ page }) 
     message = dialog.message();
     void dialog.dismiss();
   });
-  await localePicker.selectOption("de").catch(() => undefined);
+  await localePicker.selectOption("de");
   await expect.poll(() => message, "the confirm message").toContain("(2)");
   await expect(localePicker).toHaveValue("en");
   await expect(inputs.nth(0)).toHaveValue("first typed");
@@ -149,7 +150,9 @@ test("the UI-strings table stays inside a 390px window", async ({ page }) => {
   await handled(page, firstRead);
 
   // The studio slice holds the longest keys and has no drafts, so no dialog.
-  await page.getByRole("combobox", { name: "Area" }).selectOption("studio");
+  const areaPicker = page.getByRole("combobox", { name: "Area" });
+  await areaPicker.selectOption("studio");
+  await expect(areaPicker).toHaveValue("studio");
   await expect(page.getByRole("table").getByRole("textbox").first()).toBeVisible();
 
   // `main` keeps `overflow: visible`, so an overflowing child raises its `scrollWidth`.
@@ -157,4 +160,33 @@ test("the UI-strings table stays inside a 390px window", async ({ page }) => {
     "(() => { const m = document.querySelector('main'); return [m.scrollWidth, m.clientWidth]; })()",
   )) as [number, number];
   expect(widths[0], "main scrollWidth against clientWidth").toBe(widths[1]);
+});
+
+test("a UI-strings draft hidden by the search still saves", async ({ page }) => {
+  const text = "Typed under a hidden row";
+  const firstRead = nextApiRead(page, "/admin/ui-strings");
+  await page.goto("/admin/ui-strings");
+  await handled(page, firstRead);
+
+  // The last row of the first area: no other flow types into it.
+  const status = page.locator("main span[aria-live='polite']");
+  const input = page.getByRole("table").getByRole("textbox").last();
+  await input.fill(text);
+  await expect(status).toHaveText("1 unsaved");
+
+  const search = page.getByRole("searchbox", { name: "Search" });
+  await search.fill("zzz-no-key-has-this");
+  await expect(page.getByText("No key matches this filter.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(status).toHaveText("Saved.");
+
+  await search.fill("");
+  await expect(input).toHaveValue(text);
+
+  // Remove the override again so no other flow sees it.
+  await input.fill("");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(status).toHaveText("Saved.");
+  await expect(input).toHaveValue("");
 });

@@ -15,6 +15,9 @@ import { OVERRIDABLE_AREAS, localesOf, rowsFor, pendingWrites, sameOverrides, in
 import { t, tFill } from "../catalog.js";
 import type { UiLocale } from "../../../i18n/locale.js";
 
+/** Scroll clearance above the sticky footer, so a focused control never hides under it. */
+const FOOTER_CLEARANCE = "5rem";
+
 /** `app.css`'s screen/controls/field/table/note rules, as StyleX. `field`
  * merges `.admin-field`'s two source declarations (design.md D12). */
 const styles = stylex.create({
@@ -51,12 +54,13 @@ const styles = stylex.create({
   checkbox: {
     borderWidth: 0,
     accentColor: colors.accent,
-    scrollMarginBlockEnd: "5rem",
+    scrollMarginBlockEnd: FOOTER_CLEARANCE,
   },
   overrideInput: {
-    scrollMarginBlockEnd: "5rem",
+    scrollMarginBlockEnd: FOOTER_CLEARANCE,
     width: "100%",
     boxSizing: "border-box",
+    fontSize: 14,
   },
   footer: {
     position: "sticky",
@@ -65,7 +69,7 @@ const styles = stylex.create({
     borderTopWidth: 1,
     borderTopStyle: "solid",
     borderTopColor: colors.border,
-    paddingBlock: 12,
+    paddingBlock: space.s3,
   },
   footerRow: {
     display: "flex",
@@ -122,7 +126,7 @@ const styles = stylex.create({
     borderBottomColor: colors.border,
     paddingBlock: { default: 0, "@media (max-width: 40rem)": space.s2 },
   },
-  caption: {
+  stackCaption: {
     display: { default: "none", "@media (max-width: 40rem)": "block" },
     fontFamily: fonts.body,
     fontSize: 11,
@@ -281,8 +285,6 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
   const writes = pendingWrites(rows, drafts);
   const listed = filterRows(rows, drafts, query, onlyChanged);
 
-  // Studio ships `en` alone, so switching to it from a `de` selection would
-  // otherwise list a locale that area has no catalog for, and show no rows.
   /** Asks before a switch drops unsaved input. A cancel leaves every state as it was. */
   const confirmSwitch = () => writes.length === 0 || window.confirm(tFill(uiLocale, "uiStrings.switchConfirm", { n: writes.length }));
 
@@ -290,6 +292,8 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
     if (!confirmSwitch()) return;
     setArea(next);
     switchSlice();
+    // Studio ships `en` alone, so switching to it from a `de` selection would
+    // otherwise list a locale that area has no catalog for, and show no rows.
     if (!localesOf(next).includes(locale)) setLocale(localesOf(next)[0] ?? "en");
   };
 
@@ -400,13 +404,13 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
                   {row.key}
                 </td>
                 <td {...stylex.props(styles.td)} role="cell">
-                  <span {...stylex.props(styles.caption)} aria-hidden="true">
+                  <span {...stylex.props(styles.stackCaption)} aria-hidden="true">
                     {t(uiLocale, "uiStrings.colShipped")}
                   </span>
                   <span lang={locale}>{row.builtin}</span>
                 </td>
                 <td {...stylex.props(styles.td)} role="cell">
-                  <span {...stylex.props(styles.caption)} aria-hidden="true">
+                  <span {...stylex.props(styles.stackCaption)} aria-hidden="true">
                     {t(uiLocale, "uiStrings.colDeployment")}
                   </span>
                   <input
