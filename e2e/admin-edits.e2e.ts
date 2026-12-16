@@ -13,6 +13,9 @@
  * - `UiStringsScreen.tsx:142-152`: an area or locale switch dropped unsaved
  *   input with no question. The third test switches with and without input and
  *   asserts the confirm, its count and what each answer keeps.
+ * - `UiStringsScreen.tsx:57-61`: the table had no narrow layout, so a long key
+ *   widened the page past a 390px window. The fourth test reads the `main`
+ *   element's `scrollWidth` against its `clientWidth` there.
  */
 import type { Page, Request, Response } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
@@ -137,4 +140,21 @@ test("a UI-strings switch asks before it drops unsaved input", async ({ page }) 
   await expect(inputs.first()).toHaveValue("");
   await expect(inputs.nth(1)).toHaveValue("");
   expect(areaMessage, "a dialog fired on the switch back").not.toContain("unexpected");
+});
+
+test("the UI-strings table stays inside a 390px window", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const firstRead = nextApiRead(page, "/admin/ui-strings");
+  await page.goto("/admin/ui-strings");
+  await handled(page, firstRead);
+
+  // The studio slice holds the longest keys and has no drafts, so no dialog.
+  await page.getByRole("combobox", { name: "Area" }).selectOption("studio");
+  await expect(page.getByRole("table").getByRole("textbox").first()).toBeVisible();
+
+  // `main` keeps `overflow: visible`, so an overflowing child raises its `scrollWidth`.
+  const widths = (await page.evaluate(
+    "(() => { const m = document.querySelector('main'); return [m.scrollWidth, m.clientWidth]; })()",
+  )) as [number, number];
+  expect(widths[0], "main scrollWidth against clientWidth").toBe(widths[1]);
 });

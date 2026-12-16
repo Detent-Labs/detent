@@ -38,13 +38,14 @@ const styles = stylex.create({
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: colors.border,
+    fontSize: 14,
   },
   checkField: {
     display: "flex",
     alignItems: "center",
-    gap: space.s1,
+    gap: space.s2,
     fontFamily: fonts.body,
-    fontSize: "0.9rem",
+    fontSize: 14,
     color: colors.text,
   },
   checkbox: {
@@ -54,6 +55,8 @@ const styles = stylex.create({
   },
   overrideInput: {
     scrollMarginBlockEnd: "5rem",
+    width: "100%",
+    boxSizing: "border-box",
   },
   footer: {
     position: "sticky",
@@ -74,10 +77,12 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     gap: space.s1,
-    fontSize: "0.75rem",
+  },
+  label: {
+    fontSize: 11,
     fontFamily: fonts.body,
     textTransform: "uppercase",
-    letterSpacing: "0.06em",
+    letterSpacing: "0.1em",
     color: colors.textMuted,
   },
   empty: {
@@ -85,10 +90,50 @@ const styles = stylex.create({
     paddingBlock: space.s4,
     paddingInline: 0,
   },
+  // Below 40rem each row stacks. The header row stays in the markup for
+  // assistive technology and leaves the layout, so the table is the positioned
+  // ancestor of its hidden text.
   table: {
+    display: { default: "table", "@media (max-width: 40rem)": "block" },
+    position: "relative",
     width: "100%",
     borderCollapse: "collapse",
     fontSize: "0.9rem",
+  },
+  thead: {
+    display: { default: "table-header-group", "@media (max-width: 40rem)": "block" },
+    position: { default: "static", "@media (max-width: 40rem)": "absolute" },
+    width: { default: "auto", "@media (max-width: 40rem)": 1 },
+    height: { default: "auto", "@media (max-width: 40rem)": 1 },
+    margin: { default: 0, "@media (max-width: 40rem)": -1 },
+    padding: 0,
+    overflow: { default: "visible", "@media (max-width: 40rem)": "hidden" },
+    clipPath: { default: "none", "@media (max-width: 40rem)": "inset(50%)" },
+    whiteSpace: { default: "normal", "@media (max-width: 40rem)": "nowrap" },
+    borderWidth: 0,
+  },
+  tbody: {
+    display: { default: "table-row-group", "@media (max-width: 40rem)": "block" },
+  },
+  tr: {
+    display: { default: "table-row", "@media (max-width: 40rem)": "block" },
+    borderBottomWidth: { default: 0, "@media (max-width: 40rem)": 1 },
+    borderBottomStyle: "solid",
+    borderBottomColor: colors.border,
+    paddingBlock: { default: 0, "@media (max-width: 40rem)": space.s2 },
+  },
+  caption: {
+    display: { default: "none", "@media (max-width: 40rem)": "block" },
+    fontFamily: fonts.body,
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: "0.06em",
+    color: colors.textMuted,
+    marginBottom: space.s1,
+  },
+  keyCell: {
+    fontFamily: fonts.mono,
+    overflowWrap: "anywhere",
   },
   th: {
     textAlign: "left",
@@ -103,8 +148,9 @@ const styles = stylex.create({
     borderBottomColor: colors.divider,
   },
   td: {
+    display: { default: "table-cell", "@media (max-width: 40rem)": "block" },
     padding: space.s2,
-    borderBottomWidth: 1,
+    borderBottomWidth: { default: 1, "@media (max-width: 40rem)": 0 },
     borderBottomStyle: "solid",
     borderBottomColor: colors.border,
     verticalAlign: "top",
@@ -280,7 +326,7 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
 
       <div {...stylex.props(styles.controls)}>
         <label {...stylex.props(styles.field)}>
-          {t(uiLocale, "uiStrings.area")}
+          <span {...stylex.props(styles.label)}>{t(uiLocale, "uiStrings.area")}</span>
           {/* The area name and the locale code below are stored keys, so both lists print them as stored. */}
           <select {...stylex.props(styles.controlsField)} value={area} onChange={(e) => pickArea(e.target.value)}>
             {OVERRIDABLE_AREAS.map((name) => (
@@ -291,7 +337,7 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
           </select>
         </label>
         <label {...stylex.props(styles.field)}>
-          {t(uiLocale, "uiStrings.locale")}
+          <span {...stylex.props(styles.label)}>{t(uiLocale, "uiStrings.locale")}</span>
           <select
             {...stylex.props(styles.controlsField)}
             value={locale}
@@ -309,7 +355,7 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
           </select>
         </label>
         <label {...stylex.props(styles.field)}>
-          {t(uiLocale, "uiStrings.search")}
+          <span {...stylex.props(styles.label)}>{t(uiLocale, "uiStrings.search")}</span>
           <input
             {...stylex.props(styles.controlsField)}
             type="search"
@@ -339,22 +385,30 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
       ) : listed.length === 0 ? (
         <p {...stylex.props(styles.empty)}>{t(uiLocale, "uiStrings.noMatch")}</p>
       ) : (
-        <table {...stylex.props(styles.table)}>
-          <thead>
-            <tr>
-              <th {...stylex.props(styles.th)}>{t(uiLocale, "uiStrings.colKey")}</th>
-              <th {...stylex.props(styles.th)}>{t(uiLocale, "uiStrings.colShipped")}</th>
-              <th {...stylex.props(styles.th)}>{t(uiLocale, "uiStrings.colDeployment")}</th>
+        <table {...stylex.props(styles.table)} role="table">
+          <thead {...stylex.props(styles.thead)} role="rowgroup">
+            <tr {...stylex.props(styles.tr)} role="row">
+              <th {...stylex.props(styles.th)} role="columnheader">{t(uiLocale, "uiStrings.colKey")}</th>
+              <th {...stylex.props(styles.th)} role="columnheader">{t(uiLocale, "uiStrings.colShipped")}</th>
+              <th {...stylex.props(styles.th)} role="columnheader">{t(uiLocale, "uiStrings.colDeployment")}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody {...stylex.props(styles.tbody)} role="rowgroup">
             {listed.map((row) => (
-              <tr key={row.key}>
-                <td {...stylex.props(styles.td)}>{row.key}</td>
-                <td {...stylex.props(styles.td)}>
+              <tr key={row.key} {...stylex.props(styles.tr)} role="row">
+                <td {...stylex.props(styles.td, styles.keyCell)} role="cell">
+                  {row.key}
+                </td>
+                <td {...stylex.props(styles.td)} role="cell">
+                  <span {...stylex.props(styles.caption)} aria-hidden="true">
+                    {t(uiLocale, "uiStrings.colShipped")}
+                  </span>
                   <span lang={locale}>{row.builtin}</span>
                 </td>
-                <td {...stylex.props(styles.td)}>
+                <td {...stylex.props(styles.td)} role="cell">
+                  <span {...stylex.props(styles.caption)} aria-hidden="true">
+                    {t(uiLocale, "uiStrings.colDeployment")}
+                  </span>
                   <input
                     {...stylex.props(styles.overrideInput)}
                     value={drafts[row.key] ?? row.stored}
