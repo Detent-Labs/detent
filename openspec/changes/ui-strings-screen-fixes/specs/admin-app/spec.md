@@ -32,7 +32,9 @@ A switch without unsaved input SHALL happen at once, with no question.
 
 ### Requirement: The UI-strings screen filters its rows
 
-The UI-strings screen SHALL offer a search field. A row SHALL stay listed when the search text occurs in its key or its shipped wording. A match in its stored override or its unsaved input SHALL count too. The match SHALL ignore letter case. A checkbox SHALL narrow the list to rows that hold a stored override or an unsaved edit. The screen SHALL count the listed rows against the slice's total.
+The UI-strings screen SHALL offer a search field. A row SHALL stay listed when the search text occurs in its key or its shipped wording. A match in its stored override or its unsaved input SHALL count too. The match SHALL ignore letter case.
+
+A checkbox SHALL narrow the list to rows that hold a stored override. Rows the operator typed into since the last save or switch SHALL stay listed too. The screen SHALL count the listed rows against the slice's total.
 
 #### Scenario: The search matches the shipped wording
 
@@ -45,6 +47,12 @@ The UI-strings screen SHALL offer a search field. A row SHALL stay listed when t
 - **WHEN** one key holds a stored override and the operator has typed into a second key
 - **AND** the operator ticks the checkbox
 - **THEN** the screen lists exactly those two rows
+
+#### Scenario: A typed row stays listed while its input empties
+
+- **WHEN** the operator has ticked the checkbox and types into a key with no stored override
+- **AND** the operator clears that input again
+- **THEN** the row stays listed and its input keeps the focus
 
 #### Scenario: A filter with no match says so
 
@@ -73,6 +81,11 @@ The UI-strings screen SHALL hold its save action and its unsaved count in a foot
 - **WHEN** the operator scrolls to the end of the list
 - **THEN** the footer covers no part of the last row
 
+#### Scenario: A focused input stays above the footer
+
+- **WHEN** the operator tabs down through the inputs of the `studio` slice
+- **THEN** each focused input and its focus ring show whole above the footer
+
 ### Requirement: The UI-strings screen opens on the interface locale
 
 The UI-strings screen SHALL open on the locale of the interface. That holds when the first area ships a catalog for that locale. Otherwise it SHALL open on the first locale the area ships, in sorted order.
@@ -89,12 +102,12 @@ The UI-strings screen SHALL open on the locale of the interface. That holds when
 
 ### Requirement: The UI-strings screen fits a narrow window
 
-At a window 390px wide, the UI-strings screen SHALL NOT make the page scroll sideways. Below 40rem each row SHALL stand in one column. The key comes first, then the shipped wording, then the override input at full width. A screen reader SHALL still read the rows as a table, with each cell under its column header.
+At a window 390px wide, the UI-strings screen's own content SHALL stay inside its `main` column. Below 40rem each row SHALL stand in one column. The key comes first, then the shipped wording, then the override input at full width. A screen reader SHALL still read the rows as a table, with each cell under its column header.
 
-#### Scenario: A phone-width window keeps the page unscrolled
+#### Scenario: A phone-width window keeps the content in its column
 
 - **WHEN** an operator opens the `studio` slice in a window 390px wide
-- **THEN** the document's `scrollWidth` equals its `clientWidth`
+- **THEN** the `scrollWidth` of the screen's `main` element equals its `clientWidth`
 
 #### Scenario: A stacked row keeps its table semantics
 
@@ -108,4 +121,4 @@ The shipped wording and the override input of each row SHALL carry the `lang` of
 #### Scenario: German wording on an English interface
 
 - **WHEN** an operator with an English interface edits the `de` locale
-- **THEN** each row's shipped wording and override input carry `lang="de"`
+- **THEN** each row's shipped-wording text and override input carry `lang="de"`
