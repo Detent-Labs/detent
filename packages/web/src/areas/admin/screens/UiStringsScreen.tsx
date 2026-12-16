@@ -11,7 +11,7 @@ import { createLatestGate } from "../../../shell/latestGate.js";
 import { loadUiStringOverrides } from "../../../i18n/overrides.js";
 import { ServerCopyNote } from "../ServerCopyNote.js";
 import { absorbServerCopy, serverCopyChanged, type ServerCopies } from "./serverCopy.js";
-import { OVERRIDABLE_AREAS, localesOf, rowsFor, pendingWrites, sameOverrides } from "./uiStringsLogic.js";
+import { OVERRIDABLE_AREAS, localesOf, rowsFor, pendingWrites, sameOverrides, initialLocale } from "./uiStringsLogic.js";
 import { t, tFill } from "../catalog.js";
 import type { UiLocale } from "../../../i18n/locale.js";
 
@@ -111,7 +111,7 @@ interface UiStringsScreenProps {
  */
 export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiStringsScreenProps) {
   const [area, setArea] = useState<string>(OVERRIDABLE_AREAS[0]);
-  const [locale, setLocale] = useState<string>(localesOf(OVERRIDABLE_AREAS[0])[0] ?? "en");
+  const [locale, setLocale] = useState<string>(() => initialLocale(OVERRIDABLE_AREAS[0], uiLocale));
   const [copies, setCopies] = useState<ServerCopies<UiStringOverrideMap> | undefined>(undefined);
   const copiesRef = useRef<ServerCopies<UiStringOverrideMap> | undefined>(undefined);
   /** The newest server copy. A draft may have started from an older one. */
@@ -200,7 +200,11 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
 
   // Studio ships `en` alone, so switching to it from a `de` selection would
   // otherwise list a locale that area has no catalog for, and show no rows.
+  /** Asks before a switch drops unsaved input. A cancel leaves every state as it was. */
+  const confirmSwitch = () => writes.length === 0 || window.confirm(tFill(uiLocale, "uiStrings.switchConfirm", { n: writes.length }));
+
   const pickArea = (next: string) => {
+    if (!confirmSwitch()) return;
     setArea(next);
     switchSlice();
     if (!localesOf(next).includes(locale)) setLocale(localesOf(next)[0] ?? "en");
@@ -254,6 +258,7 @@ export function UiStringsScreen({ token, locale: uiLocale, onUnauthorized }: UiS
             {...stylex.props(styles.controlsField)}
             value={locale}
             onChange={(e) => {
+              if (!confirmSwitch()) return;
               setLocale(e.target.value);
               switchSlice();
             }}

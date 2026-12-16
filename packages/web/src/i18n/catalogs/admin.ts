@@ -266,6 +266,7 @@ export const en = {
   "uiStrings.colDeployment": "This deployment says",
   "uiStrings.overrideAria": "Override for {key}",
   "uiStrings.unsaved": "{n} unsaved",
+  "uiStrings.switchConfirm": "Switching drops your unsaved changes ({n}). Switch anyway?",
   "uiStrings.note": "Clearing an input removes the override, and the shipped wording applies again. Everyone sees a change on their next page load.",
   "uiStrings.serverChanged":
     "The server copy changed while you were editing. Your edits are kept. Saving overwrites the stored wording of the keys you edited.",
@@ -539,6 +540,7 @@ export const de: Record<keyof typeof en, string> = {
   "uiStrings.colDeployment": "Diese Installation sagt",
   "uiStrings.overrideAria": "Ersatztext für {key}",
   "uiStrings.unsaved": "{n} ungespeichert",
+  "uiStrings.switchConfirm": "Der Wechsel verwirft Ihre ungespeicherten Änderungen ({n}). Trotzdem wechseln?",
   "uiStrings.note":
     "Ein geleertes Feld entfernt den Ersatztext, und der ausgelieferte Text gilt wieder. Alle sehen eine Änderung beim nächsten Laden der Seite.",
   "uiStrings.serverChanged":
