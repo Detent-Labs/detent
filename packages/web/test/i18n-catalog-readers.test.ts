@@ -164,12 +164,6 @@ describe("builtin catalog keys", () => {
     for (const [area, catalog] of Object.entries(BUILTIN_CATALOGS as Record<string, Record<string, Record<string, string>>>)) {
       for (const key of findUnreadKeys(Object.keys(catalog.en), sources)) unread.push(`${area}/${key}`);
     }
-    expect(unread.sort()).toEqual([
-      "admin/common.failed",
-      "studio/app.processLegend",
-      "studio/app.title",
-      "studio/stepSections.noIssues",
-      "studio/stepSections.pathsEmptyTerminal",
-    ]);
+    expect(unread.sort()).toEqual([]);
   });
 });
