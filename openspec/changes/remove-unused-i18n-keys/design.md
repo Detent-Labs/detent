@@ -2,19 +2,19 @@
 
 ## Context
 
-See `proposal.md` for the five dead keys and why they matter. The delta spec under `specs/ui-string-overrides/` states the new rule.
+See `proposal.md` for the twelve dead keys and why they matter. The delta spec under `specs/ui-string-overrides/` states the new rule.
 
 The browser UI keeps five builtin catalogs under `packages/web/src/i18n/catalogs/`. The file `index.ts` collects them as `BUILTIN_CATALOGS`, keyed by area. Four catalogs ship `en` and `de`. The studio catalog ships `en` alone. The test `i18n-catalog-parity.test.ts` already proves that `de` declares the same keys as `en`.
 
 A screen reads a key through its area's `t()`. Most calls pass a string literal. Some screens build the key from a template literal, for example `` `fieldKind.${kind}.name` `` or `` `condition.group.${group}` ``. The test `studio-panels-literal-text.test.ts` already parses source files with `parseSync` from `vite`, so the parser is in the dependency tree today.
 
-A prototype of the rule below ran against the tree at commit 09b0a3ad. It parsed 275 production files and checked 1711 keys. It reported exactly the five keys the proposal names, and no other key.
+A prototype of the rule below ran against the tree at commit 09b0a3ad. It parsed 275 production files and checked 1711 keys. It first pooled the readers of all areas and reported the five keys the refactors left behind. It then scoped the readers per area as D2 states. That run also reported the seven app keys. No other key appeared.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Remove the five dead keys and keep every test green.
+- Remove the twelve dead keys and keep every test green.
 - Add one guard test that fails on a dead key and names its area and key.
 
 **Non-Goals:**
@@ -39,6 +39,8 @@ The guard reads every `.ts` and `.tsx` file under `packages/web/src/`. It skips 
 - declaration files ending in `.d.ts`;
 - everything outside `src/`, which covers `packages/web/test/` and the repository's `e2e/`.
 
+The guard then scopes the readers per area. A shell key may have its reader anywhere in that corpus. A key of the `app`, `admin`, `reporting` or `studio` area needs its reader under `src/areas/<area>/`. Each area reads its keys through its own `catalog.ts`, and no area imports another area's catalog. A pooled corpus hides a key that an area copied from another catalog. The seven app keys are that case: the shell reads `login.title`, and no app screen does.
+
 ### D3. What counts as a reader
 
 Three syntax shapes count:
@@ -54,7 +56,7 @@ The spec states the first-part rule. The character and dot conditions narrow the
 
 The first-part rule excludes templates such as `` `${path}.fields` ``. Those build JSON paths, and they would match keys such as `condition.group.fields` by accident. The prototype found 24 of them. Dropping them changed no verdict, so they only hide dead keys.
 
-A literal inside a TypeScript type does not count. The walk skips every `TSLiteralType` node. A type such as `type K = "stepsRail.addStep"` names a key and reads none. Today 12 such literals exist, and skipping them changes no verdict.
+A literal inside a TypeScript type does not count. The walk skips every node whose type name starts with `TS` and ends with `Type`. It also skips `TSTypeAnnotation`, `TSInterfaceDeclaration`, `TSTypeAliasDeclaration` and `TSModuleDeclaration`. So `type K = "stepsRail.addStep"` and `interface I { "a.b": string }` read no key. The value in `"e.f" as string` still counts. Skipping these nodes changes no verdict today.
 
 A `+` concatenation such as `"fieldKind." + kind` does not count. The tree holds none today. A future one fails the guard, and its author writes a template instead.
 
@@ -71,7 +73,10 @@ The test file exports two functions: the detection function and the corpus funct
 - the function passes a key that `` `fieldKind.text.name` `` names with no expression;
 - the function reports a key that only `` `${path}.fields` `` could match;
 - the function reports a key named only in a comment;
-- the function reports a key named only in a TypeScript type.
+- the function reports a key named only in a TypeScript type;
+- the function reports a key named only as a quoted property name in an interface;
+- the function reports an app key that only a file outside `src/areas/app/` reads;
+- the function passes a shell key that the same outside file reads.
 
 One more case checks the corpus function. Its list holds more than 200 files. No entry sits under `test/` or `src/i18n/catalogs/`, and none ends in `.d.ts`. That case keeps the spec scenario for a key that only a test names. It also guards the catalog skip.
 
@@ -84,13 +89,14 @@ Every catalog key is a string literal in its own catalog file. A corpus that rea
 
 ### D7. No layout decision
 
-The change removes strings that no screen renders. No screen gains or loses a control. No layout moves either. So `/impeccable shape` has nothing to decide. The UI-strings screen lists five fewer keys. The browser check confirms that on the screen itself.
+The change removes strings that no screen renders. No screen gains or loses a control. No layout moves either. So `/impeccable shape` has nothing to decide. The UI-strings screen lists twelve fewer keys. The browser check confirms that on the screen itself.
 
 ## Risks / Trade-offs
 
 - [A screen builds a key from a shape the rule cannot read] → The guard fails and names the key. A lookup table of key fragments is one such shape. The author then writes the key as a literal. The other way out is the exemption list from Non-Goals, with a reason.
 - [A D3 pattern matches a dead key by accident] → The guard then stays green. The first-part rule removes the widest patterns. A false green costs one dead key and breaks no screen.
-- [An operator stored an override for one of the five keys] → The row stays in the database. The UI-strings screen lists only catalog keys, so it no longer shows the row. An operator cannot clear it there. It still ships in the public read and counts toward the row bound of 2000. A PUT to `/admin/ui-strings` with a null value clears it. The change deletes no stored row.
+- [An operator stored an override for one of the twelve keys] → The row stays in the database. The UI-strings screen lists only catalog keys, so it no longer shows the row. An operator cannot clear it there. It still ships in the public read and counts toward the row bound of 2000. A PUT to `/admin/ui-strings` with a null value clears it. The change deletes no stored row.
+- [A shared file outside an area's folder starts to read that area's keys] → The guard fails and names the key. Today no such file exists. The reader then moves into the area's folder, or the scope rule in D2 gains that file.
 
 ## Migration Plan
 
