@@ -17,17 +17,17 @@
 
 ## 3. Scope the readers per area
 
-- [ ] 3.1 Scope the readers per area with the signature from design.md D2. The real-tree case asserts the seven app `area/key` names from proposal.md for now. Verify: the full suite passes.
-- [ ] 3.2 Skip the TypeScript type positions that design.md D3 lists. Verify: the real-tree result stays the same.
-- [ ] 3.3 Add the five new inline cases from design.md D5. Verify: each case passes in the full-suite run.
-- [ ] 3.4 Delete the seven app keys from both locale maps in `app.ts`. The real-tree case asserts an empty dead list again. Verify: typecheck and the full suite pass.
-- [ ] 3.5 In `docs/decisions.md`, re-point the `admin.ts:120` citation to `:119`, and `:393` to `:391`. Verify: both lines hold `users.colEmail`.
-- [ ] 3.6 Rewrite the guard's header comment. It cites the capability `ui-string-overrides` and describes the per-area scope. Verify: it names no change folder and no design.md.
+- [x] 3.1 Scope the readers per area with the signature from design.md D2. The real-tree case asserts the seven app `area/key` names from proposal.md for now. Verify: the full suite passes.
+- [x] 3.2 Skip the TypeScript type positions that design.md D3 lists. Verify: the real-tree result stays the same.
+- [x] 3.3 Add the five new inline cases from design.md D5. Verify: each case passes in the full-suite run.
+- [x] 3.4 Delete the seven app keys from both locale maps in `app.ts`. The real-tree case asserts an empty dead list again. Verify: typecheck and the full suite pass.
+- [x] 3.5 In `docs/decisions.md`, re-point the `admin.ts:120` citation to `:119`, and `:393` to `:391`. Verify: both lines hold `users.colEmail`.
+- [x] 3.6 Rewrite the guard's header comment. It cites the capability `ui-string-overrides` and describes the per-area scope. Verify: it names no change folder and no design.md.
 
 ## 4. Verification
 
-- [ ] 4.1 Run `bun run typecheck`, then `bun run build`. Verify: both exit 0.
-- [ ] 4.2 Run the full `bun test` with `DATABASE_URL` set, through `scripts/test-gated.sh`. Verify: no failure, and the gate accepts the run.
+- [x] 4.1 Run `bun run typecheck`, then `bun run build`. Verify: both exit 0.
+- [x] 4.2 Run the full `bun test` with `DATABASE_URL` set, through `scripts/test-gated.sh`. Verify: no failure, and the gate accepts the run.
 - [ ] 4.3 After the last commit, run `sh scripts/gates/range.sh < /dev/null | sh scripts/gates/prose.sh` on the host. Verify: it exits 0.
 - [ ] 4.4 Run the same range through `sh scripts/gates/whitespace.sh` on the host. Verify: it exits 0.
 - [ ] 4.5 Build the web package and restart `bun run serve`. Then open the admin UI-strings screen in a real browser.
