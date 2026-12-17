@@ -56,8 +56,8 @@ const styles = stylex.create({
     borderBottomColor: colors.divider,
     marginBottom: space.s3,
   },
-  // The name, state, the note and the Versions offer. It takes the row's free space from a zero basis and wraps inside
-  // itself, so a control appearing here moves nothing in the trailing cluster.
+  // The name, state, the note and the Versions offer. It takes the row's free
+  // space from a zero basis and wraps inside itself, so a control appearing here moves nothing in the trailing cluster.
   // The minimum basis keeps the name readable: where the row cannot give the
   // group that much beside the cluster, the cluster wraps under it.
   leading: {
@@ -182,7 +182,7 @@ const styles = stylex.create({
     fontFamily: fonts.mono,
   },
   // Wraps the button group and the `⋮` menu as one flex item within
-  // `headerBar`, so `headerBar`'s own wrap never splits them onto separate
+  // `firstRow`, so `firstRow`'s own wrap never splits them onto separate
   // lines with the menu stranded at the row's left edge. Only this outer
   // wrapper carries `marginLeft: "auto"` — an auto-margin on each of its two
   // children as well would split the row's free space between them and open
@@ -856,185 +856,187 @@ export function ProcessHeaderBar({
         onClick={onBack}
       >{t("headerBar.back")}</button>
       <div {...stylex.props(styles.firstRow)}>
-      <div {...stylex.props(styles.leading)}>
-        {/* The one h1 this route renders. Every other studio screen's own h1
-            names that screen's content the same way (Player, Versions, Tools),
-            and this names the loaded process.
+        <div {...stylex.props(styles.leading)}>
+          {/* The one h1 this route renders. Every other studio screen's own h1
+              names that screen's content the same way (Player, Versions, Tools),
+              and this names the loaded process.
 
-            Editable: studio-app's "canvas-primary surface" requirement lists the
-            process label as one of six LocalizedTextInput sites and requires it
-            "stays on the screen".
+              Editable: studio-app's "canvas-primary surface" requirement lists the
+              process label as one of six LocalizedTextInput sites and requires it
+              "stays on the screen".
 
-            `disabled` while the JSON surface is active, not conditionally
-            rendered: this header renders on both surfaces, but `studio-json-view`
-            names the process header among the draft-body-mutating components
-            that SHALL NOT stay reachable there, and this field calls `mutate()`.
-            A disabled input drops out of the tab order and fires no onChange, so
-            it satisfies "not reachable" while still showing the current value. */}
-        <h1 {...stylex.props(styles.headerBarName)}>
-          <LocalizedTextInput
-            id={PROCESS_HEADER_NAME_ID}
-            value={draft.label}
-            ariaLabel={t("headerBar.nameLabel")}
-            placeholder={nameInputPlaceholder(draft.label, draft.baseLocale, t("headerBar.unnamedProcess"))}
-            disabled={!structureActive}
-            ariaInvalid={nameGapStands ? true : undefined}
-            ariaDescribedBy={nameGapStands ? PROCESS_HEADER_NAME_CHECK_ID : undefined}
-            className={headerBarNameInputProps.className}
-            style={headerBarNameInputProps.style}
-            onChange={(next) => {
-              const baseLocale = draft.baseLocale ?? "en";
-              const priorDerivedKey = deriveKey(resolveDraftLocalizedText(draft.label, baseLocale, baseLocale) ?? "");
-              const deriveNextKey = shouldAutoDeriveKey(draft.key ?? "", priorDerivedKey);
-              mutate((d) => {
-                d.label = next;
-                if (deriveNextKey) {
-                  d.key = deriveKey(resolveDraftLocalizedText(next, baseLocale, baseLocale) ?? "");
-                }
-              });
-            }}
+              `disabled` while the JSON surface is active, not conditionally
+              rendered: this header renders on both surfaces, but `studio-json-view`
+              names the process header among the draft-body-mutating components
+              that SHALL NOT stay reachable there, and this field calls `mutate()`.
+              A disabled input drops out of the tab order and fires no onChange, so
+              it satisfies "not reachable" while still showing the current value. */}
+          <h1 {...stylex.props(styles.headerBarName)}>
+            <LocalizedTextInput
+              id={PROCESS_HEADER_NAME_ID}
+              value={draft.label}
+              ariaLabel={t("headerBar.nameLabel")}
+              placeholder={nameInputPlaceholder(draft.label, draft.baseLocale, t("headerBar.unnamedProcess"))}
+              disabled={!structureActive}
+              ariaInvalid={nameGapStands ? true : undefined}
+              ariaDescribedBy={nameGapStands ? PROCESS_HEADER_NAME_CHECK_ID : undefined}
+              className={headerBarNameInputProps.className}
+              style={headerBarNameInputProps.style}
+              onChange={(next) => {
+                const baseLocale = draft.baseLocale ?? "en";
+                const priorDerivedKey = deriveKey(resolveDraftLocalizedText(draft.label, baseLocale, baseLocale) ?? "");
+                const deriveNextKey = shouldAutoDeriveKey(draft.key ?? "", priorDerivedKey);
+                mutate((d) => {
+                  d.label = next;
+                  if (deriveNextKey) {
+                    d.key = deriveKey(resolveDraftLocalizedText(next, baseLocale, baseLocale) ?? "");
+                  }
+                });
+              }}
+            />
+          </h1>
+          <DraftStateLine
+            ref={stateLineRef}
+            dirty={isDirty}
+            failed={actions.saveFailed !== null}
+            conflict={conflict}
+            noticeStands={noticeStands}
+            jsonUnapplied={jsonUnapplied}
+            lastSavedAt={lastSavedAt}
+            baseVersion={baseVersion}
+            justPublished={justPublished}
           />
-        </h1>
-        <DraftStateLine
-          ref={stateLineRef}
-          dirty={isDirty}
-          failed={actions.saveFailed !== null}
-          conflict={conflict}
-          noticeStands={noticeStands}
-          jsonUnapplied={jsonUnapplied}
-          lastSavedAt={lastSavedAt}
-          baseVersion={baseVersion}
-          justPublished={justPublished}
-        />
-        {editingLanguage !== undefined && (
-          <button type="button" className="btn btn-ghost" onClick={onOpenSettings}>
-            {t("headerBar.editingNote").replace("{language}", () => editingLanguage)}
-          </button>
-        )}
-        {justPublished && (
-          <button type="button" className="btn btn-ghost" onClick={onVersions}>
-            {t("headerBar.versions")}
-          </button>
-        )}
-      </div>
-
-      {/* Test and Publish, right-aligned ahead of the `⋮` trigger
-          (`studio-process-tabs`): always visible, never inside the menu, on
-          every tab and while the JSON surface is active — this row renders
-          unconditionally above the tab row regardless of `jsonOpen`. Wrapped
-          together with the `⋮` menu below in one `trailingCluster` so a narrow
-          viewport wraps them as a unit instead of stranding the menu alone at
-          the row's left edge. */}
-      <div {...stylex.props(styles.trailingCluster)}>
-        {/* The cluster's leading item, so the reason reads on the row's own
-            baseline beside the state it explains, wraps with the controls it
-            belongs to, and leaves the row's 2px bottom border whole. */}
-        <PublishReasonLine canPublish={canPublish} blocked={blocked} noStepYet={validation.noStepYet} />
-
-        <div {...stylex.props(styles.draftActions)}>
-          <button type="button" className="btn btn-secondary" onClick={onPlayer}>
-            {t("headerBar.test")}
-          </button>
-          <PublishNavControl
-            canPublish={canPublish}
-            blocked={blocked}
-            noStepYet={validation.noStepYet}
-            publishing={actions.publishing}
-            onPublish={() => {
-              if (actions.publish() === "conflict") reloadRef.current?.focus();
-            }}
-            triggerRef={publishTriggerRef}
-          />
-        </div>
-
-        <div {...stylex.props(styles.headerBarMenu)} ref={menuRef}>
-          <button
-            type="button"
-            className="btn btn-secondary studio-header-bar-menu-trigger"
-            aria-haspopup="true"
-            aria-expanded={menuOpen}
-            aria-label={t("headerBar.menuTrigger")}
-            ref={triggerRef}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <MoreVertical size={18} strokeWidth={1.75} aria-hidden="true" />
-          </button>
-          {menuOpen && (
-            <div {...stylex.props(styles.headerBarMenuPanel)}>
-              {/* Views: navigation to other views of this process, never a
-                  draft-body mutation, so it stays reachable whichever surface is
-                  active. Draft holds Save points and Discard draft. Publish stands in
-                  this row instead, and the process settings on the Settings tab
-                  (`studio-process-tabs`). The panel holds command buttons alone
-                  but implements no arrow-key navigation, so it carries no
-                  `role="menu"`/`menuitem` pair. */}
-              <div {...stylex.props(styles.headerBarMenuGroup)}>
-                <span {...stylex.props(styles.headerBarMenuLabel)}>{t("headerBar.menuGroupViews")}</span>
-                <button
-                  type="button"
-                  className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
-                  style={headerBarMenuLinkProps.style}
-                  onClick={() => runMenuAction(onToggleJson)}
-                >
-                  <FileJson size={18} strokeWidth={1.75} aria-hidden="true" />
-                  {t(structureActive ? "headerBar.jsonOpen" : "headerBar.jsonLeave")}
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
-                  style={headerBarMenuLinkProps.style}
-                  onClick={() => runMenuAction(onVersions)}
-                >
-                  <History size={18} strokeWidth={1.75} aria-hidden="true" />
-                  {t("headerBar.versions")}
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
-                  style={headerBarMenuLinkProps.style}
-                  onClick={() => runMenuAction(onPlayer)}
-                >
-                  <Play size={18} strokeWidth={1.75} aria-hidden="true" />
-                  {t("headerBar.player")}
-                </button>
-              </div>
-              <div {...stylex.props(styles.headerBarMenuGroup)}>
-                <span {...stylex.props(styles.headerBarMenuLabel)}>{t("headerBar.menuGroupDraft")}</span>
-                <button
-                  type="button"
-                  className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
-                  style={headerBarMenuLinkProps.style}
-                  onClick={() => runMenuAction(onSavePoints)}
-                >
-                  <Bookmark size={18} strokeWidth={1.75} aria-hidden="true" />
-                  {t("headerBar.savePoints")}
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-secondary btn-destructive ${headerBarMenuLinkProps.className}`}
-                  style={headerBarMenuLinkProps.style}
-                  onClick={() => runMenuAction(actions.discard)}
-                >
-                  <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
-                  {t("draftToolbar.discard")}
-                </button>
-              </div>
-            </div>
+          {editingLanguage !== undefined && (
+            <button type="button" className="btn btn-ghost" onClick={onOpenSettings}>
+              {t("headerBar.editingNote").replace("{language}", () => editingLanguage)}
+            </button>
+          )}
+          {justPublished && (
+            <button type="button" className="btn btn-ghost" onClick={onVersions}>
+              {t("headerBar.versions")}
+            </button>
           )}
         </div>
-      </div>
+
+        {/* Test and Publish, right-aligned ahead of the `⋮` trigger
+            (`studio-process-tabs`): always visible, never inside the menu, on
+            every tab and while the JSON surface is active — this row renders
+            unconditionally above the tab row regardless of `jsonOpen`. Wrapped
+            together with the `⋮` menu below in one `trailingCluster` so a narrow
+            viewport wraps them as a unit instead of stranding the menu alone at
+            the row's left edge. */}
+        <div {...stylex.props(styles.trailingCluster)}>
+          {/* The cluster's leading item, so the reason reads on the row's own
+              baseline beside the state it explains, wraps with the controls it
+              belongs to, and leaves the row's 2px bottom border whole. */}
+          <PublishReasonLine canPublish={canPublish} blocked={blocked} noStepYet={validation.noStepYet} />
+
+          <div {...stylex.props(styles.draftActions)}>
+            <button type="button" className="btn btn-secondary" onClick={onPlayer}>
+              {t("headerBar.test")}
+            </button>
+            <PublishNavControl
+              canPublish={canPublish}
+              blocked={blocked}
+              noStepYet={validation.noStepYet}
+              publishing={actions.publishing}
+              onPublish={() => {
+                if (actions.publish() === "conflict") reloadRef.current?.focus();
+              }}
+              triggerRef={publishTriggerRef}
+            />
+          </div>
+
+          <div {...stylex.props(styles.headerBarMenu)} ref={menuRef}>
+            <button
+              type="button"
+              className="btn btn-secondary studio-header-bar-menu-trigger"
+              aria-haspopup="true"
+              aria-expanded={menuOpen}
+              aria-label={t("headerBar.menuTrigger")}
+              ref={triggerRef}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <MoreVertical size={18} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            {menuOpen && (
+              <div {...stylex.props(styles.headerBarMenuPanel)}>
+                {/* Views: navigation to other views of this process, never a
+                    draft-body mutation, so it stays reachable whichever surface is
+                    active. Draft holds Save points and Discard draft. Publish stands in
+                    this row instead, and the process settings on the Settings tab
+                    (`studio-process-tabs`). The panel holds command buttons alone
+                    but implements no arrow-key navigation, so it carries no
+                    `role="menu"`/`menuitem` pair. */}
+                <div {...stylex.props(styles.headerBarMenuGroup)}>
+                  <span {...stylex.props(styles.headerBarMenuLabel)}>{t("headerBar.menuGroupViews")}</span>
+                  <button
+                    type="button"
+                    className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
+                    style={headerBarMenuLinkProps.style}
+                    onClick={() => runMenuAction(onToggleJson)}
+                  >
+                    <FileJson size={18} strokeWidth={1.75} aria-hidden="true" />
+                    {t(structureActive ? "headerBar.jsonOpen" : "headerBar.jsonLeave")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
+                    style={headerBarMenuLinkProps.style}
+                    onClick={() => runMenuAction(onVersions)}
+                  >
+                    <History size={18} strokeWidth={1.75} aria-hidden="true" />
+                    {t("headerBar.versions")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
+                    style={headerBarMenuLinkProps.style}
+                    onClick={() => runMenuAction(onPlayer)}
+                  >
+                    <Play size={18} strokeWidth={1.75} aria-hidden="true" />
+                    {t("headerBar.player")}
+                  </button>
+                </div>
+                <div {...stylex.props(styles.headerBarMenuGroup)}>
+                  <span {...stylex.props(styles.headerBarMenuLabel)}>{t("headerBar.menuGroupDraft")}</span>
+                  <button
+                    type="button"
+                    className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
+                    style={headerBarMenuLinkProps.style}
+                    onClick={() => runMenuAction(onSavePoints)}
+                  >
+                    <Bookmark size={18} strokeWidth={1.75} aria-hidden="true" />
+                    {t("headerBar.savePoints")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-secondary btn-destructive ${headerBarMenuLinkProps.className}`}
+                    style={headerBarMenuLinkProps.style}
+                    onClick={() => runMenuAction(actions.discard)}
+                  >
+                    <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
+                    {t("draftToolbar.discard")}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* The process's own check sentences, the bar's last row. The name gap
           prints as its own list so the name input can name it. */}
-      <div {...stylex.props(styles.sentences)}>
-        <IssueItems
-          issues={processIssues.filter((i) => i.loc === "label")}
-          anchorId={PROCESS_HEADER_NAME_CHECK_ID}
-          style={styles.sentenceList}
-        />
-        <IssueItems issues={processIssues.filter((i) => i.loc !== "label")} style={styles.sentenceList} />
-      </div>
+      {processIssues.length > 0 && (
+        <div {...stylex.props(styles.sentences)}>
+          <IssueItems
+            issues={processIssues.filter((i) => i.loc === "label")}
+            anchorId={PROCESS_HEADER_NAME_CHECK_ID}
+            style={styles.sentenceList}
+          />
+          <IssueItems issues={processIssues.filter((i) => i.loc !== "label")} style={styles.sentenceList} />
+        </div>
+      )}
 
       {actions.pendingDialog === "publish" && (
         <PublishConfirmDialog
@@ -1093,9 +1095,9 @@ export function ProcessHeaderBar({
         </ul>
       )}
 
-      {/* Siblings of the header, not items inside it. The header is a wrapping
-          flex row, so a bordered banner placed in it stays one more item on a
-          wrapped line — the exact rendering that let a 403 reach the DOM and
+      {/* Siblings of the header, not items inside it. The header is a grid, so
+          a bordered banner placed in it stays one more grid item beside the
+          bar's controls — the exact rendering that let a 403 reach the DOM and
           reach nobody. `.studio-edit-screen` is a flex column, so a block
           sibling needs no rule of its own; the `.draft-incomplete` paragraph
           is already one.

@@ -49,9 +49,9 @@ decision named D1 to D18 lives in `design.md`. Each group ends green: typecheck,
 - [x] 3.6 The block starts at the name's left edge, inside the bar, above its bottom rule. Use a grid column for the back control.
 - [x] 3.7 Add the new styles after `warning` in the file's `stylex.create`. The test `studio-processSurface.test.ts` slices to `warning`.
 - [x] 3.8 While the name gap stands, pass `ariaInvalid` and `ariaDescribedBy={PROCESS_HEADER_NAME_CHECK_ID}` to the name input.
-- [x] 3.9 Add `studio-processHeaderBar-issues.test.tsx`. Draw the bar for an unnamed draft holding one named end step.
-- [x] 3.10 In that test, assert the name sentence follows the leading row and the input's `aria-invalid` and `aria-describedby`.
-- [x] 3.11 In the same file, assert a named draft's input has neither attribute. Assert a key issue prints in the second list.
+- [x] 3.9 In `studio-processHeaderBar-publishGate.test.tsx`, add tests in the "The process name" describe. Draw the bar for an unnamed draft holding one named end step.
+- [x] 3.10 In the first, assert the name sentence follows the leading row and the input's `aria-invalid` and `aria-describedby`.
+- [x] 3.11 In the next, assert a named draft's input has neither attribute. Assert a key issue prints in the second list.
 - [x] 3.12 In the same file, draw a draft edited in `de` on an `en` base with no `en` name. The sentence names English.
 - [x] 3.13 Assert that no locale code prints in that bar.
 - [x] 3.14 In `docs/browser-checks.md` fresh-draft step 2 (`:6840`), the sentence stands under the name, inside the bar.
