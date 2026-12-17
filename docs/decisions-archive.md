@@ -898,6 +898,24 @@ system that resulted; this file explains why it took that shape.
   above are those of `37f11867`). It added one table in the
   tenant's own database and one upsert that checks and counts together. It
   also closed audit finding C-7.
+- **SEC-2: no password floor on any write path.** `requireNonBlank` is the
+  whole check on `POST /admin/users/:userId/password`
+  (`src/http/admin-routes.ts:259`), and the route comment states the position
+  at `:248`. `createUser` (`src/auth/users.ts:74`), `setPassword` (`:151`) and
+  `setPasswordById` (`:247`) apply nothing either. Risk: a one-character
+  password reaches storage for an account that may hold `system:admin`. The
+  review recommends a length-only floor in `src/auth/users.ts`, shared by both
+  routes and the CLI.
+
+  Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
+  before 1.0. Shape: a length-only floor of 15 characters in
+  `src/auth/users.ts`, on every write path. NIST SP 800-63B sets 15 for a
+  password-only factor and forbids composition rules. Follow-up change:
+  `password-floor-and-self-rotation`.
+
+  The change `password-policy` shipped 2026-12-17. It replaced the fixed
+  15-character floor with a per-tenant policy that an operator sets. The
+  defaults follow NIST SP 800-63B.
 - **The glossary and the live spec name the Access tab differently.**
   `.claude/rules/ui-glossary.md` names it "Access tab", over
   `panels/AccessPanel.tsx`. `openspec/specs/studio-app/spec.md:4675`,
