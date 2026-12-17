@@ -119,6 +119,10 @@ test.skipIf(!DB)("history refuses a recent password and admits it once it falls 
   await setPasswordById(userId, TEST_PASSWORD_2, sql);
   const err = await refusal(setPasswordById(userId, TEST_PASSWORD, sql));
   expect(err.issues).toEqual([{ rule: "history", count: 1 }]);
+  // A third password pushes the first out of the one-entry window.
+  await setPasswordById(userId, "third rotation of the secret", sql);
+  await setPasswordById(userId, TEST_PASSWORD, sql);
+  expect(await verifyLogin("window@example.com", TEST_PASSWORD)).toBeDefined();
 });
 
 test.skipIf(!DB)("two concurrent resets to the same value: one writes, the other is refused as same-as-current", async () => {

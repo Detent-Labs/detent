@@ -4,7 +4,7 @@ import type { PasswordPolicyRecord } from "../api/types.js";
 import { describeCaughtError } from "../errors.js";
 import { is401 } from "../../../shell/useFail.js";
 import type { UiLocale } from "../../../i18n/locale.js";
-import { draftFromSettings, reconcileDraft, savePolicy, shouldAskBeforeLeaving, type PolicyDraft, type RangeError } from "./passwordPolicyLogic.js";
+import { draftAfterSave, draftFromSettings, reconcileDraft, savePolicy, shouldApplyFetch, shouldAskBeforeLeaving, type PolicyDraft, type RangeError } from "./passwordPolicyLogic.js";
 
 /**
  * The Users screen's one password policy state, shared by both views. A
@@ -21,6 +21,10 @@ export function usePasswordPolicy(token: string, locale: UiLocale, reloadToken: 
   const [rangeErrors, setRangeErrors] = useState<RangeError[]>([]);
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+  const draftRef = useRef<PolicyDraft | undefined>(undefined);
+  draftRef.current = draft;
+  /** Bumped by every successful save; a fetch that began before one is stale. */
+  const saveGenerationRef = useRef(0);
   const unauthorizedRef = useRef(onUnauthorized);
   unauthorizedRef.current = onUnauthorized;
 
@@ -28,9 +32,10 @@ export function usePasswordPolicy(token: string, locale: UiLocale, reloadToken: 
     let current = true;
     setLoading(true);
     setLoadError(undefined);
+    const startedAt = saveGenerationRef.current;
     getPasswordPolicy(token)
       .then((next) => {
-        if (!current) return;
+        if (!current || !shouldApplyFetch(startedAt, saveGenerationRef.current)) return;
         const previous = recordRef.current;
         recordRef.current = next;
         setRecord(next);
@@ -63,9 +68,10 @@ export function usePasswordPolicy(token: string, locale: UiLocale, reloadToken: 
     const result = await savePolicy(draft, (policy) => putPasswordPolicy(policy, token));
     setSaving(false);
     if (result.ok) {
+      saveGenerationRef.current += 1;
       recordRef.current = result.record;
       setRecord(result.record);
-      setDraft(draftFromSettings(result.record));
+      setDraft(draftAfterSave(draft, draftRef.current, result.record));
       setRangeErrors([]);
       setJustSaved(true);
     } else if (result.kind === "range") {

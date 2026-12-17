@@ -30,7 +30,7 @@ test("the defaults are the NIST values", () => {
 
 test("the test constants and the demo seed password pass the defaults", () => {
   for (const pw of [TEST_PASSWORD, TEST_PASSWORD_2]) expect(checkPassword(pw, policy(), account)).toEqual([]);
-  expect(checkPassword("seed-demo-password", policy({ minLength: 8 }), { email: "demo-admin@example.test", displayName: null })).toEqual([]);
+  expect(checkPassword("seed-demo-password", policy(), { email: "demo-admin@example.test", displayName: null })).toEqual([]);
 });
 
 // --- bounds -----------------------------------------------------------------
