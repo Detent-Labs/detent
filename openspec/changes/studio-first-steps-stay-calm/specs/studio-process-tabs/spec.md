@@ -6,7 +6,7 @@
 
 The structural banner SHALL stand for a Zod issue only when its sentence names
 no place but the JSON surface. A place can be a step, a way out, a field or a data
-source. It can also be the contract, the Settings tab or the name. A check with a
+source. It can also be the contract, the Steps tab, the Settings tab or the name. A check with a
 place SHALL NOT raise the banner. A check that names the JSON surface, or no
 place, SHALL raise it.
 

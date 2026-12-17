@@ -89,7 +89,8 @@ past the node.
 
 ### Requirement: A pending step's Esc and Enter place focus
 
-Esc SHALL return focus to the control a press began on. Esc SHALL return focus to
+Esc SHALL return focus to the canvas bar's step button after its own press. It
+SHALL return focus to the caret after a menu item. Esc SHALL return focus to
 the source step after a connect drag or the way-out menu. Esc SHALL return focus
 to the canvas after a bar drag. An Enter commit SHALL move focus and the roving
 stop to the new step's node after three gestures. They are a canvas bar press, a
@@ -587,6 +588,58 @@ SHALL then pan by the least distance that shows the new step and its way out.
 - **THEN** the pending step stood whole in the frame before its input took focus
 - **AND** the new step and its way out stand whole in the frame
 - **AND** the new step overlaps no step
+
+### Requirement: The header bar prints no machine value
+
+The bar SHALL print no key, no process id, no revision, no hash and no locale
+code. A language's name SHALL print in two places alone. They are the "Editing"
+note `studio-app` states and the process name check's sentence. That sentence SHALL name the
+base language by its English name.
+
+#### Scenario: The note is the one locale site
+
+- **WHEN** an author edits a draft in another language
+- **THEN** the "Editing" note is the one place the bar names the edited
+  language
+- **AND** the name's missing translation warning stands below the bar
+- **AND** the name's placeholder reads the base-language name
+
+#### Scenario: The name check names the base language
+
+- **WHEN** an author edits a draft in `de` whose base is `en`, and the draft
+  holds a step and no `en` name
+- **THEN** the bar's name sentence names English
+- **AND** no locale code prints in the bar
+
+### Requirement: The way-out menu answers the keyboard
+
+Down and Up SHALL move focus through the menu's items, wrapping at either end.
+Home and End SHALL reach the first and the last item. A typed letter SHALL
+move focus to the next item whose text starts with it. Enter SHALL add the way
+out the focused item names. On "A new step" it SHALL draw a pending step first.
+
+Escape SHALL close the menu and add nothing. Tab SHALL do the same. Either one
+SHALL return focus to the source step. A press outside the menu SHALL close it
+and add nothing.
+
+#### Scenario: A typed letter jumps by name
+
+- **WHEN** the menu lists "Review", "Booking Error" and "Done"
+- **AND** the keyboard author types `b`
+- **THEN** "Booking Error" holds focus
+
+#### Scenario: Escape returns to the step
+
+- **WHEN** the menu is open on "Review"
+- **AND** the keyboard author presses Escape
+- **THEN** the menu closes, and "Review" holds focus
+- **AND** the draft has no new way out
+
+#### Scenario: Down wraps at the end
+
+- **WHEN** "A new step" holds focus
+- **AND** the keyboard author presses Down
+- **THEN** the first item holds focus
 
 ### Requirement: The way-out menu adds what a connect drop adds
 
