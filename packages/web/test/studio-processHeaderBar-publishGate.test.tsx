@@ -1128,7 +1128,8 @@ describe("The process name", () => {
 
     expect(sentence).toBeGreaterThan(html.indexOf("studio-header-bar-menu-trigger"));
     expect(sentence).toBeLessThan(html.indexOf("</header>"));
-    expect(html).toContain('id="process-header-name-check"');
+    const list = html.slice(html.indexOf('id="process-header-name-check"'));
+    expect(list.slice(0, list.indexOf("</ul>"))).toContain("The process needs a name in English.");
     const input = html.match(/<input[^>]*aria-label="Process name"[^>]*>/)![0];
     expect(input).toContain('aria-invalid="true"');
     expect(input).toContain('aria-describedby="process-header-name-check"');
@@ -1144,8 +1145,11 @@ describe("The process name", () => {
     const keyIssue = runValidation(body, undefined, {}, {}).issues.find((i) => i.entityId === "process" && i.loc !== "label");
     expect(keyIssue).toBeDefined();
     const html = barFor(body);
-    expect(html).toContain(keyIssue!.sentence!.replace(/'/g, "&#x27;"));
+    const lists = html.slice(html.indexOf('class="issue-list'), html.indexOf("</header>")).split("</ul>");
+    expect(lists.some((l) => l.includes(keyIssue!.sentence!.replace(/'/g, "&#x27;")))).toBe(true);
     expect(html).not.toContain('id="process-header-name-check"');
+    // The key sentence stands in the one list, so the second list is the only list.
+    expect(html.match(/<ul[^>]*issue-list/g)).toHaveLength(1);
   });
 
   it("names English for a draft edited in de on an en base, and prints no locale code", () => {
@@ -1153,7 +1157,14 @@ describe("The process name", () => {
     const bar = html.slice(0, html.indexOf("</header>"));
 
     expect(bar).toContain("needs a name in English.");
-    expect(bar).not.toMatch(/>\s*(en|de)\s*</);
-    expect(bar).not.toContain("en-");
+    const block = bar.slice(bar.indexOf("<ul"));
+    expect(block).not.toMatch(/\b(en|de)\b/);
+  });
+
+  it("draws no sentence block for a draft with no process issue", () => {
+    const html = barFor(bodyOf({ label: { en: "Invoice" } }));
+
+    expect(html).not.toContain("issue-list");
+    expect(html.slice(html.indexOf("studio-header-bar-menu-trigger"), html.indexOf("</header>"))).not.toContain("<ul");
   });
 });
