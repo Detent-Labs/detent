@@ -12,8 +12,21 @@
  * `handleGetInstanceView` already use.
  */
 import type { SQL } from "bun";
-import { getAccountById, updateAccount, validateDisplayName, DISPLAY_NAME_MAX_LENGTH, type AccountRecord } from "../auth/users.js";
-import type { ActorResolver } from "../auth/resolve.js";
+import { decodeJwt } from "jose";
+import {
+  getAccountById,
+  updateAccount,
+  validateDisplayName,
+  setPasswordById,
+  readPasswordState,
+  CurrentPasswordError,
+  DISPLAY_NAME_MAX_LENGTH,
+  type AccountRecord,
+} from "../auth/users.js";
+import { ActorResolutionError, type ActorResolver } from "../auth/resolve.js";
+import { LOCAL_ISSUER, verifyChangeToken } from "../auth/jwt.js";
+import { issueSession, checkAndRecordAttempt, clearEmailAttempts, MAX_ATTEMPTS } from "../auth/login.js";
+import { normalizePassword } from "../auth/password-policy.js";
 import { AuthorizationError } from "../auth/authorize.js";
 import { RequestShapeError, type HttpResult } from "./errors.js";
 import { resolveActor, guarded, readJson } from "./routes.js";
@@ -121,5 +134,91 @@ export async function handlePatchAccount(req: Request, resolver: ActorResolver, 
     const updated = await updateAccount(actor.id, changes, db);
     if (!updated) throw new AuthorizationError(`actor '${actor.id}' has no local account to change`);
     return { status: 200, body: localBody(actor.id, updated) };
+  });
+}
+
+/** The bearer token of `req`, read without verifying it; `undefined` when the header carries none. */
+function bearerToken(req: Request): string | undefined {
+  const header = req.headers.get("authorization");
+  const match = header ? /^Bearer\s+(.+)$/i.exec(header) : null;
+  return match ? match[1]!.trim() : undefined;
+}
+
+/** True for a locally issued token with a `purpose` claim. The token is only decoded, so this picks the path and proves nothing. */
+function isChangeTokenShape(token: string | undefined): boolean {
+  if (token === undefined) return false;
+  try {
+    const claims = decodeJwt(token);
+    return claims.iss === LOCAL_ISSUER && "purpose" in claims;
+  } catch {
+    return false;
+  }
+}
+
+/** Parses the body to exactly `keys`, each a string, and `newPassword` non-empty. Any other shape is a `RequestShapeError`. */
+async function readPasswordBody(req: Request, keys: string[]): Promise<Record<string, string>> {
+  const raw = await readJson(req);
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new RequestShapeError("request body must be a JSON object");
+  const present = Object.keys(raw);
+  const extra = present.filter((k) => !keys.includes(k));
+  if (extra.length > 0) throw new RequestShapeError(`'${extra[0]}' is not accepted here; the body is ${keys.join(" and ")} only`);
+  for (const key of keys) {
+    if (typeof raw[key] !== "string") throw new RequestShapeError(`${key} must be a string`);
+  }
+  if ((raw.newPassword as string).length === 0) throw new RequestShapeError("newPassword must not be empty");
+  return raw as Record<string, string>;
+}
+
+/**
+ * `POST /account/password`. A local token with a `purpose` claim takes the
+ * change path, anything else the session path (design.md D5). Both end in one
+ * write with `mustChange: false` and answer the login's session body.
+ *
+ * The change path's second refusal of a spent token runs inside the write's
+ * lock (`changeTokenIssuedAt`), so two requests with one token cannot both
+ * write. A wrong current password answers 422, never 401: the web app reads a
+ * 401 as the end of the session.
+ */
+export async function handleChangePassword(
+  req: Request,
+  resolver: ActorResolver,
+  secret: string,
+  db: SQL,
+  tenant?: string,
+): Promise<HttpResult> {
+  return guarded(req, async () => {
+    const token = bearerToken(req);
+    let userId: string;
+    let issuedAt: number | undefined;
+    let newPassword: string;
+    if (isChangeTokenShape(token)) {
+      const verified = await verifyChangeToken(token!, secret);
+      const body = await readPasswordBody(req, ["newPassword"]);
+      const account = await getAccountById(verified.userId, db);
+      if (!account || account.disabled) throw new ActorResolutionError("account is unknown or disabled");
+      const cutoff = (await readPasswordState(verified.userId, db)).sessionsAfter;
+      if (cutoff !== null && verified.issuedAt <= Math.floor(cutoff.getTime() / 1000)) throw new ActorResolutionError("change token already used");
+      userId = verified.userId;
+      issuedAt = verified.issuedAt;
+      newPassword = body.newPassword!;
+    } else {
+      const actor = await resolveActor(req, resolver, db);
+      const body = await readPasswordBody(req, ["currentPassword", "newPassword"]);
+      const account = await getAccountById(actor.id, db);
+      if (!account) throw new AuthorizationError(`actor '${actor.id}' has no local account to change`);
+      const normalizedEmail = account.email.trim().toLowerCase();
+      if ((await checkAndRecordAttempt(db, "email", normalizedEmail, MAX_ATTEMPTS)) === "limited") {
+        return { status: 429, body: { error: { type: "rate-limited", message: "too many attempts, try again later" } } };
+      }
+      const rows = (await db`SELECT password_hash FROM auth_users WHERE user_id = ${actor.id}`) as { password_hash: string }[];
+      const hash = rows[0]?.password_hash;
+      if (!hash || !(await Bun.password.verify(normalizePassword(body.currentPassword!), hash))) throw new CurrentPasswordError();
+      await clearEmailAttempts(db, normalizedEmail);
+      userId = actor.id;
+      newPassword = body.newPassword!;
+    }
+    const written = await setPasswordById(userId, newPassword, db, { mustChange: false, ...(issuedAt !== undefined ? { changeTokenIssuedAt: issuedAt } : {}) });
+    if (!written) throw new ActorResolutionError("account is unknown");
+    return { status: 200, body: await issueSession(userId, written.roles, written.displayName, secret, tenant) };
   });
 }

@@ -20,6 +20,9 @@ import { devHeaderResolver } from "../src/auth/resolve.js";
 
 const SOURCE = readFileSync(new URL("../src/http/server.ts", import.meta.url), "utf8");
 
+// A secret registers the routes that exist only with one, so the walk reaches them.
+const SECRET = "http-route-auth-test-secret-0123456789";
+
 const ROW = /method: "(\w+)", segments: seg\("([^"]+)"\)/g;
 const ROWS = [...SOURCE.matchAll(ROW)].map((m) => ({ method: m[1]!, path: m[2]!, key: `${m[1]} ${m[2]}` }));
 
@@ -41,7 +44,7 @@ test("every EXEMPT entry names a row of the route table", () => {
 });
 
 test("every route outside EXEMPT answers 401 to a request without credentials", async () => {
-  const handler = createServer(createDataSourceRegistry(), createRegistry(), sql, devHeaderResolver);
+  const handler = createServer(createDataSourceRegistry(), createRegistry(), sql, devHeaderResolver, undefined, SECRET);
   const offenders: string[] = [];
   for (const row of ROWS) {
     if (row.key in EXEMPT) continue;

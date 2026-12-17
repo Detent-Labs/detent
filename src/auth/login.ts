@@ -137,6 +137,11 @@ export async function checkAndRecordAttempt(
   return rows[0]!.attempts <= maxAttempts ? "ok" : "limited";
 }
 
+/** Clears the email window of `normalizedEmail` after a verified password. The address window stays. */
+export async function clearEmailAttempts(db: SQL, normalizedEmail: string): Promise<void> {
+  await db`DELETE FROM login_attempts WHERE scope = 'email' AND key = ${attemptKey(normalizedEmail)}`;
+}
+
 export async function handleLogin(
   req: Request,
   secret: string,
@@ -185,7 +190,7 @@ export async function handleLogin(
   // The email's window clears; the address's does not. Clearing it would let a
   // caller holding one valid account reset the address window at will, and so
   // try one password against every other account for free.
-  await db`DELETE FROM login_attempts WHERE scope = 'email' AND key = ${attemptKey(normalizedEmail)}`;
+  await clearEmailAttempts(db, normalizedEmail);
 
   // A missing state row starts the expiry clock at this login (design D1/D3).
   await recordFirstLogin(result.userId, db);

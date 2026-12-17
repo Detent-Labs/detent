@@ -13,6 +13,7 @@ import { SQL } from "bun";
 import { z } from "zod";
 import { sql, withTransaction } from "../engine/store.js";
 import { checkAgainstStoredHashes, checkPassword, normalizePassword, PASSWORD_POLICY_BOUNDS, PasswordPolicyError, readPasswordPolicy } from "./password-policy.js";
+import { ActorResolutionError } from "./resolve.js";
 import { encodeCursor, decodeCursor } from "../pagination.js";
 import { MAX_LIST_LIMIT, type Page } from "../engine/admin-queries.js";
 
@@ -102,9 +103,24 @@ function rethrowStateConflict(e: unknown): never {
   throw e;
 }
 
-/** What a password write may carry beyond the password: the must-change mark to store. */
+/** Thrown when a signed-in account sends a current password that does not match its stored hash. */
+export class CurrentPasswordError extends Error {
+  constructor() {
+    super("the current password is incorrect");
+    this.name = "CurrentPasswordError";
+  }
+}
+
+/**
+ * What a password write may carry beyond the password. `mustChange` is the mark
+ * to store. `changeTokenIssuedAt` (seconds) is the `iat` of the change token
+ * the write answers: the write re-checks it against the account's session
+ * cutoff inside its lock and raises `ActorResolutionError` when the token is
+ * spent, so one token cannot write twice.
+ */
 export interface PasswordWriteOptions {
   mustChange?: boolean;
+  changeTokenIssuedAt?: number;
 }
 
 /**
@@ -339,6 +355,12 @@ async function replacePassword(userId: string, password: string, db: SQL, option
         const locked = (await tx`SELECT password_hash FROM auth_users WHERE user_id = ${userId} FOR UPDATE`) as { password_hash: string }[];
         const current = locked[0];
         if (!current) return { kind: "gone" as const };
+        if (options.changeTokenIssuedAt !== undefined) {
+          const cutoff = (await readPasswordState(userId, tx)).sessionsAfter;
+          if (cutoff !== null && options.changeTokenIssuedAt <= Math.floor(cutoff.getTime() / 1000)) {
+            throw new ActorResolutionError("change token already used");
+          }
+        }
         if (current.password_hash !== account.password_hash) return { kind: "changed" as const };
         await tx`INSERT INTO auth_password_history (user_id, password_hash) VALUES (${userId}, ${current.password_hash})`;
         await tx`DELETE FROM auth_password_history WHERE user_id = ${userId} AND ctid NOT IN (SELECT ctid FROM auth_password_history WHERE user_id = ${userId} ORDER BY set_at DESC LIMIT ${PASSWORD_POLICY_BOUNDS.historyCount.max})`;
