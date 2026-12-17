@@ -641,6 +641,22 @@ describe("the Map tab's pending step", () => {
     expect(enterOnly).toBeGreaterThan(select);
   });
 
+  it("hands focus on when an Enter commit writes nothing", () => {
+    const commit = bodyOf(stripComments(read(PENDING_NODE)), "commit");
+    const gone = blockAt(commit, commit.indexOf("if (sourceIndex < 0) {"));
+    const refused = blockAt(commit, commit.indexOf("if (!added) {"));
+
+    expect(commit).toContain("else escape();");
+    expect(gone).toContain('if (by === "enter") focusCanvas();');
+    expect(refused).toContain('if (by === "enter") escape();');
+  });
+
+  it("drops the pending step when the open tab changes", () => {
+    const code = stripComments(read(SURFACE));
+
+    expect(code).toMatch(/useEffect\(\(\) => \{\s*setPendingStep\(undefined\);\s*\}, \[openTab, formStepId\]\);/);
+  });
+
   it("keeps a split path's drop-target mark while its pending step stands", () => {
     const code = stripComments(read(SURFACE));
     const at = code.indexOf("insertTargetPathId={", code.indexOf("<CanvasView"));
