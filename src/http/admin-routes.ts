@@ -36,6 +36,7 @@ import {
   validateDisplayName,
   emailAddressSchema,
   DISPLAY_NAME_MAX_LENGTH,
+  displayNamesForUserIds,
   SelfManagerError,
 } from "../auth/users.js";
 import { migrateInstances } from "../engine/migration.js";
@@ -63,6 +64,7 @@ import {
   groupScope,
   GROUP_NAME_MAX_LENGTH,
 } from "../auth/groups.js";
+import { readPasswordPolicy, writePasswordPolicy, passwordPolicySchema, type StoredPasswordPolicy } from "../auth/password-policy.js";
 import type { Actor } from "../cel/eval.js";
 import type { ActorResolver } from "../auth/resolve.js";
 import { requireRole, ADMIN_ROLE, DATALISTS_ROLE, DEVELOPER_ROLE, AUTHOR_ROLE } from "../auth/authorize.js";
@@ -195,7 +197,7 @@ function requireNonBlank(value: unknown, label: string): string {
 }
 
 /**
- * Create a local account. Wraps `createUser` unchanged, the way
+ * Create a local account. Wraps `createUser`, the way
  * `handleAdminSetUserRoles` wraps `setRolesById`, and bounds `roles` through
  * the same `parseRoles` that route uses.
  *
@@ -209,7 +211,9 @@ function requireNonBlank(value: unknown, label: string): string {
  * address, and the constraint decides the outcome either way.
  *
  * An email that is not a valid address answers 400 before the write, by the
- * same `emailAddressSchema` check `createUser` applies.
+ * same `emailAddressSchema` check `createUser` applies. A password the tenant's
+ * policy refuses answers 422 with type `password-policy` and writes no row; the
+ * check runs inside `createUser`, ahead of the INSERT, so it wins over a 409.
  */
 export async function handleAdminCreateUser(req: Request, resolver: ActorResolver, db: SQL): Promise<HttpResult> {
   return route(req, resolver, db, (actor) => requireRole(actor, ADMIN_ROLE), async () => {
@@ -245,9 +249,10 @@ function isEmailUniqueViolation(err: unknown): boolean {
 }
 
 /**
- * Set an account's password on its holder's behalf. No strength rule runs
- * here: `cli.ts`'s `set-password` has never applied one, and a floor this route
- * alone enforced would refuse a password the CLI still accepts.
+ * Set an account's password on its holder's behalf. `setPasswordById` checks
+ * the tenant's password policy, the same check the CLI's `set-password` runs.
+ * An unknown account answers 404 before any rule runs. A refused password
+ * answers 422 with type `password-policy`, and the stored hash stays as it was.
  *
  * The write does not revoke a token already issued to that account. No JWT
  * claim derives from the password, so an outstanding one keeps authenticating
@@ -922,5 +927,36 @@ export async function handleRevokePermissionGrant(req: Request, resolver: ActorR
     const grant = parseGrantBody(await readJson(req));
     await revokeGrant(grant, db);
     return { status: 200, body: grant };
+  });
+}
+
+// ---- password policy -------------------------------------------------------
+
+async function passwordPolicyBody(stored: StoredPasswordPolicy, db: SQL): Promise<Record<string, unknown>> {
+  const names = stored.updatedBy ? await displayNamesForUserIds([stored.updatedBy], db) : new Map<string, string>();
+  return {
+    ...stored.policy,
+    isDefault: stored.isDefault,
+    updatedAt: stored.updatedAt ? stored.updatedAt.toISOString() : null,
+    updatedBy: stored.updatedBy,
+    updatedByName: stored.updatedBy ? (names.get(stored.updatedBy) ?? stored.updatedBy) : null,
+  };
+}
+
+/** The effective policy: the stored row, or the defaults with `isDefault` true. */
+export async function handleAdminGetPasswordPolicy(req: Request, resolver: ActorResolver, db: SQL): Promise<HttpResult> {
+  return route(req, resolver, db, (actor) => requireRole(actor, ADMIN_ROLE), async () => {
+    return { status: 200, body: await passwordPolicyBody(await readPasswordPolicy(db), db) };
+  });
+}
+
+/** Replaces the whole policy. A missing, unknown or out-of-bounds key answers 400 and leaves the row as it was. */
+export async function handleAdminPutPasswordPolicy(req: Request, resolver: ActorResolver, db: SQL): Promise<HttpResult> {
+  return route(req, resolver, db, (actor) => requireRole(actor, ADMIN_ROLE), async (actor) => {
+    const parsed = passwordPolicySchema.safeParse(await readJson(req));
+    if (!parsed.success) {
+      throw new RequestShapeError(`password policy does not match the expected shape: ${parsed.error.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; ")}`);
+    }
+    return { status: 200, body: await passwordPolicyBody(await writePasswordPolicy(db, parsed.data, actor.id), db) };
   });
 }

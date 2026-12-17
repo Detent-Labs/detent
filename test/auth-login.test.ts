@@ -4,6 +4,7 @@
  * token actually authenticates a subsequent route, not just that `jwt.ts`
  * verifies a hand-signed token in isolation (see test/auth-jwt.test.ts).
  */
+import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach, spyOn } from "bun:test";
 import { SQL } from "bun";
 import { sql, initSchema, withTransaction } from "../src/engine/store.js";
@@ -38,7 +39,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE auth_users, login_attempts, outbox, instances, history_entries, instance_events, definitions`;
+  if (DB) await sql`TRUNCATE auth_users, auth_password_history, password_policy, login_attempts, outbox, instances, history_entries, instance_events, definitions`;
   if (DB) await clearInstanceAudit();
 });
 
@@ -51,9 +52,9 @@ function loginRequest(email: string, password: string): Request {
 }
 
 test.skipIf(!DB)("a valid login returns 200 with a token, expiresAt ~8h ahead, and the actor", async () => {
-  await createUser("login@example.com", "correct-horse", ["employee"]);
+  await createUser("login@example.com", TEST_PASSWORD, ["employee"]);
   const before = Date.now();
-  const result = await handleLogin(loginRequest("login@example.com", "correct-horse"), SECRET, sql);
+  const result = await handleLogin(loginRequest("login@example.com", TEST_PASSWORD), SECRET, sql);
   expect(result.status).toBe(200);
   const body = result.body as { token: string; expiresAt: string; actor: { id: string; roles: string[] } };
   expect(typeof body.token).toBe("string");
@@ -64,23 +65,23 @@ test.skipIf(!DB)("a valid login returns 200 with a token, expiresAt ~8h ahead, a
 });
 
 test.skipIf(!DB)("the 200 actor carries the resolved display name, never null or empty", async () => {
-  await createUser("login-named@example.com", "correct-horse", [], "Rita Alvarez");
-  await createUser("login-unnamed@example.com", "correct-horse", []);
+  await createUser("login-named@example.com", TEST_PASSWORD, [], "Rita Alvarez");
+  await createUser("login-unnamed@example.com", TEST_PASSWORD, []);
 
-  const named = await handleLogin(loginRequest("login-named@example.com", "correct-horse"), SECRET, sql);
+  const named = await handleLogin(loginRequest("login-named@example.com", TEST_PASSWORD), SECRET, sql);
   expect(named.status).toBe(200);
   expect((named.body as { actor: { displayName: string } }).actor.displayName).toBe("Rita Alvarez");
 
   // The fallback is the account's email, so the browser never has to render a
   // blank name for an account nobody has named yet.
-  const unnamed = await handleLogin(loginRequest("login-unnamed@example.com", "correct-horse"), SECRET, sql);
+  const unnamed = await handleLogin(loginRequest("login-unnamed@example.com", TEST_PASSWORD), SECRET, sql);
   expect(unnamed.status).toBe(200);
   expect((unnamed.body as { actor: { displayName: string } }).actor.displayName).toBe("login-unnamed@example.com");
 });
 
 test.skipIf(!DB)("the returned token authenticates a subsequent request", async () => {
-  await createUser("login2@example.com", "correct-horse", ["employee", PUBLISH_ROLE]);
-  const loginResult = await handleLogin(loginRequest("login2@example.com", "correct-horse"), SECRET, sql);
+  await createUser("login2@example.com", TEST_PASSWORD, ["employee", PUBLISH_ROLE]);
+  const loginResult = await handleLogin(loginRequest("login2@example.com", TEST_PASSWORD), SECRET, sql);
   const { token } = loginResult.body as { token: string };
 
   const reg = createRegistry();
@@ -120,8 +121,8 @@ test.skipIf(!DB)("the returned token authenticates a subsequent request", async 
 // `jwtResolver`: what changed is the composition root's wiring, and a resolver
 // built without the lookup still reads no directory (see test/auth-jwt.test.ts).
 test.skipIf(!DB)("a token issued before the user is disabled via the admin route stops authenticating at once", async () => {
-  const { userId } = await createUser("login-disable@example.com", "correct-horse", ["employee"]);
-  const loginResult = await handleLogin(loginRequest("login-disable@example.com", "correct-horse"), SECRET, sql);
+  const { userId } = await createUser("login-disable@example.com", TEST_PASSWORD, ["employee"]);
+  const loginResult = await handleLogin(loginRequest("login-disable@example.com", TEST_PASSWORD), SECRET, sql);
   const { token } = loginResult.body as { token: string };
 
   const reg = createRegistry();
@@ -131,8 +132,8 @@ test.skipIf(!DB)("a token issued before the user is disabled via the admin route
 
   // A real account, not a hand-signed subject: the admin's own token now has
   // to resolve in the directory too.
-  await createUser("login-disable-admin@example.com", "correct-horse", [ADMIN_ROLE]);
-  const adminLogin = await handleLogin(loginRequest("login-disable-admin@example.com", "correct-horse"), SECRET, sql);
+  await createUser("login-disable-admin@example.com", TEST_PASSWORD, [ADMIN_ROLE]);
+  const adminLogin = await handleLogin(loginRequest("login-disable-admin@example.com", TEST_PASSWORD), SECRET, sql);
   const { token: adminToken } = adminLogin.body as { token: string };
 
   // The token works before the disable, so the 401 below is the disable's
@@ -151,7 +152,7 @@ test.skipIf(!DB)("a token issued before the user is disabled via the admin route
   expect(((await viewRes.json()) as { error: { type: string } }).error.type).toBe("actor-resolution");
 
   // and a fresh login attempt for the now-disabled user fails too
-  const reLogin = await handleLogin(loginRequest("login-disable@example.com", "correct-horse"), SECRET, sql);
+  const reLogin = await handleLogin(loginRequest("login-disable@example.com", TEST_PASSWORD), SECRET, sql);
   expect(reLogin.status).toBe(401);
 });
 
@@ -160,8 +161,8 @@ test.skipIf(!DB)("a token issued before the user is disabled via the admin route
 // disabling request itself still completes under the rights it resolved
 // before the disable committed.
 test.skipIf(!DB)("an admin's own disabling request still answers 200, and only the next request gets 401", async () => {
-  const { userId } = await createUser("login-self-disable@example.com", "correct-horse", [ADMIN_ROLE]);
-  const { token } = (await handleLogin(loginRequest("login-self-disable@example.com", "correct-horse"), SECRET, sql)).body as { token: string };
+  const { userId } = await createUser("login-self-disable@example.com", TEST_PASSWORD, [ADMIN_ROLE]);
+  const { token } = (await handleLogin(loginRequest("login-self-disable@example.com", TEST_PASSWORD), SECRET, sql)).body as { token: string };
 
   const fetch = createServer(createDataSourceRegistry(), createRegistry(), sql, resolveAuthResolver({ AUTH_JWT_SECRET: SECRET }));
 
@@ -176,8 +177,8 @@ test.skipIf(!DB)("an admin's own disabling request still answers 200, and only t
 });
 
 test.skipIf(!DB)("an account deleted from the directory loses its live session the same way", async () => {
-  const { userId } = await createUser("login-deleted@example.com", "correct-horse", ["employee"]);
-  const { token } = (await handleLogin(loginRequest("login-deleted@example.com", "correct-horse"), SECRET, sql)).body as { token: string };
+  const { userId } = await createUser("login-deleted@example.com", TEST_PASSWORD, ["employee"]);
+  const { token } = (await handleLogin(loginRequest("login-deleted@example.com", TEST_PASSWORD), SECRET, sql)).body as { token: string };
 
   const fetch = createServer(createDataSourceRegistry(), createRegistry(), sql, resolveAuthResolver({ AUTH_JWT_SECRET: SECRET }));
   expect((await fetch(new Request("http://x/instances?scope=mine", { headers: { Authorization: `Bearer ${token}` } }))).status).toBe(200);
@@ -189,8 +190,8 @@ test.skipIf(!DB)("an account deleted from the directory loses its live session t
 });
 
 test.skipIf(!DB)("re-enabling an account restores its live session, since nothing caches the answer", async () => {
-  const { userId } = await createUser("login-reenable@example.com", "correct-horse", ["employee"]);
-  const { token } = (await handleLogin(loginRequest("login-reenable@example.com", "correct-horse"), SECRET, sql)).body as { token: string };
+  const { userId } = await createUser("login-reenable@example.com", TEST_PASSWORD, ["employee"]);
+  const { token } = (await handleLogin(loginRequest("login-reenable@example.com", TEST_PASSWORD), SECRET, sql)).body as { token: string };
 
   const fetch = createServer(createDataSourceRegistry(), createRegistry(), sql, resolveAuthResolver({ AUTH_JWT_SECRET: SECRET }));
   const request = (): Request => new Request("http://x/instances?scope=mine", { headers: { Authorization: `Bearer ${token}` } });
@@ -203,7 +204,7 @@ test.skipIf(!DB)("re-enabling an account restores its live session, since nothin
 });
 
 test.skipIf(!DB)("wrong password and unknown email return an identical generic 401", async () => {
-  await createUser("login3@example.com", "correct-horse", []);
+  await createUser("login3@example.com", TEST_PASSWORD, []);
   const wrongPw = await handleLogin(loginRequest("login3@example.com", "wrong-password"), SECRET, sql);
   const unknown = await handleLogin(loginRequest("nobody@example.com", "anything"), SECRET, sql);
   expect(wrongPw.status).toBe(401);
@@ -212,9 +213,9 @@ test.skipIf(!DB)("wrong password and unknown email return an identical generic 4
 });
 
 test.skipIf(!DB)("a disabled user's login returns the same generic 401", async () => {
-  await createUser("login4@example.com", "correct-horse", []);
+  await createUser("login4@example.com", TEST_PASSWORD, []);
   await sql`UPDATE auth_users SET disabled = true WHERE email = ${"login4@example.com"}`;
-  const result = await handleLogin(loginRequest("login4@example.com", "correct-horse"), SECRET, sql);
+  const result = await handleLogin(loginRequest("login4@example.com", TEST_PASSWORD), SECRET, sql);
   expect(result.status).toBe(401);
 });
 
@@ -334,12 +335,12 @@ test.skipIf(!DB)("a locked expired row does not block the cleanup, and stays", a
 });
 
 test.skipIf(!DB)("a success clears the email row and leaves the address row", async () => {
-  await createUser("clear@example.com", "correct-horse", []);
+  await createUser("clear@example.com", TEST_PASSWORD, []);
   const address = "198.51.100.20";
   expect((await handleLogin(loginRequest("clear@example.com", "wrong-password"), SECRET, sql, address)).status).toBe(401);
   expect((await windowRow("email", "clear@example.com"))!.attempts).toBe(1);
 
-  expect((await handleLogin(loginRequest("clear@example.com", "correct-horse"), SECRET, sql, address)).status).toBe(200);
+  expect((await handleLogin(loginRequest("clear@example.com", TEST_PASSWORD), SECRET, sql, address)).status).toBe(200);
 
   expect(await windowRow("email", "clear@example.com")).toBeUndefined();
   expect((await windowRow("address", address))!.attempts).toBe(2);
@@ -377,23 +378,23 @@ test.skipIf(!DB)("login_attempts holds no plaintext email or address after a fai
 });
 
 test.skipIf(!DB)("one email from several addresses is limited on the next try, whatever address it comes from", async () => {
-  await createUser("spread@example.com", "correct-horse", []);
+  await createUser("spread@example.com", TEST_PASSWORD, []);
   for (let i = 0; i < MAX_ATTEMPTS; i++) {
     expect((await handleLogin(loginRequest("spread@example.com", "wrong-password"), SECRET, sql, `198.51.100.${60 + i}`)).status).toBe(401);
   }
-  const limited = await handleLogin(loginRequest("spread@example.com", "correct-horse"), SECRET, sql, "198.51.100.99");
+  const limited = await handleLogin(loginRequest("spread@example.com", TEST_PASSWORD), SECRET, sql, "198.51.100.99");
   expect(limited.status).toBe(429);
 });
 
 test.skipIf(!DB)("a limited email reaches verifyLogin again once its window ends, and a success logs in", async () => {
-  await createUser("rollover@example.com", "correct-horse", []);
+  await createUser("rollover@example.com", TEST_PASSWORD, []);
   for (let i = 0; i < MAX_ATTEMPTS; i++) {
     expect((await handleLogin(loginRequest("rollover@example.com", "wrong-password"), SECRET, sql)).status).toBe(401);
   }
-  expect((await handleLogin(loginRequest("rollover@example.com", "correct-horse"), SECRET, sql)).status).toBe(429);
+  expect((await handleLogin(loginRequest("rollover@example.com", TEST_PASSWORD), SECRET, sql)).status).toBe(429);
 
   await endWindow("email", "rollover@example.com");
-  expect((await handleLogin(loginRequest("rollover@example.com", "correct-horse"), SECRET, sql)).status).toBe(200);
+  expect((await handleLogin(loginRequest("rollover@example.com", TEST_PASSWORD), SECRET, sql)).status).toBe(200);
 });
 
 // Tenancy is database-per-tenant, so a second tenant here is a second database
@@ -416,7 +417,7 @@ async function betaDatabase(): Promise<SQL> {
   const beta = new SQL(betaUrl.toString());
   try {
     await initSchema(beta);
-    await beta`TRUNCATE auth_users, login_attempts`;
+    await beta`TRUNCATE auth_users, auth_password_history, password_policy, login_attempts`;
   } catch (e) {
     await beta.close();
     throw e;
@@ -429,8 +430,8 @@ test.skipIf(!DB)(
   async () => {
     const beta = await betaDatabase();
     try {
-      await createUser("eve@corp.example", "acme-password", [], null, sql);
-      await createUser("eve@corp.example", "beta-password", [], null, beta);
+      await createUser("eve@corp.example", TEST_PASSWORD, [], null, sql);
+      await createUser("eve@corp.example", TEST_PASSWORD, [], null, beta);
       const fetch = createServer(
         createDataSourceRegistry(),
         createRegistry(),
@@ -458,11 +459,11 @@ test.skipIf(!DB)(
 
       // beta locks out ...
       for (let i = 0; i < MAX_ATTEMPTS; i++) expect(await login("beta", "wrong-password")).toBe(401);
-      expect(await login("beta", "beta-password")).toBe(429);
+      expect(await login("beta", TEST_PASSWORD)).toBe(429);
 
       // ... and acme, with the same email, still reaches verifyLogin.
       expect(await login("acme", "wrong-password")).toBe(401);
-      expect(await login("acme", "acme-password")).toBe(200);
+      expect(await login("acme", TEST_PASSWORD)).toBe(200);
 
       // acme's success clears acme's row only: beta stays locked.
       expect(await login("beta", "wrong-password")).toBe(429);
@@ -484,7 +485,7 @@ test.skipIf(!DB)(
 test.skipIf(!DB)(
   "two server instances on one database share one count, and 20 simultaneous tries let at most MAX_ATTEMPTS through",
   async () => {
-    await createUser("shared@example.com", "correct-horse", []);
+    await createUser("shared@example.com", TEST_PASSWORD, []);
     const build = () => createServer(createDataSourceRegistry(), createRegistry(), sql, resolveAuthResolver({ AUTH_JWT_SECRET: SECRET }), "*", SECRET);
     const first = build();
     const attempt = (fetch: ReturnType<typeof build>, password = "wrong-password"): Promise<Response> =>
@@ -499,7 +500,7 @@ test.skipIf(!DB)(
     // The second instance stands for a restart: it holds no memory of the first.
     for (let i = 0; i < MAX_ATTEMPTS; i++) expect((await attempt(first)).status).toBe(401);
     const second = build();
-    expect((await attempt(second, "correct-horse")).status).toBe(429);
+    expect((await attempt(second, TEST_PASSWORD)).status).toBe(429);
 
     // A fresh email, 20 tries at once over both instances. A 401 means the try
     // reached verifyLogin; every other one must be refused.
@@ -541,7 +542,7 @@ test.each([
 });
 
 test.skipIf(!DB)("an email under MAX_ATTEMPTS is not rate-limited", async () => {
-  await createUser("login5@example.com", "correct-horse", []);
+  await createUser("login5@example.com", TEST_PASSWORD, []);
   for (let i = 0; i < MAX_ATTEMPTS - 1; i++) {
     const result = await handleLogin(loginRequest("login5@example.com", "wrong-password"), SECRET, sql);
     expect(result.status).toBe(401);
@@ -549,24 +550,24 @@ test.skipIf(!DB)("an email under MAX_ATTEMPTS is not rate-limited", async () => 
 });
 
 test.skipIf(!DB)("after MAX_ATTEMPTS failed attempts, further attempts are rejected with 429 and verifyLogin is bypassed", async () => {
-  await createUser("login6@example.com", "correct-horse", []);
+  await createUser("login6@example.com", TEST_PASSWORD, []);
   for (let i = 0; i < MAX_ATTEMPTS; i++) {
     const result = await handleLogin(loginRequest("login6@example.com", "wrong-password"), SECRET, sql);
     expect(result.status).toBe(401);
   }
   // the correct password would normally succeed — 429 here proves the limiter, not verifyLogin, rejected it
-  const limited = await handleLogin(loginRequest("login6@example.com", "correct-horse"), SECRET, sql);
+  const limited = await handleLogin(loginRequest("login6@example.com", TEST_PASSWORD), SECRET, sql);
   expect(limited.status).toBe(429);
   expect((limited.body as { error: { type: string } }).error.type).toBe("rate-limited");
 });
 
 test.skipIf(!DB)("a successful login resets the counter", async () => {
-  await createUser("login7@example.com", "correct-horse", []);
+  await createUser("login7@example.com", TEST_PASSWORD, []);
   for (let i = 0; i < MAX_ATTEMPTS - 1; i++) {
     const result = await handleLogin(loginRequest("login7@example.com", "wrong-password"), SECRET, sql);
     expect(result.status).toBe(401);
   }
-  const success = await handleLogin(loginRequest("login7@example.com", "correct-horse"), SECRET, sql);
+  const success = await handleLogin(loginRequest("login7@example.com", TEST_PASSWORD), SECRET, sql);
   expect(success.status).toBe(200);
 
   // if the counter hadn't been cleared, this next attempt would already be at/over MAX_ATTEMPTS and get 429
@@ -575,8 +576,8 @@ test.skipIf(!DB)("a successful login resets the counter", async () => {
 });
 
 test.skipIf(!DB)("two different emails are rate-limited independently", async () => {
-  await createUser("login8a@example.com", "correct-horse", []);
-  await createUser("login8b@example.com", "correct-horse", []);
+  await createUser("login8a@example.com", TEST_PASSWORD, []);
+  await createUser("login8b@example.com", TEST_PASSWORD, []);
   for (let i = 0; i < MAX_ATTEMPTS; i++) {
     const result = await handleLogin(loginRequest("login8a@example.com", "wrong-password"), SECRET, sql);
     expect(result.status).toBe(401);
@@ -589,7 +590,7 @@ test.skipIf(!DB)("two different emails are rate-limited independently", async ()
 });
 
 test.skipIf(!DB)("rate limiting is keyed by normalized email — case/whitespace variants share one limit", async () => {
-  await createUser("login9@example.com", "correct-horse", []);
+  await createUser("login9@example.com", TEST_PASSWORD, []);
   const variants = ["login9@example.com", "LOGIN9@EXAMPLE.COM", " Login9@Example.com ", "login9@example.com", "LOGIN9@example.COM"];
   for (const email of variants) {
     const result = await handleLogin(loginRequest(email, "wrong-password"), SECRET, sql);
@@ -600,8 +601,8 @@ test.skipIf(!DB)("rate limiting is keyed by normalized email — case/whitespace
 });
 
 test.skipIf(!DB)("an account whose stored email contains uppercase letters can still log in (normalization is tracker-only)", async () => {
-  await createUser("Login10@Example.com", "correct-horse", ["employee"]);
-  const result = await handleLogin(loginRequest("Login10@Example.com", "correct-horse"), SECRET, sql);
+  await createUser("Login10@Example.com", TEST_PASSWORD, ["employee"]);
+  const result = await handleLogin(loginRequest("Login10@Example.com", TEST_PASSWORD), SECRET, sql);
   expect(result.status).toBe(200);
 });
 
@@ -622,14 +623,14 @@ test.skipIf(!DB)(
   "one address trying many emails is limited whatever email it names, and a success in between does not reset it",
   async () => {
     const address = "198.51.100.10";
-    await createUser("stuffing-victim@example.com", "correct-horse", []);
+    await createUser("stuffing-victim@example.com", TEST_PASSWORD, []);
 
     for (let i = 0; i < MAX_ADDRESS_ATTEMPTS; i++) {
       // One real success partway through. It clears that email's window and
       // must leave the address's alone.
       const result =
         i === 3
-          ? await handleLogin(loginRequest("stuffing-victim@example.com", "correct-horse"), SECRET, sql, address)
+          ? await handleLogin(loginRequest("stuffing-victim@example.com", TEST_PASSWORD), SECRET, sql, address)
           : await handleLogin(loginRequest(`stuffing${i}@example.com`, "any-password"), SECRET, sql, address);
       expect(result.status).toBe(i === 3 ? 200 : 401);
     }
@@ -640,7 +641,7 @@ test.skipIf(!DB)(
 
     // Even the account whose password is correct is refused from this address,
     // which is what "the request never reaches verifyLogin" means here.
-    const alsoLimited = await handleLogin(loginRequest("stuffing-victim@example.com", "correct-horse"), SECRET, sql, address);
+    const alsoLimited = await handleLogin(loginRequest("stuffing-victim@example.com", TEST_PASSWORD), SECRET, sql, address);
     expect(alsoLimited.status).toBe(429);
 
     // A different address is unaffected: the window is per address, not global.
@@ -651,7 +652,7 @@ test.skipIf(!DB)(
 );
 
 test.skipIf(!DB)("an undefined address applies the email window alone", async () => {
-  await createUser("no-address@example.com", "correct-horse", []);
+  await createUser("no-address@example.com", TEST_PASSWORD, []);
   // No third argument at all: every existing suite calls handleLogin this way,
   // and every one of those requests must keep working.
   for (let i = 0; i < MAX_ATTEMPTS; i++) {

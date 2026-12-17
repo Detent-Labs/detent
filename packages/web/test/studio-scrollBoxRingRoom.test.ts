@@ -57,7 +57,10 @@ function walk(dir: string): string[] {
   });
 }
 
-const modules = walk(STUDIO).filter((f) => /\.tsx?$/.test(f));
+/** Scroll boxes the studio uses from outside its own directory. */
+const EXTRA_FILES = [new URL("../src/shell/SubRow.tsx", import.meta.url).pathname];
+
+const modules = [...walk(STUDIO).filter((f) => /\.tsx?$/.test(f)), ...EXTRA_FILES];
 
 /** Blanks out every comment's characters but keeps its length and its line
  * breaks, so a brace mentioned in prose cannot desync the depth count below,
@@ -138,6 +141,13 @@ describe("studio scroll boxes leave room for the focus ring", () => {
     // A broken path would return no files and report no hit, which reads as
     // a pass. The count is the guard on the guard.
     expect(modules.length).toBeGreaterThan(20);
+  });
+
+  it("scans the shared sub-row's scroll box, which lives outside the studio directory", () => {
+    const file = modules.find((f) => f.endsWith("/src/shell/SubRow.tsx"));
+    expect(file).toBeDefined();
+    const row = file ? styleObjects(readFileSync(file, "utf8")).find((o) => o.key === "row") : undefined;
+    expect(row && OVERFLOW_AUTO.test(row.body)).toBe(true);
   });
 
   it("finds more than a handful of overflow: auto/scroll style objects, so an empty scan cannot pass either", () => {

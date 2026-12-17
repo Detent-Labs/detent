@@ -6,6 +6,7 @@
  * migrations/run's 409 (no registered plan) and request error (non-integer
  * version). DB-backed — skips when DATABASE_URL is unset.
  */
+import { TEST_PASSWORD, TEST_PASSWORD_2 } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach } from "bun:test";
 import { sql, createInstance } from "../src/engine/store.js";
 import { DB, initDb, authedReq } from "./helpers/http-fixture.js";
@@ -26,7 +27,7 @@ const fetch = createServer(dataSourceReg, reg, sql, devHeaderResolver);
 
 beforeAll(initDb);
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE outbox, instances, history_entries, instance_events, definitions, auth_users, migration_plans, permission_grants`;
+  if (DB) await sql`TRUNCATE outbox, instances, history_entries, instance_events, definitions, auth_users, auth_password_history, password_policy, migration_plans, permission_grants`;
   if (DB) await clearInstanceAudit();
 });
 
@@ -258,7 +259,7 @@ test.skipIf(!DB)("GET /admin/users without system:admin maps to 403", async () =
 });
 
 test.skipIf(!DB)("GET /admin/users with system:admin lists users without password_hash", async () => {
-  const { userId } = await createUser("u1@example.com", "pw", ["employee"]);
+  const { userId } = await createUser("u1@example.com", TEST_PASSWORD, ["employee"]);
   const res = await fetch(authedReq("http://x/admin/users", "GET", admin));
   expect(res.status).toBe(200);
   const body = (await res.json()) as { items: Record<string, unknown>[] };
@@ -308,25 +309,25 @@ test.skipIf(!DB)("POST /admin/users with no resolvable credential maps to 401", 
 });
 
 test.skipIf(!DB)("POST /admin/users without system:admin maps to 403 and writes no row", async () => {
-  const res = await fetch(authedReq("http://x/admin/users", "POST", bystander, { email: "new@example.com", password: "pw" }));
+  const res = await fetch(authedReq("http://x/admin/users", "POST", bystander, { email: "new@example.com", password: TEST_PASSWORD }));
   expect(res.status).toBe(403);
   const rows = (await sql`SELECT count(*)::int AS n FROM auth_users`) as { n: number }[];
   expect(rows[0]!.n).toBe(0);
 });
 
 test.skipIf(!DB)("POST /admin/users creates the account, answers 201, and that account can log in", async () => {
-  const res = await fetch(authedReq("http://x/admin/users", "POST", admin, { email: "jane@example.com", password: "temp-pw-1", roles: ["finance:approver"] }));
+  const res = await fetch(authedReq("http://x/admin/users", "POST", admin, { email: "jane@example.com", password: TEST_PASSWORD, roles: ["finance:approver"] }));
   expect(res.status).toBe(201);
   const body = (await res.json()) as { userId: string; email: string; roles: string[]; disabled: boolean };
   expect(body.email).toBe("jane@example.com");
   expect(body.roles).toEqual(["finance:approver"]);
   expect(body.disabled).toBe(false);
   expect(body).not.toHaveProperty("password_hash");
-  expect(await verifyLogin("jane@example.com", "temp-pw-1")).toMatchObject({ userId: body.userId });
+  expect(await verifyLogin("jane@example.com", TEST_PASSWORD)).toMatchObject({ userId: body.userId });
 });
 
 test.skipIf(!DB)("POST /admin/users with no roles field creates the account with an empty set", async () => {
-  const res = await fetch(authedReq("http://x/admin/users", "POST", admin, { email: "norole@example.com", password: "pw" }));
+  const res = await fetch(authedReq("http://x/admin/users", "POST", admin, { email: "norole@example.com", password: TEST_PASSWORD }));
   expect(res.status).toBe(201);
   const body = (await res.json()) as { roles: string[] };
   expect(body.roles).toEqual([]);
@@ -336,7 +337,7 @@ test.skipIf(!DB)("POST /admin/users with no roles field creates the account with
 // the one route that writes that column. The resolved name is the email until
 // somebody sets one.
 test.skipIf(!DB)("POST /admin/users leaves display_name NULL and resolves displayName to the email", async () => {
-  const res = await fetch(authedReq("http://x/admin/users", "POST", admin, { email: "noname@example.com", password: "pw" }));
+  const res = await fetch(authedReq("http://x/admin/users", "POST", admin, { email: "noname@example.com", password: TEST_PASSWORD }));
   expect(res.status).toBe(201);
   const body = (await res.json()) as { userId: string; displayName: string };
   expect(body.displayName).toBe("noname@example.com");
@@ -345,8 +346,8 @@ test.skipIf(!DB)("POST /admin/users leaves display_name NULL and resolves displa
 });
 
 test.skipIf(!DB)("POST /admin/users maps a duplicate email to 409 and writes no second row", async () => {
-  await createUser("taken@example.com", "pw", []);
-  const res = await fetch(authedReq("http://x/admin/users", "POST", admin, { email: "taken@example.com", password: "other-pw" }));
+  await createUser("taken@example.com", TEST_PASSWORD, []);
+  const res = await fetch(authedReq("http://x/admin/users", "POST", admin, { email: "taken@example.com", password: TEST_PASSWORD_2 }));
   expect(res.status).toBe(409);
   const body = (await res.json()) as { error: { type: string } };
   expect(body.error.type).toBe("email-in-use");
@@ -358,12 +359,12 @@ test.skipIf(!DB)("POST /admin/users refuses a missing or blank email or password
   const bodies = [
     {},
     { email: "a@example.com" },
-    { password: "pw" },
-    { email: "", password: "pw" },
-    { email: "   ", password: "pw" },
+    { password: TEST_PASSWORD },
+    { email: "", password: TEST_PASSWORD },
+    { email: "   ", password: TEST_PASSWORD },
     { email: "a@example.com", password: "" },
     { email: "a@example.com", password: "   " },
-    { email: 7, password: "pw" },
+    { email: 7, password: TEST_PASSWORD },
   ];
   for (const body of bodies) {
     const res = await fetch(authedReq("http://x/admin/users", "POST", admin, body));
@@ -376,7 +377,7 @@ test.skipIf(!DB)("POST /admin/users refuses a missing or blank email or password
 test.skipIf(!DB)("POST /admin/users refuses an email that is no valid address with 400 and writes no row", async () => {
   const bad = ["max.muster", "a@x.ch>\r\nRCPT TO:<leak@evil.example", "a b@x.ch", "  <a@x.ch>  "];
   for (const email of bad) {
-    const res = await fetch(authedReq("http://x/admin/users", "POST", admin, { email, password: "pw" }));
+    const res = await fetch(authedReq("http://x/admin/users", "POST", admin, { email, password: TEST_PASSWORD }));
     expect(res.status).toBe(400);
   }
   const rows = (await sql`SELECT count(*)::int AS n FROM auth_users`) as { n: number }[];
@@ -384,8 +385,8 @@ test.skipIf(!DB)("POST /admin/users refuses an email that is no valid address wi
 });
 
 test.skipIf(!DB)("POST /admin/users refuses an out-of-bounds role set with 400 and writes no row", async () => {
-  const overLong = { email: "r1@example.com", password: "pw", roles: ["x".repeat(65)] };
-  const overMany = { email: "r2@example.com", password: "pw", roles: Array.from({ length: 65 }, (_, i) => `role-${i}`) };
+  const overLong = { email: "r1@example.com", password: TEST_PASSWORD, roles: ["x".repeat(65)] };
+  const overMany = { email: "r2@example.com", password: TEST_PASSWORD, roles: Array.from({ length: 65 }, (_, i) => `role-${i}`) };
   for (const body of [overLong, overMany]) {
     const res = await fetch(authedReq("http://x/admin/users", "POST", admin, body));
     expect(res.status).toBe(400);
@@ -395,7 +396,7 @@ test.skipIf(!DB)("POST /admin/users refuses an out-of-bounds role set with 400 a
 });
 
 test.skipIf(!DB)("POST /admin/users trims and deduplicates roles, like the roles route", async () => {
-  const res = await fetch(authedReq("http://x/admin/users", "POST", admin, { email: "dedup@example.com", password: "pw", roles: [" a ", "b", "a"] }));
+  const res = await fetch(authedReq("http://x/admin/users", "POST", admin, { email: "dedup@example.com", password: TEST_PASSWORD, roles: [" a ", "b", "a"] }));
   expect(res.status).toBe(201);
   const body = (await res.json()) as { roles: string[] };
   expect(body.roles).toEqual(["a", "b"]);
@@ -411,15 +412,15 @@ test.skipIf(!DB)("POST /admin/users/:id/password with no resolvable credential m
 });
 
 test.skipIf(!DB)("POST /admin/users/:id/password without system:admin maps to 403 and leaves the hash alone", async () => {
-  const { userId } = await createUser("keep@example.com", "old-pw", []);
-  const res = await fetch(authedReq(`http://x/admin/users/${userId}/password`, "POST", bystander, { password: "new-pw" }));
+  const { userId } = await createUser("keep@example.com", TEST_PASSWORD, []);
+  const res = await fetch(authedReq(`http://x/admin/users/${userId}/password`, "POST", bystander, { password: TEST_PASSWORD_2 }));
   expect(res.status).toBe(403);
-  expect(await verifyLogin("keep@example.com", "old-pw")).toBeDefined();
+  expect(await verifyLogin("keep@example.com", TEST_PASSWORD)).toBeDefined();
 });
 
 test.skipIf(!DB)("POST /admin/users/:id/password answers 200, the new password logs in, and the old one stops", async () => {
-  const { userId } = await createUser("reset@example.com", "old-pw", ["employee"]);
-  const res = await fetch(authedReq(`http://x/admin/users/${userId}/password`, "POST", admin, { password: "new-pw" }));
+  const { userId } = await createUser("reset@example.com", TEST_PASSWORD, ["employee"]);
+  const res = await fetch(authedReq(`http://x/admin/users/${userId}/password`, "POST", admin, { password: TEST_PASSWORD_2 }));
   expect(res.status).toBe(200);
   const body = (await res.json()) as Record<string, unknown>;
   expect(body.userId).toBe(userId);
@@ -427,24 +428,24 @@ test.skipIf(!DB)("POST /admin/users/:id/password answers 200, the new password l
   expect(body.roles).toEqual(["employee"]);
   expect(body.disabled).toBe(false);
   expect(body).not.toHaveProperty("password_hash");
-  expect(await verifyLogin("reset@example.com", "new-pw")).toMatchObject({ userId });
-  expect(await verifyLogin("reset@example.com", "old-pw")).toBeUndefined();
+  expect(await verifyLogin("reset@example.com", TEST_PASSWORD_2)).toMatchObject({ userId });
+  expect(await verifyLogin("reset@example.com", TEST_PASSWORD)).toBeUndefined();
 });
 
 test.skipIf(!DB)("POST /admin/users/:id/password maps an unknown userId to 404", async () => {
-  const res = await fetch(authedReq("http://x/admin/users/user_does_not_exist/password", "POST", admin, { password: "new-pw" }));
+  const res = await fetch(authedReq("http://x/admin/users/user_does_not_exist/password", "POST", admin, { password: TEST_PASSWORD_2 }));
   expect(res.status).toBe(404);
   const body = (await res.json()) as { error: { type: string } };
   expect(body.error.type).toBe("not-found");
 });
 
 test.skipIf(!DB)("POST /admin/users/:id/password refuses a missing or blank password with 400 and leaves the hash alone", async () => {
-  const { userId } = await createUser("blank@example.com", "old-pw", []);
+  const { userId } = await createUser("blank@example.com", TEST_PASSWORD, []);
   for (const body of [{}, { password: "" }, { password: "   " }, { password: 7 }]) {
     const res = await fetch(authedReq(`http://x/admin/users/${userId}/password`, "POST", admin, body));
     expect(res.status).toBe(400);
   }
-  expect(await verifyLogin("blank@example.com", "old-pw")).toBeDefined();
+  expect(await verifyLogin("blank@example.com", TEST_PASSWORD)).toBeDefined();
 });
 
 // ============================================================
@@ -457,7 +458,7 @@ test.skipIf(!DB)("POST /admin/users/:id/disable with no resolvable credential ma
 });
 
 test.skipIf(!DB)("POST /admin/users/:id/disable without system:admin maps to 403 and performs no update", async () => {
-  const { userId } = await createUser("u2@example.com", "pw", []);
+  const { userId } = await createUser("u2@example.com", TEST_PASSWORD, []);
   const res = await fetch(authedReq(`http://x/admin/users/${userId}/disable`, "POST", bystander));
   expect(res.status).toBe(403);
   const row = (await sql`SELECT disabled FROM auth_users WHERE user_id = ${userId}`) as { disabled: boolean }[];
@@ -465,7 +466,7 @@ test.skipIf(!DB)("POST /admin/users/:id/disable without system:admin maps to 403
 });
 
 test.skipIf(!DB)("POST /admin/users/:id/disable succeeds and the user cannot log in afterwards", async () => {
-  const { userId } = await createUser("u3@example.com", "correct-horse", []);
+  const { userId } = await createUser("u3@example.com", TEST_PASSWORD, []);
   const res = await fetch(authedReq(`http://x/admin/users/${userId}/disable`, "POST", admin));
   expect(res.status).toBe(200);
   const body = (await res.json()) as { disabled: boolean };
@@ -480,7 +481,7 @@ test.skipIf(!DB)("POST /admin/users/:id/disable on an unknown id maps to 404", a
 });
 
 test.skipIf(!DB)("POST /admin/users/:id/enable succeeds and clears disabled", async () => {
-  const { userId } = await createUser("u4@example.com", "pw", []);
+  const { userId } = await createUser("u4@example.com", TEST_PASSWORD, []);
   await sql`UPDATE auth_users SET disabled = true WHERE user_id = ${userId}`;
   const res = await fetch(authedReq(`http://x/admin/users/${userId}/enable`, "POST", admin));
   expect(res.status).toBe(200);
@@ -514,7 +515,7 @@ const storedRoles = async (userId: string): Promise<string[]> => {
 };
 
 test.skipIf(!DB)("PATCH /admin/users/:id/roles with system:admin replaces the whole set", async () => {
-  const { userId } = await createUser("r1@example.com", "pw", ["a", "b"]);
+  const { userId } = await createUser("r1@example.com", TEST_PASSWORD, ["a", "b"]);
   const res = await fetch(rolesReq(userId, { roles: ["a", "finance:approver"] }, admin));
   expect(res.status).toBe(200);
   const body = (await res.json()) as { roles: string[] };
@@ -523,14 +524,14 @@ test.skipIf(!DB)("PATCH /admin/users/:id/roles with system:admin replaces the wh
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/roles removes a role the request omits", async () => {
-  const { userId } = await createUser("r2@example.com", "pw", ["a", "b"]);
+  const { userId } = await createUser("r2@example.com", TEST_PASSWORD, ["a", "b"]);
   const res = await fetch(rolesReq(userId, { roles: ["a"] }, admin));
   expect(res.status).toBe(200);
   expect(await storedRoles(userId)).toEqual(["a"]);
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/roles refuses each malformed body with 400 and no write", async () => {
-  const { userId } = await createUser("r3@example.com", "pw", ["keep"]);
+  const { userId } = await createUser("r3@example.com", TEST_PASSWORD, ["keep"]);
   const bodies: unknown[] = [
     {},
     { roles: "finance:approver" },
@@ -547,14 +548,14 @@ test.skipIf(!DB)("PATCH /admin/users/:id/roles refuses each malformed body with 
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/roles trims and deduplicates, first occurrence winning", async () => {
-  const { userId } = await createUser("r4@example.com", "pw", []);
+  const { userId } = await createUser("r4@example.com", TEST_PASSWORD, []);
   const res = await fetch(rolesReq(userId, { roles: [" a ", "b", "a"] }, admin));
   expect(res.status).toBe(200);
   expect(await storedRoles(userId)).toEqual(["a", "b"]);
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/roles accepts a role string no system:* shape matches", async () => {
-  const { userId } = await createUser("r5@example.com", "pw", []);
+  const { userId } = await createUser("r5@example.com", TEST_PASSWORD, []);
   const odd = "Abteilung Süd / Freigabe-2";
   const res = await fetch(rolesReq(userId, { roles: [odd] }, admin));
   expect(res.status).toBe(200);
@@ -567,14 +568,14 @@ test.skipIf(!DB)("PATCH /admin/users/:id/roles on an unknown id maps to 404", as
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/roles without system:admin maps to 403 and performs no update", async () => {
-  const { userId } = await createUser("r6@example.com", "pw", ["keep"]);
+  const { userId } = await createUser("r6@example.com", TEST_PASSWORD, ["keep"]);
   const res = await fetch(rolesReq(userId, { roles: ["changed"] }, bystander));
   expect(res.status).toBe(403);
   expect(await storedRoles(userId)).toEqual(["keep"]);
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/roles refuses to strip system:admin from the calling actor", async () => {
-  const { userId } = await createUser("r7@example.com", "pw", [ADMIN_ROLE, "a"]);
+  const { userId } = await createUser("r7@example.com", TEST_PASSWORD, [ADMIN_ROLE, "a"]);
   const self: Actor = { id: userId, roles: [ADMIN_ROLE] };
   const res = await fetch(rolesReq(userId, { roles: ["a"] }, self));
   expect(res.status).toBe(409);
@@ -582,7 +583,7 @@ test.skipIf(!DB)("PATCH /admin/users/:id/roles refuses to strip system:admin fro
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/roles lets the calling actor change its own other roles", async () => {
-  const { userId } = await createUser("r8@example.com", "pw", [ADMIN_ROLE, "a"]);
+  const { userId } = await createUser("r8@example.com", TEST_PASSWORD, [ADMIN_ROLE, "a"]);
   const self: Actor = { id: userId, roles: [ADMIN_ROLE] };
   const res = await fetch(rolesReq(userId, { roles: [ADMIN_ROLE, "b"] }, self));
   expect(res.status).toBe(200);
@@ -590,7 +591,7 @@ test.skipIf(!DB)("PATCH /admin/users/:id/roles lets the calling actor change its
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/roles lets one admin strip another admin's role", async () => {
-  const { userId } = await createUser("r9@example.com", "pw", [ADMIN_ROLE]);
+  const { userId } = await createUser("r9@example.com", TEST_PASSWORD, [ADMIN_ROLE]);
   const res = await fetch(rolesReq(userId, { roles: ["a"] }, admin));
   expect(res.status).toBe(200);
   expect(await storedRoles(userId)).toEqual(["a"]);
@@ -617,8 +618,8 @@ const storedManager = async (userId: string): Promise<string | null> => {
 };
 
 test.skipIf(!DB)("PATCH /admin/users/:id/manager with system:admin sets the manager", async () => {
-  const boss = await createUser("m-boss@example.com", "pw", []);
-  const staff = await createUser("m-staff@example.com", "pw", []);
+  const boss = await createUser("m-boss@example.com", TEST_PASSWORD, []);
+  const staff = await createUser("m-staff@example.com", TEST_PASSWORD, []);
   const res = await fetch(managerReq(staff.userId, { managerUserId: boss.userId }, admin));
   expect(res.status).toBe(200);
   const body = (await res.json()) as { managerUserId: string };
@@ -627,8 +628,8 @@ test.skipIf(!DB)("PATCH /admin/users/:id/manager with system:admin sets the mana
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/manager with null clears the manager", async () => {
-  const boss = await createUser("m-boss2@example.com", "pw", []);
-  const staff = await createUser("m-staff2@example.com", "pw", []);
+  const boss = await createUser("m-boss2@example.com", TEST_PASSWORD, []);
+  const staff = await createUser("m-staff2@example.com", TEST_PASSWORD, []);
   await fetch(managerReq(staff.userId, { managerUserId: boss.userId }, admin));
   const res = await fetch(managerReq(staff.userId, { managerUserId: null }, admin));
   expect(res.status).toBe(200);
@@ -636,14 +637,14 @@ test.skipIf(!DB)("PATCH /admin/users/:id/manager with null clears the manager", 
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/manager naming no account is 400 with no write", async () => {
-  const staff = await createUser("m-staff3@example.com", "pw", []);
+  const staff = await createUser("m-staff3@example.com", TEST_PASSWORD, []);
   const res = await fetch(managerReq(staff.userId, { managerUserId: "user_does_not_exist" }, admin));
   expect(res.status).toBe(400);
   expect(await storedManager(staff.userId)).toBeNull();
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/manager refuses a self-pointer with 400 and no write", async () => {
-  const staff = await createUser("m-staff4@example.com", "pw", []);
+  const staff = await createUser("m-staff4@example.com", TEST_PASSWORD, []);
   const res = await fetch(managerReq(staff.userId, { managerUserId: staff.userId }, admin));
   expect(res.status).toBe(400);
   const body = (await res.json()) as { error: { type: string } };
@@ -653,8 +654,8 @@ test.skipIf(!DB)("PATCH /admin/users/:id/manager refuses a self-pointer with 400
 
 test.skipIf(!DB)("PATCH /admin/users/:id/manager accepts a two-account cycle", async () => {
   // Nothing walks the pointer, so a cycle has no effect and is not refused.
-  const a = await createUser("m-cyc-a@example.com", "pw", []);
-  const b = await createUser("m-cyc-b@example.com", "pw", []);
+  const a = await createUser("m-cyc-a@example.com", TEST_PASSWORD, []);
+  const b = await createUser("m-cyc-b@example.com", TEST_PASSWORD, []);
   expect((await fetch(managerReq(a.userId, { managerUserId: b.userId }, admin))).status).toBe(200);
   expect((await fetch(managerReq(b.userId, { managerUserId: a.userId }, admin))).status).toBe(200);
   expect(await storedManager(a.userId)).toBe(b.userId);
@@ -662,8 +663,8 @@ test.skipIf(!DB)("PATCH /admin/users/:id/manager accepts a two-account cycle", a
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/manager refuses a malformed body with 400 and no write", async () => {
-  const boss = await createUser("m-boss5@example.com", "pw", []);
-  const staff = await createUser("m-staff5@example.com", "pw", []);
+  const boss = await createUser("m-boss5@example.com", TEST_PASSWORD, []);
+  const staff = await createUser("m-staff5@example.com", TEST_PASSWORD, []);
   await fetch(managerReq(staff.userId, { managerUserId: boss.userId }, admin));
   for (const body of [{}, { managerUserId: 7 }, { managerUserId: "   " }, { managerUserId: [] }]) {
     const res = await fetch(managerReq(staff.userId, body, admin));
@@ -673,22 +674,22 @@ test.skipIf(!DB)("PATCH /admin/users/:id/manager refuses a malformed body with 4
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/manager on an unknown id maps to 404", async () => {
-  const boss = await createUser("m-boss6@example.com", "pw", []);
+  const boss = await createUser("m-boss6@example.com", TEST_PASSWORD, []);
   const res = await fetch(managerReq("user_does_not_exist", { managerUserId: boss.userId }, admin));
   expect(res.status).toBe(404);
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/manager without system:admin maps to 403 and performs no update", async () => {
-  const boss = await createUser("m-boss7@example.com", "pw", []);
-  const staff = await createUser("m-staff7@example.com", "pw", []);
+  const boss = await createUser("m-boss7@example.com", TEST_PASSWORD, []);
+  const staff = await createUser("m-staff7@example.com", TEST_PASSWORD, []);
   const res = await fetch(managerReq(staff.userId, { managerUserId: boss.userId }, bystander));
   expect(res.status).toBe(403);
   expect(await storedManager(staff.userId)).toBeNull();
 });
 
 test.skipIf(!DB)("GET /admin/users carries each account's manager", async () => {
-  const boss = await createUser("m-boss8@example.com", "pw", []);
-  const staff = await createUser("m-staff8@example.com", "pw", []);
+  const boss = await createUser("m-boss8@example.com", TEST_PASSWORD, []);
+  const staff = await createUser("m-staff8@example.com", TEST_PASSWORD, []);
   await fetch(managerReq(staff.userId, { managerUserId: boss.userId }, admin));
   const res = await fetch(authedReq("http://x/admin/users", "GET", admin));
   expect(res.status).toBe(200);
@@ -732,7 +733,7 @@ const storedName = async (userId: string): Promise<string | null> => {
 };
 
 test.skipIf(!DB)("PATCH /admin/users/:id/name with system:admin sets the display name", async () => {
-  const { userId } = await createUser("n1@example.com", "pw", []);
+  const { userId } = await createUser("n1@example.com", TEST_PASSWORD, []);
   const res = await fetch(nameReq(userId, { displayName: "Rita Alvarez" }, admin));
   expect(res.status).toBe(200);
   const body = (await res.json()) as { displayName: string };
@@ -741,7 +742,7 @@ test.skipIf(!DB)("PATCH /admin/users/:id/name with system:admin sets the display
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/name with null clears it and the returned row falls back to the email", async () => {
-  const { userId } = await createUser("n2@example.com", "pw", [], "Rita Alvarez");
+  const { userId } = await createUser("n2@example.com", TEST_PASSWORD, [], "Rita Alvarez");
   const res = await fetch(nameReq(userId, { displayName: null }, admin));
   expect(res.status).toBe(200);
   expect(((await res.json()) as { displayName: string }).displayName).toBe("n2@example.com");
@@ -749,7 +750,7 @@ test.skipIf(!DB)("PATCH /admin/users/:id/name with null clears it and the return
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/name trims surrounding whitespace before storage", async () => {
-  const { userId } = await createUser("n3@example.com", "pw", []);
+  const { userId } = await createUser("n3@example.com", TEST_PASSWORD, []);
   const res = await fetch(nameReq(userId, { displayName: "  Rita Alvarez  " }, admin));
   expect(res.status).toBe(200);
   expect(await storedName(userId)).toBe("Rita Alvarez");
@@ -758,7 +759,7 @@ test.skipIf(!DB)("PATCH /admin/users/:id/name trims surrounding whitespace befor
 test.skipIf(!DB)("PATCH /admin/users/:id/name refuses each malformed or empty body with 400 and no write", async () => {
   // The route rejects an empty-after-trim value rather than normalizing it to
   // NULL the way `setDisplayName` does — telling the caller beats a silent clear.
-  const { userId } = await createUser("n4@example.com", "pw", [], "Keep Me");
+  const { userId } = await createUser("n4@example.com", TEST_PASSWORD, [], "Keep Me");
   for (const body of [{}, { displayName: 7 }, { displayName: [] }, { displayName: "" }, { displayName: "   " }]) {
     const res = await fetch(nameReq(userId, body, admin));
     expect(res.status).toBe(400);
@@ -767,7 +768,7 @@ test.skipIf(!DB)("PATCH /admin/users/:id/name refuses each malformed or empty bo
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/name refuses a name over the bound with 400 and no write, and accepts one at it", async () => {
-  const { userId } = await createUser("n5@example.com", "pw", [], "Keep Me");
+  const { userId } = await createUser("n5@example.com", TEST_PASSWORD, [], "Keep Me");
   const tooLong = await fetch(nameReq(userId, { displayName: "x".repeat(DISPLAY_NAME_MAX_LENGTH + 1) }, admin));
   expect(tooLong.status).toBe(400);
   expect(await storedName(userId)).toBe("Keep Me");
@@ -783,15 +784,15 @@ test.skipIf(!DB)("PATCH /admin/users/:id/name on an unknown id maps to 404", asy
 });
 
 test.skipIf(!DB)("PATCH /admin/users/:id/name without system:admin maps to 403 and performs no update", async () => {
-  const { userId } = await createUser("n6@example.com", "pw", []);
+  const { userId } = await createUser("n6@example.com", TEST_PASSWORD, []);
   const res = await fetch(nameReq(userId, { displayName: "Rita Alvarez" }, bystander));
   expect(res.status).toBe(403);
   expect(await storedName(userId)).toBeNull();
 });
 
 test.skipIf(!DB)("GET /admin/users carries each account's resolved display name", async () => {
-  const named = await createUser("n7@example.com", "pw", [], "Rita Alvarez");
-  const unnamed = await createUser("n8@example.com", "pw", []);
+  const named = await createUser("n7@example.com", TEST_PASSWORD, [], "Rita Alvarez");
+  const unnamed = await createUser("n8@example.com", TEST_PASSWORD, []);
   const res = await fetch(authedReq("http://x/admin/users", "GET", admin));
   expect(res.status).toBe(200);
   const { items } = (await res.json()) as { items: { userId: string; displayName: string }[] };
@@ -802,8 +803,8 @@ test.skipIf(!DB)("GET /admin/users carries each account's resolved display name"
 test.skipIf(!DB)("the roles, enable and manager routes each return the stored display name, not the email", async () => {
   // All three share `toSummary`; a column list missing `display_name` in one of
   // them answers with the email while the stored name says otherwise.
-  const boss = await createUser("n9-boss@example.com", "pw", []);
-  const { userId } = await createUser("n9@example.com", "pw", [], "Rita Alvarez");
+  const boss = await createUser("n9-boss@example.com", TEST_PASSWORD, []);
+  const { userId } = await createUser("n9@example.com", TEST_PASSWORD, [], "Rita Alvarez");
   const responses = [
     await fetch(rolesReq(userId, { roles: ["employee"] }, admin)),
     await fetch(authedReq(`http://x/admin/users/${userId}/enable`, "POST", admin)),

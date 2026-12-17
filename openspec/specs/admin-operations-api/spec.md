@@ -279,10 +279,11 @@ has no armed timer. The filter SHALL apply before the page limit.
 
 The `/admin/*` handlers SHALL live in `src/http/admin-routes.ts`, separate from
 `src/http/routes.ts`, which stays the participant-facing surface. They SHALL
-use the same framework-agnostic handler shape (`handleX(...): Promise<HttpResult>`),
-the same error-to-status mapping from `src/http/errors.ts`, and SHALL be
-dispatched from `src/http/server.ts` like every other route. No new error type,
-no new response envelope, and no new CORS mechanism SHALL be introduced.
+use the same framework-agnostic handler shape (`handleX(...): Promise<HttpResult>`).
+They SHALL use the same error-to-status mapping from `src/http/errors.ts`.
+The server SHALL dispatch them from `src/http/server.ts` like every other
+route. A new error type SHALL join that mapping. No new envelope or CORS
+mechanism SHALL exist.
 
 #### Scenario: Errors map through the existing mapping
 
@@ -292,8 +293,14 @@ no new response envelope, and no new CORS mechanism SHALL be introduced.
 
 #### Scenario: The participant route file gains no admin handler
 
-- **WHEN** `src/http/routes.ts` is inspected
+- **WHEN** a reader opens `src/http/routes.ts`
 - **THEN** it contains no `/admin/*` handler
+
+#### Scenario: A policy refusal maps through the same mapping
+
+- **WHEN** an `/admin/*` handler raises the password policy refusal
+- **THEN** the response is 422 with type `password-policy` and the `issues`
+  list, in the envelope the other issue-bearing refusals use
 
 ### Requirement: A registered migration plan can be run from the admin area
 

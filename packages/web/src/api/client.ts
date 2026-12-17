@@ -6,7 +6,7 @@
  * Login lives here rather than in an area, because the shell owns the login
  * screen and must not import downward from an area.
  */
-import type { AccountView, ClientError, InstanceRecordPage, LoginResponse, PublishIssue, SubmissionIssue } from "./types.js";
+import type { AccountView, ClientError, InstanceRecordPage, LoginResponse, PasswordIssue, PublishIssue, SubmissionIssue } from "./types.js";
 
 /** Same-origin by default (the engine serves this bundle); override for local dev via VITE_API_URL. */
 export const API_BASE = import.meta.env.VITE_API_URL ?? "";
@@ -29,6 +29,27 @@ function toPublishIssues(raw: unknown): PublishIssue[] {
     const issue = i as { loc?: unknown; path?: unknown; message?: unknown };
     const loc = typeof issue.loc === "string" ? issue.loc : Array.isArray(issue.path) ? issue.path.join(".") : "";
     return { loc, message: typeof issue.message === "string" ? issue.message : JSON.stringify(i) };
+  });
+}
+
+/** The numeric values each rule's sentence prints; an issue without them cannot be stated. */
+const PASSWORD_RULES: Record<string, readonly string[]> = {
+  "min-length": ["min"],
+  "max-length": ["max"],
+  classes: ["required", "found"],
+  common: [],
+  "contains-name": [],
+  "same-as-current": [],
+  history: ["count"],
+};
+
+/** Keeps the issues this client can state; an unknown rule or a missing value drops rather than printing a machine key or "undefined". */
+function toPasswordIssues(raw: unknown): PasswordIssue[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((i): i is PasswordIssue => {
+    if (typeof i !== "object" || i === null) return false;
+    const values = PASSWORD_RULES[(i as { rule?: string }).rule ?? ""];
+    return values !== undefined && values.every((k) => typeof (i as Record<string, unknown>)[k] === "number");
   });
 }
 
@@ -96,6 +117,9 @@ export async function parseErrorBody(res: Response): Promise<ClientError> {
   }
   if (type === "validation") {
     return { type: "validation", issues: (err?.issues ?? []) as SubmissionIssue[] };
+  }
+  if (type === "password-policy") {
+    return { type: "password-policy", issues: toPasswordIssues(err?.issues) };
   }
   if (type === "concurrency-conflict") {
     return { type: "concurrency-conflict" };
@@ -195,6 +219,8 @@ export function errorText(error: ClientError): string {
       return `${error.issues.length} field(s) were rejected.`;
     case "publish-validation":
       return `${error.issues.length} issue(s) in ${error.kind}.`;
+    case "password-policy":
+      return `${error.issues.length} password rule(s) refused the password.`;
     case "concurrency-conflict":
       return "This moved on while you were working on it.";
     default:

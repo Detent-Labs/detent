@@ -5,6 +5,7 @@
  * every other shape resolves to no candidates rather than raising.
  * DB-backed, skips when DATABASE_URL is unset.
  */
+import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach } from "bun:test";
 import { sql, initSchema } from "../src/engine/store.js";
 import { createUser, setDisabled } from "../src/auth/users.js";
@@ -26,7 +27,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE auth_users, groups, definitions`;
+  if (DB) await sql`TRUNCATE auth_users, auth_password_history, password_policy, groups, definitions`;
 });
 
 const FIELD_ID = "field_approver";
@@ -43,7 +44,7 @@ const stepWith = (fieldId: string): Step =>
 const ctx = (data: Record<string, Literal> = {}) => ({ id: "inst_1", startedBy: undefined, data });
 
 test.skipIf(!DB)("a user_ value resolves as the sole candidate", async () => {
-  const a = await createUser("afa@example.com", "pw", []);
+  const a = await createUser("afa@example.com", TEST_PASSWORD, []);
 
   const got = await resolveStepAssignment(
     stepWith(FIELD_ID),
@@ -56,8 +57,8 @@ test.skipIf(!DB)("a user_ value resolves as the sole candidate", async () => {
 });
 
 test.skipIf(!DB)("a group_ value expands through the group's current members", async () => {
-  const a = await createUser("afb@example.com", "pw", []);
-  const b = await createUser("afc@example.com", "pw", []);
+  const a = await createUser("afb@example.com", TEST_PASSWORD, []);
+  const b = await createUser("afc@example.com", TEST_PASSWORD, []);
   const group = await createGroup("Approvers", { type: "global" });
   await setGroupMembers(group.groupId, [a.userId, b.userId]);
 
@@ -71,8 +72,8 @@ test.skipIf(!DB)("a group_ value expands through the group's current members", a
 });
 
 test.skipIf(!DB)("the group_ expansion excludes a disabled member, as org.group-members does", async () => {
-  const a = await createUser("afd@example.com", "pw", []);
-  const b = await createUser("afe@example.com", "pw", []);
+  const a = await createUser("afd@example.com", TEST_PASSWORD, []);
+  const b = await createUser("afe@example.com", TEST_PASSWORD, []);
   await setDisabled(b.userId, true);
   const group = await createGroup("Approvers2", { type: "global" });
   await setGroupMembers(group.groupId, [a.userId, b.userId]);

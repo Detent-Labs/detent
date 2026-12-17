@@ -7,7 +7,8 @@ import type { FieldsView, TabView } from "../routing.js";
 import { DataSourcesTab, FieldsTab } from "./EntityTabs.js";
 import type { OutsidePlace } from "./readByRows.js";
 import { FieldMatrixPanel } from "./FieldMatrixPanel.js";
-import { SubRow, subTabDomId, subTabPanelDomId } from "./SubRow.js";
+import { SubRow } from "../../../shell/SubRow.js";
+import { subTabDomId, subTabPanelDomId } from "./subTabIds.js";
 
 const styles = stylex.create({
   // The sub-row, then one view body growing into the height the tab body
@@ -74,7 +75,8 @@ export function FieldsTabViews({ view, onOpenView, token, visible, onShowStep, o
   return (
     <div {...stylex.props(styles.column)}>
       <SubRow
-        tab="fields"
+        tabDomId={(v) => subTabDomId("fields", v)}
+        panelDomId={(v) => subTabPanelDomId("fields", v)}
         views={[
           { id: "catalog", label: t("fieldsViews.catalog") },
           { id: "matrix", label: t("fieldsViews.matrix") },

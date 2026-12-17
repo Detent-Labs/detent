@@ -61,6 +61,16 @@ export interface AccountView {
   locale?: string;
 }
 
+/** One broken password rule, as `PasswordPolicyError` sends it: `{ rule, ...values }`. */
+export type PasswordIssue =
+  | { rule: "min-length"; min: number }
+  | { rule: "max-length"; max: number }
+  | { rule: "classes"; required: number; found: number }
+  | { rule: "common" }
+  | { rule: "contains-name" }
+  | { rule: "same-as-current" }
+  | { rule: "history"; count: number };
+
 /** One located publish rejection. `loc` is a JSON path into the submitted body. */
 export interface PublishIssue {
   loc: string;
@@ -126,6 +136,9 @@ export type ClientError =
   // located `issues`, cross-process carries a message. All six reach a
   // developer publishing or importing a definition.
   | { type: "publish-validation"; kind: string; issues: PublishIssue[] }
+  // A password write the tenant's policy refuses (422). Each issue is a rule
+  // name plus the values that rule reports; the area words it from its catalog.
+  | { type: "password-policy"; issues: PasswordIssue[] }
   | { type: "cross-process-validation"; message: string }
   // A fetch that never reached the server. Distinct from `internal`, which is
   // the server answering with a failure.
