@@ -161,6 +161,7 @@ test.skipIf(!DB)("an unknown email with a decomposed umlaut performs one verify 
 });
 
 test.skipIf(!DB)("POST /admin/users refuses a password the policy rejects with 422 and writes no row", async () => {
+  // "temp-pw-1" is refused on purpose: the spec's own value, under the default minimum of 15.
   const res = await fetch(authedReq("http://x/admin/users", "POST", admin, { email: "policy@example.com", password: "temp-pw-1" }));
   expect(res.status).toBe(422);
   const body = (await res.json()) as { error: { type: string; issues: { rule: string; min?: number }[] } };
@@ -187,8 +188,11 @@ test.skipIf(!DB)("the 422 body lists every broken rule at once", async () => {
   const { userId } = await createUser("all@example.com", "Aa1! amber kettle orbit", []);
   const res = await fetch(authedReq(`http://x/admin/users/${userId}/password`, "POST", admin, { password: "short" }));
   expect(res.status).toBe(422);
-  const body = (await res.json()) as { error: { issues: { rule: string }[] } };
-  expect(body.error.issues.map((i) => i.rule).sort()).toEqual(["classes", "min-length"]);
+  const body = (await res.json()) as { error: { issues: { rule: string; min?: number; required?: number; found?: number }[] } };
+  expect([...body.error.issues].sort((a, b) => a.rule.localeCompare(b.rule))).toEqual([
+    { rule: "classes", required: 4, found: 1 },
+    { rule: "min-length", min: 15 },
+  ]);
 });
 
 test.skipIf(!DB)("POST /admin/users/:id/password answers 404 for an unknown id even with a refused password", async () => {

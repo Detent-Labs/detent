@@ -29,6 +29,7 @@ import type { ProcessId } from "../src/schema/definition.js";
 import {
   ADMIN_ROLE,
   CANCEL_ANY_ROLE,
+  DATALISTS_ROLE,
   DEVELOPER_ROLE,
   AUTHOR_ROLE,
   PUBLISH_ROLE,
@@ -52,7 +53,7 @@ const E2E_WRITES_DRAFT_LABEL = "E2E writes";
  * suite exists for, not on re-testing the role gates `bun test` already
  * covers.
  */
-const E2E_ROLES = [ADMIN_ROLE, CANCEL_ANY_ROLE, DEVELOPER_ROLE, AUTHOR_ROLE, PUBLISH_ROLE, REPORTS_ROLE, CREATE_ROLE, "employee"];
+const E2E_ROLES = [ADMIN_ROLE, CANCEL_ANY_ROLE, DATALISTS_ROLE, DEVELOPER_ROLE, AUTHOR_ROLE, PUBLISH_ROLE, REPORTS_ROLE, CREATE_ROLE, "employee"];
 
 /** `postgres://u:p@h:5432/workflow_engine` -> the same URL on `..._e2e`. Appends even to a name already ending `_test`, since this suite must never write to that database. */
 function deriveE2eDatabaseUrl(url: string): string {
