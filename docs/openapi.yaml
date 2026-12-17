@@ -1408,7 +1408,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
+                anyOf:
                   - $ref: "#/components/schemas/IssuesErrorEnvelope"
                   - $ref: "#/components/schemas/ErrorEnvelope"
         "429":
