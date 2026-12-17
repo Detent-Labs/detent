@@ -314,11 +314,25 @@ describe("the Fix control's landing", () => {
     expect(read(SURFACE)).not.toContain("PendingTabFocus");
   });
 
-  it("focuses a new step's Name, in the batch that selects it", () => {
+  it("opens the foot's name input and writes nothing to the draft", () => {
     const add = slice(body(), "const onAddStep = ", "const onCanvasBarDrop = ");
 
-    expect(add.indexOf("onSelectStep(created.id)")).toBeGreaterThan(-1);
-    expect(add).toContain('setPendingFocus({ tab: "steps", elementId: STEP_PAGE_NAME_ID })');
+    expect(add).toContain('setPendingStep({ origin: "rail", kind })');
+    expect(add).not.toContain("appendStep(");
+    expect(add).not.toContain("onSelectStep(");
+  });
+
+  it("selects the committed step and asks for focus on its rail row, on Enter only", () => {
+    const code = body();
+    const open = code.indexOf("const onPendingCommit = ");
+    const commit = code.slice(open, code.indexOf("\n  };\n", open));
+
+    expect(commit).toContain("newNamedStep(");
+    expect(commit).toContain("appendStep(created)");
+    expect(commit).toContain('if (by === "enter") {');
+    expect(commit).toContain("onSelectStep(created.id)");
+    expect(commit).toContain('setPendingFocus({ tab: "steps", elementId: STEPS_RAIL_CURRENT_ID })');
+    expect(commit.indexOf("onSelectStep(created.id)")).toBeGreaterThan(commit.indexOf('if (by === "enter")'));
   });
 
   it("passes the section request to the page, and the field request to the Fields tab", () => {

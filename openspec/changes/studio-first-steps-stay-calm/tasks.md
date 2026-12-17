@@ -115,33 +115,33 @@ decision named D1 to D18 lives in `design.md`. Each group ends green: typecheck,
 
 ## 5. The pending step and the steps rail's foot (studio-step-page)
 
-- [ ] 5.1 Add `studio/draft/pendingStep.ts` with the D1 type `PendingStep`, `PendingReturn`, `pendingName` and `pendingLabelKey`.
-- [ ] 5.2 Add `newNamedStep` of D4 to `studio/draft/createStep.ts`. It derives the key through `nextStepKey`, deduped.
-- [ ] 5.3 Add `pendingStep.task` "New step", `pendingStep.subprocess` "New call to another process" and `pendingStep.end` "New end" to the catalog.
-- [ ] 5.4 Add `pendingStep.hint` "Enter adds the step · Esc cancels" to the catalog.
-- [ ] 5.5 Add `studio-pendingStep.test.ts`. Test `pendingName` on "  Review ", on "" and on spaces alone.
-- [ ] 5.6 In the same file, test that `pendingLabelKey` answers one key per kind.
-- [ ] 5.7 Add `settleOnBlur` of D1 to `studio/draft/pendingStep.ts`. Test it there: text commits, blank cancels, no window focus waits.
-- [ ] 5.8 In `studio-createStep.test.ts`, test `newNamedStep`: label under the content locale, key `review`, and `review_2` beside a `review`.
-- [ ] 5.9 In the same file, a `de` name on an `en` base keeps the key `""`. It stays `""` beside a sibling keyed `""` (D4).
-- [ ] 5.10 In `studio/screens/EditScreen.tsx`, hold one `PendingStep` value in state, as D15 states.
-- [ ] 5.11 Make `onAddStep` set a `rail` pending step. It writes nothing to the draft.
-- [ ] 5.12 Add the rail commit: `newNamedStep`, then `appendStep`. On Enter it adds `onSelectStep` and the focus of D2.
-- [ ] 5.13 On a blur it adds the step alone and changes no selection (D3). The step page keeps its step.
-- [ ] 5.14 That focus is `setPendingFocus({ tab: "steps", elementId: STEPS_RAIL_CURRENT_ID })`. A blur commit moves no focus (D3).
-- [ ] 5.15 In `studio/panels/StepsRail.tsx`, draw the foot's input while a `rail` pending step stands. Its label reads `pendingLabelKey`.
-- [ ] 5.16 Give the input the hint by `aria-describedby`. Enter commits, Esc cancels and refocuses the pressed control, blur follows D3.
-- [ ] 5.17 A blur while `document.hasFocus()` reads false settles nothing, on both tabs (D3). Both inputs call `settleOnBlur`.
-- [ ] 5.18 Give the three add controls stable ids in `studio/panels/stepRailRow.ts`, so Esc can return focus to each.
-- [ ] 5.19 In `studio-stepsRail.test.tsx` (`:338-353`), draw a `rail` pending step. Assert one input labelled "New step", with its hint.
-- [ ] 5.20 In the same file, assert the end control's pending input reads "New end". The three controls keep their ids.
-- [ ] 5.21 In `studio-processSurface.test.ts` (`:295-300`), rewrite the test for `onAddStep`: it sets the pending step alone.
-- [ ] 5.22 Add a test there: the rail commit selects the step and asks for focus on `STEPS_RAIL_CURRENT_ID`.
-- [ ] 5.23 In `docs/browser-checks.md`, the walks that add a step in the steps rail type a name first: `:4730`, `:7062` and `:7201`.
-- [ ] 5.24 Add `pending step` to `.claude/rules/ui-glossary.md`'s tab table: a step waiting for its name, in the foot or as a dashed node.
-- [ ] 5.25 In `docs/browser-checks.md` step 12 (`:7631`), pressing Add a step focuses the foot's name input.
-- [ ] 5.26 In that step, Enter then puts focus on the new step's row in the steps rail.
-- [ ] 5.27 The walks at `:7263` and `:7268` type a name and press Enter before they read the step page.
+- [x] 5.1 Add `studio/draft/pendingStep.ts` with the D1 type `PendingStep`, `PendingReturn`, `pendingName` and `pendingLabelKey`.
+- [x] 5.2 Add `newNamedStep` of D4 to `studio/draft/createStep.ts`. It derives the key through `nextStepKey`, deduped.
+- [x] 5.3 Add `pendingStep.task` "New step", `pendingStep.subprocess` "New call to another process" and `pendingStep.end` "New end" to the catalog.
+- [x] 5.4 Add `pendingStep.hint` "Enter adds the step · Esc cancels" to the catalog.
+- [x] 5.5 Add `studio-pendingStep.test.ts`. Test `pendingName` on "  Review ", on "" and on spaces alone.
+- [x] 5.6 In the same file, test that `pendingLabelKey` answers one key per kind.
+- [x] 5.7 Add `settleOnBlur` of D1 to `studio/draft/pendingStep.ts`. Test it there: text commits, blank cancels, no window focus waits.
+- [x] 5.8 In `studio-createStep.test.ts`, test `newNamedStep`: label under the content locale, key `review`, and `review_2` beside a `review`.
+- [x] 5.9 In the same file, a `de` name on an `en` base keeps the key `""`. It stays `""` beside a sibling keyed `""` (D4).
+- [x] 5.10 In `studio/screens/EditScreen.tsx`, hold one `PendingStep` value in state, as D15 states.
+- [x] 5.11 Make `onAddStep` set a `rail` pending step. It writes nothing to the draft.
+- [x] 5.12 Add the rail commit: `newNamedStep`, then `appendStep`. On Enter it adds `onSelectStep` and the focus of D2.
+- [x] 5.13 On a blur it adds the step alone and changes no selection (D3). The step page keeps its step.
+- [x] 5.14 That focus is `setPendingFocus({ tab: "steps", elementId: STEPS_RAIL_CURRENT_ID })`. A blur commit moves no focus (D3).
+- [x] 5.15 In `studio/panels/StepsRail.tsx`, draw the foot's input while a `rail` pending step stands. Its label reads `pendingLabelKey`.
+- [x] 5.16 Give the input the hint by `aria-describedby`. Enter commits, Esc cancels and refocuses the pressed control, blur follows D3.
+- [x] 5.17 A blur while `document.hasFocus()` reads false settles nothing, on both tabs (D3). Both inputs call `settleOnBlur`.
+- [x] 5.18 Give the three add controls stable ids in `studio/panels/stepRailRow.ts`, so Esc can return focus to each.
+- [x] 5.19 In `studio-stepsRail.test.tsx` (`:338-353`), draw a `rail` pending step. Assert one input labelled "New step", with its hint.
+- [x] 5.20 In the same file, assert the end control's pending input reads "New end". The three controls keep their ids.
+- [x] 5.21 In `studio-processSurface.test.ts` (`:295-300`), rewrite the test for `onAddStep`: it sets the pending step alone.
+- [x] 5.22 Add a test there: the rail commit selects the step and asks for focus on `STEPS_RAIL_CURRENT_ID`.
+- [x] 5.23 In `docs/browser-checks.md`, the walks that add a step in the steps rail type a name first: `:4730`, `:7062` and `:7201`.
+- [x] 5.24 Add `pending step` to `.claude/rules/ui-glossary.md`'s tab table: a step waiting for its name, in the foot or as a dashed node.
+- [x] 5.25 In `docs/browser-checks.md` step 12 (`:7631`), pressing Add a step focuses the foot's name input.
+- [x] 5.26 In that step, Enter then puts focus on the new step's row in the steps rail.
+- [x] 5.27 The walks at `:7263` and `:7268` type a name and press Enter before they read the step page.
 
 ## 6. The pending step on the Map tab (studio-canvas)
 

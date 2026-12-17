@@ -4729,7 +4729,7 @@ Pass: each row shows its number, label and grip, with no summary line
 under it.
 
 In the rail's foot, under "Add", choose "Add a call to another process".
-Pass: the new row's issue badge sits at its trailing edge, showing a
+Type "Call" and press Enter. Pass: the new row's issue badge sits at its trailing edge, showing a
 number. Read its `aria-label` in the inspector: pass if it reads that same
 number with "open issue" or "open issues".
 
@@ -7091,7 +7091,7 @@ it when one exists. Pass: the control reads "Open the form".
 Pass: neither "Build the form" nor an "N / M fields configured" sentence
 stands there.
 
-Add a step in the steps rail and select it. Pass: its Form section reads "No
+Add a step in the steps rail, named "Review". Pass: its Form section reads "No
 fields yet", and the control reads "Start the form".
 
 **2. The editor under the tab row.** Select "Confirm the Deactivation Date"
@@ -7230,10 +7230,10 @@ options read the child process's field labels, and none shows a key.
 Open a target select in "Values copied back from the child". Pass: the
 options read this process's field labels.
 
-**7. A derived key transliterates.** Add a step and name it "Prüfung". Open
+**7. A derived key transliterates.** Add a step in the steps rail, type "Prüfung" and press Enter. Open
 the step's Developer view. Pass: the key reads `pruefung`.
 
-Add a step named "Abschluss". Add a way out from "Prüfung" to "Abschluss".
+Add a step in the steps rail named "Abschluss", then press Enter. Add a way out from "Prüfung" to "Abschluss".
 Open that way out's Developer view. Pass: the key reads `pruefung-abschluss`.
 
 **8. A field-map row names its controls.** Add a row under "Values it writes
@@ -7292,13 +7292,13 @@ Choose "Closed", an end step. Pass: its headers read Who acts, Form, How the
 case ends, When entered and More. Pass: its More holds Comment and
 Attachments, then the Developer view, and no cancelling control.
 
-Press "Add a call to another process" at the foot of the steps rail. Pass: the
-new step's headers read Which process it calls, Ways out, Time limit, When
+Press "Add a call to another process" at the foot of the steps rail. Type
+"Call" and press Enter. Pass: the new step's headers read Which process it calls, Ways out, Time limit, When
 entered or left and More. Pass: its More holds the cancelling control and the
 Developer view, and no Comment or Attachments control.
 
-**4. A fresh task step.** Press "Add a step" at the foot of the steps rail.
-Pass: Ways out stands open. Its header reads "No way out yet" and carries a
+**4. A fresh task step.** Press "Add a step" at the foot of the steps rail. Type
+"Review" and press Enter. Pass: Ways out stands open. Its header reads "No way out yet" and carries a
 check badge reading 1. Who acts reads "Nobody in particular" in slate,
 carries the word To do and has no Done mark.
 
@@ -7669,8 +7669,10 @@ sentence per located issue.
 Pass: the server's own text stands in a closed Developer view under them.
 Close the dialog. Pass: the banner holds the same sentences.
 
-**12. A new step takes the name.** Press Add a step on the Steps tab. Pass:
-focus stands on the new step's Name input.
+**12. A new step asks its name first.** Press Add a step on the Steps tab. Pass:
+focus stands on the foot's name input, and the draft has no new step. Type
+"Review" and press Enter. Pass: focus stands on the new step's row in the steps
+rail.
 
 **13. The rail at 900px.** Resize to 900x800 with thirty rows open. Scroll the
 rail partway. Pass: the ring on a row's Fix control stays whole at the top and

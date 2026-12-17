@@ -2,6 +2,7 @@ import type { Step } from "workflow-engine/schema";
 import type { DraftOf } from "./types";
 import { mintId } from "./ids";
 import type { DraftLocalizedText } from "./localized-text";
+import { nextStepKey } from "../panels/stepsPanelLogic.js";
 
 export type DraftStep = DraftOf<Step>;
 
@@ -21,4 +22,21 @@ export function newStep(kind: StepKind, label: DraftLocalizedText): DraftStep {
   if (kind === "subprocess") return { ...base, type: "subprocess" };
   if (kind === "end") return { ...base, terminal: true };
   return base;
+}
+
+/** A step named at creation. The label stands under the content locale. The
+ * key derives from the name through `nextStepKey`, deduped against
+ * `siblingKeys`. While the content locale differs from the base locale the
+ * name holds no base-locale text, so the key stays `""` and derives nothing. */
+export function newNamedStep(
+  kind: StepKind,
+  name: string,
+  contentLocale: string,
+  baseLocale: string,
+  siblingKeys: ReadonlySet<string>,
+): DraftStep {
+  const step = newStep(kind, { [contentLocale]: name });
+  if (contentLocale !== baseLocale) return step;
+  const key = nextStepKey("", { [contentLocale]: "" }, step.label, baseLocale, siblingKeys);
+  return key === undefined ? step : { ...step, key };
 }

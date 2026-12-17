@@ -7,7 +7,8 @@ import { draftFields } from "../draft/fields.js";
 import type { Draft } from "../draft/types.js";
 import { t } from "../catalog.js";
 import { StepsRail } from "../panels/StepsRail.js";
-import { focusAfterStepRemove } from "../panels/stepRailRow.js";
+import { focusAfterStepRemove, STEPS_RAIL_CURRENT_ID } from "../panels/stepRailRow.js";
+import type { PendingStep } from "../draft/pendingStep.js";
 import { StepPage, type WalkNeighbour } from "../panels/StepPage.js";
 import { useDraftToolbarActions, type DraftExit } from "../panels/DraftToolbar.js";
 import { ProcessHeaderBar } from "../panels/ProcessHeaderBar.js";
@@ -51,7 +52,7 @@ import {
 import { type StepGroup } from "../canvas/groups.js";
 import { arrangeSteps, hasHandPlacedStep } from "../canvas/arrange.js";
 import { drawnPositions, isPoint, layoutAfterArrange, layoutAfterConnect, layoutAfterInsert, layoutAfterMove, readDockingPoints, type LayoutStep, type PathDockingEnds } from "../canvas/layout.js";
-import { newStep, type StepKind } from "../draft/createStep.js";
+import { newNamedStep, newStep, type StepKind } from "../draft/createStep.js";
 import { addToDraftArray } from "../draft/draft-array-crud.js";
 import { insertOnPath } from "../draft/insertOnPath.js";
 import { moveTo } from "../draft/list-ops.js";
@@ -408,6 +409,9 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
   // Where focus goes once the commit that opens `tab` has run: the element
   // named, else that tab's button. The effect under `fixCheck` consumes it.
   const [pendingFocus, setPendingFocus] = useState<PendingFocus | undefined>(undefined);
+  /** The step the author is still naming. It stands outside the draft until a
+   * name commits (`studio-step-page`). One at a time. */
+  const [pendingStep, setPendingStep] = useState<PendingStep | undefined>(undefined);
   // Counts the `⋮` menu's Save points presses. The view moves the focus into itself on each.
   const [savePointsFocus, setSavePointsFocus] = useState(0);
   // The path an edit-rail drag currently sits over, resolved the same way the
@@ -903,17 +907,11 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
     );
   };
 
-  /** The rail foot's three add controls, through the same creation path the
-   * canvas bar's own drop uses. The new step opens on the page at once
-   * (`studio-step-page`). It gets no position of its own: the Steps tab shows
-   * no canvas, so `drawnPositions` places it when the Map tab next draws, and moves
-   * it right where its slot overlaps a stored step. */
+  /** The rail foot's three add controls open the foot's name input. They write
+   * nothing to the draft: `onRailPendingCommit` adds the step once a name
+   * commits (`studio-step-page`). */
   const onAddStep = (kind: StepKind) => {
-    const created = newStep(kind, seedLocalizedText(contentLocale));
-    appendStep(created);
-    if (!created.id) return;
-    onSelectStep(created.id);
-    setPendingFocus({ tab: "steps", elementId: STEP_PAGE_NAME_ID });
+    setPendingStep({ origin: "rail", kind });
   };
 
   /** The canvas bar's own drag-to-place, through that same creation path.
@@ -1000,6 +998,28 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
       onMoveCanvasPosition(created.id, point);
       onSelectStep(created.id);
     }
+  };
+
+  /** Drops the pending step. */
+  const onPendingClear = () => setPendingStep(undefined);
+
+  /** Commits the `rail` pending step: the named step at the end of the list.
+   * Enter selects it and asks for focus on its row. A blur adds it alone,
+   * changing no selection and moving no focus, since the press behind a blur
+   * may stand on the step page. Returns the new step's id. */
+  const onPendingCommit = (name: string, by: "enter" | "blur"): string | undefined => {
+    const pending = pendingStep;
+    setPendingStep(undefined);
+    if (pending?.origin !== "rail") return undefined;
+    const siblingKeys = new Set(steps.map((s) => s.key ?? ""));
+    const created = newNamedStep(pending.kind, name, contentLocale, baseLocale, siblingKeys);
+    appendStep(created);
+    if (!created.id) return undefined;
+    if (by === "enter") {
+      onSelectStep(created.id);
+      setPendingFocus({ tab: "steps", elementId: STEPS_RAIL_CURRENT_ID });
+    }
+    return created.id;
   };
 
   // The save/discard/publish logic itself, called directly here rather than
@@ -1426,6 +1446,9 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
                 onSelectStep={(target) => onSelectStep(target)}
                 onMove={onMoveStep}
                 onAddStep={onAddStep}
+                pendingStep={pendingStep}
+                onPendingCommit={onPendingCommit}
+                onPendingClear={onPendingClear}
               />
               <StepPage
                 key={pageStep?.id ?? "none"}

@@ -102,6 +102,7 @@ Every other term below belongs to one tab.
 | end handle | the control at each end of a selected path. A drag hangs that end on another docking point | `canvas/EndHandle.tsx` |
 | steps rail | the Steps tab's left column: one numbered row per step, in the draft's own order | `panels/StepsRail.tsx` |
 | grip | the steps rail's own drag control, trailing each row | `panels/StepsRail.tsx` (`GripVertical`) |
+| pending step | a step waiting for its name, in the foot or as a dashed node. It stays outside the draft until then | `draft/pendingStep.ts`, `panels/StepsRail.tsx` |
 | step page | the Steps tab's wide right column, open on the one selected step | `panels/StepPage.tsx` |
 | masthead | the step page's top zone. It holds the step number, the kind phrase, the name and the description. It also holds a name check under Name and any issue no section claims | `panels/StepPage.tsx` |
 | section | one subject group on the step page, one of six, open one at a time | `panels/sectionsFor.ts` |

@@ -1,12 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GripVertical } from "lucide-react";
 import { colors, focus, fonts, space } from "form-ui/tokens.stylex";
 import { t } from "../catalog.js";
 import { useDraft } from "../draft/store.js";
 import type { StepKind } from "../draft/createStep.js";
 import { stepText } from "./shared/optionText.js";
-import { railRowIssues, scrollCurrentRowIntoView, STEPS_RAIL_ADD_FIRST_ID, STEPS_RAIL_CURRENT_ID } from "./stepRailRow.js";
+import { pendingLabelKey, pendingName, settleOnBlur, type PendingStep } from "../draft/pendingStep.js";
+import { railRowIssues, scrollCurrentRowIntoView, STEPS_RAIL_ADD_IDS, STEPS_RAIL_CURRENT_ID } from "./stepRailRow.js";
 
 /** The width below which the Steps tab stands one column, so the rail gives
  * up its own and caps its height instead of pushing the step page a screen
@@ -180,6 +181,32 @@ const styles = stylex.create({
     letterSpacing: "0.1em",
     color: colors.textMuted,
   },
+  pending: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s1,
+  },
+  pendingLabel: {
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: "0.1em",
+    color: colors.textMuted,
+  },
+  pendingInput: {
+    font: "inherit",
+    color: "inherit",
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: colors.border,
+    paddingBlock: space.s2,
+    paddingInline: space.s3,
+  },
+  pendingHint: {
+    margin: 0,
+    fontSize: 12,
+    color: colors.textMuted,
+  },
   empty: {
     color: colors.textMuted,
     paddingBlock: space.s3,
@@ -203,7 +230,85 @@ interface Props {
   /** Moves one step to a target index in the draft's own `workflow.steps` order. The rail
    * hands the row's step id and the target index. */
   onMove: (stepId: string, toIndex: number) => void;
+  /** Opens the foot's name input for a kind. It writes nothing to the draft. */
   onAddStep: (kind: StepKind) => void;
+  /** The pending step. The rail draws an input for a `rail` origin only. */
+  pendingStep?: PendingStep | undefined;
+  /** Commits a `rail` pending step. Returns the new step's id, or undefined when nothing was written. */
+  onPendingCommit?: (name: string, by: "enter" | "blur") => string | undefined;
+  /** Drops the pending step: Esc or an empty input. */
+  onPendingClear?: () => void;
+}
+
+/** The foot's name input for one pending step (`studio-step-page`). Enter
+ * commits, Esc cancels and refocuses the pressed control, a blur follows
+ * `settleOnBlur`. `settled` keeps one gesture from settling twice, since
+ * unmounting a focused input can fire a blur of its own. */
+function PendingStepInput({
+  kind,
+  onCommit,
+  onClear,
+}: {
+  kind: StepKind;
+  onCommit: (name: string, by: "enter" | "blur") => string | undefined;
+  onClear: () => void;
+}) {
+  const [text, setText] = useState("");
+  const settled = useRef(false);
+  const ref = useRef<HTMLInputElement>(null);
+  const inputId = "studio-steps-rail-pending";
+  const hintId = `${inputId}-hint`;
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  const cancel = () => {
+    settled.current = true;
+    onClear();
+  };
+  return (
+    <div {...stylex.props(styles.pending)}>
+      <label {...stylex.props(styles.pendingLabel)} htmlFor={inputId}>
+        {t(pendingLabelKey(kind))}
+      </label>
+      <input
+        ref={ref}
+        id={inputId}
+        type="text"
+        {...stylex.props(styles.pendingInput)}
+        value={text}
+        aria-describedby={hintId}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            if (settled.current) return;
+            const name = pendingName(text);
+            if (name === undefined) return;
+            settled.current = true;
+            onCommit(name, "enter");
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            if (settled.current) return;
+            cancel();
+            document.getElementById(STEPS_RAIL_ADD_IDS[kind])?.focus();
+          }
+        }}
+        onBlur={() => {
+          if (settled.current) return;
+          const verdict = settleOnBlur(text, document.hasFocus());
+          if (verdict === "wait") return;
+          settled.current = true;
+          const name = pendingName(text);
+          if (verdict === "commit" && name !== undefined) onCommit(name, "blur");
+          else onClear();
+        }}
+      />
+      <p {...stylex.props(styles.pendingHint)} id={hintId}>
+        {t("pendingStep.hint")}
+      </p>
+    </div>
+  );
 }
 
 /**
@@ -216,7 +321,7 @@ interface Props {
  * `workflow.steps` order back, which is what the canvas's Up/Down traversal
  * and the serialized definition both read.
  */
-export function StepsRail({ currentStepId, onSelectStep, onMove, onAddStep }: Props) {
+export function StepsRail({ currentStepId, onSelectStep, onMove, onAddStep, pendingStep, onPendingCommit, onPendingClear }: Props) {
   const { draft, validation, contentLocale } = useDraft();
   const baseLocale = draft.baseLocale ?? "en";
   const ordered = draft.workflow?.steps ?? [];
@@ -348,10 +453,10 @@ export function StepsRail({ currentStepId, onSelectStep, onMove, onAddStep }: Pr
         <h2 {...stylex.props(styles.footHeading)} id={footHeadingId}>
           {t("stepsRail.addLegend")}
         </h2>
-        {ADD_CONTROLS.map(({ kind, label }, i) => (
+        {ADD_CONTROLS.map(({ kind, label }) => (
           <button
             key={kind}
-            id={i === 0 ? STEPS_RAIL_ADD_FIRST_ID : undefined}
+            id={STEPS_RAIL_ADD_IDS[kind]}
             type="button"
             className="btn btn-secondary"
             onClick={() => onAddStep(kind)}
@@ -359,6 +464,14 @@ export function StepsRail({ currentStepId, onSelectStep, onMove, onAddStep }: Pr
             {t(label)}
           </button>
         ))}
+        {pendingStep?.origin === "rail" && onPendingCommit && onPendingClear && (
+          <PendingStepInput
+            key={pendingStep.kind}
+            kind={pendingStep.kind}
+            onCommit={onPendingCommit}
+            onClear={onPendingClear}
+          />
+        )}
       </section>
     </nav>
   );
