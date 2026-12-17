@@ -443,7 +443,7 @@ marks a field kind the catalog lacks, the drop target at a form's tail, and a
 suggested role. A form card miniature draws one for an entry that a condition
 makes required. The process name in the header bar takes a dashed underline
 while an author can still rename it in place. On the canvas, a dash marks a
-manual path and the keyboard focus ring.
+manual path, the keyboard focus ring and a pending step's node.
 
 A selection mark is a separate class of rule, drawn in the accent:
 
@@ -762,6 +762,9 @@ own.
   units outward from the border and 6 inward. An end handle's target is a
   transparent circle of radius 12, above every point target.
 - **Focus:** a 2px dashed accent ring around the step.
+- **Pending step:** a 180 by 60 rectangle on paper with a 1.5px dashed slate
+  stroke. It takes no accent, so it never reads as a focused step. It holds
+  the step's name input, whose text stays at 14px at any zoom.
 - **Marquee:** a 1px dashed accent box over the accent at 8%.
 
 The two structural rule weights govern the page. The canvas draws its own

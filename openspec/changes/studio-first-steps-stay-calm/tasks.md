@@ -145,62 +145,62 @@ decision named D1 to D18 lives in `design.md`. Each group ends green: typecheck,
 
 ## 6. The pending step on the Map tab (studio-canvas)
 
-- [ ] 6.1 Add `studio/canvas/PendingStepNode.tsx`: a dashed node at the pending point, the node's size, with the input in a `<foreignObject>`.
-- [ ] 6.2 The node has no `canvas-node` class and no `data-step-id`, so no step count reads it.
-- [ ] 6.3 Its host carries `panzoom-exclude`. Its input reads `pendingLabelKey`, and its hint stands as a visually hidden description.
-- [ ] 6.4 Its Enter commits through the origin's commit. A blank value cancels, as `pendingName` answers.
-- [ ] 6.5 A blur follows `settleOnBlur`: text commits and selects the new step, and no window focus waits (D3).
-- [ ] 6.6 In `CanvasView.tsx`, the canvas's `pointerdown` handler blurs a focused pending input first (D3).
-- [ ] 6.7 Its border is a 1.5px dashed stroke in slate, with no accent (D2). Every color reads a role.
-- [ ] 6.8 Scale the input's box by one over the canvas zoom. Its text then reads at 14px at any zoom (D18).
-- [ ] 6.9 Give `PendingStepNode` a `zoom` prop. `CanvasView` keeps the scale in state from `panzoomchange` while a pending step stands.
-- [ ] 6.10 The host grows by the same factor and keeps `overflow: visible`. The dashed box keeps the canvas scale.
-- [ ] 6.11 In `studio-canvas-node-a11y.test.tsx`, draw `PendingStepNode` with a zoom of 0.4. Assert the input's box scales by 2.5.
-- [ ] 6.12 Add the pending node to `DESIGN.md`'s dashed-border list (`:440-446`) and to its canvas section (`:762`).
-- [ ] 6.13 Add the same entry to the dashed-border paragraph of `.claude/rules/design-language.md`.
-- [ ] 6.14 Give the canvas bar's step button and caret stable ids in `studio/canvas/CanvasBar.tsx`, for the D2 return focus.
-- [ ] 6.15 Make `onCanvasBarAddStep` and `onCanvasBarDrop` in `EditScreen.tsx` set a `bar` pending step. They write nothing.
-- [ ] 6.16 A drop over a path keeps that path in `split` and keeps its drop-target mark while the pending step stands.
-- [ ] 6.17 Add the bar commit in `EditScreen.tsx`: today's code after `newStep`, with `newNamedStep` in its place.
-- [ ] 6.18 That code covers `appendStep` or `insertOnPath`, the layout write and `onSelectStep`. It re-reads the split path by id.
-- [ ] 6.19 Pass the Map pending step to `CanvasView` with four props: `pendingStep`, `onPendingStep`, `onPendingCommit` and `onPendingClear`.
-- [ ] 6.20 All four props are optional. With no `pendingStep` the canvas draws as today, and the gestures call `onPendingStep?.(…)`.
-- [ ] 6.21 Give `onPendingCommit` and `onPendingClear` the D15 signatures, on `StepsRail` too. The commit returns the new step's id.
-- [ ] 6.22 In `CanvasView.tsx`, draw `PendingStepNode` for a `bar`, `connect` or `menu` pending step.
-- [ ] 6.23 In `onHandlePointerUp`, the `"create-step-and-connect"` result reaches the bare `else` at `CanvasView.tsx:1640`.
-- [ ] 6.24 Make that branch set a `connect` pending step through `onPendingStep`. It writes nothing.
-- [ ] 6.25 That pending step carries `result.point` and `{ source: result.source }` as `ends`.
-- [ ] 6.26 Make `onWayOutPicked`'s new-step branch set a `menu` pending step at `menuNewStepSpot`. It writes nothing.
-- [ ] 6.27 Before any pending input takes focus, pan with `revealRect` until the node stands whole. Focus it with `preventScroll: true`.
-- [ ] 6.28 Run that reveal and focus in a layout effect, as the `pendingPath` effect at `CanvasView.tsx:1666` does.
-- [ ] 6.29 Make `addWayOut`'s point branch take the named step from `newNamedStep` in place of minting one.
-- [ ] 6.30 Commit `connect` and `menu` in `CanvasView.tsx` through `addWayOut`. The `menu` commit sets `pendingPath`, as today.
-- [ ] 6.31 Each commit re-reads its source step by id. A source the draft no longer holds writes nothing.
-- [ ] 6.32 After an Enter commit from `bar` or `connect`, move focus and the roving stop to the new node (D14).
-- [ ] 6.33 For a `bar` commit, focus the node of the id `onPendingCommit` returns, once that node draws.
-- [ ] 6.34 Esc moves focus to the D2 table's target: the pressed control, the caret, the canvas `<svg>` or the source step.
-- [ ] 6.35 Rewrite the comment in `CanvasView.tsx::onCanvasKeyDown`: the canvas draws a text input while a pending step stands.
-- [ ] 6.36 In `studio-canvas-node-a11y.test.tsx`, keep the test at `:343` as it is.
-- [ ] 6.37 Add a test there: a canvas drawn with one pending step holds one text input, labelled "New step".
-- [ ] 6.38 In `studio-canvasBar.test.tsx`, assert the step button's and the caret's ids.
-- [ ] 6.39 In `studio-processSurface.test.ts`, test that `onCanvasBarAddStep` and `onCanvasBarDrop` set a pending step and call no `appendStep`.
-- [ ] 6.40 Keep the test at `:502-508` green: no code in `CanvasView.tsx` reads `renaming` or `inlineRename`.
-- [ ] 6.41 In `e2e/canvas-keyboard.e2e.ts:135-166`, after Enter on "A new step", expect a focused textbox named "New step".
-- [ ] 6.42 At that point, expect the node count still to read `steps`.
-- [ ] 6.43 In that flow, type "Approve" and press Enter. Then expect one more node, one more edge and a focused edge.
-- [ ] 6.44 Expect the live region to read "Added a way out from" the source's name "to Approve."
-- [ ] 6.45 In `docs/browser-checks.md`, rewrite "Studio: path creation names" (`:2637-2644`) for a named new step: "Submit → Approve".
-- [ ] 6.46 In the same file, the canvas bar walk (`:376-385`) and the drop-on-path walk (`:1858`) name each pending step first.
-- [ ] 6.47 The walks at `:4271` and `:5240` name the step from the canvas bar. The e2e note at `:3511` names the typed name.
-- [ ] 6.48 Add a walk "Studio: a new step takes its name first (`studio-first-steps-stay-calm`)" for the dashed pending node.
-- [ ] 6.49 That walk covers the Map tab and the Steps tab at 1440 and 1024 px. It runs in both schemes.
-- [ ] 6.50 It also covers Esc's return focus, and the focus on the new node after Enter.
-- [ ] 6.51 It types "Review" in a pending node, then presses empty canvas. Pass: the step "Review" exists.
-- [ ] 6.52 It presses C, End and Enter on a step at the frame's right edge. The dashed node stands whole in the frame.
-- [ ] 6.53 It fits the canvas near 40 % zoom, then presses Add step. Pass: the input reads at 14px, and the zoom stays (D18).
-- [ ] 6.54 In `docs/authoring-guide.md` (`:1104-1109`), a drop on empty space and "A new step" each ask the name first.
-- [ ] 6.55 In `docs/browser-checks.md`, the drops at `:274`, `:1706` and `:7181` name each dropped step and press Enter.
-- [ ] 6.56 The walks at `:1065`, `:6520` and `:7757` name each new step and press Enter.
+- [x] 6.1 Add `studio/canvas/PendingStepNode.tsx`: a dashed node at the pending point, the node's size, with the input in a `<foreignObject>`.
+- [x] 6.2 The node has no `canvas-node` class and no `data-step-id`, so no step count reads it.
+- [x] 6.3 Its host carries `panzoom-exclude`. Its input reads `pendingLabelKey`, and its hint stands as a visually hidden description.
+- [x] 6.4 Its Enter commits through the origin's commit. A blank value cancels, as `pendingName` answers.
+- [x] 6.5 A blur follows `settleOnBlur`: text commits and selects the new step, and no window focus waits (D3).
+- [x] 6.6 In `CanvasView.tsx`, the canvas's `pointerdown` handler blurs a focused pending input first (D3).
+- [x] 6.7 Its border is a 1.5px dashed stroke in slate, with no accent (D2). Every color reads a role.
+- [x] 6.8 Scale the input's box by one over the canvas zoom. Its text then reads at 14px at any zoom (D18).
+- [x] 6.9 Give `PendingStepNode` a `zoom` prop. `CanvasView` keeps the scale in state from `panzoomchange` while a pending step stands.
+- [x] 6.10 The host grows by the same factor and keeps `overflow: visible`. The dashed box keeps the canvas scale.
+- [x] 6.11 In `studio-canvas-node-a11y.test.tsx`, draw `PendingStepNode` with a zoom of 0.4. Assert the input's box scales by 2.5.
+- [x] 6.12 Add the pending node to `DESIGN.md`'s dashed-border list (`:440-446`) and to its canvas section (`:762`).
+- [x] 6.13 Add the same entry to the dashed-border paragraph of `.claude/rules/design-language.md`.
+- [x] 6.14 Give the canvas bar's step button and caret stable ids in `studio/canvas/CanvasBar.tsx`, for the D2 return focus.
+- [x] 6.15 Make `onCanvasBarAddStep` and `onCanvasBarDrop` in `EditScreen.tsx` set a `bar` pending step. They write nothing.
+- [x] 6.16 A drop over a path keeps that path in `split` and keeps its drop-target mark while the pending step stands.
+- [x] 6.17 Add the bar commit in `EditScreen.tsx`: today's code after `newStep`, with `newNamedStep` in its place.
+- [x] 6.18 That code covers `appendStep` or `insertOnPath`, the layout write and `onSelectStep`. It re-reads the split path by id.
+- [x] 6.19 Pass the Map pending step to `CanvasView` with four props: `pendingStep`, `onPendingStep`, `onPendingCommit` and `onPendingClear`.
+- [x] 6.20 All four props are optional. With no `pendingStep` the canvas draws as today, and the gestures call `onPendingStep?.(…)`.
+- [x] 6.21 Give `onPendingCommit` and `onPendingClear` the D15 signatures, on `StepsRail` too. The commit returns the new step's id.
+- [x] 6.22 In `CanvasView.tsx`, draw `PendingStepNode` for a `bar`, `connect` or `menu` pending step.
+- [x] 6.23 In `onHandlePointerUp`, the `"create-step-and-connect"` result reaches the bare `else` at `CanvasView.tsx:1640`.
+- [x] 6.24 Make that branch set a `connect` pending step through `onPendingStep`. It writes nothing.
+- [x] 6.25 That pending step carries `result.point` and `{ source: result.source }` as `ends`.
+- [x] 6.26 Make `onWayOutPicked`'s new-step branch set a `menu` pending step at `menuNewStepSpot`. It writes nothing.
+- [x] 6.27 Before any pending input takes focus, pan with `revealRect` until the node stands whole. Focus it with `preventScroll: true`.
+- [x] 6.28 Run that reveal and focus in a layout effect, as the `pendingPath` effect at `CanvasView.tsx:1666` does.
+- [x] 6.29 Make `addWayOut`'s point branch take the named step from `newNamedStep` in place of minting one.
+- [x] 6.30 Commit `connect` and `menu` in `CanvasView.tsx` through `addWayOut`. The `menu` commit sets `pendingPath`, as today.
+- [x] 6.31 Each commit re-reads its source step by id. A source the draft no longer holds writes nothing.
+- [x] 6.32 After an Enter commit from `bar` or `connect`, move focus and the roving stop to the new node (D14).
+- [x] 6.33 For a `bar` commit, focus the node of the id `onPendingCommit` returns, once that node draws.
+- [x] 6.34 Esc moves focus to the D2 table's target: the pressed control, the caret, the canvas `<svg>` or the source step.
+- [x] 6.35 Rewrite the comment in `CanvasView.tsx::onCanvasKeyDown`: the canvas draws a text input while a pending step stands.
+- [x] 6.36 In `studio-canvas-node-a11y.test.tsx`, keep the test at `:343` as it is.
+- [x] 6.37 Add a test there: a canvas drawn with one pending step holds one text input, labelled "New step".
+- [x] 6.38 In `studio-canvasBar.test.tsx`, assert the step button's and the caret's ids.
+- [x] 6.39 In `studio-processSurface.test.ts`, test that `onCanvasBarAddStep` and `onCanvasBarDrop` set a pending step and call no `appendStep`.
+- [x] 6.40 Keep the test at `:502-508` green: no code in `CanvasView.tsx` reads `renaming` or `inlineRename`.
+- [x] 6.41 In `e2e/canvas-keyboard.e2e.ts:135-166`, after Enter on "A new step", expect a focused textbox named "New step".
+- [x] 6.42 At that point, expect the node count still to read `steps`.
+- [x] 6.43 In that flow, type "Approve" and press Enter. Then expect one more node, one more edge and a focused edge.
+- [x] 6.44 Expect the live region to read "Added a way out from" the source's name "to Approve."
+- [x] 6.45 In `docs/browser-checks.md`, rewrite "Studio: path creation names" (`:2637-2644`) for a named new step: "Submit → Approve".
+- [x] 6.46 In the same file, the canvas bar walk (`:376-385`) and the drop-on-path walk (`:1858`) name each pending step first.
+- [x] 6.47 The walks at `:4271` and `:5240` name the step from the canvas bar. The e2e note at `:3511` names the typed name.
+- [x] 6.48 Add a walk "Studio: a new step takes its name first (`studio-first-steps-stay-calm`)" for the dashed pending node.
+- [x] 6.49 That walk covers the Map tab and the Steps tab at 1440 and 1024 px. It runs in both schemes.
+- [x] 6.50 It also covers Esc's return focus, and the focus on the new node after Enter.
+- [x] 6.51 It types "Review" in a pending node, then presses empty canvas. Pass: the step "Review" exists.
+- [x] 6.52 It presses C, End and Enter on a step at the frame's right edge. The dashed node stands whole in the frame.
+- [x] 6.53 It fits the canvas near 40 % zoom, then presses Add step. Pass: the input reads at 14px, and the zoom stays (D18).
+- [x] 6.54 In `docs/authoring-guide.md` (`:1104-1109`), a drop on empty space and "A new step" each ask the name first.
+- [x] 6.55 In `docs/browser-checks.md`, the drops at `:274`, `:1706` and `:7181` name each dropped step and press Enter.
+- [x] 6.56 The walks at `:1065`, `:6520` and `:7757` name each new step and press Enter.
 
 ## 7. Verification
 

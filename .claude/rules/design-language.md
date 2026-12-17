@@ -84,7 +84,8 @@ divider and hairline detail, and its Shapes section for the open and
 current marks.
 
 A dashed border means not there yet. It marks an incomplete condition, an
-unresolved migration mapping, or a conditionally visible form card.
+unresolved migration mapping or a conditionally visible form card. On the
+canvas it marks a pending step's node.
 
 A participant reads, so the reading column stays narrow. An operator scans,
 so the operator's screens go wide. `--layout-cap-narrow` (61rem) and
