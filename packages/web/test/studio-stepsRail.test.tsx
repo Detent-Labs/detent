@@ -363,6 +363,9 @@ describe("The steps rail's pending step", () => {
 
     expect(html.match(/<input[^>]*type="text"/g)?.length).toBe(1);
     expect(html).toContain(">New step</label>");
+    const inputId = html.match(/<input[^>]*id="([^"]+)"/)?.[1];
+    expect(inputId).toBeDefined();
+    expect(html).toContain(`for="${inputId}"`);
     expect(html).toContain("Enter adds the step · Esc cancels");
     const describedBy = html.match(/<input[^>]*aria-describedby="([^"]+)"/)?.[1];
     expect(describedBy).toBeDefined();

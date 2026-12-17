@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { pendingLabelKey, pendingName, settleOnBlur } from "../src/areas/studio/draft/pendingStep.js";
+import { pendingInputAction, pendingLabelKey, pendingName, settleOnBlur } from "../src/areas/studio/draft/pendingStep.js";
 
 describe("pendingName", () => {
   it("trims the typed name", () => {
@@ -36,5 +36,44 @@ describe("settleOnBlur", () => {
   it("waits while the window has no focus, typed or not", () => {
     expect(settleOnBlur("Review", false)).toBe("wait");
     expect(settleOnBlur("", false)).toBe("wait");
+  });
+});
+
+// The package has no DOM event harness (`renderToStaticMarkup` only), so the
+// Enter, Esc and blur machinery shared by both tabs is tested as the pure
+// function `usePendingInput` calls.
+describe("pendingInputAction", () => {
+  const key = (k: string) => ({ type: "key", key: k }) as const;
+  const blur = (windowFocused: boolean) => ({ type: "blur", windowFocused }) as const;
+
+  it("commits a trimmed name on Enter", () => {
+    expect(pendingInputAction(key("Enter"), " Review ", false)).toEqual({ do: "commit", name: "Review", by: "enter" });
+  });
+
+  it("cancels a blank input on Enter and returns focus, as Esc does", () => {
+    expect(pendingInputAction(key("Enter"), "  ", false)).toEqual({ do: "cancel", escape: true });
+  });
+
+  it("cancels on Esc and returns focus, typed or not", () => {
+    expect(pendingInputAction(key("Escape"), "Review", false)).toEqual({ do: "cancel", escape: true });
+  });
+
+  it("ignores other keys", () => {
+    expect(pendingInputAction(key("a"), "Review", false)).toEqual({ do: "none" });
+  });
+
+  it("commits a typed name on a blur, and cancels a blank one without moving focus", () => {
+    expect(pendingInputAction(blur(true), "Review", false)).toEqual({ do: "commit", name: "Review", by: "blur" });
+    expect(pendingInputAction(blur(true), "", false)).toEqual({ do: "cancel", escape: false });
+  });
+
+  it("waits on a blur while the window has no focus", () => {
+    expect(pendingInputAction(blur(false), "Review", false)).toEqual({ do: "none" });
+  });
+
+  it("answers none to everything once settled", () => {
+    expect(pendingInputAction(key("Enter"), "Review", true)).toEqual({ do: "none" });
+    expect(pendingInputAction(key("Escape"), "Review", true)).toEqual({ do: "none" });
+    expect(pendingInputAction(blur(true), "Review", true)).toEqual({ do: "none" });
   });
 });

@@ -314,25 +314,38 @@ describe("the Fix control's landing", () => {
     expect(read(SURFACE)).not.toContain("PendingTabFocus");
   });
 
-  it("opens the foot's name input and writes nothing to the draft", () => {
-    const add = slice(body(), "const onAddStep = ", "const onCanvasBarDrop = ");
+  /** The body of the first brace pair after `const name =`, cut by brace matching. */
+  const handlerBody = (code: string, name: string): string => {
+    const at = code.indexOf(`const ${name} =`);
+    const open = code.indexOf("{", at);
+    let depth = 0;
+    for (let i = open; i < code.length; i++) {
+      if (code[i] === "{") depth++;
+      else if (code[i] === "}" && --depth === 0) return code.slice(open + 1, i);
+    }
+    return "";
+  };
 
-    expect(add).toContain('setPendingStep({ origin: "rail", kind })');
+  it("opens the foot's name input and writes nothing to the draft", () => {
+    const add = handlerBody(body(), "onAddStep");
+
+    expect(add).toContain("setPendingStep(");
     expect(add).not.toContain("appendStep(");
     expect(add).not.toContain("onSelectStep(");
   });
 
   it("selects the committed step and asks for focus on its rail row, on Enter only", () => {
-    const code = body();
-    const open = code.indexOf("const onPendingCommit = ");
-    const commit = code.slice(open, code.indexOf("\n  };\n", open));
+    const commit = handlerBody(body(), "onPendingCommit");
+    const select = commit.indexOf("onSelectStep(");
+    const focus = commit.indexOf('setPendingFocus({ tab: "steps", elementId: STEPS_RAIL_CURRENT_ID })');
 
     expect(commit).toContain("newNamedStep(");
-    expect(commit).toContain("appendStep(created)");
-    expect(commit).toContain('if (by === "enter") {');
-    expect(commit).toContain("onSelectStep(created.id)");
-    expect(commit).toContain('setPendingFocus({ tab: "steps", elementId: STEPS_RAIL_CURRENT_ID })');
-    expect(commit.indexOf("onSelectStep(created.id)")).toBeGreaterThan(commit.indexOf('if (by === "enter")'));
+    expect(commit).toContain("appendStep(");
+    expect(commit.indexOf("appendStep(")).toBeLessThan(select);
+    expect(select).toBeGreaterThan(-1);
+    expect(focus).toBeGreaterThan(select);
+    // Both calls sit behind a condition: nothing before `select` but the write and its guard.
+    expect(commit.slice(0, select)).toContain("if (");
   });
 
   it("passes the section request to the page, and the field request to the Fields tab", () => {

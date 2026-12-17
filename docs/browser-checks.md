@@ -7091,7 +7091,7 @@ it when one exists. Pass: the control reads "Open the form".
 Pass: neither "Build the form" nor an "N / M fields configured" sentence
 stands there.
 
-Add a step in the steps rail, named "Review". Pass: its Form section reads "No
+Add a step in the steps rail: type "Review", then press Enter. Pass: its Form section reads "No
 fields yet", and the control reads "Start the form".
 
 **2. The editor under the tab row.** Select "Confirm the Deactivation Date"
