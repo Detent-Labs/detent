@@ -195,7 +195,7 @@ function requireNonBlank(value: unknown, label: string): string {
 }
 
 /**
- * Create a local account. Wraps `createUser` unchanged, the way
+ * Create a local account. Wraps `createUser`, the way
  * `handleAdminSetUserRoles` wraps `setRolesById`, and bounds `roles` through
  * the same `parseRoles` that route uses.
  *
@@ -209,7 +209,9 @@ function requireNonBlank(value: unknown, label: string): string {
  * address, and the constraint decides the outcome either way.
  *
  * An email that is not a valid address answers 400 before the write, by the
- * same `emailAddressSchema` check `createUser` applies.
+ * same `emailAddressSchema` check `createUser` applies. A password the tenant's
+ * policy refuses answers 422 with type `password-policy` and writes no row; the
+ * check runs inside `createUser`, ahead of the INSERT, so it wins over a 409.
  */
 export async function handleAdminCreateUser(req: Request, resolver: ActorResolver, db: SQL): Promise<HttpResult> {
   return route(req, resolver, db, (actor) => requireRole(actor, ADMIN_ROLE), async () => {
@@ -245,9 +247,10 @@ function isEmailUniqueViolation(err: unknown): boolean {
 }
 
 /**
- * Set an account's password on its holder's behalf. No strength rule runs
- * here: `cli.ts`'s `set-password` has never applied one, and a floor this route
- * alone enforced would refuse a password the CLI still accepts.
+ * Set an account's password on its holder's behalf. `setPasswordById` checks
+ * the tenant's password policy, the same check the CLI's `set-password` runs.
+ * An unknown account answers 404 before any rule runs. A refused password
+ * answers 422 with type `password-policy`, and the stored hash stays as it was.
  *
  * The write does not revoke a token already issued to that account. No JWT
  * claim derives from the password, so an outstanding one keeps authenticating
