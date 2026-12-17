@@ -407,8 +407,8 @@ The shell therefore keeps the token a tab signed in with as its React
   `logout`'s `clearIfHeld` and the storage handler compare against that ref.
 - Same tab: the profile page's `onSessionReplaced(next)` calls `rotateToken`,
   persists `next` and moves `heldSession` to it. React state stays as it was.
-- Other tabs: `endedByStorageChange` ends the session only when the stored
-  session is gone or names another actor. A new token for the same `actorId`
+- Other tabs: `planSessionChange` in `shell/session.ts` ends the session only
+  when the stored session is gone or names another actor. A new token for the same `actorId`
   goes through `rotateToken`, and `heldSession` moves to it.
 - The hydration effect compares the newest token of each side through the
   map.
