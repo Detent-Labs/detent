@@ -6929,6 +6929,11 @@ dashed node stands whole in the frame.
 
 Type "Next" and press Enter. Pass: the new way out holds focus.
 
+Zoom with the wheel, then repeat C, End and Enter on a step at the right edge.
+Pass: the canvas pans first, and only then does the caret show in the input.
+The pan and the scale share one layout effect, and a scale change defers the
+pan by one render. The input's own focus on mount can land in that gap.
+
 **6. The input keeps its size at a small zoom.** Fit the canvas. Zoom out until
 the zoom announcement reads about 40 percent. Press Add step. Pass: the input's
 text reads at 14px on screen. Its box measures the same height as at

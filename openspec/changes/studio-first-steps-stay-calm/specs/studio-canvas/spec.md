@@ -13,7 +13,8 @@ draft until the process author commits a name.
 
 Enter SHALL commit the whole gesture in one write: the step, its position, and
 any way out or path split. Esc SHALL write nothing, and an empty name SHALL write
-nothing either. A blur SHALL commit a typed name.
+nothing either. A blur SHALL commit a typed name. Every commit SHALL select the
+new step.
 
 #### Scenario: A press draws a pending step and writes nothing
 
@@ -29,6 +30,13 @@ nothing either. A blur SHALL commit a typed name.
   `review`
 - **AND** the canvas selects it
 - **AND** no structural banner stands for it
+
+#### Scenario: A connect drop or the way-out menu selects the named step
+
+- **WHEN** an author names a pending step from a connect drop or from the
+  way-out menu's "A new step"
+- **AND** commits the name by Enter or by a blur
+- **THEN** the canvas selects the new step
 
 #### Scenario: Esc writes nothing
 
