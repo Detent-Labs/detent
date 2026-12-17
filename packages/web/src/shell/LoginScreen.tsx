@@ -39,9 +39,12 @@ const styles = stylex.create({
     position: "absolute",
     width: 1,
     height: 1,
+    margin: -1,
+    padding: 0,
     overflow: "hidden",
-    clip: "rect(0 0 0 0)",
+    clipPath: "inset(50%)",
     whiteSpace: "nowrap",
+    borderWidth: 0,
   },
   account: {
     margin: 0,
@@ -85,7 +88,16 @@ export function LoginScreen({ locale, onLoggedIn, notice }: LoginScreenProps) {
   const [step, setStep] = useState<ChangeStep | undefined>(undefined);
   const [tokenExpired, setTokenExpired] = useState(false);
 
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [returned, setReturned] = useState(false);
+
+  // Back and an expired token land on the credentials form; focus follows to its heading.
+  useEffect(() => {
+    if (returned && !step) heading.current?.focus();
+  }, [returned, step]);
+
   const submit = async () => {
+    setTokenExpired(false);
     setLoading(true);
     setFailed(false);
     setError(undefined);
@@ -122,11 +134,13 @@ export function LoginScreen({ locale, onLoggedIn, notice }: LoginScreenProps) {
           onChanged={onLoggedIn}
           onBack={() => {
             setStep(undefined);
+            setReturned(true);
             setEmail("");
             setPassword("");
           }}
           onExpired={() => {
             setStep(undefined);
+            setReturned(true);
             setPassword("");
             setTokenExpired(true);
           }}
@@ -135,7 +149,7 @@ export function LoginScreen({ locale, onLoggedIn, notice }: LoginScreenProps) {
     );
   }
 
-  const shownNotice = tokenExpired ? t(locale, "login.change.tokenExpired") : notice;
+  const shownNotice = tokenExpired ? `${t(locale, "login.change.tokenExpired")} ${t(locale, "login.change.signInAgain")}` : notice;
   return (
     <main className={`shell-login ${screenProps.className}`} style={screenProps.style}>
       <form
@@ -145,7 +159,9 @@ export function LoginScreen({ locale, onLoggedIn, notice }: LoginScreenProps) {
           void submit();
         }}
       >
-        <h1>{t(locale, "login.title")}</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          {t(locale, "login.title")}
+        </h1>
         <div role="status" {...stylex.props(styles.status)}>
           {shownNotice ? <p {...stylex.props(styles.notice)}>{shownNotice}</p> : null}
         </div>
@@ -177,7 +193,7 @@ interface ChangeStepFormProps {
 }
 
 /** The login's second state: the reasons, then two fields for the new password. */
-function ChangeStepForm({ step, locale, onChanged, onBack, onExpired }: ChangeStepFormProps) {
+export function ChangeStepForm({ step, locale, onChanged, onBack, onExpired }: ChangeStepFormProps) {
   const [newPassword, setNewPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [mismatch, setMismatch] = useState(false);
@@ -275,7 +291,7 @@ function ChangeStepForm({ step, locale, onChanged, onBack, onExpired }: ChangeSt
       <button type="submit" className="btn btn-primary" disabled={loading}>
         {t(locale, "login.change.submit")}
       </button>
-      <button type="button" className="btn btn-secondary" onClick={onBack} disabled={loading}>
+      <button type="button" className="btn btn-ghost" onClick={onBack} disabled={loading}>
         {t(locale, "login.change.back")}
       </button>
       {error && <p {...stylex.props(styles.error)}>{error}</p>}

@@ -3,7 +3,7 @@ import { AppClientError } from "../src/api/client.js";
 import type { PasswordChangeRequired } from "../src/api/types.js";
 import { t } from "../src/shell/catalog.js";
 import {
-  EMPTY_PASSWORD_FIELDS,
+  afterPasswordChange,
   changeFailure,
   profileFailure,
   reasonKeys,
@@ -72,14 +72,19 @@ describe("the profile password section", () => {
     expect(profileFailure(new AppClientError({ type: "internal", message: "x" }, 500))).toEqual({ kind: "generic" });
   });
 
-  it("empties all three fields after a success", () => {
-    expect(EMPTY_PASSWORD_FIELDS).toEqual({ current: "", next: "", repeat: "" });
+  it("empties all three fields after a success and keeps them after every failure", () => {
+    const typed = { current: "old", next: "new", repeat: "new" };
+    expect(afterPasswordChange(typed, { kind: "changed" })).toEqual({ current: "", next: "", repeat: "" });
+    for (const kind of ["current-password", "rate-limited", "unauthorized", "generic"] as const) {
+      expect(afterPasswordChange(typed, { kind })).toEqual(typed);
+    }
+    expect(afterPasswordChange(typed, { kind: "refused", issues: [issue] })).toEqual(typed);
   });
 
   it("words the three refusal lines in English and German", () => {
     expect(t("en", "profile.password.currentWrong")).toBe("The current password is wrong.");
-    expect(t("en", "profile.password.rateLimited")).toBe("Too many attempts. Try again later.");
-    expect(t("en", "profile.password.changed")).toBe("Password changed. Your other sessions have ended.");
+    expect(t("en", "profile.password.rateLimited")).toBe("Too many attempts.");
+    expect(t("en", "profile.password.changed")).toBe("Password changed.");
     expect(t("de", "profile.password.currentWrong")).not.toBe(t("en", "profile.password.currentWrong"));
   });
 });

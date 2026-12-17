@@ -89,3 +89,8 @@ export interface PasswordFields {
 
 /** Emptied after a success. */
 export const EMPTY_PASSWORD_FIELDS: PasswordFields = { current: "", next: "", repeat: "" };
+
+/** The fields after a change request: a success empties all three, every failure keeps what was typed. */
+export function afterPasswordChange(fields: PasswordFields, outcome: { kind: "changed" } | ProfileFailure): PasswordFields {
+  return outcome.kind === "changed" ? EMPTY_PASSWORD_FIELDS : fields;
+}
