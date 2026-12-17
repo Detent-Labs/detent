@@ -25,7 +25,6 @@ import { activeControl } from "../panels/shared/dialogFocus.js";
 import { clearStash, readRestorable, stashDraft, tabStorage } from "../draft/draftStash.js";
 import { selectionAfterRestore } from "./draftAutosaveLogic.js";
 import { stepEntityIds } from "../draft/panel-rail.js";
-import { seedLocalizedText } from "../draft/localized-text";
 import { getDraft, listProcesses } from "../api/client.js";
 import { useFetchOnce } from "../panels/shared/useFetchOnce.js";
 import { stepTextMap } from "../panels/shared/optionText.js";
@@ -38,7 +37,7 @@ import { issueText } from "../draft/issues.js";
 import { initialSaveState, type DraftSaveState } from "./draftSaveLogic.js";
 import { isDraftDirty, justPublishedAfter } from "./draftToolbarState.js";
 import { CanvasView } from "../canvas/CanvasView.js";
-import { CanvasBar } from "../canvas/CanvasBar.js";
+import { CANVAS_BAR_ADD_MORE_ID, CANVAS_BAR_ADD_STEP_ID, CanvasBar } from "../canvas/CanvasBar.js";
 import { reachableStepIds } from "../draft/registerOrder.js";
 import {
   freeLatticePoint,
@@ -72,6 +71,9 @@ const NARROW = "@media (max-width: 64rem)";
 /** The Map tab's canvas body: what a canvas bar drop resolves the live canvas
  * through, and what a press measures its centre against. */
 const CANVAS_BODY_ID = "studio-canvas-body";
+
+/** A pending step the canvas bar opened. */
+type BarPendingStep = Extract<PendingStep, { origin: "bar" }>;
 
 /** The form editor loads as its own chunk when a step's form first opens, so
  * the process surface downloads none of it (`studio-app`). */
@@ -914,19 +916,20 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
     setPendingStep({ origin: "rail", kind });
   };
 
-  /** The canvas bar's own drag-to-place, through that same creation path.
-   * Screen coordinates in, since the bar holds no canvas geometry of its own:
-   * `elementFromPoint` finds the live canvas (or none, when the drop misses
-   * it), and `svgPointFromClient` converts through its current pan/zoom
-   * transform — the same conversion `CanvasView`'s own node and handle drags
-   * use.
+  /** The canvas bar's own drag-to-place. It draws a `bar` pending step at the
+   * drop point and writes nothing: `commitBarStep` adds the step once a name
+   * commits (`studio-canvas`). Screen coordinates in, since the bar holds no
+   * canvas geometry of its own: `elementFromPoint` finds the live canvas (or
+   * none, when the drop misses it), and `svgPointFromClient` converts through
+   * its current pan/zoom transform — the same conversion `CanvasView`'s own
+   * node and handle drags use.
    *
-   * A drop over a rendered path inserts the new step into it instead of
-   * placing it free-standing (design.md: "The gesture is a drop, not a
-   * control on the edge") — the topmost element under the pointer decides,
-   * the same rule `elementFromPoint` already gives every other drop. An `end`
-   * step never takes this branch: a terminal step has no outgoing path, so it
-   * cannot stand between two steps. */
+   * A drop over a rendered path records that path as the split: the commit
+   * inserts the new step into it instead of placing it free-standing, and the
+   * path keeps its drop-target mark while the name waits. The topmost element
+   * under the pointer decides, the same rule `elementFromPoint` already gives
+   * every other drop. An `end` step never splits a path: a terminal step has
+   * no outgoing path, so it cannot stand between two steps. */
   const onCanvasBarDrop = (kind: StepKind, clientX: number, clientY: number) => {
     setInsertTargetPathId(undefined);
     const target = document.elementFromPoint(clientX, clientY);
@@ -940,43 +943,20 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
     if (!svg) return; // dropped outside the canvas — no placement
     // Rounded here, the same way a drag's release is: a dropped step lands on
     // the lattice the author can see.
-    const point = snapToGrid(svgPointFromClient(svg, clientX, clientY));
-    const created = newStep(kind, seedLocalizedText(contentLocale));
-
-    const dropTarget = kind !== "end" ? resolveDropPath(clientX, clientY) : undefined;
-    if (dropTarget && created.id) {
-      mutate((d) => {
-        d.workflow ??= {};
-        d.workflow.steps = insertOnPath(
-          d.workflow.steps ?? [],
-          dropTarget.sourceStepId,
-          dropTarget.pathId,
-          created,
-          contentLocale,
-          baseLocale,
-          t("steps.unnamedStep"),
-        );
-      });
-      onInsertLayoutWrite(created.id, point, dropTarget.pathId);
-      onSelectStep(created.id);
-      return;
-    }
-
-    appendStep(created);
-    if (created.id) {
-      onMoveCanvasPosition(created.id, point);
-      onSelectStep(created.id);
-    }
+    const at = snapToGrid(svgPointFromClient(svg, clientX, clientY));
+    const split = kind !== "end" ? resolveDropPath(clientX, clientY) : undefined;
+    setPendingStep({ origin: "bar", kind, at, ...(split ? { split } : {}), returnFocus: { kind: "canvas" } });
   };
 
-  /** The canvas bar's press: an add control activated with no drag. The step
-   * lands at the centre of the visible canvas, on the lattice, clear of every
-   * step already placed (design D2).
+  /** The canvas bar's press: an add control activated with no drag. It draws a
+   * `bar` pending step at the centre of the visible canvas, on the lattice,
+   * clear of every step already placed (design D2), and writes nothing.
    *
    * It measures that centre off the canvas body's own rect rather than calling
    * `onCanvasBarDrop` with it. That handler runs `elementFromPoint`, so a
    * press whose centre falls over an existing node would place the new step on
-   * top of it. */
+   * top of it. The step button passes `task`, and the caret's menu the other
+   * two kinds, so the kind names the control Esc returns focus to. */
   const onCanvasBarAddStep = (kind: StepKind) => {
     const body = document.getElementById(CANVAS_BODY_ID);
     const rect = body?.getBoundingClientRect();
@@ -991,25 +971,23 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
     // keyed by step id alone, so the blob's reserved keys stay out of it.
     const drawn = drawnPositions(steps as LayoutStep[], draft.workflow?.initialStep, saveState.layout);
     const placed: NodePosition[] = Object.entries(drawn).map(([id, at]) => ({ id, x: at.x, y: at.y }));
-    const point = freeLatticePoint(centre, placed);
-    const created = newStep(kind, seedLocalizedText(contentLocale));
-    appendStep(created);
-    if (created.id) {
-      onMoveCanvasPosition(created.id, point);
-      onSelectStep(created.id);
-    }
+    const at = freeLatticePoint(centre, placed);
+    const returnTo = kind === "task" ? CANVAS_BAR_ADD_STEP_ID : CANVAS_BAR_ADD_MORE_ID;
+    setPendingStep({ origin: "bar", kind, at, returnFocus: { kind: "element", id: returnTo } });
   };
 
   /** Drops the pending step. */
   const onPendingClear = () => setPendingStep(undefined);
 
-  /** Commits the `rail` pending step: the named step at the end of the list.
-   * Enter selects it and asks for focus on its row. A blur adds it alone,
-   * changing no selection and moving no focus, since the press behind a blur
-   * may stand on the step page. Returns the new step's id. */
+  /** Commits the pending step this screen owns, a `rail` or a `bar` origin.
+   * A rail commit adds the named step at the end of the list. Enter selects it
+   * and asks for focus on its row. A blur adds it alone, changing no selection
+   * and moving no focus, since the press behind a blur may stand on the step
+   * page. Returns the new step's id. */
   const onPendingCommit = (name: string, by: "enter" | "blur"): string | undefined => {
     const pending = pendingStep;
     setPendingStep(undefined);
+    if (pending?.origin === "bar") return commitBarStep(pending, name);
     if (pending?.origin !== "rail") return undefined;
     const siblingKeys = new Set(steps.map((s) => s.key ?? ""));
     const created = newNamedStep(pending.kind, name, contentLocale, baseLocale, siblingKeys);
@@ -1019,6 +997,42 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
       onSelectStep(created.id);
       setPendingFocus({ tab: "steps", elementId: STEPS_RAIL_CURRENT_ID });
     }
+    return created.id;
+  };
+
+  /** Commits a `bar` pending step: the code the bar's press and drop ran on
+   * the spot before a step took its name first. The named step lands at the
+   * pending point, inside the split path when the drop named one, and becomes
+   * the selection after Enter and after a blur alike (design D3). The split
+   * path is read again by id: a path the draft no longer holds writes
+   * nothing. Returns the new step's id. */
+  const commitBarStep = (pending: BarPendingStep, name: string): string | undefined => {
+    const siblingKeys = new Set(steps.map((s) => s.key ?? ""));
+    const created = newNamedStep(pending.kind, name, contentLocale, baseLocale, siblingKeys);
+    if (!created.id) return undefined;
+    const split = pending.split;
+    if (split) {
+      const source = steps.find((s) => s.id === split.sourceStepId);
+      if (!source?.paths?.some((p) => p.id === split.pathId)) return undefined;
+      mutate((d) => {
+        d.workflow ??= {};
+        d.workflow.steps = insertOnPath(
+          d.workflow.steps ?? [],
+          split.sourceStepId,
+          split.pathId,
+          created,
+          contentLocale,
+          baseLocale,
+          t("steps.unnamedStep"),
+        );
+      });
+      onInsertLayoutWrite(created.id, pending.at, split.pathId);
+      onSelectStep(created.id);
+      return created.id;
+    }
+    appendStep(created);
+    onMoveCanvasPosition(created.id, pending.at);
+    onSelectStep(created.id);
     return created.id;
   };
 
@@ -1429,8 +1443,14 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
                   onDockingPointsChange={onDockingPointsChange}
                   groups={groups}
                   onGroupsChange={onGroupsChange}
-                  insertTargetPathId={insertTargetPathId}
+                  // A drop on a path keeps that path marked while its pending
+                  // step waits for a name.
+                  insertTargetPathId={pendingStep?.origin === "bar" && pendingStep.split ? pendingStep.split.pathId : insertTargetPathId}
                   visible={mapVisible}
+                  pendingStep={pendingStep}
+                  onPendingStep={setPendingStep}
+                  onPendingCommit={onPendingCommit}
+                  onPendingClear={onPendingClear}
                 />
               </div>
             </>,

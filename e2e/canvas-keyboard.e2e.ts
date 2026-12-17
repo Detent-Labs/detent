@@ -132,10 +132,11 @@ test("the zoom key announces the level and Escape in the menu returns to the ste
   await expect(page.locator("[data-kind=edge]")).toHaveCount(edges);
 });
 
-test("End then Enter on the new-step item adds a step and a way out and focuses the new way out", async ({ page }) => {
+test("End then Enter on the new-step item asks the name, then adds a step and a way out and focuses the new way out", async ({ page }) => {
   const nodes = await openMap(page);
   const steps = await nodes.count();
   const edges = await page.locator("[data-kind=edge]").count();
+  const source = ((await nodes.first().locator("foreignObject").first().textContent()) ?? "").trim();
   await focusFirstNode(nodes);
   await page.keyboard.press("c");
   await expect(page.getByRole("menu")).toBeVisible();
@@ -143,9 +144,15 @@ test("End then Enter on the new-step item adds a step and a way out and focuses 
   await expect(page.getByRole("menuitem", { name: "A new step" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu")).toBeHidden();
+  // A pending step asks the name first and writes nothing yet.
+  await expect(page.getByRole("textbox", { name: "New step" })).toBeFocused();
+  await expect(nodes).toHaveCount(steps);
+  await page.keyboard.type("Approve");
+  await page.keyboard.press("Enter");
   await expect(nodes).toHaveCount(steps + 1);
   await expect(page.locator("[data-kind=edge]")).toHaveCount(edges + 1);
   await expect(page.locator("[data-kind=edge]:focus")).toHaveCount(1);
+  await expect(page.getByRole("status").filter({ hasText: `Added a way out from ${source} to Approve.` })).toHaveCount(1);
   // The new step comes into view with its way out.
   const frameBox = await page.locator("[role=application]").locator("..").boundingBox();
   const added = nodes.nth(steps);
