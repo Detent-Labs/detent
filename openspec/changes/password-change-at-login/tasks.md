@@ -35,9 +35,9 @@
 
 ## 6. Web: shared pieces
 
-- [ ] 6.1 Move `PasswordRules.tsx` to `packages/web/src/shell/`, and `hintSentences` and `issueSentence` to `shell/passwordSentences.ts`, per design.md D14. The admin catalog keeps its keys, and the shell catalog gains copies. Move `PasswordPolicySettings` to `api/types.ts` as `PasswordRulesView`. Verify: typecheck passes, and the moved logic tests pass in the full suite. Running `rg -n "admin/screens/PasswordRules" packages` finds nothing.
-- [ ] 6.2 Make the web app's login call return the union of the two login answers. Add `changePassword` and `fetchPasswordRules` to `packages/web/src/api/client.ts`. Add `current-password`, `password-state-conflict` and `rate-limited` to `ClientError` and `PASSTHROUGH`. Verify: a `bun:test` case decodes each new answer and each new error body.
-- [ ] 6.3 Build the token rotation of design.md D12 in `api/client.ts`, `shell/session.ts` and `App.tsx`. Verify: tests cover every scenario of "A session change in another tab ends this tab's session". Three more tests cover D12's list. A rotation leaves `session.token` alone. One retry follows a `401` on a rotated token. A `401` on the newest token still logs out.
+- [x] 6.1 Move `PasswordRules.tsx` to `packages/web/src/shell/`, and `hintSentences` and `issueSentence` to `shell/passwordSentences.ts`, per design.md D14. The admin catalog keeps its keys, and the shell catalog gains copies. Move `PasswordPolicySettings` to `api/types.ts` as `PasswordRulesView`. Verify: typecheck passes, and the moved logic tests pass in the full suite. Running `rg -n "admin/screens/PasswordRules" packages` finds nothing.
+- [x] 6.2 Make the web app's login call return the union of the two login answers. Add `changePassword` and `fetchPasswordRules` to `packages/web/src/api/client.ts`. Add `current-password`, `password-state-conflict` and `rate-limited` to `ClientError` and `PASSTHROUGH`. Verify: a `bun:test` case decodes each new answer and each new error body.
+- [x] 6.3 Build the token rotation of design.md D12 in `api/client.ts`, `shell/session.ts` and `App.tsx`. Verify: tests cover every scenario of "A session change in another tab ends this tab's session". Three more tests cover D12's list. A rotation leaves `session.token` alone. One retry follows a `401` on a rotated token. A `401` on the newest token still logs out.
 
 ## 7. Web: login step and profile page
 

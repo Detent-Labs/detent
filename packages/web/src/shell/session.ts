@@ -88,13 +88,38 @@ export function hydrateSession(session: Session, account: { displayName?: string
 }
 
 /**
- * Whether a `storage` event from another tab ends the session this tab holds:
- * the stored session is gone, or carries another token. The same token with
- * other hydrated fields is a rewrite, not an end. A tab holding no session has
- * nothing to end.
+ * What a `storage` event from another tab does to the session this tab holds
+ * (`held` is the newest session, as storage holds it). `end`: the stored session
+ * is gone or names another actor. `rotate`: the same actor stored a new token
+ * (a password change), so this tab keeps its screen and sends the new token.
+ * `keep`: the same token with other hydrated fields, or no session held.
  */
+export function storageChangeFor(held: Session | undefined, stored: Session | undefined): "end" | "rotate" | "keep" {
+  if (held === undefined) return "keep";
+  if (stored === undefined || stored.actorId !== held.actorId) return "end";
+  return stored.token === held.token ? "keep" : "rotate";
+}
+
+/** Whether a `storage` event ends the session this tab holds. */
 export function endedByStorageChange(held: Session | undefined, stored: Session | undefined): boolean {
-  return held !== undefined && (stored === undefined || stored.token !== held.token);
+  return storageChangeFor(held, stored) === "end";
+}
+
+/**
+ * The session this tab holds after a rotation: the newest session's token and
+ * roles, with the hydrated fields it already had when the new one carries none.
+ */
+export function replacedSession(held: Session, next: Session): Session {
+  return { ...next, displayName: next.displayName ?? held.displayName, locale: next.locale ?? held.locale };
+}
+
+/**
+ * `session` with its token resolved to the newest one. React state keeps the
+ * token a tab signed in with; storage and `heldSession` hold the newest.
+ */
+export function withNewestToken(session: Session, newest: (token: string) => string): Session {
+  const token = newest(session.token);
+  return token === session.token ? session : { ...session, token };
 }
 
 /**

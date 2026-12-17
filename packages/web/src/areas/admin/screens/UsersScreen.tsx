@@ -7,9 +7,10 @@ import type { PasswordIssue } from "../../../api/types.js";
 import type { Route } from "../routing.js";
 import { SubRow } from "../../../shell/SubRow.js";
 import { PasswordPolicyView } from "./PasswordPolicyView.js";
-import { PasswordRules, passwordDescribedBy, passwordInvalid } from "./PasswordRules.js";
+import { PasswordRules, passwordDescribedBy, passwordInvalid } from "../../../shell/PasswordRules.js";
+import { hintSentences, issueSentence } from "../../../shell/passwordSentences.js";
 import { usePasswordPolicy } from "./usePasswordPolicy.js";
-import { passwordIssuesOf } from "./passwordPolicyLogic.js";
+import { adminTranslate, passwordIssuesOf } from "./passwordPolicyLogic.js";
 import { usersViewDomId, usersViewPanelDomId, type UsersView } from "./usersViews.js";
 import { useRefresh } from "../useRefresh.js";
 import { DIRECTORY_FOCUS_INTERVAL_MS } from "../refreshLogic.js";
@@ -523,7 +524,11 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
                           spellCheck={false}
                         />
                       </label>
-                      <PasswordRules id="new-password" locale={locale} policy={policy.record} issues={issuesFor(NEW_USER_ROW)} />
+                      <PasswordRules
+                        id="new-password"
+                        hint={policy.record && hintSentences(policy.record, adminTranslate(locale))}
+                        refusals={issuesFor(NEW_USER_ROW).map((i) => issueSentence(i, adminTranslate(locale)))}
+                      />
                       <p {...stylex.props(styles.roleCaveat)}>{t(locale, "users.createCaveat")}</p>
                     </div>
                   </td>
@@ -711,7 +716,11 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
                               autoFocus
                             />
                           </label>
-                          <PasswordRules id={`reset-${user.userId}`} locale={locale} policy={policy.record} issues={issuesFor(user.userId)} />
+                          <PasswordRules
+                            id={`reset-${user.userId}`}
+                            hint={policy.record && hintSentences(policy.record, adminTranslate(locale))}
+                            refusals={issuesFor(user.userId).map((i) => issueSentence(i, adminTranslate(locale)))}
+                          />
                           <p {...stylex.props(styles.roleCaveat)}>{t(locale, "users.resetCaveat")}</p>
                           <div {...stylex.props(styles.editorActions)}>
                             <button

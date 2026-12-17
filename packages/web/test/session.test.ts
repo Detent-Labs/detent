@@ -6,6 +6,9 @@ import {
   hydrateSession,
   needsHydration,
   endedByStorageChange,
+  storageChangeFor,
+  replacedSession,
+  withNewestToken,
   clearIfHeld,
   SESSION_STORAGE_KEY,
 } from "../src/shell/session.js";
@@ -195,6 +198,40 @@ describe("endedByStorageChange", () => {
   it("ends nothing when this tab holds no session", () => {
     expect(endedByStorageChange(undefined, undefined)).toBe(false);
     expect(endedByStorageChange(undefined, session)).toBe(false);
+  });
+});
+
+describe("storageChangeFor", () => {
+  it("rotates when the same actor stored a new token, and ends nothing", () => {
+    const stored = { ...session, token: "tok_new" };
+    expect(storageChangeFor(session, stored)).toBe("rotate");
+    expect(endedByStorageChange(session, stored)).toBe(false);
+  });
+
+  it("ends when the stored session is gone or names another actor", () => {
+    expect(storageChangeFor(session, undefined)).toBe("end");
+    expect(storageChangeFor(session, { ...session, actorId: "user_2" })).toBe("end");
+    expect(storageChangeFor(session, { ...session, actorId: "user_2", token: "tok_new" })).toBe("end");
+  });
+
+  it("keeps on the same token, whatever else changed, and with no session held", () => {
+    expect(storageChangeFor(session, { ...session, displayName: "Ada L." })).toBe("keep");
+    expect(storageChangeFor(undefined, session)).toBe("keep");
+    expect(storageChangeFor(undefined, undefined)).toBe("keep");
+  });
+});
+
+describe("a replaced session", () => {
+  it("takes the new token and keeps the hydrated fields the new one lacks", () => {
+    const next = { token: "tok_new", actorId: "user_1", roles: ["system:admin"] };
+    expect(replacedSession(session, next)).toEqual({ ...next, displayName: "Ada Lovelace", locale: "de" });
+  });
+
+  it("resolves a session's token to the newest without changing the original", () => {
+    const resolved = withNewestToken(session, (t) => (t === "tok_abc" ? "tok_new" : t));
+    expect(resolved.token).toBe("tok_new");
+    expect(session.token).toBe("tok_abc");
+    expect(withNewestToken(session, (t) => t)).toBe(session);
   });
 });
 

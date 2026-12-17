@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { login, AppClientError } from "../api/client.js";
+import { login, isChangeRequired, AppClientError } from "../api/client.js";
 import { t } from "./catalog.js";
 import type { UiLocale } from "../i18n/locale.js";
 import type { Session } from "./session.js";
@@ -72,6 +72,10 @@ export function LoginScreen({ locale, onLoggedIn, notice }: LoginScreenProps) {
     setError(undefined);
     try {
       const result = await login(email, password);
+      if (isChangeRequired(result)) {
+        setError(t(locale, "error.generic"));
+        return;
+      }
       // Roles come straight off the login response. The shell persists the
       // session; this screen only reports it upward.
       onLoggedIn({ token: result.token, actorId: result.actor.id, roles: result.actor.roles });

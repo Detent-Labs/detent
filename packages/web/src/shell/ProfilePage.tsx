@@ -6,6 +6,7 @@ import { t } from "./catalog.js";
 import { ABSENT, accountChanges, editSeed, rolesText, type ProfileEdits } from "./profileFields.js";
 import type { AccountView } from "../api/types.js";
 import type { UiLocale } from "../i18n/locale.js";
+import type { Session } from "./session.js";
 import { layout, colors, fonts, space } from "form-ui/tokens.stylex";
 
 /** `.shell-screen` (duplicated locally, same shape as `LoginScreen.tsx`'s —
@@ -84,6 +85,8 @@ interface ProfilePageProps {
   /** The saved account, so the shell can refresh the session and the active language from it. */
   onSaved: (account: AccountView) => void;
   onUnauthorized: () => void;
+  /** A password change stored a new session: the shell rotates the token and keeps this page mounted. */
+  onSessionReplaced?: (next: Session) => void;
 }
 
 /**
