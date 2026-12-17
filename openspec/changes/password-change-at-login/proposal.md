@@ -99,6 +99,10 @@ closes the gap. It is change 2 of the design brief the owner approved on
     token rotation map and three error types.
   - The admin Users screen, its API types, and the admin files that read the
     moved rule list: `PasswordRules.tsx` and `passwordPolicyLogic.ts`.
+  - New shell and admin logic files: `shell/passwordFlow.ts` and
+    `areas/admin/screens/passwordEditorLogic.ts`.
+  - `shell/catalog.ts` gains `tFill`. `areas/admin/errors.ts` and
+    `areas/admin/root.tsx` take the new errors and an `actorId` prop.
   - The shell and admin catalogs, EN and DE.
 - Docs: `docs/openapi.yaml` (login, the two account routes),
   `docs/runbooks/deployment.md` (the new table), `docs/decisions.md` and
@@ -110,7 +114,14 @@ closes the gap. It is change 2 of the design brief the owner approved on
   - `test/auth-server.test.ts` moves its reset test to the reversed rule.
   - `test/auth-users.test.ts` pins `verifyLogin` and the summaries.
   - `test/http-route-auth.test.ts` builds its server with a secret.
-  - `test/openapi-exclusions.test.ts` reads the new route requirement.
+  - `test/openapi-exclusions.test.ts` names the two account password routes.
+  - New engine tests: `account-password`, `admin-password-state`,
+    `auth-login-change`, `password-state-store` and `session-cutoff`.
+  - Extended engine tests: `auth-cli` and `auth-jwt`. The test for the
+    removed rule leaves `http-admin-password-policy`.
+  - Web tests: `admin-passwordEditorLogic`, `login-changeStep`, `passwordFlow`,
+    `passwordSentences`, `tokenRotation`, `session`, `passwordRules` (renamed),
+    `admin-passwordPolicyLogic` and `admin-groupsLogic`.
   - A new e2e flow under `e2e/`.
 - An integration that logs in with a local account needs the exemption. Else
   it can stall on the change answer once the policy tightens.

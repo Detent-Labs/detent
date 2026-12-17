@@ -250,6 +250,18 @@ export async function verifyLogin(
 }
 
 /**
+ * Checks a signed-in account's current password. Returns `undefined` when
+ * `userId` names no account, otherwise whether the password matches. Exactly
+ * one `Bun.password.verify` runs on both paths, as in `verifyLogin`.
+ */
+export async function verifyCurrentPassword(userId: string, password: string, db: SQL = sql): Promise<boolean | undefined> {
+  const rows = (await db`SELECT password_hash FROM auth_users WHERE user_id = ${userId}`) as { password_hash: string }[];
+  const hash = rows[0]?.password_hash;
+  const valid = await Bun.password.verify(normalizePassword(password), hash ?? (await DUMMY_HASH));
+  return hash === undefined ? undefined : valid;
+}
+
+/**
  * Writes the state row of an account that has none: the login time as
  * `changed_at`, no session cutoff, no mark. An existing row stays as it is.
  * Ends no session.
