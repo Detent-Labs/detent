@@ -385,3 +385,27 @@ test.skipIf(!DB)("the session path clears the must-change mark", async () => {
   expect((await post(server(), token, { currentPassword: TEST_PASSWORD, newPassword: TEST_PASSWORD_2 })).status).toBe(200);
   expect((await readPasswordState(userId)).mustChange).toBe(false);
 });
+
+// ---- A signed-in user can read the effective password rules ----
+
+const getPolicy = (fetch: ReturnType<typeof server>, token?: string): Promise<Response> =>
+  fetch(new Request("http://x/account/password-policy", { headers: token ? { Authorization: `Bearer ${token}` } : {} }));
+
+test.skipIf(!DB)("a participant reads the six effective rules and nothing else", async () => {
+  await createUser("reader@example.com", TEST_PASSWORD, ["employee"]);
+  await writePasswordPolicy(sql, { ...DEFAULT_PASSWORD_POLICY, minLength: 20, expiryDays: 90 }, "admin-1");
+  at(3);
+  const res = await getPolicy(server(), await sessionToken("reader@example.com"));
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ ...DEFAULT_PASSWORD_POLICY, minLength: 20, expiryDays: 90 });
+});
+
+test.skipIf(!DB)("a change token gets 401 from the policy route", async () => {
+  await createUser("tokened@example.com", TEST_PASSWORD, [], null, sql, { mustChange: true });
+  at(3);
+  expect((await getPolicy(server(), await changeToken("tokened@example.com"))).status).toBe(401);
+});
+
+test.skipIf(!DB)("the policy route answers 401 to a request without a token", async () => {
+  expect((await getPolicy(server())).status).toBe(401);
+});

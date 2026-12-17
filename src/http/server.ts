@@ -88,7 +88,7 @@ import {
   handleRevokePermissionGrant,
   handleGetUiStrings,
 } from "./admin-routes.js";
-import { handleGetAccount, handlePatchAccount, handleChangePassword } from "./account-routes.js";
+import { handleGetAccount, handlePatchAccount, handleChangePassword, handleGetPasswordPolicy } from "./account-routes.js";
 import {
   handleReportingListProcesses,
   handleReportingCycleTime,
@@ -668,6 +668,8 @@ export function createServer(
       handler: (_p, req, _c, db) => handleGetAccount(req, resolver, db) },
     { method: "PATCH", segments: seg("/account/me"),
       handler: (_p, req, _c, db) => handlePatchAccount(req, resolver, db) },
+    { method: "GET", segments: seg("/account/password-policy"),
+      handler: (_p, req, _c, db) => handleGetPasswordPolicy(req, resolver, db) },
     { method: "GET", segments: seg("/admin/outbox"),
       handler: (_p, req, _c, db) => handleAdminListOutbox(req, resolver, db) },
     { method: "POST", segments: seg("/admin/outbox/:idempotencyKey/retry"),
