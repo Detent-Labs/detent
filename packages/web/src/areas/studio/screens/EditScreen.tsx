@@ -51,7 +51,7 @@ import {
 import { type StepGroup } from "../canvas/groups.js";
 import { arrangeSteps, hasHandPlacedStep } from "../canvas/arrange.js";
 import { drawnPositions, isPoint, layoutAfterArrange, layoutAfterConnect, layoutAfterInsert, layoutAfterMove, readDockingPoints, type LayoutStep, type PathDockingEnds } from "../canvas/layout.js";
-import { newNamedStep, newStep, type StepKind } from "../draft/createStep.js";
+import { namedStepFor, newStep, type StepKind } from "../draft/createStep.js";
 import { addToDraftArray } from "../draft/draft-array-crud.js";
 import { insertOnPath } from "../draft/insertOnPath.js";
 import { moveTo } from "../draft/list-ops.js";
@@ -910,7 +910,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
   };
 
   /** The rail foot's three add controls open the foot's name input. They write
-   * nothing to the draft: `onRailPendingCommit` adds the step once a name
+   * nothing to the draft: `onPendingCommit` adds the step once a name
    * commits (`studio-step-page`). */
   const onAddStep = (kind: StepKind) => {
     setPendingStep({ origin: "rail", kind });
@@ -989,8 +989,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
     setPendingStep(undefined);
     if (pending?.origin === "bar") return commitBarStep(pending, name);
     if (pending?.origin !== "rail") return undefined;
-    const siblingKeys = new Set(steps.map((s) => s.key ?? ""));
-    const created = newNamedStep(pending.kind, name, contentLocale, baseLocale, siblingKeys);
+    const created = namedStepFor(steps, pending.kind, name, contentLocale, baseLocale);
     appendStep(created);
     if (!created.id) return undefined;
     if (by === "enter") {
@@ -1007,8 +1006,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
    * path is read again by id: a path the draft no longer holds writes
    * nothing. Returns the new step's id. */
   const commitBarStep = (pending: BarPendingStep, name: string): string | undefined => {
-    const siblingKeys = new Set(steps.map((s) => s.key ?? ""));
-    const created = newNamedStep(pending.kind, name, contentLocale, baseLocale, siblingKeys);
+    const created = namedStepFor(steps, pending.kind, name, contentLocale, baseLocale);
     if (!created.id) return undefined;
     const split = pending.split;
     if (split) {

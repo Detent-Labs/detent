@@ -462,6 +462,16 @@ describe("the pending step's markup on the canvas", () => {
     expect(t("pendingStep.task")).toBe("New step");
   });
 
+  // The label names the kind: an end from the bar's menu reads "New end".
+  it("labels an end's pending input New end", () => {
+    const end = elementsOf(
+      renderCanvas({ origin: "bar", kind: "end", at: { x: 0, y: 400 }, returnFocus: { kind: "element", id: "caret" } }),
+      (openTag) => isTag(openTag, "svg", "svg"),
+    )[0];
+    const labels = elementsOf(end.inner, (openTag) => openTag.startsWith("<label "));
+    expect(labels.map((label) => label.inner)).toEqual(["New end"]);
+  });
+
   // Nothing that counts steps may count the pending node.
   it("draws the pending node with no canvas-node class and no step id", () => {
     const host = elementsOf(PENDING_CANVAS.inner, (openTag) => openTag.includes("data-pending-step"))[0];

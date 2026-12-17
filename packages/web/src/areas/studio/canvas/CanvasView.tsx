@@ -5,7 +5,7 @@ import Panzoom, { type PanzoomObject } from "@panzoom/panzoom";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useDraft } from "../draft/store";
 import { updateInDraftArray } from "../draft/draft-array-crud";
-import { newNamedStep, type DraftStep } from "../draft/createStep";
+import type { DraftStep } from "../draft/createStep";
 import type { PendingStep } from "../draft/pendingStep";
 import { newPath, triggerForNewPath } from "../draft/createPath";
 import { t } from "../catalog.js";
@@ -41,6 +41,7 @@ import { refusalSentence } from "./connection";
 import { menuNewStepSpot, wayOutMenuItems, type WayOutMenuItem } from "./wayOutMenuLogic";
 import { WayOutMenu, openWayOutMenu } from "./WayOutMenu";
 import { PendingStepNode, PENDING_STEP_SELECTOR } from "./PendingStepNode";
+import { usePendingNode } from "./usePendingNode";
 import {
   nodeName,
   pathName,
@@ -780,14 +781,6 @@ export function CanvasView({
   // draft mounts with zero steps, and `nodePositions` only turns non-empty
   // once the first step lands.
   const hasFitOnLoad = useRef(false);
-  // The pending node drawn here, if any: a `rail` origin belongs to the steps
-  // rail.
-  const mapPending = pendingStep !== undefined && pendingStep.origin !== "rail" ? pendingStep : undefined;
-  // The canvas scale the pending node's input undoes (design D18). Panzoom
-  // holds the scale outside React, so this copy follows `panzoomchange` only
-  // while a pending node stands; at rest a pan or a zoom re-renders nothing.
-  const [pendingZoom, setPendingZoom] = useState(1);
-  const pendingStandsRef = useRef(false);
 
   // Shared by the initial `Panzoom()` construction below and by `fitToView`
   // itself: both need the same scale/pan for the same content, measured the
@@ -907,7 +900,7 @@ export function CanvasView({
     const onPanzoomChange = (e: Event) => {
       const d = (e as CustomEvent<{ scale: number; x: number; y: number }>).detail;
       paintGrid(d.scale, d.x, d.y);
-      if (pendingStandsRef.current) setPendingZoom(d.scale);
+      pendingNode.noteScale(d.scale);
     };
     el.addEventListener("panzoomchange", onPanzoomChange);
     // Seeded from the fit above, so the grid is right before the first gesture
@@ -1772,81 +1765,28 @@ export function CanvasView({
     if (menuSourceId !== undefined) moveFocus({ kind: "step", stepId: menuSourceId });
   };
 
-  // A step an Enter commit added from the bar or a connect drop, waiting for
-  // its node to draw (design D14). The input that held focus leaves the DOM on
-  // commit, so without this move focus drops to the page body.
-  const [pendingNodeFocus, setPendingNodeFocus] = useState<string | undefined>(undefined);
-  useLayoutEffect(() => {
-    if (pendingNodeFocus === undefined || !elementFor({ kind: "step", stepId: pendingNodeFocus })) return;
-    setPendingNodeFocus(undefined);
-    moveFocus({ kind: "step", stepId: pendingNodeFocus });
-  }, [pendingNodeFocus, steps]);
-
-  /** Commits the pending node's name (design D15). A `bar` origin commits on
-   * the screen, which returns the new step's id. A `connect` or `menu` origin
-   * commits here, through `addWayOut`, after reading its source step again by
-   * id: a source the draft no longer holds writes nothing. Only Enter moves
-   * focus; a blur leaves it where the author put it (design D3). */
-  const commitPending = (name: string, by: "enter" | "blur") => {
-    const pending = mapPending;
-    if (!pending) return;
-    if (pending.origin === "bar") {
-      const id = onPendingCommit?.(name, by);
-      if (id !== undefined && by === "enter") setPendingNodeFocus(id);
-      return;
-    }
-    onPendingClear?.();
-    const sourceIndex = steps.findIndex((s) => s.id === pending.sourceStepId);
-    if (sourceIndex < 0) return;
-    const siblingKeys = new Set(steps.map((s) => s.key ?? ""));
-    const step = newNamedStep("task", name, contentLocale, baseLocale, siblingKeys);
-    const added = addWayOut(sourceIndex, { at: pending.at, step }, pending.origin === "connect" ? pending.ends : undefined);
-    if (!added || by !== "enter") return;
-    if (pending.origin === "menu") setPendingPath({ ...added, sourceId: pending.sourceStepId });
-    else setPendingNodeFocus(added.targetId);
-  };
-
-  /** Esc's return focus (design D2): the bar control that opened the pending
-   * step, the canvas after a bar drag, or the source step. */
-  const escapePending = () => {
-    const pending = mapPending;
-    if (!pending) return;
-    if (pending.origin !== "bar") {
-      moveFocus({ kind: "step", stepId: pending.sourceStepId });
-    } else if (pending.returnFocus.kind === "element") {
-      document.getElementById(pending.returnFocus.id)?.focus();
-    } else {
+  // The pending step on this canvas: its scale, commit, Esc and reveal.
+  const pendingNode = usePendingNode({
+    pendingStep,
+    steps,
+    contentLocale,
+    baseLocale,
+    svgRef,
+    panzoomRef,
+    elementFor,
+    moveFocus,
+    focusCanvas: () => {
       // The stop moves with the focus, as the canvas's own Escape moves it.
       setFocus({ kind: "root" });
       svgRef.current?.focus({ preventScroll: true });
-    }
-  };
-
-  // Before the pending input takes focus, the canvas pans by the least
-  // distance that shows the pending node whole (design D2). Layout, not
-  // passive, as the `pendingPath` effect is: a passive effect loses a race
-  // with the way-out menu's own focus return, and the input would blur empty.
-  // The scale is read first, so the reveal measures the input at its final
-  // size.
-  const revealedPending = useRef<PendingStep | undefined>(undefined);
-  useLayoutEffect(() => {
-    pendingStandsRef.current = mapPending !== undefined;
-    if (!mapPending) {
-      revealedPending.current = undefined;
-      return;
-    }
-    if (revealedPending.current === mapPending) return;
-    const scale = panzoomRef.current?.getScale() ?? 1;
-    if (scale !== pendingZoom) {
-      setPendingZoom(scale);
-      return;
-    }
-    revealedPending.current = mapPending;
-    const host = svgRef.current?.querySelector<SVGGElement>(PENDING_STEP_SELECTOR);
-    if (!host) return;
-    revealRect(host.getBoundingClientRect());
-    host.querySelector("input")?.focus({ preventScroll: true });
-  }, [mapPending, pendingZoom]);
+    },
+    revealRect,
+    addWayOut,
+    onWayOutAdded: setPendingPath,
+    onSelectStep: (stepId) => onSelectStep(stepId),
+    onPendingCommit,
+    onPendingClear,
+  });
 
   /**
    * The canvas's own keyboard. It binds on the `<svg>` rather than on
@@ -2451,15 +2391,15 @@ export function CanvasView({
           })}
 
           {/* Over every node and route, so nothing covers the name input. */}
-          {mapPending && (
+          {pendingNode.pending && (
             <PendingStepNode
-              key={`${mapPending.origin}:${mapPending.at.x}:${mapPending.at.y}`}
-              kind={mapPending.origin === "bar" ? mapPending.kind : "task"}
-              at={mapPending.at}
-              zoom={pendingZoom}
-              onCommit={commitPending}
+              key={`${pendingNode.pending.origin}:${pendingNode.pending.at.x}:${pendingNode.pending.at.y}`}
+              kind={pendingNode.pending.origin === "bar" ? pendingNode.pending.kind : "task"}
+              at={pendingNode.pending.at}
+              zoom={pendingNode.zoom}
+              onCommit={pendingNode.commit}
               onClear={() => onPendingClear?.()}
-              onEscape={escapePending}
+              onEscape={pendingNode.escape}
             />
           )}
 
