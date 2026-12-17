@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
+import { createUser, setUserPassword } from "../src/areas/admin/api/client.js";
 import {
   seedPasswordEditor,
   editorLocks,
@@ -7,6 +8,7 @@ import {
   isOwnRow,
   passwordStateLine,
   applyRowAnswer,
+  NEW_ACCOUNT_MUST_CHANGE,
 } from "../src/areas/admin/screens/passwordEditorLogic.js";
 import type { UserSummary } from "../src/areas/admin/api/types.js";
 
@@ -30,32 +32,39 @@ describe("password editor seed and locks", () => {
   });
 
   it("an ordinary account locks nothing", () => {
-    expect(editorLocks(seedPasswordEditor(user()))).toEqual({ setMustChange: false, stateMustChange: false, stateExempt: false });
+    expect(editorLocks(user(), seedPasswordEditor(user()))).toEqual({ setMustChange: false, stateMustChange: false, stateExempt: false });
   });
 
   it("a ticked mark disables the exemption box", () => {
-    expect(editorLocks({ setMustChange: true, stateMustChange: true, stateExempt: false }).stateExempt).toBe(true);
+    expect(editorLocks(user(), { setMustChange: true, stateMustChange: true, stateExempt: false }).stateExempt).toBe(true);
   });
 
-  it("a ticked exemption disables both must-change boxes", () => {
-    const locks = editorLocks({ setMustChange: false, stateMustChange: false, stateExempt: true });
-    expect(locks.setMustChange).toBe(true);
+  it("a ticked exemption in the second group locks its mark box and leaves the first group's box unlocked", () => {
+    const draft = { setMustChange: true, stateMustChange: false, stateExempt: true };
+    const locks = editorLocks(user(), draft);
     expect(locks.stateMustChange).toBe(true);
     expect(locks.stateExempt).toBe(false);
+    expect(locks.setMustChange).toBe(false);
+    expect(mustChangeToSend(user(), draft)).toBe(true);
   });
 
-  it("an exempt account starts with the set-password box unticked and a set password sends mustChange false", () => {
-    const draft = seedPasswordEditor(user({ passwordExempt: true }));
+  it("an exempt account starts with the set-password box unticked and locked, and a set password sends mustChange false", () => {
+    const exempt = user({ passwordExempt: true });
+    const draft = seedPasswordEditor(exempt);
     expect(draft.setMustChange).toBe(false);
-    expect(mustChangeToSend(draft)).toBe(false);
+    expect(editorLocks(exempt, draft).setMustChange).toBe(true);
+    expect(mustChangeToSend(exempt, draft)).toBe(false);
   });
 
-  it("a locked box sends false even when its stored draft is ticked", () => {
-    expect(mustChangeToSend({ setMustChange: true, stateMustChange: false, stateExempt: true })).toBe(false);
+  it("an exempt account with the exemption unticked but unsaved keeps the first group locked and sends false", () => {
+    const exempt = user({ passwordExempt: true });
+    const draft = { ...seedPasswordEditor(exempt), stateExempt: false, setMustChange: true };
+    expect(editorLocks(exempt, draft).setMustChange).toBe(true);
+    expect(mustChangeToSend(exempt, draft)).toBe(false);
   });
 
-  it("an untouched box sends true", () => {
-    expect(mustChangeToSend(seedPasswordEditor(user()))).toBe(true);
+  it("an untouched box on an ordinary account sends true", () => {
+    expect(mustChangeToSend(user(), seedPasswordEditor(user()))).toBe(true);
   });
 });
 
@@ -118,5 +127,37 @@ describe("applyRowAnswer", () => {
 
   it("appends an answered row the list does not hold", () => {
     expect(applyRowAnswer([user()], user({ userId: "user_9" })).map((u) => u.userId)).toEqual(["user_1", "user_9"]);
+  });
+});
+
+describe("the mustChange key on the wire", () => {
+  const realFetch = globalThis.fetch;
+  let body: unknown;
+  const stub = () => {
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify(user()), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as typeof fetch;
+  };
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it("starts a new account marked", () => {
+    expect(NEW_ACCOUNT_MUST_CHANGE).toBe(true);
+  });
+
+  it("sends the creation form's default as mustChange true", async () => {
+    stub();
+    await createUser("a@example.com", "pw", [], "tok", NEW_ACCOUNT_MUST_CHANGE);
+    expect((body as { mustChange?: boolean }).mustChange).toBe(true);
+  });
+
+  it("omits the key when the caller passes none", async () => {
+    stub();
+    await createUser("a@example.com", "pw", [], "tok");
+    expect("mustChange" in (body as object)).toBe(false);
+    await setUserPassword("user_1", "pw", "tok");
+    expect("mustChange" in (body as object)).toBe(false);
   });
 });

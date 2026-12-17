@@ -14,19 +14,27 @@ export function seedPasswordEditor(user: Pick<UserSummary, "mustChangePassword" 
   return { setMustChange: !user.passwordExempt, stateMustChange: user.mustChangePassword, stateExempt: user.passwordExempt };
 }
 
+/** The `mustChange` a new account's form starts with. */
+export const NEW_ACCOUNT_MUST_CHANGE = true;
+
 /**
- * Which boxes the editor disables. A ticked exemption locks both must-change
- * boxes; a ticked mark locks the exemption box. The first group's box has no
- * lock on the exemption: it starts ticked, and a lock there would disable the
+ * Which boxes the editor disables. The first group's box locks on the stored
+ * exemption alone, since a password set carries no unsaved state of the
+ * second group. Inside the second group a ticked exemption locks the mark box
+ * and a ticked mark locks the exemption box. The first group's box never
+ * locks the exemption: it starts ticked, and a lock there would disable the
  * exemption of every ordinary account.
  */
-export function editorLocks(draft: PasswordEditorDraft): { setMustChange: boolean; stateMustChange: boolean; stateExempt: boolean } {
-  return { setMustChange: draft.stateExempt, stateMustChange: draft.stateExempt, stateExempt: draft.stateMustChange };
+export function editorLocks(
+  user: Pick<UserSummary, "passwordExempt">,
+  draft: PasswordEditorDraft,
+): { setMustChange: boolean; stateMustChange: boolean; stateExempt: boolean } {
+  return { setMustChange: user.passwordExempt, stateMustChange: draft.stateExempt, stateExempt: draft.stateMustChange };
 }
 
 /** The `mustChange` a password set sends: a locked box reads unticked. */
-export function mustChangeToSend(draft: PasswordEditorDraft): boolean {
-  return editorLocks(draft).setMustChange ? false : draft.setMustChange;
+export function mustChangeToSend(user: Pick<UserSummary, "passwordExempt">, draft: PasswordEditorDraft): boolean {
+  return editorLocks(user, draft).setMustChange ? false : draft.setMustChange;
 }
 
 /** The body for `PATCH /admin/users/:id/password-state`: only the flags that differ from the account. Undefined when nothing changed. */

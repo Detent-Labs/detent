@@ -25,6 +25,7 @@ import {
   isOwnRow,
   passwordStateLine,
   applyRowAnswer,
+  NEW_ACCOUNT_MUST_CHANGE,
   type PasswordEditorDraft,
 } from "./passwordEditorLogic.js";
 import { parseRoles, appendRole, managerChoices, managerLabel, managerValueOf } from "./usersLogic.js";
@@ -80,6 +81,7 @@ const RESERVED_ROLES = [
   "system:owner",
 ];
 
+const DISABLE_CONFIRM_KEYS = ["users.disableConfirm", "users.disableConfirmSessions", "users.disableConfirmAsk"] as const;
 const LINE_KEYS = { marked: "users.lineMarked", exempt: "users.lineExempt", expired: "users.lineExpired" } as const;
 
 /** `app.css`'s screen/controls/table/editor/role rules, as StyleX.
@@ -281,7 +283,7 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
   const [newEmail, setNewEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newRoles, setNewRoles] = useState("");
-  const [newMustChange, setNewMustChange] = useState(true);
+  const [newMustChange, setNewMustChange] = useState(NEW_ACCOUNT_MUST_CHANGE);
   const { reloadToken, refresh } = useRefresh({ minFocusIntervalMs: DIRECTORY_FOCUS_INTERVAL_MS });
   const fail = useFail(onUnauthorized, (err) => setError(describeCaughtError(err, locale)));
   const policy = usePasswordPolicy(token, locale, reloadToken, onUnauthorized);
@@ -290,7 +292,8 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
   const [refusal, setRefusal] = useState<{ target: string; issues: PasswordIssue[] } | undefined>(undefined);
   const issuesFor = (target: string): PasswordIssue[] => (refusal?.target === target ? refusal.issues : []);
 
-  const locks = editorLocks(pwDraft);
+  const editingUser = editing?.field === "password" ? items.find((u) => u.userId === editing.userId) : undefined;
+  const locks = editorLocks(editingUser ?? { passwordExempt: false }, pwDraft);
 
   const editingRoles = (userId: string) => editing?.userId === userId && editing.field === "roles";
   const editingManager = (userId: string) => editing?.userId === userId && editing.field === "manager";
@@ -345,7 +348,7 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
   }, [load, reloadToken]);
 
   const toggle = async (user: UserSummary) => {
-    if (!user.disabled && !window.confirm(t(locale, "users.disableConfirm"))) return;
+    if (!user.disabled && !window.confirm(DISABLE_CONFIRM_KEYS.map((key) => t(locale, key)).join(" "))) return;
     await busy(user.userId, async () => {
       if (user.disabled) await enableUser(user.userId, token);
       else await disableUser(user.userId, token);
@@ -388,7 +391,7 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
     setNewEmail("");
     setNewPassword("");
     setNewRoles("");
-    setNewMustChange(true);
+    setNewMustChange(NEW_ACCOUNT_MUST_CHANGE);
   };
 
   const cancelCreating = () => {
@@ -397,7 +400,7 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
     setNewEmail("");
     setNewPassword("");
     setNewRoles("");
-    setNewMustChange(true);
+    setNewMustChange(NEW_ACCOUNT_MUST_CHANGE);
   };
 
   // A self-strip refusal reads through `describeError`'s `self-role-strip`
@@ -425,7 +428,7 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
     await busy(user.userId, async () => {
       let answer: UserSummary;
       try {
-        answer = await setUserPassword(user.userId, draftPassword, token, mustChangeToSend(pwDraft));
+        answer = await setUserPassword(user.userId, draftPassword, token, mustChangeToSend(user, pwDraft));
       } catch (err) {
         const issues = passwordIssuesOf(err);
         if (!issues) throw err;
@@ -764,7 +767,7 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
                     <tr>
                       <td {...stylex.props(styles.editorRowTd)} colSpan={5}>
                         <div {...stylex.props(styles.roleEditor)}>
-                          {isOwnRow(user, actorId) && <p {...stylex.props(styles.roleCaveat)}>{t(locale, "users.ownRowCaveat")}</p>}
+                          {isOwnRow(user, actorId) && <p {...stylex.props(styles.roleCaveat)}>{t(locale, "users.ownRowCaveat")} {t(locale, "users.ownRowCaveatProfile")}</p>}
                           <fieldset {...stylex.props(styles.group)}>
                             <legend {...stylex.props(styles.legend)}>{t(locale, "users.setGroup")}</legend>
                             <label {...stylex.props(styles.field)}>
@@ -794,7 +797,7 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
                             <label {...stylex.props(styles.checkRow)}>
                               <input
                                 type="checkbox"
-                                checked={mustChangeToSend(pwDraft)}
+                                checked={mustChangeToSend(user, pwDraft)}
                                 disabled={locks.setMustChange}
                                 aria-describedby={locks.setMustChange ? `lock-set-${user.userId}` : undefined}
                                 onChange={(e) => setPwDraft({ ...pwDraft, setMustChange: e.target.checked })}
@@ -840,15 +843,19 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
                                 type="checkbox"
                                 checked={pwDraft.stateExempt}
                                 disabled={locks.stateExempt}
-                                aria-describedby={`exempt-note-${user.userId}`}
+                                aria-describedby={locks.stateExempt ? `exempt-note-${user.userId} lock-exempt-${user.userId}` : `exempt-note-${user.userId}`}
                                 onChange={(e) => setPwDraft({ ...pwDraft, stateExempt: e.target.checked })}
                               />
                               <span>{t(locale, "users.exempt")}</span>
                             </label>
                             <p id={`exempt-note-${user.userId}`} {...stylex.props(styles.roleCaveat)}>
-                              {t(locale, "users.exemptHint")}
-                              {locks.stateExempt && ` ${t(locale, "users.lockMarked")}`}
+                              {t(locale, "users.exemptHint")} {t(locale, "users.exemptHintPolicy")}
                             </p>
+                            {locks.stateExempt && (
+                              <p id={`lock-exempt-${user.userId}`} {...stylex.props(styles.roleCaveat)}>
+                                {t(locale, "users.lockMarked")}
+                              </p>
+                            )}
                             <div {...stylex.props(styles.editorActions)}>
                               <button
                                 type="button"
