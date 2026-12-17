@@ -23,8 +23,8 @@
 
 ## 4. Policy routes
 
-- [ ] 4.1 Add `GET` and `PUT /admin/password-policy` to `src/http/admin-routes.ts` and dispatch them from `src/http/server.ts`, behind `system:admin`. Verify: tests cover every scenario of "Two admin routes read and write the policy". They cover every scenario of "Each policy setting stays within its bounds" as well. They also cover "Two tenants keep separate policies" with two tenant databases. The file `test/auth-login.test.ts` shows how to build them. They cover "A second write replaces the row" and "An expiry setting does not block a login" too.
-- [ ] 4.2 Add the two new tables to the schema-step paragraph of `docs/runbooks/deployment.md`. Verify: the antislop linter reports no new finding in that file.
+- [x] 4.1 Add `GET` and `PUT /admin/password-policy` to `src/http/admin-routes.ts` and dispatch them from `src/http/server.ts`, behind `system:admin`. Verify: tests cover every scenario of "Two admin routes read and write the policy". They cover every scenario of "Each policy setting stays within its bounds" as well. They also cover "Two tenants keep separate policies" with two tenant databases. The file `test/auth-login.test.ts` shows how to build them. They cover "A second write replaces the row" and "An expiry setting does not block a login" too.
+- [x] 4.2 Add the two new tables to the schema-step paragraph of `docs/runbooks/deployment.md`. Verify: the antislop linter reports no new finding in that file.
 
 ## 5. Shared sub-row
 

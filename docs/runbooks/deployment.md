@@ -276,8 +276,10 @@ repository root instead:
 DATABASE_URL=<tenant-url> bun -e "await (await import('./src/engine/store.ts')).initSchema(); process.exit(0)"
 ```
 
-The `login_attempts` table is one such addition. A tenant database without
-it answers every login with 500 until its schema step runs. Every schema
+The `login_attempts`, `password_policy` and `auth_password_history` tables are
+such additions. A tenant database without `login_attempts` answers every login
+with 500 until its schema step runs. One without the other two answers every
+password write with 500 for the same reason. Every schema
 statement is idempotent, so a run against a current database changes nothing.
 
 The schema step creates missing tables and indexes only. It does not add a
