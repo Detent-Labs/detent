@@ -2623,6 +2623,15 @@ section.
   Upgrade entry: have `draft/deriveKey.ts::nextStepKey` return `""` without a
   dedupe when the derived key is empty, as `newNamedStep` already does for
   another content locale.
+- **FIRSTSTEP-2: browser Back can drop a typed step name.** A change of the open
+  tab clears a waiting pending step (`screens/EditScreen.tsx`). A press on a tab
+  blurs the input first, so its name commits. Browser Back or Forward presses
+  nothing. Where the browser fires no blur on a removed input, the typed name
+  goes with no notice. Found by review on 2026-12-18. Risk (Low): the author
+  types the name again.
+
+  Upgrade entry: commit a typed, unsettled name in the unmount cleanup of
+  `panels/shared/usePendingInput.ts`, by the blur rule of design decision D3.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 
