@@ -58,13 +58,13 @@
 
 ## 10. Verification
 
-- [ ] 10.1 Run `bun run lint`, then `bun run typecheck`, then `bun run build`. Verify: all three exit 0.
-- [ ] 10.2 Run the full `bun test` with `DATABASE_URL` set, through `scripts/test-gated.sh`. Verify: no test fails, and the gate accepts the run.
-- [ ] 10.3 Run `bun run e2e` once, with the whole smoke suite. Verify: every flow passes.
-- [ ] 10.4 After the last commit, run `sh scripts/gates/range.sh < /dev/null | sh scripts/gates/prose.sh` on the host. Verify: it exits 0.
-- [ ] 10.5 Run the same range through `sh scripts/gates/whitespace.sh` on the host. Verify: it exits 0.
-- [ ] 10.6 Build the web package and restart the server with `bash scripts/dev-up.sh`. Then walk the new `docs/browser-checks.md` entry in a real browser, in English and German. Verify: each step passes.
-- [ ] 10.7 Run `/impeccable critique` and `/impeccable audit` on the login screen's change step, `/profile` and `/admin/users`. Verify: no finding from this change remains open.
+- [x] 10.1 Run `bun run lint`, then `bun run typecheck`, then `bun run build`. Verify: all three exit 0.
+- [x] 10.2 Run the full `bun test` with `DATABASE_URL` set, through `scripts/test-gated.sh`. Verify: no test fails, and the gate accepts the run.
+- [x] 10.3 Run `bun run e2e` once, with the whole smoke suite. Verify: every flow passes.
+- [x] 10.4 After the last commit, run `sh scripts/gates/range.sh < /dev/null | sh scripts/gates/prose.sh` on the host. Verify: it exits 0.
+- [x] 10.5 Run the same range through `sh scripts/gates/whitespace.sh` on the host. Verify: it exits 0.
+- [x] 10.6 Build the web package and restart the server with `bash scripts/dev-up.sh`. Then walk the new `docs/browser-checks.md` entry in a real browser, in English and German. Verify: each step passes.
+- [x] 10.7 Run `/impeccable critique` and `/impeccable audit` on the login screen's change step, `/profile` and `/admin/users`. Verify: no finding from this change remains open.
 
 ## Workflow follow-up
 
