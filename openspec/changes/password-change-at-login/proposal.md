@@ -6,7 +6,7 @@ The change `password-policy` lets each tenant's operator set the password
 rules. Those rules reach a password only when somebody writes one. Three
 things stay inert until the account changes its password. They are a
 tightened policy, an expiry setting and an operator's "change it at next
-login" request. 
+login" request.
 
 No account holder can do that alone (SEC-3 in `docs/decisions.md`). This change
 closes the gap. It is change 2 of the design brief the owner approved on
