@@ -872,6 +872,10 @@ export const en = {
   "stepsRail.addStep": "Add a step",
   "stepsRail.addSubprocess": "Add a call to another process",
   "stepsRail.addEnd": "Add an end",
+  "pendingStep.task": "New step",
+  "pendingStep.subprocess": "New call to another process",
+  "pendingStep.end": "New end",
+  "pendingStep.hint": "Enter adds the step · Esc cancels",
   "stepsRail.empty": "This process carries no step yet.",
 
   // The step page: one wide page holding everything one step declares.
