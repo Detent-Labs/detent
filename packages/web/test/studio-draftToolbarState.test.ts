@@ -280,8 +280,8 @@ describe("isLayoutDirty and isDraftDirty (a layout change counts as unsaved)", (
 });
 
 /**
- * studio-publish-gate-and-report: the studio offers Publish only where the
- * engine would admit it, and the publish dialog names the version the publish
+ * studio-publish-gate-and-report: the studio gates Publish on the engine's
+ * report, and the publish dialog names the version the publish
  * mints. Both decisions are pure, so both are asserted here rather than left
  * to the browser check.
  *

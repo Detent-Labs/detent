@@ -64,9 +64,8 @@ export const en = {
   "draftToolbar.publishing": "Publishing…",
   "draftToolbar.publishUnavailable": "Needs the publish permission for this process",
   "draftToolbar.publishNeedsStep": "Publish needs a first step",
-  // Beside Publish while the draft's worst open issue is a blocker. The
-  // control stays available: the click still opens the confirmation dialog,
-  // which states the same warning (`studio-publish`).
+  // Beside Publish while a blocking row stands. The control stays outlined at
+  // full strength, and a press opens the Checks tab (`studio-publish`).
   "draftToolbar.publishBlockedOne": "1 check blocks publishing",
   "draftToolbar.publishBlockedMany": "{count} checks block publishing",
   "draftToolbar.dialogProcess": "Process",

@@ -7,6 +7,7 @@ import type { PublishResult } from "../src/areas/studio/api/types.js";
 import type { DraftToolbarActions } from "../src/areas/studio/panels/DraftToolbar.js";
 import { runValidation } from "../src/areas/studio/draft/validation.js";
 import type { Draft } from "../src/areas/studio/draft/types.js";
+import { checksDotState, groupChecksBySource } from "../src/areas/studio/draft/checksRail.js";
 import { publishAvailability, type PublishGate } from "../src/areas/studio/screens/draftToolbarState.js";
 import { ProcessHeaderBar, PublishNavControl, PublishReasonLine } from "../src/areas/studio/panels/ProcessHeaderBar.js";
 
@@ -430,7 +431,14 @@ describe("The publish dialog", () => {
   });
 
   it("opens with no blocked warning for a held-back draft with no row", () => {
-    const html = renderHeader({ actions: { pendingDialog: "publish", publishGate: { look: "ready" } } });
+    // `zodValid: false` holds the structural, CEL and registry groups back with
+    // no row. The old rule read that as a blocker. The guard proves the premise,
+    // so a return to `checksDotState` in the dialog fails this test.
+    const heldBack = validationOf([], false);
+    expect(heldBack.issues).toEqual([]);
+    expect(checksDotState(groupChecksBySource(heldBack))).toBe("blocker");
+
+    const html = renderHeader({ zodValid: false, actions: { pendingDialog: "publish", publishGate: { look: "ready" } } });
 
     expect(html).toContain("Open issues");
     expect(html).not.toContain("This draft cannot go out yet");

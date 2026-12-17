@@ -144,8 +144,8 @@ stays at 420px. See `DESIGN.md`'s Dialogs entry for the detail.
 **Actions.** At most one primary action appears per screen. It takes the accent
 fill only while a press would run it. Otherwise it draws as a secondary button at
 full strength, so a blocked screen has no filled action. Every other action stays
-outlined or plain. Labels sit flush left in any
-button wider than its text. A disabled action drops to 45% opacity.
+outlined or plain. Labels sit flush left in any button wider than its text. A
+disabled action drops to 45% opacity.
 
 Focus always shows as a 2px accent ring at 2px offset, from
 `--focus-ring-width`, `--focus-ring-offset` and their sum
