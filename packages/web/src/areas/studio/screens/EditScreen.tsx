@@ -51,7 +51,7 @@ import {
 import { type StepGroup } from "../canvas/groups.js";
 import { arrangeSteps, hasHandPlacedStep } from "../canvas/arrange.js";
 import { drawnPositions, isPoint, layoutAfterArrange, layoutAfterConnect, layoutAfterInsert, layoutAfterMove, readDockingPoints, type LayoutStep, type PathDockingEnds } from "../canvas/layout.js";
-import { namedStepFor, newStep, type StepKind } from "../draft/createStep.js";
+import { namedStepFor, type DraftStep, type StepKind } from "../draft/createStep.js";
 import { addToDraftArray } from "../draft/draft-array-crud.js";
 import { insertOnPath } from "../draft/insertOnPath.js";
 import { moveTo } from "../draft/list-ops.js";
@@ -456,6 +456,13 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
   // stands in, so the tab row, every tab body and every `visible` prop read
   // the editor's place (`studio-process-tabs`).
   const openTab = surfaceTab(tab ?? DEFAULT_TAB, formStepId, formOrigin);
+  // A tab change can hide a focused pending input with no blur, as a browser
+  // Back does in some browsers. The pending step leaves with its tab, so it
+  // never returns unfocused, where no press would settle it. A press that
+  // changes the tab blurs the input first, and that blur already settled it.
+  useEffect(() => {
+    setPendingStep(undefined);
+  }, [openTab, formStepId]);
   // The view a tab with a sub-row shows: the address's view while that tab is
   // open and holds it, otherwise the tab's first view.
   const viewOf = <V extends TabView>(owner: ProcessTab, views: readonly V[]): V =>
@@ -896,7 +903,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
   /** The one draft-mutation method every step-creating control on this screen
    * shares: the canvas bar's drop, its press, and the steps rail's own foot on
    * a draft holding no step (`studio-canvas`'s canvas bar requirement). */
-  const appendStep = (created: ReturnType<typeof newStep>) => {
+  const appendStep = (created: DraftStep) => {
     addToDraftArray(
       mutate,
       (d) => {

@@ -87,20 +87,30 @@ export function usePendingNode({
    * `menu` origin commits here, through `addWayOut`, after reading its source
    * step again by id: a source the draft no longer holds writes nothing. Every
    * Map commit selects the new step, after Enter and after a blur alike
-   * (design D3). Only Enter moves focus. */
+   * (design D3). Only Enter moves focus. An Enter that writes nothing takes
+   * Esc's focus, or the canvas when the source step is gone, since the input
+   * that held focus leaves the DOM. */
   const commit = (name: string, by: "enter" | "blur") => {
     if (!pending) return;
     if (pending.origin === "bar") {
       const id = onPendingCommit?.(name, by);
-      if (id !== undefined && by === "enter") setNodeFocus(id);
+      if (by !== "enter") return;
+      if (id !== undefined) setNodeFocus(id);
+      else escape();
       return;
     }
     onPendingClear?.();
     const sourceIndex = steps.findIndex((s) => s.id === pending.sourceStepId);
-    if (sourceIndex < 0) return;
+    if (sourceIndex < 0) {
+      if (by === "enter") focusCanvas();
+      return;
+    }
     const step = namedStepFor(steps, "task", name, contentLocale, baseLocale);
     const added = addWayOut(sourceIndex, { at: pending.at, step }, pending.origin === "connect" ? pending.ends : undefined);
-    if (!added) return;
+    if (!added) {
+      if (by === "enter") escape();
+      return;
+    }
     onSelectStep(added.targetId);
     if (by !== "enter") return;
     if (pending.origin === "menu") onWayOutAdded({ ...added, sourceId: pending.sourceStepId });

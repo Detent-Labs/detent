@@ -38,7 +38,11 @@ export function usePendingInput({ onCommit, onClear, onEscape }: Options) {
       value: text,
       onChange: (e: { target: { value: string } }) => setText(e.target.value),
       onKeyDown: (e: KeyboardEvent) => {
-        if (run({ type: "key", key: e.key })) {
+        // An input method's own Enter picks a candidate. It reads
+        // `isComposing`, or keyCode 229 in Safari, whose keydown follows
+        // `compositionend`.
+        const composing = e.nativeEvent.isComposing || e.keyCode === 229;
+        if (run({ type: "key", key: e.key, composing })) {
           e.preventDefault();
           if (e.key === "Escape") e.stopPropagation();
         }

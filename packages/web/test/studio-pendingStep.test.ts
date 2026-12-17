@@ -50,6 +50,11 @@ describe("pendingInputAction", () => {
     expect(pendingInputAction(key("Enter"), " Review ", false)).toEqual({ do: "commit", name: "Review", by: "enter" });
   });
 
+  it("lets an input method's Enter pick its candidate, committing nothing", () => {
+    expect(pendingInputAction({ type: "key", key: "Enter", composing: true }, "审批", false)).toEqual({ do: "none" });
+    expect(pendingInputAction({ type: "key", key: "Enter", composing: false }, "审批", false)).toEqual({ do: "commit", name: "审批", by: "enter" });
+  });
+
   it("cancels a blank input on Enter and returns focus, as Esc does", () => {
     expect(pendingInputAction(key("Enter"), "  ", false)).toEqual({ do: "cancel", escape: true });
   });
