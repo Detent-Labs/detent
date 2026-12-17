@@ -28,6 +28,10 @@ const styles = stylex.create({
   error: {
     color: colors.refusal,
   },
+  passwordError: {
+    margin: 0,
+    color: colors.refusal,
+  },
   facts: {
     margin: 0,
     borderTopWidth: 2,
@@ -323,7 +327,7 @@ export function ProfilePage({ token, locale, onSaved, onUnauthorized, onSessionR
               />
             </label>
             {currentWrong && (
-              <p id="profile-current-wrong" role="alert" {...stylex.props(styles.error)}>
+              <p id="profile-current-wrong" role="alert" {...stylex.props(styles.passwordError)}>
                 {t(locale, "profile.password.currentWrong")}
               </p>
             )}
@@ -367,7 +371,7 @@ export function ProfilePage({ token, locale, onSaved, onUnauthorized, onSessionR
               />
             </label>
             {mismatch && (
-              <p id="profile-repeat-mismatch" role="alert" {...stylex.props(styles.error)}>
+              <p id="profile-repeat-mismatch" role="alert" {...stylex.props(styles.passwordError)}>
                 {t(locale, "password.mismatch")}
               </p>
             )}
@@ -380,7 +384,7 @@ export function ProfilePage({ token, locale, onSaved, onUnauthorized, onSessionR
               </p>
             </div>
             {passwordMessage && (
-              <p {...stylex.props(styles.error)}>
+              <p {...stylex.props(styles.passwordError)}>
                 {passwordMessage === "rate-limited"
                   ? `${t(locale, "profile.password.rateLimited")} ${t(locale, "profile.password.tryLater")}`
                   : t(locale, "error.generic")}

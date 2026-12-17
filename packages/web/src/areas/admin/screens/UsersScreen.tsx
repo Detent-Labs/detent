@@ -232,6 +232,18 @@ const styles = stylex.create({
   editorRowTd: {
     paddingBlock: space.s3,
   },
+  // The cell spans the whole table, which can be wider than the viewport. The
+  // sticky column keeps the editor's text inside the visible scroll area.
+  editorColumn: {
+    position: "sticky",
+    left: space.s3,
+    width: "min(34rem, calc(100vw - 3rem))",
+    minWidth: 0,
+    boxSizing: "border-box",
+  },
+  passwordInput: {
+    maxWidth: "22rem",
+  },
   editorActions: {
     display: "flex",
     gap: space.s2,
@@ -260,7 +272,7 @@ const styles = stylex.create({
   stateLine: {
     margin: 0,
     marginTop: space.s1,
-    fontSize: "0.75rem",
+    fontSize: 12,
     color: colors.textMuted,
   },
 });
@@ -769,7 +781,7 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
                     // under a heading that names something else.
                     <tr>
                       <td {...stylex.props(styles.editorRowTd)} colSpan={5}>
-                        <div {...stylex.props(styles.roleEditor)}>
+                        <div {...stylex.props(styles.roleEditor, styles.editorColumn)}>
                           {isOwnRow(user, actorId) && <p {...stylex.props(styles.roleCaveat)}>{t(locale, "users.ownRowCaveat")} {t(locale, "users.ownRowCaveatProfile")}</p>}
                           <fieldset {...stylex.props(styles.group)}>
                             <legend {...stylex.props(styles.legend)}>{t(locale, "users.setGroup")}</legend>
@@ -778,7 +790,7 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
                               {/* autoFocus: the first input of an editor the operator just opened by an explicit click. */}
                               <input
                                 type="text"
-                                {...stylex.props(styles.roleInput)}
+                                {...stylex.props(styles.roleInput, styles.passwordInput)}
                                 value={draftPassword}
                                 onChange={(e) => setDraftPassword(e.target.value)}
                                 onKeyDown={(e) => {
