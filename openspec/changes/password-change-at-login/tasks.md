@@ -28,10 +28,10 @@
 
 ## 5. Admin routes and CLI
 
-- [ ] 5.1 Add `mustChange` to `POST /admin/users` and `POST /admin/users/:id/password`. Add `PATCH /admin/users/:id/password-state`. Add `PasswordStateConflictError` to `src/http/errors.ts` at `400`, per design.md D7. Verify: tests cover every scenario of the four ADDED `admin-user-management` requirements that name the mark, the routes and the sessions. That covers the role checks. The operator's own write moves the clock a second with `setSystemTime`.
-- [ ] 5.2 Make every account summary carry the password state through a `LEFT JOIN`, per design.md D7. Verify: tests cover both scenarios of "Every account summary carries its password state". The `toEqual` pins in `test/auth-users.test.ts` gain the three fields. `GET /account/me` keeps its body.
-- [ ] 5.3 Add the flag `--must-change` and the commands `must-change` and `exempt` to `src/auth/cli.ts`, per design.md D9. Rewrite its header to list them. Verify: tests cover the three scenarios of "The CLI sets the must-change mark and the exemption".
-- [ ] 5.4 Add the table to the schema-step paragraph of `docs/runbooks/deployment.md`. Say what a tenant database without it answers, per design.md's Migration Plan. Name the exemption for an integration that logs in with a local account. Name the clock skew limit from design.md's risks too. Verify: the antislop linter reports no new finding in that file.
+- [x] 5.1 Add `mustChange` to `POST /admin/users` and `POST /admin/users/:id/password`. Add `PATCH /admin/users/:id/password-state`. Add `PasswordStateConflictError` to `src/http/errors.ts` at `400`, per design.md D7. Verify: tests cover every scenario of the four ADDED `admin-user-management` requirements that name the mark, the routes and the sessions. That covers the role checks. The operator's own write moves the clock a second with `setSystemTime`.
+- [x] 5.2 Make every account summary carry the password state through a `LEFT JOIN`, per design.md D7. Verify: tests cover both scenarios of "Every account summary carries its password state". The `toEqual` pins in `test/auth-users.test.ts` gain the three fields. `GET /account/me` keeps its body.
+- [x] 5.3 Add the flag `--must-change` and the commands `must-change` and `exempt` to `src/auth/cli.ts`, per design.md D9. Rewrite its header to list them. Verify: tests cover the three scenarios of "The CLI sets the must-change mark and the exemption".
+- [x] 5.4 Add the table to the schema-step paragraph of `docs/runbooks/deployment.md`. Say what a tenant database without it answers, per design.md's Migration Plan. Name the exemption for an integration that logs in with a local account. Name the clock skew limit from design.md's risks too. Verify: the antislop linter reports no new finding in that file.
 
 ## 6. Web: shared pieces
 

@@ -8,7 +8,7 @@ import { TEST_PASSWORD, TEST_PASSWORD_2 } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach } from "bun:test";
 import { sql, initSchema } from "../src/engine/store.js";
 import { describeIssue } from "../src/auth/cli.js";
-import { verifyLogin, DISPLAY_NAME_MAX_LENGTH } from "../src/auth/users.js";
+import { verifyLogin, DISPLAY_NAME_MAX_LENGTH, readPasswordState } from "../src/auth/users.js";
 
 const DB = !!process.env.DATABASE_URL;
 
@@ -176,6 +176,75 @@ test.skipIf(!DB)(
     expect(await runCli("add-user", "cli-ok@example.com", TEST_PASSWORD)).toBe(0);
     expect(await runCli("set-password", "cli-ok@example.com", TEST_PASSWORD_2)).toBe(0);
     expect(await verifyLogin("cli-ok@example.com", TEST_PASSWORD_2)).toBeDefined();
+  },
+  30_000,
+);
+
+// ---- The CLI sets the must-change mark and the exemption ----
+
+test.skipIf(!DB)(
+  "add-user --must-change marks the new account wherever the flag stands",
+  async () => {
+    expect(await runCli("add-user", "--must-change", "cli-mark@example.com", TEST_PASSWORD, "employee")).toBe(0);
+    const user = (await sql`SELECT user_id FROM auth_users WHERE email = 'cli-mark@example.com'`) as { user_id: string }[];
+    expect((await readPasswordState(user[0]!.user_id)).mustChange).toBe(true);
+    expect(await runCli("add-user", "cli-plain@example.com", TEST_PASSWORD)).toBe(0);
+    const plain = (await sql`SELECT user_id FROM auth_users WHERE email = 'cli-plain@example.com'`) as { user_id: string }[];
+    expect((await readPasswordState(plain[0]!.user_id)).mustChange).toBe(false);
+  },
+  30_000,
+);
+
+test.skipIf(!DB)(
+  "set-password --must-change marks the account, and a later set-password without it clears the mark",
+  async () => {
+    expect(await runCli("add-user", "cli-sp@example.com", TEST_PASSWORD)).toBe(0);
+    const id = ((await sql`SELECT user_id FROM auth_users WHERE email = 'cli-sp@example.com'`) as { user_id: string }[])[0]!.user_id;
+    expect(await runCli("set-password", "cli-sp@example.com", TEST_PASSWORD_2, "--must-change")).toBe(0);
+    expect((await readPasswordState(id)).mustChange).toBe(true);
+    expect(await runCli("set-password", "cli-sp@example.com", TEST_PASSWORD)).toBe(0);
+    expect((await readPasswordState(id)).mustChange).toBe(false);
+  },
+  30_000,
+);
+
+test.skipIf(!DB)(
+  "exempt on exempts an unmarked account and exits 0",
+  async () => {
+    expect(await runCli("add-user", "cli-ex@example.com", TEST_PASSWORD)).toBe(0);
+    const id = ((await sql`SELECT user_id FROM auth_users WHERE email = 'cli-ex@example.com'`) as { user_id: string }[])[0]!.user_id;
+    expect(await runCli("exempt", "cli-ex@example.com", "on")).toBe(0);
+    expect((await readPasswordState(id)).exempt).toBe(true);
+    expect(await runCli("exempt", "cli-ex@example.com", "off")).toBe(0);
+    expect((await readPasswordState(id)).exempt).toBe(false);
+  },
+  30_000,
+);
+
+test.skipIf(!DB)(
+  "must-change on refuses an exempt account with one line and leaves it unmarked",
+  async () => {
+    expect(await runCli("add-user", "cli-both@example.com", TEST_PASSWORD)).toBe(0);
+    const id = ((await sql`SELECT user_id FROM auth_users WHERE email = 'cli-both@example.com'`) as { user_id: string }[])[0]!.user_id;
+    expect(await runCli("exempt", "cli-both@example.com", "on")).toBe(0);
+    const { code, stderr } = await runCliFull("must-change", "cli-both@example.com", "on");
+    expect(code).not.toBe(0);
+    expect(stderr.trim().split("\n")).toHaveLength(1);
+    expect((await readPasswordState(id)).mustChange).toBe(false);
+  },
+  30_000,
+);
+
+test.skipIf(!DB)(
+  "must-change refuses an unknown email and a value other than on or off",
+  async () => {
+    expect(await runCli("add-user", "cli-val@example.com", TEST_PASSWORD)).toBe(0);
+    const unknown = await runCliFull("must-change", "ghost@example.com", "on");
+    expect(unknown.code).not.toBe(0);
+    expect(unknown.stderr.trim().split("\n")).toHaveLength(1);
+    const bad = await runCliFull("exempt", "cli-val@example.com", "maybe");
+    expect(bad.code).not.toBe(0);
+    expect(bad.stderr.trim().split("\n")).toHaveLength(1);
   },
   30_000,
 );

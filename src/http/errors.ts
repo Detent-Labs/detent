@@ -43,7 +43,7 @@ import { DurationValidationError, CompileValidationError } from "../schema/compi
 import { DraftConflictError } from "../engine/drafts.js";
 import { MigrationPlanError } from "../engine/migration.js";
 import { PasswordPolicyError } from "../auth/password-policy.js";
-import { CurrentPasswordError } from "../auth/users.js";
+import { CurrentPasswordError, PasswordStateConflictError } from "../auth/users.js";
 import { ZodError } from "zod";
 import { RequestShapeError, NotFoundError, InstanceNotRunningError, InstanceRunningError, UnknownActorError } from "../errors.js";
 import { log } from "../log.js";
@@ -100,6 +100,7 @@ const MESSAGE_ERRORS: MessageMapping[] = [
   { ctor: NotFoundError, status: 500, type: "internal" },
   { ctor: ActorResolutionError, status: 401, type: "actor-resolution" },
   { ctor: CurrentPasswordError, status: 422, type: "current-password" },
+  { ctor: PasswordStateConflictError, status: 400, type: "password-state-conflict" },
   { ctor: AuthorizationError, status: 403, type: "authorization" },
   { ctor: NotAssignedError, status: 403, type: "not-assigned" },
   { ctor: NotACandidateError, status: 403, type: "not-a-candidate" },

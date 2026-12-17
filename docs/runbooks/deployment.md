@@ -276,13 +276,27 @@ repository root instead:
 DATABASE_URL=<tenant-url> bun -e "await (await import('./src/engine/store.ts')).initSchema(); process.exit(0)"
 ```
 
-The `login_attempts`, `password_policy` and `auth_password_history` tables are
-such additions. A tenant database without `login_attempts` answers every login
-with 500 until its schema step runs. One without `password_policy` answers every
-password write and both policy routes with 500. One without
-`auth_password_history` answers every password change with 500. Logins stay
-unaffected by those two. Every schema
-statement is idempotent, so a run against a current database changes nothing.
+The `login_attempts`, `password_policy`, `auth_password_history` and
+`auth_password_state` tables are such additions. A tenant database without
+`login_attempts` answers every login with 500 until its schema step runs. One
+without `password_policy` answers every password write and both policy routes
+with 500. One without `auth_password_history` answers every password change
+with 500. Logins stay unaffected by those two.
+
+A tenant database without `auth_password_state` answers every login with 500.
+Every local token on it answers 401, since the resolver reads that table. The
+table holds the must-change marks and the exemptions. An integration that logs
+in with a local account needs the exemption (`exempt <email> on` in the auth
+CLI). Without it, a required password change turns its login answer into a
+change answer with no `token`.
+
+Engine processes serving one tenant need clocks within one second of each
+other. A login on the lagging process can get a token dated before a change
+on the other process. The route refuses that token at once. Run NTP. The
+person signs in again.
+
+Every schema statement is idempotent, so a run against a current database
+changes nothing.
 
 The schema step creates missing tables and indexes only. It does not add a
 column to an existing table. If a missing column carries an index, the
