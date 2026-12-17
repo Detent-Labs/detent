@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { newNamedStep, newStep } from "../src/areas/studio/draft/createStep.js";
+import { namedStepFor, newNamedStep, newStep } from "../src/areas/studio/draft/createStep.js";
 
 describe("newStep", () => {
   it("a 'task' kind creates a participant step: type task, no terminal", () => {
@@ -57,5 +57,13 @@ describe("newNamedStep", () => {
 
   it("stays empty beside a sibling keyed empty, never minting _2", () => {
     expect(newNamedStep("task", "Prüfen", "de", "en", new Set([""])).key).toBe("");
+  });
+});
+
+describe("namedStepFor", () => {
+  it("dedupes the derived key against every step the draft holds", () => {
+    const step = namedStepFor([{ key: "review" }, { key: "review_2" }, {}], "task", "Review", "en", "en");
+    expect(step.key).toBe("review_3");
+    expect(step.label).toEqual({ en: "Review" });
   });
 });

@@ -347,7 +347,7 @@ describe("the Fix control's landing", () => {
   it("commits a bar pending step through the bar's own writes", () => {
     const commit = handlerBody(body(), "commitBarStep");
 
-    expect(commit).toContain("newNamedStep(");
+    expect(commit).toContain("namedStepFor(");
     expect(commit).toContain("insertOnPath(");
     expect(commit).toContain("appendStep(");
   });
@@ -357,7 +357,7 @@ describe("the Fix control's landing", () => {
     const select = commit.indexOf("onSelectStep(");
     const focus = commit.indexOf('setPendingFocus({ tab: "steps", elementId: STEPS_RAIL_CURRENT_ID })');
 
-    expect(commit).toContain("newNamedStep(");
+    expect(commit).toContain("namedStepFor(");
     expect(commit).toContain("appendStep(");
     expect(commit.indexOf("appendStep(")).toBeLessThan(select);
     expect(select).toBeGreaterThan(-1);
@@ -583,6 +583,53 @@ describe("the canvas opens the Steps tab, and keeps its own selection behavior",
     expect(opener).toContain("setWaysOutRequest(");
     expect(opener).toContain('goToTab("steps")');
     expect(code).toContain("waysOutRequest={waysOutRequest}");
+  });
+});
+
+describe("the Map tab's pending step", () => {
+  const PENDING_NODE = "src/areas/studio/canvas/usePendingNode.ts";
+
+  /** The body of the first brace pair after `const name =`, cut by brace matching. */
+  const bodyOf = (code: string, name: string): string => {
+    const at = code.indexOf(`const ${name} =`);
+    const open = code.indexOf("{", at);
+    let depth = 0;
+    for (let i = open; i < code.length; i++) {
+      if (code[i] === "{") depth++;
+      else if (code[i] === "}" && --depth === 0) return code.slice(open + 1, i);
+    }
+    return "";
+  };
+
+  it("reads a connect or menu source again by id and writes nothing when it is gone", () => {
+    const commit = bodyOf(stripComments(read(PENDING_NODE)), "commit");
+    const reread = commit.indexOf("steps.findIndex((s) => s.id === pending.sourceStepId)");
+    const gone = commit.indexOf("if (sourceIndex < 0) return;");
+
+    expect(reread).toBeGreaterThan(-1);
+    expect(gone).toBeGreaterThan(reread);
+    expect(commit.indexOf("addWayOut(")).toBeGreaterThan(gone);
+  });
+
+  it("selects a connect or menu step after Enter and after a blur alike", () => {
+    const commit = bodyOf(stripComments(read(PENDING_NODE)), "commit");
+    const write = commit.indexOf("addWayOut(");
+    const select = commit.indexOf("onSelectStep(added.targetId)");
+    const enterOnly = commit.indexOf('if (by !== "enter") return;');
+
+    // After the bar branch's own return, so both the connect and the menu
+    // origin reach it; before the Enter guard, so a blur reaches it too.
+    expect(commit.indexOf('if (pending.origin === "bar")')).toBeLessThan(write);
+    expect(select).toBeGreaterThan(write);
+    expect(enterOnly).toBeGreaterThan(select);
+  });
+
+  it("keeps a split path's drop-target mark while its pending step stands", () => {
+    const code = stripComments(read(SURFACE));
+    const at = code.indexOf("insertTargetPathId={", code.indexOf("<CanvasView"));
+    const prop = code.slice(at, code.indexOf("\n", at));
+
+    expect(prop).toContain("pendingStep.split.pathId");
   });
 });
 

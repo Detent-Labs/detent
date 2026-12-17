@@ -40,3 +40,15 @@ export function newNamedStep(
   const key = nextStepKey("", { [contentLocale]: "" }, step.label, baseLocale, siblingKeys);
   return key === undefined ? step : { ...step, key };
 }
+
+/** `newNamedStep` deduped against every step the draft already holds: the one
+ * place a creation gesture builds its sibling key set (design D4). */
+export function namedStepFor(
+  steps: readonly { key?: string | undefined }[],
+  kind: StepKind,
+  name: string,
+  contentLocale: string,
+  baseLocale: string,
+): DraftStep {
+  return newNamedStep(kind, name, contentLocale, baseLocale, new Set(steps.map((s) => s.key ?? "")));
+}

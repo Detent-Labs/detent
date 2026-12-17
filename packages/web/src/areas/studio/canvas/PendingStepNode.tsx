@@ -30,7 +30,7 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     justifyContent: "center",
-    gap: 2,
+    gap: space.s1,
     // The host's box, the node's own 180 by 60.
     width: "100%",
     height: "100%",
@@ -54,7 +54,7 @@ const styles = stylex.create({
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: colors.border,
-    paddingBlock: 2,
+    paddingBlock: space.s1,
     paddingInline: space.s1,
   },
   visuallyHidden: {
