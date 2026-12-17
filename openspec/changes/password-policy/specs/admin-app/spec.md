@@ -87,6 +87,13 @@ reference it as its description.
 - **THEN** the password input's hint says the password needs at least 15
   characters
 
+#### Scenario: A policy save updates the hint at once
+
+- **WHEN** an operator saves a minimum length of 20 on the Password policy view
+- **AND** switches to the Accounts view and opens the create-account row
+- **THEN** the password input's hint says at least 20 characters, with no
+  reload
+
 #### Scenario: The row lists each broken rule
 
 - **WHEN** an operator submits a password that breaks the minimum-length rule
