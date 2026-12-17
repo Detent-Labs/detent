@@ -52,7 +52,7 @@ test.skipIf(!DB)("initSchema creates auth_users with a unique constraint on emai
 test.skipIf(!DB)("a created user's password verifies and returns userId/roles", async () => {
   const { userId } = await createUser("b@example.com", TEST_PASSWORD, ["employee"]);
   const result = await verifyLogin("b@example.com", TEST_PASSWORD);
-  expect(result).toEqual({ userId, roles: ["employee"], displayName: "b@example.com" });
+  expect(result).toEqual({ userId, roles: ["employee"], displayName: "b@example.com", email: "b@example.com", storedDisplayName: null });
 });
 
 // Every notification reads `auth_users.email` as an SMTP address, so the writer

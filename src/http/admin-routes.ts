@@ -254,9 +254,8 @@ function isEmailUniqueViolation(err: unknown): boolean {
  * An unknown account answers 404 before any rule runs. A refused password
  * answers 422 with type `password-policy`, and the stored hash stays as it was.
  *
- * The write does not revoke a token already issued to that account. No JWT
- * claim derives from the password, so an outstanding one keeps authenticating
- * until it expires. Disable is the control that ends a session at once.
+ * The write sets the account's session cutoff, so every token issued before it
+ * stops authenticating on its next request.
  */
 export async function handleAdminSetUserPassword(userId: string, req: Request, resolver: ActorResolver, db: SQL): Promise<HttpResult> {
   return route(req, resolver, db, (actor) => requireRole(actor, ADMIN_ROLE), async () => {
