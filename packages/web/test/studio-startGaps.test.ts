@@ -58,9 +58,9 @@ describe("the start gaps of a fresh draft", () => {
     const step = newStep("task", { en: "" });
     const v = run({ ...d1(), workflow: { initialStep: step.id, steps: [step] } });
     expect(v.noStepYet).toBeUndefined();
-    expect(v.issues.length).toBeGreaterThan(0);
+    expect(v.issues.map((i) => i.loc).sort()).toEqual(["label", "workflow.steps[0].label", "workflow.steps[0].paths"]);
+    expect(v.issues.every((i) => i.placed === true)).toBe(true);
     const name = v.issues.find((i) => i.loc === "label");
-    expect(name?.placed).toBe(true);
     expect(name?.message).toContain("missing baseLocale");
     expect(v.issues.filter((i) => i.source === "zod" && !i.placed)).toEqual([]);
     expect(showsStructuralBanner(v)).toBe(false);
