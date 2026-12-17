@@ -231,10 +231,9 @@ polling.
 ### Requirement: The Users screen's password editor holds the mark and the exemption
 
 The row control "Password" SHALL open one editor row with two groups. The
-first sets a new password and holds a must-change checkbox, ticked by
-default. The second, "Without a new password", holds both flags as
-checkboxes, seeded from the account. It saves through `PATCH
-/admin/users/:id/password-state`.
+first sets a new password and holds a must-change checkbox. It starts
+ticked, except on the operator's own row. The second, "Without a new password", holds both flags as
+checkboxes, seeded from the account.
 
 A ticked flag SHALL disable the other flag's checkbox, and a line says why.
 A password set, a state save and a creation SHALL each refresh the row from
@@ -250,8 +249,9 @@ the route's answer.
 
 - **WHEN** the operator ticks the exemption under "Without a new password"
   and saves
-- **THEN** the screen sends `{ "exempt": true }`, and the row's status column
-  names the exemption without a reload
+- **THEN** the screen sends `{ "exempt": true }` to `PATCH
+  /admin/users/:id/password-state`
+- **AND** the row's status column names the exemption without a reload
 
 #### Scenario: An exempt account offers no mark
 
