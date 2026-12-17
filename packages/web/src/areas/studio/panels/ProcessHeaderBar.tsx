@@ -331,9 +331,8 @@ const styles = stylex.create({
 const PUBLISH_REASON_ID = "studio-publish-reason";
 
 /**
- * The header bar's Publish control (studio-publish: "The studio offers
- * Publish only where the engine would admit it, and names the reason
- * otherwise"). `PublishReasonLine` below renders the reason itself, from its
+ * The header bar's Publish control (studio-publish: "Publish takes the
+ * accent fill only when a press opens the dialog"). `PublishReasonLine` below renders the reason itself, from its
  * own place on the header row.
  *
  * Three looks exist (`PublishGate`). Only `ready` takes the accent fill. A
@@ -642,9 +641,9 @@ interface Props {
    * publish dialog names the version a publish would mint from it, and compares
    * the draft with it. */
   baseVersion: number | null;
-  /** Feeds the publish dialog's open-issue count and its blocked state — the
-   * same groups the area nav's Checks control reads, so the two can never
-   * disagree. */
+  /** Feeds the publish dialog's open-issue count and its blocked state. The
+   * blocked state counts blocking rows, so a check held back with no row
+   * raises no warning. */
   validation: ValidationResult;
   /** The draft's resolved display label, named in both confirmation
    * dialogs. */
@@ -764,9 +763,9 @@ export function ProcessHeaderBar({
   const [tryAgainPressed, setTryAgainPressed] = useState(false);
   if (tryAgainPressed && !actions.saving) setTryAgainPressed(false);
 
-  // The blocking verdict the publish dialog states, from the same groups the
-  // area nav's Checks control reads. The `view` group holds the studio's own
-  // findings and refuses no publish, so an advisory draft names no refusal.
+  // The blocking verdict the publish dialog states: blocking rows alone. The
+  // `view` group holds the studio's own findings and refuses no publish, and a
+  // held-back check has no row, so neither names a refusal.
   const blocked = blockingRowCount(validation.issues) > 0;
 
   useEffect(() => {

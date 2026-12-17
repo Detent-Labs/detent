@@ -246,7 +246,7 @@ scheme swaps the primitives and keeps every semantic role in place.
 ### Primary
 
 - **Docket Red** (`#d42b11` light, `#ff563c` dark): the state stamp, and the
-  at most one filled action per screen. It also draws the focus ring, the required
+  one filled action a screen may carry. It also draws the focus ring, the required
   marker, both selection marks, and the fill in a measuring rule. It marks. It
   never grounds a surface. The light value is a darkened vermilion. It is cut
   to the point that clears 4.5:1 at 11px.

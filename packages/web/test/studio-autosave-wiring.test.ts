@@ -169,8 +169,8 @@ function scan({ toolbar, screen, header }: Sources): string[] {
   flag(/\bif\s*\(\s*press === "conflict"\s*\)\s*return "conflict";/.test(publish), "publish under a conflict opens the dialog");
   const publishAt = /<PublishNavControl\b[\s\S]*?onPublish=\{\(\) => \{/.exec(header);
   const publishControl = publishAt ? (braced(header, publishAt.index + publishAt[0].length - 1) ?? "") : "";
-  flag(/\breloadRef\.current\?\.focus\(\)/.test(publishControl), "Publish under a conflict does not move the focus to Reload");
-  flag(/\bonOpenChecks\(\)/.test(publishControl), "a Publish that opens Checks does not call onOpenChecks");
+  flag(/answer === "conflict"\)\s*reloadRef\.current\?\.focus\(\)/.test(publishControl), "Publish under a conflict does not move the focus to Reload");
+  flag(/answer === "checks"\)\s*onOpenChecks\(\)/.test(publishControl), "a Publish that opens Checks does not call onOpenChecks");
   flag(/<button ref=\{reloadRef\}[^>]*onClick=\{actions\.reload\}/.test(header), "the focus target is not the conflict banner's Reload");
 
   // The state line (4.2): one re-render at the minute, armed once per save.
