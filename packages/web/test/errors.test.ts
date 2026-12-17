@@ -168,3 +168,29 @@ describe("the admin area's error text follows the locale", () => {
     }
   });
 });
+
+describe("a password-policy refusal keeps its issues through the parser", () => {
+  const body = {
+    error: {
+      type: "password-policy",
+      message: "password refused",
+      issues: [{ rule: "min-length", min: 15 }, { rule: "classes", required: 3, found: 1 }, { rule: "from-a-newer-server" }],
+    },
+  };
+
+  it("decodes the 422 body and drops a rule this client does not know", async () => {
+    const parsed = await parseErrorBody(new Response(JSON.stringify(body), { status: 422 }));
+    expect(parsed).toEqual({
+      type: "password-policy",
+      issues: [
+        { rule: "min-length", min: 15 },
+        { rule: "classes", required: 3, found: 1 },
+      ],
+    });
+  });
+
+  it("decodes a body with no issues to an empty list rather than internal", async () => {
+    const parsed = await parseErrorBody(new Response(JSON.stringify({ error: { type: "password-policy" } }), { status: 422 }));
+    expect(parsed).toEqual({ type: "password-policy", issues: [] });
+  });
+});

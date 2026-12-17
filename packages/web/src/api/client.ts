@@ -6,7 +6,7 @@
  * Login lives here rather than in an area, because the shell owns the login
  * screen and must not import downward from an area.
  */
-import type { AccountView, ClientError, InstanceRecordPage, LoginResponse, PublishIssue, SubmissionIssue } from "./types.js";
+import type { AccountView, ClientError, InstanceRecordPage, LoginResponse, PasswordIssue, PublishIssue, SubmissionIssue } from "./types.js";
 
 /** Same-origin by default (the engine serves this bundle); override for local dev via VITE_API_URL. */
 export const API_BASE = import.meta.env.VITE_API_URL ?? "";
@@ -30,6 +30,14 @@ function toPublishIssues(raw: unknown): PublishIssue[] {
     const loc = typeof issue.loc === "string" ? issue.loc : Array.isArray(issue.path) ? issue.path.join(".") : "";
     return { loc, message: typeof issue.message === "string" ? issue.message : JSON.stringify(i) };
   });
+}
+
+const PASSWORD_RULES = new Set(["min-length", "max-length", "classes", "common", "contains-name", "same-as-current", "history"]);
+
+/** Keeps the issues whose rule this client knows; a rule from a newer server drops rather than printing a machine key. */
+function toPasswordIssues(raw: unknown): PasswordIssue[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((i): i is PasswordIssue => typeof i === "object" && i !== null && PASSWORD_RULES.has((i as { rule?: string }).rule ?? ""));
 }
 
 /**
@@ -96,6 +104,9 @@ export async function parseErrorBody(res: Response): Promise<ClientError> {
   }
   if (type === "validation") {
     return { type: "validation", issues: (err?.issues ?? []) as SubmissionIssue[] };
+  }
+  if (type === "password-policy") {
+    return { type: "password-policy", issues: toPasswordIssues(err?.issues) };
   }
   if (type === "concurrency-conflict") {
     return { type: "concurrency-conflict" };
@@ -195,6 +206,8 @@ export function errorText(error: ClientError): string {
       return `${error.issues.length} field(s) were rejected.`;
     case "publish-validation":
       return `${error.issues.length} issue(s) in ${error.kind}.`;
+    case "password-policy":
+      return `${error.issues.length} password rule(s) refused the password.`;
     case "concurrency-conflict":
       return "This moved on while you were working on it.";
     default:
