@@ -27,7 +27,7 @@ such a row.
 
 #### Scenario: A deleted account takes its state along
 
-- **WHEN** an operator deletes an account with a state row
+- **WHEN** a statement deletes an `auth_users` row that has a state row
 - **THEN** no state row names that account
 
 #### Scenario: The database refuses a marked exempt account
@@ -187,7 +187,7 @@ SHALL end no session.
 #### Scenario: The holder's own change ends the other sessions
 
 - **WHEN** an account holds two open sessions
-- **AND** it changes its password through one of them
+- **AND** it changes its password through one of them a second or more later
 - **THEN** neither old token resolves, and the token the change answered
   with does
 

@@ -72,8 +72,12 @@ closes the gap. It is change 2 of the design brief the owner approved on
   and the password state on every summary.
 - `password-policy`: expiry stops being stored-only and acts at login.
 - `unified-shell`: the login screen's change step and the profile page's
-  change section. Another tab adopts a rotated token instead of ending.
-- `admin-app`: the Users screen's password editor and status line.
+  change section. A rotated token keeps every tab of the account signed in.
+  A session answer can come from the change route too.
+- `admin-app`: the Users screen's password editor and status line, and a
+  disable confirmation that says the sessions end.
+- `http-api-documentation`: `POST /account/password` lists `429` too, and the
+  two account password routes join the documented set.
 
 ## Impact
 
@@ -85,19 +89,28 @@ closes the gap. It is change 2 of the design brief the owner approved on
   - `src/http/server.ts`: the liveness callback and the route table.
   - `src/http/account-routes.ts`: two routes.
   - `src/http/admin-routes.ts`: `mustChange` and the state route.
-  - `src/http/errors.ts`: the current-password refusal.
+  - `src/http/errors.ts`: the current-password and state-conflict refusals.
   - `src/auth/cli.ts`: the flag and the two commands.
 - Web:
   - `packages/web/src/shell/`: `LoginScreen.tsx`, `ProfilePage.tsx`,
     `session.ts` and `App.tsx`. `PasswordRules.tsx` and its sentences move in
     from the admin area.
-  - `packages/web/src/api/`: the login union type and the account calls.
-  - The admin Users screen and its API types.
+  - `packages/web/src/api/`: the login union type, the account calls, the
+    token rotation map and three error types.
+  - The admin Users screen, its API types, and the admin files that read the
+    moved rule list: `PasswordRules.tsx` and `passwordPolicyLogic.ts`.
   - The shell and admin catalogs, EN and DE.
 - Docs: `docs/openapi.yaml` (login, the two account routes),
-  `docs/runbooks/deployment.md` (the new table), `docs/decisions.md` (SEC-3
-  closes), `docs/browser-checks.md`, `docs/current-state.md`.
-- Tests: every `TRUNCATE` naming `auth_users` adds `auth_password_state`. The
-  schema bootstrap test's `DROP` lists grow too.
+  `docs/runbooks/deployment.md` (the new table), `docs/decisions.md` and
+  `docs/decisions-archive.md` (SEC-3 closes), `docs/browser-checks.md`,
+  `docs/current-state.md`.
+- Tests:
+  - Every `TRUNCATE` naming `auth_users` adds `auth_password_state`. The
+    schema bootstrap test's `DROP` lists grow too.
+  - `test/auth-server.test.ts` moves its reset test to the reversed rule.
+  - `test/auth-users.test.ts` pins `verifyLogin` and the summaries.
+  - `test/http-route-auth.test.ts` builds its server with a secret.
+  - `test/openapi-exclusions.test.ts` reads the new route requirement.
+  - A new e2e flow under `e2e/`.
 - An integration that logs in with a local account needs the exemption. Else
   it can stall on the change answer once the policy tightens.
