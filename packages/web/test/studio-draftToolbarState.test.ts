@@ -4,6 +4,7 @@ import {
   isLayoutDirty,
   isDraftDirty,
   publishAvailability,
+  publishPress,
   nextVersionLabel,
   headerStateLine,
   SAVED_JUST_NOW_MS,
@@ -288,57 +289,90 @@ describe("isLayoutDirty and isDraftDirty (a layout change counts as unsaved)", (
  * report that still yields an enabled control, and a null base version that a
  * naive increment renders as `vNaN`.
  */
-describe("publishAvailability (studio-publish: the client gate reads the engine's report)", () => {
-  it("a true report on an unblocked draft offers the control, with no reason", () => {
-    expect(publishAvailability(true, false)).toEqual({ available: true });
+describe("publishAvailability (studio-publish: the gate reads the engine's report and the blocking rows)", () => {
+  it("a true report with no blocking row and a step is ready", () => {
+    expect(publishAvailability(true, 0)).toEqual({ look: "ready" });
   });
 
-  it("a false report withholds the control and names a reason key", () => {
-    const resolved = publishAvailability(false, false);
-    expect(resolved.available).toBe(false);
-    expect(resolved.reasonKey).toBe("draftToolbar.publishUnavailable");
+  it("a false report is denied and names the permission", () => {
+    expect(publishAvailability(false, 0)).toEqual({ look: "denied", reasonKey: "draftToolbar.publishUnavailable" });
   });
 
-  it("an absent report reads as unavailable, not as permitted", () => {
-    expect(publishAvailability(undefined, false).available).toBe(false);
+  it("an absent report reads as denied, not as permitted", () => {
+    expect(publishAvailability(undefined, 0).look).toBe("denied");
   });
 
-  // The blocked-but-permitted pair, the combination the old one-argument
-  // signature could not express: a reason beside `available: true`.
-  it("a blocked draft keeps the control available and names the blocking reason", () => {
-    const resolved = publishAvailability(true, true);
-    expect(resolved.available).toBe(true);
-    expect(resolved.reasonKey).toBe("draftToolbar.publishBlockedReason");
+  it("one blocking row opens Checks and names the singular reason", () => {
+    expect(publishAvailability(true, 1)).toEqual({
+      look: "opensChecks",
+      reasonKey: "draftToolbar.publishBlockedOne",
+      count: 1,
+    });
   });
 
-  // The permission answers first, so the two reasons never compete for the
-  // one span. An unpermitted actor never reads the blocked reason.
-  it("an absent permission outranks the blocked state, whatever blocked holds", () => {
-    for (const blocked of [true, false]) {
-      const resolved = publishAvailability(false, blocked);
-      expect(resolved.available).toBe(false);
-      expect(resolved.reasonKey).toBe("draftToolbar.publishUnavailable");
+  it("two blocking rows open Checks and name the plural reason with the count", () => {
+    expect(publishAvailability(true, 2)).toEqual({
+      look: "opensChecks",
+      reasonKey: "draftToolbar.publishBlockedMany",
+      count: 2,
+    });
+  });
+
+  // The permission answers first, so an unpermitted actor never reads a
+  // blocked or no-step reason.
+  it("an absent permission outranks the blocking rows and the missing step", () => {
+    for (const rows of [0, 1, 3]) {
+      for (const noStep of [true, false]) {
+        expect(publishAvailability(false, rows, noStep)).toEqual({
+          look: "denied",
+          reasonKey: "draftToolbar.publishUnavailable",
+        });
+      }
     }
   });
 });
 
 describe("publishAvailability with no step yet (studio-fresh-draft-starts-clean)", () => {
-  it("a permitted draft with no step is unavailable and names the missing step", () => {
-    expect(publishAvailability(true, false, true)).toEqual({
-      available: false,
+  it("a permitted draft with no step opens Checks and names the missing step", () => {
+    expect(publishAvailability(true, 0, true)).toEqual({
+      look: "opensChecks",
       reasonKey: "draftToolbar.publishNeedsStep",
     });
   });
 
-  it("the permission reason wins over the missing step", () => {
-    expect(publishAvailability(false, false, true)).toEqual({
-      available: false,
-      reasonKey: "draftToolbar.publishUnavailable",
+  it("the missing step outranks the blocking rows", () => {
+    expect(publishAvailability(true, 2, true)).toEqual({
+      look: "opensChecks",
+      reasonKey: "draftToolbar.publishNeedsStep",
     });
   });
 
-  it("a draft with a step is available again", () => {
-    expect(publishAvailability(true, false, false)).toEqual({ available: true });
+  it("a draft with a step and no blocking row is ready again", () => {
+    expect(publishAvailability(true, 0, false)).toEqual({ look: "ready" });
+  });
+});
+
+describe("publishPress (where a Publish press goes)", () => {
+  const ready = publishAvailability(true, 0);
+  const blocked = publishAvailability(true, 1);
+  const noStep = publishAvailability(true, 0, true);
+  const denied = publishAvailability(false, 0);
+
+  it("a ready gate opens the dialog", () => {
+    expect(publishPress(false, ready)).toBe("dialog");
+  });
+
+  it("a gate that opens Checks answers checks, with no dialog", () => {
+    expect(publishPress(false, blocked)).toBe("checks");
+    expect(publishPress(false, noStep)).toBe("checks");
+  });
+
+  it("a denied gate does nothing", () => {
+    expect(publishPress(false, denied)).toBe("none");
+  });
+
+  it("a standing conflict answers first, whatever the gate reads", () => {
+    for (const gate of [ready, blocked, noStep, denied]) expect(publishPress(true, gate)).toBe("conflict");
   });
 });
 

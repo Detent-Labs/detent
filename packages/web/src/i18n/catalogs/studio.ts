@@ -67,7 +67,8 @@ export const en = {
   // Beside Publish while the draft's worst open issue is a blocker. The
   // control stays available: the click still opens the confirmation dialog,
   // which states the same warning (`studio-publish`).
-  "draftToolbar.publishBlockedReason": "Blocked by an open issue",
+  "draftToolbar.publishBlockedOne": "1 check blocks publishing",
+  "draftToolbar.publishBlockedMany": "{count} checks block publishing",
   "draftToolbar.dialogProcess": "Process",
   "draftToolbar.dialogProcessId": "Process id",
   "draftToolbar.dialogRevision": "Revision",

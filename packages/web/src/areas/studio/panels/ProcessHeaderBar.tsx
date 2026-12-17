@@ -25,13 +25,13 @@ import {
 import { DiscardDraftDialog } from "./DiscardDraftDialog.js";
 import { localeOptionLabel } from "./shared/ContentLocaleSwitcher.js";
 import { PublishChanges } from "./PublishChanges.js";
-import { checksDotState, groupChecksBySource } from "../draft/checksRail.js";
+import { blockingRowCount } from "../draft/checksRail.js";
 import {
   editingLocaleNote,
   headerStateLine,
   nextVersionLabel,
-  publishAvailability,
   publishConfirmWord,
+  type PublishGate,
   saveFocusTarget,
   savedJustNowLeft,
   stateAnnouncement,
@@ -325,8 +325,8 @@ const styles = stylex.create({
 });
 
 /** The Publish control points `aria-describedby` here whenever it carries a
- * reason. Two reach it: the permission is absent, or a blocking issue stands
- * in the draft. One header bar renders per screen, so one constant id
+ * reason: the permission is absent, the draft has no step, or a blocking
+ * row stands. One header bar renders per screen, so one constant id
  * suffices. */
 const PUBLISH_REASON_ID = "studio-publish-reason";
 
@@ -336,10 +336,10 @@ const PUBLISH_REASON_ID = "studio-publish-reason";
  * otherwise"). `PublishReasonLine` below renders the reason itself, from its
  * own place on the header row.
  *
- * Two reasons exist. An absent permission makes the control unavailable. A
- * blocking issue in the draft leaves it available and operable: the click
- * still opens the confirmation dialog, which states the same warning. The
- * reason says so before the click rather than only after.
+ * Three looks exist (`PublishGate`). Only `ready` takes the accent fill. A
+ * draft with no step, or with a blocking row, draws outlined at full strength
+ * and a press opens the Checks tab. An absent permission draws outlined with
+ * `aria-disabled` and a press does nothing.
  *
  * The control and its reason stand in two places in the row, so
  * `aria-describedby` carries the binding alone. An id reference needs no DOM
@@ -353,38 +353,29 @@ const PUBLISH_REASON_ID = "studio-publish-reason";
  * never a `title`: a tooltip reaches neither the keyboard nor a screen reader.
  */
 export function PublishNavControl({
-  canPublish,
-  blocked,
-  noStepYet = false,
+  gate,
   publishing,
   onPublish,
   triggerRef,
 }: {
-  canPublish: boolean;
-  /** True when the draft's worst open issue is a blocker. Adds a hidden
-   * reason; it leaves the control available and operable. */
-  blocked: boolean;
-  /** True when the draft has no step yet. Makes the control unavailable. */
-  noStepYet?: boolean;
+  gate: PublishGate;
   publishing: boolean;
+  /** Fires for every look but `denied`. The caller decides where the press goes. */
   onPublish: () => void;
   triggerRef?: RefObject<HTMLButtonElement | null>;
 }) {
-  const gate = publishAvailability(canPublish, blocked, noStepYet);
   return (
     <button
       ref={triggerRef}
       type="button"
-      className="btn btn-primary"
+      className={gate.look === "ready" ? "btn btn-primary" : "btn btn-secondary"}
       disabled={publishing}
-      // `aria-disabled` and the click guard read availability, so the
-      // blocked-but-permitted control stays operable. `aria-describedby`
-      // reads the reason instead, so the blocked case's text reaches the
-      // button the same way the permission case's does.
-      aria-disabled={gate.available ? undefined : true}
-      aria-describedby={gate.reasonKey ? PUBLISH_REASON_ID : undefined}
+      // `aria-disabled` marks the permission case alone. The no-step and
+      // blocked looks stay operable and at full strength: a press opens Checks.
+      aria-disabled={gate.look === "denied" ? true : undefined}
+      aria-describedby={gate.look === "ready" ? undefined : PUBLISH_REASON_ID}
       onClick={() => {
-        if (!gate.available) return;
+        if (gate.look === "denied") return;
         onPublish();
       }}
     >
@@ -399,34 +390,19 @@ export function PublishNavControl({
  * `marginLeft: auto` pins its trailing edge, so the cluster grows leftward
  * and no control moves (see `publishReason` above).
  *
- * The blocked reason takes the refusal tone. It names an issue the draft
- * carries, the same fact the Checks count colors. The permission-denied
- * reason keeps the muted tone: it names a fact about the actor instead.
- *
- * `publishAvailability` runs here a second time rather than taking a prop.
- * The function is pure over three booleans the header bar already holds, and a
- * threaded prop would let the button's reason and this line's reason drift.
+ * The blocked reasons take the refusal tone. They name an issue the draft
+ * carries, the same fact the Checks count colors. The permission and no-step
+ * reasons keep the muted tone. The gate comes from the hook, so the button's
+ * reason and this line's reason cannot drift.
  */
-export function PublishReasonLine({
-  canPublish,
-  blocked,
-  noStepYet = false,
-}: {
-  canPublish: boolean;
-  blocked: boolean;
-  noStepYet?: boolean;
-}) {
-  const gate = publishAvailability(canPublish, blocked, noStepYet);
-  if (!gate.reasonKey) return null;
+export function PublishReasonLine({ gate }: { gate: PublishGate }) {
+  if (gate.look === "ready") return null;
+  const blocked = gate.reasonKey === "draftToolbar.publishBlockedOne" || gate.reasonKey === "draftToolbar.publishBlockedMany";
+  const text =
+    "count" in gate ? t(gate.reasonKey).replace("{count}", () => String(gate.count)) : t(gate.reasonKey);
   return (
-    <span
-      id={PUBLISH_REASON_ID}
-      {...stylex.props(
-        styles.publishReason,
-        gate.reasonKey === "draftToolbar.publishBlockedReason" && styles.publishBlockedReason,
-      )}
-    >
-      {t(gate.reasonKey)}
+    <span id={PUBLISH_REASON_ID} {...stylex.props(styles.publishReason, blocked && styles.publishBlockedReason)}>
+      {text}
     </span>
   );
 }
@@ -659,9 +635,9 @@ interface Props {
    * failure state for the banners below, and `retry`/`discard`/`publish`/
    * `pendingDialog`/`resolveDialog` for the controls and the two dialogs. */
   actions: DraftToolbarActions;
-  /** Gates the Publish control and names the reason when unavailable
-   * (`studio-publish`). */
-  canPublish: boolean;
+  /** Opens the Checks tab and moves focus there. Publish calls it when its
+   * gate opens Checks (`studio-publish`). */
+  onOpenChecks: () => void;
   /** The published version the draft sits on. The state line prints it. The
    * publish dialog names the version a publish would mint from it, and compares
    * the draft with it. */
@@ -759,7 +735,7 @@ export function ProcessHeaderBar({
   noticeStands,
   jsonUnapplied,
   actions,
-  canPublish,
+  onOpenChecks,
   baseVersion,
   validation,
   processLabel,
@@ -791,7 +767,7 @@ export function ProcessHeaderBar({
   // The blocking verdict the publish dialog states, from the same groups the
   // area nav's Checks control reads. The `view` group holds the studio's own
   // findings and refuses no publish, so an advisory draft names no refusal.
-  const blocked = checksDotState(groupChecksBySource(validation), validation.noStepYet) === "blocker";
+  const blocked = blockingRowCount(validation.issues) > 0;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -929,19 +905,19 @@ export function ProcessHeaderBar({
           {/* The cluster's leading item, so the reason reads on the row's own
               baseline beside the state it explains, wraps with the controls it
               belongs to, and leaves the row's 2px bottom border whole. */}
-          <PublishReasonLine canPublish={canPublish} blocked={blocked} noStepYet={validation.noStepYet} />
+          <PublishReasonLine gate={actions.publishGate} />
 
           <div {...stylex.props(styles.draftActions)}>
             <button type="button" className="btn btn-secondary" onClick={onPlayer}>
               {t("headerBar.test")}
             </button>
             <PublishNavControl
-              canPublish={canPublish}
-              blocked={blocked}
-              noStepYet={validation.noStepYet}
+              gate={actions.publishGate}
               publishing={actions.publishing}
               onPublish={() => {
-                if (actions.publish() === "conflict") reloadRef.current?.focus();
+                const answer = actions.publish();
+                if (answer === "conflict") reloadRef.current?.focus();
+                else if (answer === "checks") onOpenChecks();
               }}
               triggerRef={publishTriggerRef}
             />

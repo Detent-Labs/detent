@@ -106,8 +106,8 @@ describe("useDraftToolbarActions' discarding flag", () => {
     expect(run).toMatch(/finally\s*\{\s*setDiscarding\(false\)/);
   });
 
-  it("is returned beside saving and publishing", () => {
-    expect(code).toMatch(/return \{\s*saving,\s*publishing,\s*discarding,/);
+  it("is returned beside saving and publishing, then the publish gate", () => {
+    expect(code).toMatch(/return \{\s*saving,\s*publishing,\s*discarding,\s*publishGate,/);
   });
 });
 

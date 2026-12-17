@@ -24,7 +24,7 @@ decoration. No box pretends to be a card when it is a row in a register.
    Everything sits flush left, including labels inside a wide button.
 2. No box has a radius. `--radius-md` is 0 on every box. Only the canvas's
    SVG geometry curves.
-3. The accent is a stamp, not a paint. It marks state and the one primary
+3. The accent is a stamp, not a paint. It marks state and at most one primary
    action per screen.
 4. A value the engine matches exactly uses the mono face. Prose never does.
 5. A component reads a semantic role, never a hex or a ramp step directly.
@@ -141,8 +141,10 @@ own capitals. Facts sit in a two-column grid, term then value, and stack below
 hairline, confirm first and Cancel last, outlined in ink. A 16px gutter of page
 stays at 420px. See `DESIGN.md`'s Dialogs entry for the detail.
 
-**Actions.** One primary action appears per screen, filled in the accent.
-Every other action stays outlined or plain. Labels sit flush left in any
+**Actions.** At most one primary action appears per screen. It takes the accent
+fill only while a press would run it. Otherwise it draws as a secondary button at
+full strength, so a blocked screen has no filled action. Every other action stays
+outlined or plain. Labels sit flush left in any
 button wider than its text. A disabled action drops to 45% opacity.
 
 Focus always shows as a 2px accent ring at 2px offset, from

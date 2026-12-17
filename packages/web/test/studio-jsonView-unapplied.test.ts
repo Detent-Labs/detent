@@ -35,7 +35,7 @@ function scan({ json, screen }: Sources): string[] {
 
   flag(/\bonUnappliedChange=\{setJsonUnapplied\}/.test(screen), "the screen does not hear the surface");
   flag(/\bif \(!jsonUnapplied\) \{\s*proceed\(\);\s*return;\s*\}\s*jsonLeaveTrigger\.current = activeControl\(\);\s*setJsonLeave\(\(\) => proceed\);/.test(screen), "leaving the surface does not ask first");
-  flag(/\bonOpen=\{\(target\) =>\s*leaveJsonSurface\(\(\) => \{\s*setJsonOpen\(false\);/.test(screen), "a tab press drops the text with no question");
+  flag(/\bconst pressTab = \(target: ProcessTab\) =>\s*leaveJsonSurface\(\(\) => \{\s*setJsonOpen\(false\);/.test(screen), "a tab press drops the text with no question");
   flag(/\bonToggleJson=\{\(\) =>\s*leaveJsonSurface\(\(\) => \{\s*setJsonOpen\(\(open\) => !open\);/.test(screen), "the menu's entry drops the text with no question");
   flag(/<LeaveDraftDialog\s+triggerRef=\{jsonLeaveTrigger\}\s+jsonUnapplied\s+onCancel=\{\(\) => setJsonLeave\(undefined\)\}/.test(screen), "the surface's question is not the leave dialog over unapplied JSON");
   flag(/\bsetJsonLeave\(undefined\);\s*jsonLeave\(\);/.test(screen), "the question's confirm does not leave the surface");
@@ -65,7 +65,7 @@ describe("unapplied JSON's wiring", () => {
     ["a refused Apply that clears the state", "json", /const parsed = parseDraftText\(text\);/, "setSeed(text);\nconst parsed = parseDraftText(text);", "a refused Apply"],
     ["a screen deaf to the surface", "screen", /onUnappliedChange=\{setJsonUnapplied\}/, "", "does not hear"],
     ["a way off the surface that never asks", "screen", /setJsonLeave\(\(\) => proceed\);/, "proceed();", "does not ask first"],
-    ["a tab press with no question", "screen", /onOpen=\{\(target\) =>\s*leaveJsonSurface\(\(\) => \{/, "onOpen={(target) =>\n ((run: () => void) => run())(() => {", "a tab press"],
+    ["a tab press with no question", "screen", /const pressTab = \(target: ProcessTab\) =>\s*leaveJsonSurface\(\(\) => \{/, "const pressTab = (target: ProcessTab) =>\n ((run: () => void) => run())(() => {", "a tab press"],
     ["a menu entry with no question", "screen", /onToggleJson=\{\(\) =>\s*leaveJsonSurface\(\(\) => \{/, "onToggleJson={() =>\n ((run: () => void) => run())(() => {", "the menu's entry"],
     ["a question with the failed save's body", "screen", /triggerRef=\{jsonLeaveTrigger\}\s+jsonUnapplied/, "triggerRef={jsonLeaveTrigger}", "not the leave dialog"],
     ["a cancel that leaves", "screen", /onCancel=\{\(\) => setJsonLeave\(undefined\)\}/, "onCancel={() => jsonLeave?.()}", "not the leave dialog"],

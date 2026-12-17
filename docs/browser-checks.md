@@ -3205,7 +3205,7 @@ Sign in as `demo-developer@example.test`. That account holds
 `system:developer` and not `system:publish`, so it is the actor the gate
 catches. Open a draft.
 
-Pass: Publish still renders in the header bar, dimmed. One line of label text
+Pass: Publish still renders in the header bar, outlined and dimmed. One line of label text
 leads it on the same row, reading "Needs the publish permission for this
 process". Click it. Pass: nothing happens, and the network tab shows no
 request.
@@ -3284,11 +3284,11 @@ names another account.
 8. **The offer ends.** Change a label. Pass: the "Versions" button is gone.
    Wait until the line reads "Saved just now". Pass: it does not return. Reload the page. Pass: the line reads
    "Saved · v2 published" and the offer stays away.
-9. **A blocked draft.** Add a step no path reaches. Pass: "Blocked by an open
-   issue" leads Publish on the bar's row. Choose Publish. Pass: the dialog opens
-   and states the refusal. Sign in as `demo-developer@example.test`. Pass:
-   Publish reads dimmed and its reason reads "Needs the publish permission for
-   this process".
+9. **A blocked draft.** Add a step no path reaches. Pass: "1 check blocks
+   publishing" leads Publish on the bar's row. Choose Publish. Pass: the Checks
+   tab opens and holds the focus, with no dialog. Sign in as
+   `demo-developer@example.test`. Pass: Publish reads outlined and dimmed, and
+   its reason reads "Needs the publish permission for this process".
 10. **A conflict.** Make `PUT /drafts/:id` answer 409 with a playwright
     route, then change a label. Pass: about a second later, the conflict banner shows
     below the bar, and the state line reads "Unsaved changes".
@@ -4318,7 +4318,7 @@ Open a draft holding a blocker, as an actor with the publish permission.
 Pass: the reason reads on the row itself, in the refusal color, on the state
 line's baseline. Nothing renders beneath the buttons. The bar's bottom border runs
 unbroken. The Checks tab's count reads in the refusal color,
-bold. Publish stays enabled, and a click still opens the confirmation dialog.
+bold. Publish draws outlined at full strength, and a click opens the Checks tab.
 
 Watch the buttons while the blocker appears. Pass: Publish and every button
 beside it hold the position they held, and the bar keeps its height. An
@@ -4326,8 +4326,8 @@ in-cluster placement measured a 167-pixel shift. That is why the line carries
 the row's auto-margin instead.
 
 Open the same draft as an actor lacking the permission. Pass: that reason
-reads in the same place, in the muted tone, and Publish reports itself
-disabled.
+reads in the same place, in the muted tone. Publish draws outlined and dimmed,
+and reports itself disabled.
 
 Narrow the window until the header wraps, and keep narrowing to 375. Pass: at
 every width the action cluster stays right-aligned and the reason wraps with
@@ -6834,9 +6834,9 @@ position and the look of the sentences. Use the production bundle.
 and choose **Empty process**. Pass: no banner stands above the tabs. No text
 on the page reads "zod". The Checks tab's count reads 0.
 
-The reason line beside Publish states "Publish needs a first step". The Checks
-tab body shows "No step yet. Add the first
-step on the Map tab or the Steps tab."
+The reason line beside Publish states "Publish needs a first step". Publish
+draws outlined, and a press opens the Checks tab. That body shows "No step
+yet. Add the first step on the Map tab or the Steps tab."
 
 **2. A name sentence stands under the name.** Add an end step and give it a
 name. Leave the process unnamed. Pass: "The process needs a name in English.
@@ -6851,6 +6851,33 @@ sentence leaves.
 
 **4. A named task step keeps the banner away.** Add a task step and give it
 a name. Pass: the banner stays away.
+
+### Publish's three looks (`studio-first-steps-stay-calm`)
+
+Source: `studio-first-steps-stay-calm` group 4. The bun tests assert the gate and
+the markup. This walk reads what they cannot: the computed fill and opacity.
+Use the production bundle at 1440 px.
+
+Open each draft below. In the browser, read Publish's computed `opacity` and
+`background-color`.
+
+**1. Fresh.** Open an empty process, as an actor with the publish permission.
+Pass: Publish draws outlined, opacity 1, with no `aria-disabled`. The reason
+reads "Publish needs a first step". A press opens the Checks tab.
+
+**2. Blocked.** Add a step no path reaches. Pass: Publish draws outlined,
+opacity 1. The reason reads "1 check blocks publishing" in the refusal tone. A
+press opens the Checks tab, with no dialog and no request.
+
+**3. Ready.** Fix every blocking row. Pass: Publish takes the accent fill,
+opacity 1, with no reason. A press opens the dialog.
+
+**4. Permission denied.** Sign in as `demo-developer@example.test`. Pass:
+Publish draws outlined, dimmed to opacity 0.45, with `aria-disabled="true"`.
+Its reason reads "Needs the publish permission for this process". A press does
+nothing.
+
+Pass: of the four, only the ready state reads the accent fill.
 
 ### Studio: no key beside a caption (`studio-vocabulary-no-key-echo`)
 
@@ -7623,9 +7650,16 @@ Press the Forms tab's check badge on a step. Pass: the rail narrows to that
 step and prints "Showing the checks on" with its name. Pass: the line stands in
 the narrowed list too. Press "Show every check".
 
-**10. The blocked Publish dialog.** Break the draft again and press Publish.
-Pass: the dialog reads "This draft cannot go out yet. Open Checks and fix what
-it marks Must fix." Pass: no text in it reads "the engine".
+**10. The blocked Publish.** Break the draft again and press Publish. Pass:
+the Checks tab opens and holds the focus, with no dialog.
+
+The dialog's warning appears another way. The modal dialog holds the keyboard
+and the pointer. The registry has to raise the blocker while the dialog stands.
+
+On a draft with an unknown action type, hold the registry request with a
+playwright route. Open Publish. Release the request. Pass: the dialog reads
+"This draft cannot go out yet. Open Checks and fix what it marks Must fix."
+while it stands. Pass: no text in it reads "the engine".
 
 **11. A refusal.** Give the draft a plugin action whose settings pass the
 studio and fail the server. Press Publish and confirm. Pass: the dialog stays

@@ -1516,3 +1516,10 @@ system that resulted; this file explains why it took that shape.
   each message to its input.
 
   Closed by `studio-first-steps-stay-calm`: D12 ties the name input to its sentence.
+
+- **CHECKS-11: the blocked Publish stays filled, and one label covers several
+  issues.** Publish keeps its accent fill on a blocked draft. Its reason reads
+  "Blocked by an open issue" over several. Risk (Medium): the primary action
+  invites a press that cannot succeed.
+
+  Closed by `studio-first-steps-stay-calm`: D7 draws a blocked Publish outlined, and a press opens Checks.

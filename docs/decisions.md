@@ -1635,8 +1635,9 @@ this section.
 
 - **START-2: an unavailable Publish shows a dim focus ring.** The shared
   `.btn` rule sets 0.45 opacity on `aria-disabled`, so the ring drops to about
-  2:1 contrast. Every fresh draft now shows it. The fix belongs in the shared
-  `.btn` rule.
+  2:1 contrast. A fresh draft no longer meets it, since `studio-first-steps-stay-calm`
+  stopped dimming the no-step and blocked looks. Only the permission case
+  keeps `aria-disabled`. The fix belongs in the shared `.btn` rule.
 
 ## Open from studio-six-tabs (needs its own OpenSpec change)
 
@@ -2226,10 +2227,6 @@ local to this section. Paths under `panels/`, `draft/` and `screens/` start at
 - **CHECKS-10: a sentence at the spot gives directions to where the author
   stands.** One key serves the row and the placement, so a step page reads "Under
   Who acts" inside Who acts. Risk (Low): the words read as a misplaced pointer.
-- **CHECKS-11: the blocked Publish stays filled, and one label covers several
-  issues.** Publish keeps its accent fill on a blocked draft. Its reason reads
-  "Blocked by an open issue" over several. Risk (Medium): the primary action
-  invites a press that cannot succeed.
 - **CHECKS-12: the Time limit section prints a raw unreadable length.** A length
   the panel cannot read lands there, and the row shows the stored text. Risk
   (Medium): the author reads a machine value where a sentence belongs.

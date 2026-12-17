@@ -31,7 +31,7 @@ import { stepTextMap } from "../panels/shared/optionText.js";
 import type { DraftRecord, PublishResult } from "../api/types.js";
 import { DEFAULT_TAB, FIELDS_VIEWS, SETTINGS_VIEWS, type ProcessTab, type Route, type TabView } from "../routing.js";
 import { checkTarget, fixPendingFocus, formEditorReturnTab, pendingFocusLands, placeAction, processTabCounts, STEP_PAGE_NAME_ID, surfaceTab, wayOutNameId, type CheckTarget, type FixRequest, type PendingFocus } from "../draft/process-tabs.js";
-import { checksDotState, groupChecksBySource } from "../draft/checksRail.js";
+import { blockingRowCount, checksDotState, groupChecksBySource } from "../draft/checksRail.js";
 import { structuralBannerStands } from "../draft/startGaps.js";
 import { issueText } from "../draft/issues.js";
 import { initialSaveState, type DraftSaveState } from "./draftSaveLogic.js";
@@ -1035,6 +1035,9 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
     },
     onUnauthorized: stashOnUnauthorized,
     onCanPublishChange: setReloadedCanPublish,
+    canPublish,
+    blockingRows: blockingRowCount(validation.issues),
+    noStepYet: validation.noStepYet === true,
     noticeStands: stash !== undefined,
     holdSaves,
     // The store has one slot, and a copy that stands holds the larger work.
@@ -1179,6 +1182,17 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
     });
   /** Leaves the form editor for the tab it stands in. */
   const leaveFormEditor = () => leaveFormEditorFor(formEditorReturnTab(formOrigin));
+  // A press on any tab leaves the JSON surface for that tab, and the form
+  // editor too. The tab row's `onOpen` and the header bar's Publish (when it
+  // opens Checks) both run it.
+  const pressTab = (target: ProcessTab) =>
+    leaveJsonSurface(() => {
+      setJsonOpen(false);
+      setJsonNote(undefined);
+      if (formStepId === undefined) goToTab(target);
+      else leaveFormEditorFor(target);
+      setPendingFocus({ tab: target });
+    });
   /** The breadcrumb's step crumb: the step's own page on the Steps tab. */
   const openFormStep = () => {
     if (formStepId !== undefined) onSelectStep(formStepId);
@@ -1267,7 +1281,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
           noticeStands={stash !== undefined}
           jsonUnapplied={jsonUnapplied}
           actions={actions}
-          canPublish={canPublish}
+          onOpenChecks={() => pressTab("checks")}
           baseVersion={changesBaseVersion}
           validation={validation}
           processLabel={processLabel}
@@ -1329,15 +1343,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
             open={openTab}
             counts={counts}
             checksBlocked={checksBlocked}
-            onOpen={(target) =>
-              // A press on any tab leaves the JSON surface for that tab.
-              leaveJsonSurface(() => {
-                setJsonOpen(false);
-                setJsonNote(undefined);
-                if (formStepId === undefined) goToTab(target);
-                else leaveFormEditorFor(target);
-              })
-            }
+            onOpen={pressTab}
             jsonOpen={jsonOpen}
           />
           {/* The JSON surface stands in place of every tab body, never beside

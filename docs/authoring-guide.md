@@ -1058,7 +1058,8 @@ snapshot taken when somebody created it. Editing the template later changes
 nothing you already started from it.
 
 A new draft opens with no warning. Its Checks tab says where to add the first
-step, and Publish waits until the draft holds one.
+step. Publish opens that tab until the draft holds one. It does the same while
+a check blocks publishing.
 
 Your installation may list no template. Somebody holding `system:templates`
 creates them on Studio's **Templates** screen, from a published version of a
@@ -1412,7 +1413,9 @@ costs a new version and a migration.
 
 ### 10. Publish
 
-Press **Publish**. Studio verifies the whole body first. It refuses anything
+Press **Publish**. While a check blocks publishing, Publish draws outlined and
+the press opens the Checks tab. Fix what the tab lists, and Publish takes the
+accent fill again. Studio verifies the whole body first. It refuses anything
 that breaks a rule. Four examples:
 
 - a guard that does not parse
