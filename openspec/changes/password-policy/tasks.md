@@ -43,7 +43,7 @@
 
 ## 7. Decision record
 
-- [ ] 7.1 Move the SEC-2 entry from `docs/decisions.md` to `docs/decisions-archive.md` word for word. Close it with a line saying that 2026-12-17 replaced the fixed floor with the per-tenant policy of this change. In SEC-3, name `password-policy` in place of SEC-2's validator. Name `password-change-at-login` and `POST /account/password` as its follow-up. Verify: `antislop check docs/decisions.md` reports no more findings than before the task.
+- [x] 7.1 Move the SEC-2 entry from `docs/decisions.md` to `docs/decisions-archive.md` word for word. Close it with a line saying that 2026-12-17 replaced the fixed floor with the per-tenant policy of this change. In SEC-3, name `password-policy` in place of SEC-2's validator. Name `password-change-at-login` and `POST /account/password` as its follow-up. Verify: `antislop check docs/decisions.md` reports no more findings than before the task.
 
 ## 8. Verification
 
