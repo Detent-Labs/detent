@@ -92,6 +92,12 @@ test.skipIf(!DB)("an old password requires a change with the reason expired", as
   expect(((await login("old@example.com")).body as { token?: string }).token).toBeString();
 });
 
+test.skipIf(!DB)("no expiry setting, no expiry", async () => {
+  const { userId } = await createUser("noexp@example.com", TEST_PASSWORD);
+  await sql`UPDATE auth_password_state SET changed_at = ${new Date(Date.now() - 3 * 365 * DAY)} WHERE user_id = ${userId}`;
+  expect(((await login("noexp@example.com")).body as { token?: string }).token).toBeString();
+});
+
 test.skipIf(!DB)("an account with no state row is not expired at its first login", async () => {
   const { userId } = await createUser("norow@example.com", TEST_PASSWORD);
   await writePasswordPolicy(sql, { ...DEFAULT_PASSWORD_POLICY, expiryDays: 1 }, userId);
