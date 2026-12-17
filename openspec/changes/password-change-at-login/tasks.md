@@ -8,9 +8,9 @@
 
 ## 2. Resolver and change token
 
-- [ ] 2.1 In `src/auth/jwt.ts`, refuse a local token that carries a `purpose` claim. Export `verifyChangeToken`, per design.md D4. Verify: tests cover both scenarios of "The resolver refuses a locally signed token that names a purpose". More tests cover a wrong `purpose`, a missing `iat`, and a change token older than 10 minutes.
-- [ ] 2.2 Pass the token's `iat` to `isActiveAccount`, and wire it in `src/http/server.ts` to `isLiveSession` with the cutoff, per design.md D8. Delete `isActiveUser` and move its tests to `isLiveSession`. Verify: tests cover every scenario of "The resolver refuses a token issued before the account's session cutoff". The disabled-account and deleted-account tests stay green.
-- [ ] 2.3 Rewrite the reset test in `test/auth-server.test.ts` that expects a pre-reset token to answer `200`, per design.md D8. It sets the password a second after the login through `setSystemTime`, restores the clock in `afterEach`, and expects `401`. Verify: `rg -n "setSystemTime" test/auth-server.test.ts` finds the test, and the full suite passes.
+- [x] 2.1 In `src/auth/jwt.ts`, refuse a local token that carries a `purpose` claim. Export `verifyChangeToken`, per design.md D4. Verify: tests cover both scenarios of "The resolver refuses a locally signed token that names a purpose". More tests cover a wrong `purpose`, a missing `iat`, and a change token older than 10 minutes.
+- [x] 2.2 Pass the token's `iat` to `isActiveAccount`, and wire it in `src/http/server.ts` to `isLiveSession` with the cutoff, per design.md D8. Delete `isActiveUser` and move its tests to `isLiveSession`. Verify: tests cover every scenario of "The resolver refuses a token issued before the account's session cutoff". The disabled-account and deleted-account tests stay green.
+- [x] 2.3 Rewrite the reset test in `test/auth-server.test.ts` that expects a pre-reset token to answer `200`, per design.md D8. It sets the password a second after the login through `setSystemTime`, restores the clock in `afterEach`, and expects `401`. Verify: `rg -n "setSystemTime" test/auth-server.test.ts` finds the test, and the full suite passes.
 
 ## 3. Login branch
 

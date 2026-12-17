@@ -6,7 +6,7 @@
  * accepted, /auth/login 404 without a signing key).
  */
 import { TEST_PASSWORD, TEST_PASSWORD_2 } from "./helpers/passwords.js";
-import { test, expect, beforeAll, beforeEach } from "bun:test";
+import { test, expect, beforeAll, beforeEach, afterEach, setSystemTime } from "bun:test";
 import { sql, initSchema } from "../src/engine/store.js";
 import { createUser, setRolesById, setPasswordById } from "../src/auth/users.js";
 import { devHeaderResolver } from "../src/auth/resolve.js";
@@ -23,6 +23,7 @@ const dataSourceReg = createDataSourceRegistry();
 beforeAll(async () => {
   if (DB) await initSchema();
 });
+afterEach(() => setSystemTime());
 beforeEach(async () => {
   if (DB) await sql`TRUNCATE auth_users, auth_password_history, auth_password_state, password_policy, login_attempts, outbox, instances, history_entries, instance_events, definitions`;
   if (DB) await clearInstanceAudit();
@@ -202,11 +203,10 @@ test.skipIf(!DB)("a token issued before a grant keeps its old roles, and the nex
   expect(fresh.status).toBe(200);
 });
 
-// A password reset does not reach a token already issued to that account: no
-// JWT claim derives from the password, and verification reads only whether the
-// account is still live. Disable is the control that ends a session at once —
-// the test above it proves that one, this proves the reset does not.
-test.skipIf(!DB)("a token issued before a password reset keeps authenticating, and the old password stops", async () => {
+// A password write ends every session token issued before it, through the
+// account's `sessions_after` cutoff. The write lands a second after the login
+// on a mocked clock, since the cutoff and `iat` both read whole seconds.
+test.skipIf(!DB)("a token issued before a password reset stops authenticating, and so does the old password", async () => {
   const resolver = resolveAuthResolver({ AUTH_JWT_SECRET: SECRET });
   const fetch = createServer(dataSourceReg, reg, sql, resolver, undefined, SECRET);
   const login = async (password: string): Promise<Response> =>
@@ -217,17 +217,25 @@ test.skipIf(!DB)("a token issued before a password reset keeps authenticating, a
         body: JSON.stringify({ email: "resettee@example.com", password }),
       }),
     );
+  const list = async (token: string): Promise<Response> =>
+    fetch(new Request("http://x/admin/users", { headers: { Authorization: `Bearer ${token}` } }));
 
   const { userId } = await createUser("resettee@example.com", TEST_PASSWORD, [ADMIN_ROLE]);
+  const t0 = Math.floor(Date.now() / 1000) * 1000;
+  setSystemTime(new Date(t0));
   const staleToken = ((await (await login(TEST_PASSWORD)).json()) as { token: string }).token;
+  expect((await list(staleToken)).status).toBe(200);
 
+  setSystemTime(new Date(t0 + 1000));
   await setPasswordById(userId, TEST_PASSWORD_2);
 
-  const stale = await fetch(new Request("http://x/admin/users", { headers: { Authorization: `Bearer ${staleToken}` } }));
-  expect(stale.status).toBe(200);
+  expect((await list(staleToken)).status).toBe(401);
 
   expect((await login(TEST_PASSWORD)).status).toBe(401);
-  expect((await login(TEST_PASSWORD_2)).status).toBe(200);
+  const freshResponse = await login(TEST_PASSWORD_2);
+  expect(freshResponse.status).toBe(200);
+  const freshToken = ((await freshResponse.json()) as { token: string }).token;
+  expect((await list(freshToken)).status).toBe(200);
 });
 
 // GET /instances, GET /instances/:id/record, GET /processes and GET

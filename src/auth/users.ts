@@ -229,17 +229,21 @@ export async function verifyLogin(email: string, password: string, db: SQL = sql
 }
 
 /**
- * True when `userId` names a row this directory holds and does not hold as
- * disabled. Read by the JWT resolver behind every locally issued token, so it
- * is one lookup on the primary key that selects no column: a deleted account
- * and a disabled one are the same answer, and neither needs a row's contents.
+ * True when `userId` names an enabled account and a token issued at `issuedAt`
+ * (seconds, `0` when the token carries no `iat`) is not older than the
+ * account's session cutoff (`auth_password_state.sessions_after`). A deleted
+ * account, a disabled one and a token issued before the cutoff all answer
+ * `false`. An account with no state row or no cutoff accepts every token.
  *
- * A `false` therefore covers both, which is what the caller acts on. Nothing
- * here caches: a cached answer would hold open the gap the per-request read
- * exists to close, for as long as the entry lives.
+ * Read by the JWT resolver behind every locally issued token: one indexed
+ * lookup, no cache, since a cached answer would hold open the gap the
+ * per-request read exists to close. The cutoff is whole seconds, so a token
+ * issued in the cutoff's own second passes.
  */
-export async function isActiveUser(userId: string, db: SQL = sql): Promise<boolean> {
-  const rows = (await db`SELECT 1 FROM auth_users WHERE user_id = ${userId} AND NOT disabled`) as unknown[];
+export async function isLiveSession(userId: string, issuedAt: number, db: SQL = sql): Promise<boolean> {
+  const rows = (await db`SELECT 1 FROM auth_users u LEFT JOIN auth_password_state s ON s.user_id = u.user_id
+    WHERE u.user_id = ${userId} AND NOT u.disabled
+      AND (s.sessions_after IS NULL OR s.sessions_after <= to_timestamp(${issuedAt}))`) as unknown[];
   return rows.length > 0;
 }
 
@@ -433,9 +437,9 @@ export async function setRolesById(userId: string, roles: string[], db: SQL = sq
  * Writes `password_hash`, files the replaced hash in `auth_password_history`
  * and writes the account's `auth_password_state` row (`changed_at`,
  * `sessions_after` and `must_change`). Raises `PasswordStateConflictError` for
- * `mustChange: true` on an exempt account. A reset does not touch `disabled`, and it does not
- * reach a JWT already issued to the account: no token claim derives from the
- * password, so an outstanding one keeps authenticating until it expires.
+ * `mustChange: true` on an exempt account. A reset does not touch `disabled`. It ends every session
+ * token issued before the write, through the `sessions_after` cutoff
+ * (`isLiveSession`).
  */
 export async function setPasswordById(userId: string, password: string, db: SQL = sql, options: PasswordWriteOptions = {}): Promise<UserSummary | undefined> {
   const row = await replacePassword(userId, password, db, options);
