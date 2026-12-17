@@ -55,34 +55,29 @@ nothing either. A blur SHALL commit a typed name.
 - **THEN** the new step's label holds "Prüfung" under `de`
 - **AND** its name check stands under the step page's Name
 
-### Requirement: A pending step's input leaves the canvas's keyboard model at rest
+### Requirement: A pending step's input reads at one size and leaves the canvas's keyboard model at rest
 
 The name input SHALL exist only while a pending step stands. At rest the canvas
 SHALL keep its one tab stop. Its only focusable HTML SHALL be its group
 disclosures. The input SHALL carry an accessible name that names the step's kind.
 Its description SHALL name the Enter and Esc keys.
 
-Esc SHALL return focus where the gesture began. Three gestures SHALL move focus
-to the new step's node on an Enter commit. They are a canvas bar press, a bar
-drag and a connect drag.
+The input's text SHALL stay at 14px at any canvas zoom. The dashed node SHALL
+scale with the canvas, as every node does. At a small zoom the input MAY reach
+past the node.
 
 #### Scenario: A canvas at rest has no text input
 
 - **WHEN** no pending step stands
 - **THEN** the canvas has no text input
 
-#### Scenario: Enter moves focus to the new step
+#### Scenario: The input keeps its size at 40 % zoom
 
-- **WHEN** an author presses the canvas bar's step button, types "Review" and
-  presses Enter
-- **THEN** focus stands on the node of "Review"
-- **AND** that node holds the canvas's roving stop
-
-#### Scenario: Esc returns focus to the source step
-
-- **WHEN** a connect drag from "Submit" ends on empty canvas, and the author
-  presses Esc in the pending step's input
-- **THEN** focus stands on the node of "Submit"
+- **WHEN** the canvas stands at 40 % zoom and an author presses the canvas
+  bar's step button
+- **THEN** the pending step's input text reads at 14px
+- **AND** the dashed node draws at 40 % of its full size
+- **AND** the canvas's zoom stays at 40 %
 
 #### Scenario: The input names its kind
 
@@ -91,6 +86,39 @@ drag and a connect drag.
 <!-- antislop: allow synonym-rotation -->
 <!-- Why: "Esc cancels" quotes the hint the UI prints; "tab stop" names a focus position. -->
 - **AND** its description reads "Enter adds the step · Esc cancels"
+
+### Requirement: A pending step's Esc and Enter place focus
+
+Esc SHALL return focus to the control a press began on. Esc SHALL return focus to
+the source step after a connect drag or the way-out menu. Esc SHALL return focus
+to the canvas after a bar drag. An Enter commit SHALL move focus and the roving
+stop to the new step's node after three gestures. They are a canvas bar press, a
+bar drag and a connect drag.
+
+#### Scenario: Enter moves focus to the new step
+
+- **WHEN** an author presses the canvas bar's step button, types "Review" and
+  presses Enter
+- **THEN** focus stands on the node of "Review"
+- **AND** that node holds the canvas's roving stop
+
+#### Scenario: Esc returns focus to the pressed control
+
+- **WHEN** an author presses the canvas bar's step button, then presses Esc in
+  the pending step's input
+- **THEN** focus stands on the canvas bar's step button
+
+#### Scenario: Esc returns focus to the source step
+
+- **WHEN** a connect drag from "Submit" ends on empty canvas, and the author
+  presses Esc in the pending step's input
+- **THEN** focus stands on the node of "Submit"
+
+#### Scenario: Esc after a bar drag returns focus to the canvas
+
+- **WHEN** an author drags the bar's step control onto the canvas, then presses
+  Esc in the pending step's input
+- **THEN** focus stands on the canvas itself
 
 ## MODIFIED Requirements
 
@@ -481,6 +509,84 @@ while its name check stands. It SHALL then name that sentence through
 - **THEN** the name input carries `aria-invalid="true"`
 - **AND** its `aria-describedby` names the name sentence
 - **AND** its accessible name still reads "Process name"
+
+### Requirement: A step's key auto-derives from its label on the step page
+
+The step page's key field SHALL fill from the step's label as the author
+types. That holds while the key is empty or matches the label's prior
+derivation. It
+SHALL follow the process key's rule. A colliding key SHALL take the next free
+suffix: `_2`, then `_3`. The first value typed into the key field SHALL stop
+the fill for that step.
+
+The step page's name line and a pending step's name input are the two routes
+that write a step's label. Both SHALL derive the key this way.
+
+#### Scenario: A new step's key follows its label as the developer types
+
+- **WHEN** the developer, while the studio's content locale is the draft's
+  base locale, creates a step from the canvas bar
+- **AND** the developer types "Manager review" into its label, having never
+  touched its key field
+- **THEN** the step's key reads `manager_review`
+
+#### Scenario: A new step's key stays empty while the developer types in a non-base content locale
+
+- **WHEN** the developer has switched the studio's content locale away from
+  the draft's base locale
+- **AND** the developer creates a step from the canvas bar and types a label
+  into it
+- **AND** the developer never touches its key field
+- **THEN** the step's key stays empty. A newly created step's label seeds
+  under the current content locale. Derivation reads only the base-locale
+  entry
+
+#### Scenario: A colliding derived step key gets a numeric suffix
+
+- **WHEN** the developer creates a second step and types the same label an
+  existing step already carries
+- **THEN** the new step's key reads the existing step's derived key with a
+  `_2` suffix
+
+#### Scenario: A hand-edited step key no longer follows its label
+
+- **WHEN** the developer changes a step's auto-derived key, then changes that
+  step's label further
+- **THEN** that step's key stays what the developer typed
+
+#### Scenario: Editing a non-base-locale translation leaves an already-derived step key untouched
+
+- **WHEN** the developer types a base-locale step label, deriving a key, then
+  switches the studio's content locale
+- **AND** the developer types a translation into the step label's
+  non-base-locale entry on the step page's name line
+- **THEN** the step's key stays unchanged
+
+### Requirement: The menu places a new step beside its source
+
+A new step the way-out menu adds SHALL stand one column right of its source
+when that spot is free. Otherwise it SHALL stand at the first free lattice
+point to the right of that spot. No step SHALL overlap it, a step hidden in a
+collapsed group included. The canvas SHALL pan by the least distance that shows
+the pending step whole. It does so before the input takes focus. The commit
+SHALL then pan by the least distance that shows the new step and its way out.
+
+#### Scenario: A taken spot moves the new step right
+
+- **WHEN** the step "Booking Error" stands one column right of "Review"
+- **AND** the keyboard author presses Enter on "A new step" in the menu on
+  "Review"
+- **THEN** the new step stands at the first free lattice point right of that
+  spot
+
+#### Scenario: A new step past the edge comes into view
+
+- **WHEN** the keyboard author presses Enter on "A new step" and the spot
+  lies past the frame's right edge
+- **AND** the author names the pending step and presses Enter
+- **THEN** the pending step stood whole in the frame before its input took focus
+- **AND** the new step and its way out stand whole in the frame
+- **AND** the new step overlaps no step
 
 ### Requirement: The way-out menu adds what a connect drop adds
 

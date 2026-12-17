@@ -51,7 +51,8 @@ Publish SHALL take the accent fill only for a permitted caller. The draft SHALL
 also hold a step and no blocking check row. Every other state SHALL draw it
 outlined. A draft with no step, or with a blocking row, SHALL NOT set
 `aria-disabled` and SHALL NOT dim the control. A held-back check with no row
-SHALL leave the fill, and a press there opens the dialog.
+SHALL leave the fill, and a press there opens the dialog. A standing conflict
+leaves the look as it is, and the conflict rule decides that press.
 
 #### Scenario: A permitted actor sees an available control
 
@@ -65,6 +66,7 @@ SHALL leave the fill, and a press there opens the dialog.
   the registry has loaded
 - **THEN** Publish takes the accent fill
 - **AND** a press opens the publish dialog
+- **AND** the dialog prints no blocked warning
 
 #### Scenario: A blocked draft draws Publish outlined at full strength
 
@@ -373,7 +375,8 @@ restarts their traversal from the top of the screen.
 to keep it.
 
 **Migration**: Five ADDED requirements carry the rule in its new form. Every
-other scenario moves to them by name.
+other scenario moves to them by name, with one exception. "The first step makes
+Publish available" becomes "The first step changes the reason".
 
 - Publish renders unavailable without the publish permission
 - An unavailable Publish names the permission in visible text

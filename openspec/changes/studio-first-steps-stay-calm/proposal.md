@@ -56,10 +56,12 @@ None.
   name sentences name the base language.
 - `studio-publish`: Publish takes three looks. A press on a blocked draft, or on a
   draft with no step, opens the Checks tab. The reason counts the blocking rows.
+- `studio-app`: the process label's missing-translation warning no longer claims
+  that the bar keeps one row. A process check now adds a row inside the bar.
 
-`studio-app` and `spa-accessibility` keep their requirements. The pending name
-input is a plain text input, so the `LocalizedTextInput` site count stays. The
-canvas keeps one tab stop at rest.
+`spa-accessibility` keeps its requirements: the canvas keeps one tab stop at rest.
+The pending name input is a plain text input, so `studio-app`'s
+`LocalizedTextInput` site count stays.
 
 ## Impact
 
@@ -83,11 +85,12 @@ Paths under `studio/` sit in `packages/web/src/areas/studio/`.
   `studio-canvasBar.test.tsx`, `studio-startGaps.test.ts`,
   `studio-checkSentence.test.ts`, `studio-checksRail.test.ts`,
   `studio-draftToolbarState.test.ts`, `studio-processHeaderBar-publishGate.test.tsx`,
-  `studio-autosave-wiring.test.ts` and `studio-processHeaderBar-issues.test.tsx`
-  (new).
+  `studio-processHeaderBar-findingFallback.test.tsx`, `studio-autosave-wiring.test.ts`
+  and `studio-processHeaderBar-issues.test.tsx` (new).
 - e2e: `e2e/canvas-keyboard.e2e.ts`.
 - Docs: `docs/authoring-guide.md`, `docs/browser-checks.md`, `docs/decisions.md`,
-  `docs/decisions-archive.md` and `.claude/rules/ui-glossary.md`.
+  `docs/decisions-archive.md`, `DESIGN.md`, `.claude/rules/design-language.md` and
+  `.claude/rules/ui-glossary.md`.
 - `ROADMAP.md` stays as it is. Stage 64 closed, and its row lists only the
   changes that built the stage.
 - No API, schema, engine, dependency or stored-data change.

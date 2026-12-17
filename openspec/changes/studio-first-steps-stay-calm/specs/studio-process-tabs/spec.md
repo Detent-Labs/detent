@@ -4,11 +4,13 @@
 
 ### Requirement: The structural banner stands only for a check with no place of its own
 
-The structural banner SHALL stand for a Zod issue only when that issue's sentence
-has no place of its own. A check that prints at its own place SHALL NOT raise it.
-Such a place is a step, a way out, a field, the name or a section. A check whose sentence sends the process
-author to the JSON surface SHALL raise it. So SHALL a check that has no place at
-all. A draft with no step SHALL NOT raise the banner for its missing first step.
+The structural banner SHALL stand for a Zod issue only when its sentence names
+no place but the JSON surface. A place can be a step, a way out, a field or a data
+source. It can also be the contract, the Settings tab or the name. A check with a
+place SHALL NOT raise the banner. A check that names the JSON surface, or no
+place, SHALL raise it.
+
+A draft with no step SHALL NOT raise the banner for its missing first step.
 
 #### Scenario: A structurally valid draft shows no such banner
 

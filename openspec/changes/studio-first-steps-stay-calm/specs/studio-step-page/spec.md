@@ -6,10 +6,12 @@
 
 A press on one of the foot's add controls SHALL open one focused name input in the
 foot. Its label SHALL name the kind: "New step", "New call to another process" or
-"New end". A hint SHALL name the Enter and Esc keys. Enter SHALL add the named step
-at the end of the list and open the step page on it. Focus SHALL then stand on the
-step's row in the steps rail. Esc SHALL write nothing and return focus to the
-pressed control.
+"New end". A hint SHALL name the Enter and Esc keys.
+
+Enter SHALL add the named step at the end of the list and open the step page on
+it. Focus SHALL then stand on the step's row in the steps rail. A blur SHALL add a
+typed step and leave the selection as it stands. Esc SHALL write nothing and
+return focus to the pressed control.
 
 #### Scenario: Enter adds the named step and selects it
 
@@ -37,7 +39,14 @@ pressed control.
 - **WHEN** an author types "Review" in the foot's name input and presses another
   control
 - **THEN** the draft holds a new step named "Review"
+- **AND** the step page keeps the step it held
 - **AND** focus stays on the control the author pressed
+
+#### Scenario: The step page keeps its step while a name waits
+
+- **WHEN** the step page holds "Submit" and an author presses "Add a step" in
+  the foot
+- **THEN** the step page still holds "Submit" while the foot's input waits
 
 #### Scenario: A first task step raises no banner
 
