@@ -191,7 +191,7 @@ export async function createUser(
   displayName?: string | null,
   db: SQL = sql,
   options: PasswordWriteOptions = {},
-): Promise<{ userId: string }> {
+): Promise<UserSummary> {
   // Checked before the hash so a refused address costs no argon2 work. A plain
   // `Error`, for the reason `normalizeDisplayName` states; the HTTP route checks first.
   if (!emailAddressSchema.safeParse(email).success) throw new Error("email is not a valid address");
@@ -204,11 +204,12 @@ export async function createUser(
   if (issues.length > 0) throw new PasswordPolicyError(issues);
   const passwordHash = await Bun.password.hash(candidate);
   const at = writeTime();
-  await withTransaction(db, async (tx) => {
+  const row = await withTransaction(db, async (tx) => {
     await tx`INSERT INTO auth_users (user_id, email, password_hash, roles, display_name) VALUES (${userId}, ${email}, ${passwordHash}, ${db.array(roles, "TEXT")}, ${storedName})`;
     await tx`INSERT INTO auth_password_state (user_id, changed_at, must_change) VALUES (${userId}, ${at}, ${options.mustChange ?? false})`;
+    return (await selectSummaryRow(userId, tx))!;
   });
-  return { userId };
+  return toSummary(row);
 }
 
 /**
@@ -364,11 +365,11 @@ async function replacePassword(userId: string, password: string, db: SQL, option
         if (current.password_hash !== account.password_hash) return { kind: "changed" as const };
         await tx`INSERT INTO auth_password_history (user_id, password_hash) VALUES (${userId}, ${current.password_hash})`;
         await tx`DELETE FROM auth_password_history WHERE user_id = ${userId} AND ctid NOT IN (SELECT ctid FROM auth_password_history WHERE user_id = ${userId} ORDER BY set_at DESC LIMIT ${PASSWORD_POLICY_BOUNDS.historyCount.max})`;
-        const rows = (await tx`UPDATE auth_users SET password_hash = ${hash} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name`) as UserRow[];
+        await tx`UPDATE auth_users SET password_hash = ${hash} WHERE user_id = ${userId}`;
         const at = writeTime();
         await tx`INSERT INTO auth_password_state (user_id, changed_at, sessions_after, must_change) VALUES (${userId}, ${at}, ${at}, ${mustChange})
           ON CONFLICT (user_id) DO UPDATE SET changed_at = EXCLUDED.changed_at, sessions_after = EXCLUDED.sessions_after, must_change = EXCLUDED.must_change`;
-        return { kind: "written" as const, row: rows[0]! };
+        return { kind: "written" as const, row: (await selectSummaryRow(userId, tx))! };
       });
     } catch (e) {
       rethrowStateConflict(e);
@@ -388,6 +389,12 @@ export interface UserSummary {
   managerUserId: string | undefined;
   /** The resolved display name (`resolveDisplayName`), never null and never empty. The stored `display_name`, or the email when that column is `NULL`. */
   displayName: string;
+  /** The account must change its password at its next login. `false` for an account with no state row. */
+  mustChangePassword: boolean;
+  /** The account is exempt from the must-change mark. `false` for an account with no state row. */
+  passwordExempt: boolean;
+  /** When the password was last written (ISO 8601), or `null` for an account with no state row. */
+  passwordChangedAt: string | null;
 }
 
 /** The column list every user-returning query below selects, so one mapper serves them all. */
@@ -406,9 +413,13 @@ interface UserRow {
    * `/admin/users/:id/*` routes keep the body `admin-user-management` pins.
    */
   locale: string | null;
+  /** The `auth_password_state` columns, `NULL` through the `LEFT JOIN` where the account has no row. */
+  must_change: boolean | null;
+  exempt: boolean | null;
+  changed_at: Date | null;
 }
 
-const toSummary = (r: UserRow): UserSummary => ({
+const toBase = (r: UserRow): Omit<UserSummary, "mustChangePassword" | "passwordExempt" | "passwordChangedAt"> => ({
   userId: r.user_id,
   email: r.email,
   roles: r.roles,
@@ -416,6 +427,26 @@ const toSummary = (r: UserRow): UserSummary => ({
   managerUserId: r.manager_user_id ?? undefined,
   displayName: resolveDisplayName(r.display_name, r.email),
 });
+
+const toSummary = (r: UserRow): UserSummary => ({
+  ...toBase(r),
+  mustChangePassword: r.must_change ?? false,
+  passwordExempt: r.exempt ?? false,
+  passwordChangedAt: r.changed_at ? new Date(r.changed_at).toISOString() : null,
+});
+
+/** One account's summary columns joined with its password state; `undefined` for an unknown account. */
+async function selectSummaryRow(userId: string, db: SQL): Promise<UserRow | undefined> {
+  const rows = (await db`SELECT u.user_id, u.email, u.roles, u.disabled, u.manager_user_id, u.display_name, s.must_change, s.exempt, s.changed_at
+    FROM auth_users u LEFT JOIN auth_password_state s ON s.user_id = u.user_id WHERE u.user_id = ${userId}`) as UserRow[];
+  return rows[0];
+}
+
+/** The summary of one account, or `undefined` for an unknown account. */
+export async function getUserSummary(userId: string, db: SQL = sql): Promise<UserSummary | undefined> {
+  const row = await selectSummaryRow(userId, db);
+  return row ? toSummary(row) : undefined;
+}
 
 /**
  * Its own copy of the constant `admin-queries.ts` keeps private, for the same
@@ -434,13 +465,13 @@ export async function listUsers(page: { limit?: number; cursor?: string } = {}, 
   const limit = Math.min(page.limit ?? DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT);
   const [cursorEmail, cursorUserId] = page.cursor ? decodeCursor(page.cursor, ["text", "text"]) : [undefined, undefined];
   const rows = (await db`
-    SELECT user_id, email, roles, disabled, manager_user_id, display_name
-    FROM auth_users
+    SELECT u.user_id, u.email, u.roles, u.disabled, u.manager_user_id, u.display_name, s.must_change, s.exempt, s.changed_at
+    FROM auth_users u LEFT JOIN auth_password_state s ON s.user_id = u.user_id
     WHERE (
       ${cursorEmail ?? null}::text IS NULL
-      OR (email, user_id) > (${cursorEmail ?? null}::text, ${cursorUserId ?? null}::text)
+      OR (u.email, u.user_id) > (${cursorEmail ?? null}::text, ${cursorUserId ?? null}::text)
     )
-    ORDER BY email, user_id
+    ORDER BY u.email, u.user_id
     LIMIT ${limit + 1}
   `) as UserRow[];
 
@@ -457,7 +488,9 @@ export async function listUsers(page: { limit?: number; cursor?: string } = {}, 
  * updated row, or `undefined` if no such `userId` exists.
  */
 export async function setRolesById(userId: string, roles: string[], db: SQL = sql): Promise<UserSummary | undefined> {
-  const rows = (await db`UPDATE auth_users SET roles = ${db.array(roles, "TEXT")} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name`) as UserRow[];
+  const rows = (await db`WITH u AS (UPDATE auth_users SET roles = ${db.array(roles, "TEXT")} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name)
+    SELECT u.user_id, u.email, u.roles, u.disabled, u.manager_user_id, u.display_name, s.must_change, s.exempt, s.changed_at
+    FROM u LEFT JOIN auth_password_state s ON s.user_id = u.user_id`) as UserRow[];
   const row = rows[0];
   return row ? toSummary(row) : undefined;
 }
@@ -483,7 +516,9 @@ export async function setPasswordById(userId: string, password: string, db: SQL 
 
 /** Keyed by `userId`, unlike `setRoles`/`setPassword` — see design.md. Returns the updated row, or `undefined` if no such `userId` exists. */
 export async function setDisabled(userId: string, disabled: boolean, db: SQL = sql): Promise<UserSummary | undefined> {
-  const rows = (await db`UPDATE auth_users SET disabled = ${disabled} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name`) as UserRow[];
+  const rows = (await db`WITH u AS (UPDATE auth_users SET disabled = ${disabled} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name)
+    SELECT u.user_id, u.email, u.roles, u.disabled, u.manager_user_id, u.display_name, s.must_change, s.exempt, s.changed_at
+    FROM u LEFT JOIN auth_password_state s ON s.user_id = u.user_id`) as UserRow[];
   const row = rows[0];
   return row ? toSummary(row) : undefined;
 }
@@ -502,7 +537,9 @@ export async function setDisabled(userId: string, disabled: boolean, db: SQL = s
  */
 export async function setManagerById(userId: string, managerUserId: string | null, db: SQL = sql): Promise<UserSummary | undefined> {
   if (managerUserId !== null && managerUserId === userId) throw new SelfManagerError(userId);
-  const rows = (await db`UPDATE auth_users SET manager_user_id = ${managerUserId} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name`) as UserRow[];
+  const rows = (await db`WITH u AS (UPDATE auth_users SET manager_user_id = ${managerUserId} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name)
+    SELECT u.user_id, u.email, u.roles, u.disabled, u.manager_user_id, u.display_name, s.must_change, s.exempt, s.changed_at
+    FROM u LEFT JOIN auth_password_state s ON s.user_id = u.user_id`) as UserRow[];
   const row = rows[0];
   return row ? toSummary(row) : undefined;
 }
@@ -543,7 +580,9 @@ export async function setManagerByEmail(email: string, managerEmail: string | nu
  */
 export async function setDisplayName(userId: string, displayName: string | null, db: SQL = sql): Promise<UserSummary | undefined> {
   const value = normalizeDisplayName(displayName);
-  const rows = (await db`UPDATE auth_users SET display_name = ${value} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name`) as UserRow[];
+  const rows = (await db`WITH u AS (UPDATE auth_users SET display_name = ${value} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name)
+    SELECT u.user_id, u.email, u.roles, u.disabled, u.manager_user_id, u.display_name, s.must_change, s.exempt, s.changed_at
+    FROM u LEFT JOIN auth_password_state s ON s.user_id = u.user_id`) as UserRow[];
   const row = rows[0];
   return row ? toSummary(row) : undefined;
 }
@@ -565,7 +604,7 @@ export async function setDisplayNameByEmail(email: string, displayName: string |
  * UI locale. The admin listing carries no locale (see `UserRow`), so the extra
  * field lives on its own type rather than widening `UserSummary`.
  */
-export interface AccountRecord extends UserSummary {
+export interface AccountRecord extends Omit<UserSummary, "mustChangePassword" | "passwordExempt" | "passwordChangedAt"> {
   /** The stored UI locale, or `undefined` where the account never set one. `account-self-service` bounds the accepted value set; this column stores whatever the route accepted. */
   locale: string | undefined;
   /**
@@ -578,7 +617,7 @@ export interface AccountRecord extends UserSummary {
   storedDisplayName: string | null;
 }
 
-const toAccount = (r: UserRow): AccountRecord => ({ ...toSummary(r), locale: r.locale ?? undefined, storedDisplayName: r.display_name });
+const toAccount = (r: UserRow): AccountRecord => ({ ...toBase(r), locale: r.locale ?? undefined, storedDisplayName: r.display_name });
 
 /**
  * One account by `user_id`, for the self-scoped read. Deliberately not a filter
