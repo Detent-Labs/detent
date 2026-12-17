@@ -23,7 +23,9 @@ server-side reads/routes and `admin-user-management` for the users routes
 this frontend calls, and the `authorization` capability for the
 `system:admin` role its shell checks (presentationally) and every `/admin/*`
 route enforces (authoritatively).
+
 ## Requirements
+
 ### Requirement: The admin area is its own workspace package
 
 The admin area SHALL live at `packages/web/src/areas/admin`, inside the one
@@ -646,7 +648,7 @@ The screen SHALL NOT show a partial set. The manager control and the manager
 column both read the full list. One page alone would drop accounts out of the
 choices. It would print a `user_id` where an email belongs. The `auth_users`
 table stays operator-scale, which is what keeps this walk a bounded read. A
-deployment that outgrows it needs a narrower candidates route, not a page
+deployment that outgrows it needs a narrower candidates route instead of a page
 control on this screen.
 
 The screen SHALL offer role editing per row, over `PATCH
@@ -668,14 +670,12 @@ roles it holds. The control is then usable without the surrounding row for
 context.
 
 A reload SHALL leave an open editor's pending text untouched. The refresh
-convention below fires on window focus, not only on the explicit control. A
+convention below fires on window focus as well as on the explicit control. A
 reload therefore arrives unasked.
 
 The disable action SHALL carry a confirmation. That confirmation SHALL state
-that the action blocks the account's *next* login. It SHALL state that the
-action does not end an already-active session. That token stays valid until it
-expires, per `admin-user-management`. An operator then does not read this as
-immediate revocation.
+that the action blocks the account's next login. It SHALL state that the
+account's open sessions end at their next request, per `jwt-authentication`.
 
 A role assignment SHALL carry the same caveat, for the same reason. The
 affected account's active token keeps the roles it carried at login.
@@ -715,9 +715,8 @@ input for the new password. A save control and a cancel control SHALL sit
 beside it. Cancelling SHALL leave the stored hash untouched.
 
 A password reset SHALL carry a caveat. That caveat SHALL state that the reset
-leaves a token already issued to that account working. Such a token keeps
-authenticating until it expires, or until an operator disables the account. The
-disable confirmation and the roles editor already set this pattern.
+ends every session the account holds. The disable confirmation and the roles
+editor already set this pattern.
 
 The screen SHALL follow the refresh convention Operations/Outbox/Timers
 follow. That is an explicit refresh control and a refetch on window focus. No
@@ -744,8 +743,8 @@ polling.
 #### Scenario: The disable confirmation names the session caveat
 
 - **WHEN** the operator triggers the disable action
-- **THEN** the confirmation states that the action leaves an already-active
-  session running
+- **THEN** the confirmation states that the account's open sessions end at
+  their next request
 
 #### Scenario: Editing an account's roles
 
@@ -796,7 +795,7 @@ polling.
 - **THEN** the choices hold every other account, including those the first
   request did not carry
 - **AND** a row whose manager is one of those accounts shows that account's
-  email, not its `user_id`
+  email in place of its `user_id`
 
 #### Scenario: A reload leaves a pending manager edit alone
 
@@ -843,8 +842,7 @@ polling.
 #### Scenario: The reset names the token caveat
 
 - **WHEN** the operator opens the reset control
-- **THEN** it states that a token already issued to that account keeps
-  authenticating
+- **THEN** it states that the reset ends every session the account holds
 
 #### Scenario: Cancelling a reset writes nothing
 
@@ -856,7 +854,8 @@ polling.
 - **WHEN** a reader looks over the Users screen for write actions
 - **THEN** the screen offers the disable/enable toggle, the roles editor and the
   manager control
-- **AND** it offers the creation form and the password reset
+- **AND** it offers the creation form, the password reset and the password
+  state save
 - **AND** no control deletes an account, which no route supports
 
 ### Requirement: The Users screen holds an Accounts view and a Password policy view
@@ -1623,3 +1622,73 @@ record.
   80rem
 - **THEN** the screen's content column renders at 80rem, centered in the
   available width
+
+### Requirement: The Users screen's password editor holds the mark and the exemption
+
+The row control "Password" SHALL open one editor row with two groups. The
+first sets a new password and holds a must-change checkbox. It starts
+ticked, except on the operator's own row. The second, "Without a new password", holds both flags as
+checkboxes, seeded from the account.
+
+A ticked flag SHALL disable the other flag's checkbox, and a line says why.
+A password set, a state save and a creation SHALL each refresh the row from
+the route's answer.
+
+#### Scenario: A reset sets the must-change mark by default
+
+- **WHEN** the operator opens the password editor and sets a password without
+  touching the checkbox
+- **THEN** the screen sends `mustChange: true`
+
+#### Scenario: The operator exempts an account
+
+- **WHEN** the operator ticks the exemption under "Without a new password"
+  and saves
+- **THEN** the screen sends `{ "exempt": true }` to `PATCH
+  /admin/users/:id/password-state`
+- **AND** the row's status column names the exemption without a reload
+
+#### Scenario: An exempt account offers no mark
+
+- **WHEN** the operator opens the password editor of an exempt account
+- **THEN** both must-change checkboxes stand unticked and disabled, and a
+  line says why
+- **AND** a password set there sends `mustChange: false`
+
+#### Scenario: The operator's own row names the session end
+
+- **WHEN** the operator opens the password editor on their own row
+- **THEN** the open row says that a password set there ends their own session,
+  and names the profile page
+
+### Requirement: The creation form ticks the must-change mark by default
+
+The creation form SHALL hold a must-change checkbox, ticked by default. The
+form SHALL send its value as `mustChange`.
+
+#### Scenario: A new account starts with the mark
+
+- **WHEN** the operator creates an account without touching the checkbox
+- **THEN** the screen sends `mustChange: true`
+
+### Requirement: The status column names the password state
+
+<!-- antislop: allow synonym-rotation - the paragraph quotes the UI label verbatim -->
+
+Under the row's one stamp, the status column SHALL show one plain line for the
+password state, or no line. A marked account shows "Must change password",
+even when its expiry has passed too. An exempt account shows "Exempt from the
+password check". Any other account whose expiry has passed shows "Password
+expired".
+
+#### Scenario: A marked account shows its line
+
+- **WHEN** an account carries the must-change mark
+- **THEN** its status column shows the stamp and the line "Must change
+  password"
+
+#### Scenario: An expired password shows its line
+
+- **WHEN** the policy sets an expiry of 30 days
+- **AND** an account changed its password 40 days ago
+- **THEN** its status column shows "Password expired"
