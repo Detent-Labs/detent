@@ -5,8 +5,8 @@ decision named D1 to D18 lives in `design.md`. Each group ends green: typecheck,
 
 ## 1. Setup
 
-- [ ] 1.1 Copy the main checkout's impeccable skill folder and `.claude/settings.local.json` into this worktree.
-- [ ] 1.2 Run `/impeccable hooks on` here. Probe it with `impeccable hook < /dev/null` and read a clean exit.
+- [x] 1.1 Copy the main checkout's impeccable skill folder and `.claude/settings.local.json` into this worktree.
+- [x] 1.2 Run `/impeccable hooks on` here. Probe it with `impeccable hook < /dev/null` and read a clean exit.
 
 ## 2. Name sentences name the base language, and the banner reads the place (studio-checks-rail, studio-process-tabs)
 
