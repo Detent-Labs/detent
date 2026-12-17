@@ -116,11 +116,6 @@ export function planReplacement(held: Session, next: Session): { held: Session; 
   return { held: replaced, rotate: [held.token, replaced.token] };
 }
 
-/** The Log out action ends the session whatever storage holds. */
-export function planLogout(): SessionChangePlan {
-  return { action: "end" };
-}
-
 /**
  * What a `401` reaching `logout` does. Storage already holding the same actor's
  * newer token means the request raced a rotation: rotate and keep the session.

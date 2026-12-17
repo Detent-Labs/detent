@@ -41,9 +41,9 @@
 
 ## 7. Web: login step and profile page
 
-- [ ] 7.1 Add the change step to `LoginScreen.tsx`, per design.md D10. Verify: logic tests cover the reason sentences, the mismatch check and the return to the sign-in form on a `401`. Typecheck passes.
-- [ ] 7.2 Add the password section to `ProfilePage.tsx` and the `onSessionReplaced` prop, per design.md D11. The prop goes through D12's rotation. Verify: logic tests cover the three refusal lines and the emptied fields after a success. Typecheck passes.
-- [ ] 7.3 Add every new shell string in EN and DE, one sentence per key. Verify: the catalog parity tests pass in the full suite.
+- [x] 7.1 Add the change step to `LoginScreen.tsx`, per design.md D10. Verify: logic tests cover the reason sentences, the mismatch check and the return to the sign-in form on a `401`. Typecheck passes.
+- [x] 7.2 Add the password section to `ProfilePage.tsx` and the `onSessionReplaced` prop, per design.md D11. The prop goes through D12's rotation. Verify: logic tests cover the three refusal lines and the emptied fields after a success. Typecheck passes.
+- [x] 7.3 Add every new shell string in EN and DE, one sentence per key. Verify: the catalog parity tests pass in the full suite.
 
 ## 8. Web: Users screen
 

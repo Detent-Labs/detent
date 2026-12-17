@@ -11,7 +11,6 @@ import {
   planSessionChange,
   planReplacement,
   planUnauthorized,
-  planLogout,
   withNewestToken,
   SESSION_STORAGE_KEY,
   type Session,
@@ -114,7 +113,6 @@ export function App() {
     // nor hide the notice.
     if (!held) return;
     // The Log out action consults no storage: it always ends.
-    if (planLogout().action !== "end") return;
     heldSession.current = undefined;
     // Never removes a newer session that another tab stored since.
     clearIfHeld(held);
