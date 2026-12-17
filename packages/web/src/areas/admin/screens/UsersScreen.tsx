@@ -7,7 +7,7 @@ import type { PasswordIssue } from "../../../api/types.js";
 import type { Route } from "../routing.js";
 import { SubRow } from "../../../shell/SubRow.js";
 import { PasswordPolicyView } from "./PasswordPolicyView.js";
-import { PasswordRules, passwordDescribedBy } from "./PasswordRules.js";
+import { PasswordRules, passwordDescribedBy, passwordInvalid } from "./PasswordRules.js";
 import { usePasswordPolicy } from "./usePasswordPolicy.js";
 import { passwordIssuesOf } from "./passwordPolicyLogic.js";
 import { usersViewDomId, usersViewPanelDomId, type UsersView } from "./usersViews.js";
@@ -515,6 +515,7 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
                             if (e.key === "Escape") cancelCreating();
                           }}
                           aria-describedby={passwordDescribedBy("new-password", policy.record !== undefined, issuesFor(NEW_USER_ROW))}
+                          aria-invalid={passwordInvalid(issuesFor(NEW_USER_ROW))}
                           // Shown rather than masked: the operator reads this
                           // value back to hand it over, and nobody is recalling
                           // a secret they already know.
@@ -704,6 +705,7 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
                                 if (e.key === "Escape") cancelEditing();
                               }}
                               aria-describedby={passwordDescribedBy(`reset-${user.userId}`, policy.record !== undefined, issuesFor(user.userId))}
+                              aria-invalid={passwordInvalid(issuesFor(user.userId))}
                               autoComplete="off"
                               spellCheck={false}
                               autoFocus

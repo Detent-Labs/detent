@@ -56,6 +56,9 @@ const styles = stylex.create({
     letterSpacing: "0.1em",
     color: colors.textMuted,
   },
+  legend: {
+    paddingInline: 0,
+  },
   number: {
     width: "8rem",
     fontSize: 14,
@@ -241,7 +244,7 @@ export function PasswordPolicyView({ locale, record, draft, loading, loadError, 
         {numberField("requiredClasses", "policy.requiredClasses")}
         {numberField("historyCount", "policy.historyCount")}
         <fieldset {...stylex.props(styles.group)}>
-          <legend {...stylex.props(styles.label)}>{t(locale, "policy.rulesLabel")}</legend>
+          <legend {...stylex.props(styles.label, styles.legend)}>{t(locale, "policy.rulesLabel")}</legend>
           {checkbox("policy-blockCommon", draft.blockCommon, "policy.blockCommon", "policy.blockCommonHint", (v) => set({ blockCommon: v }))}
           {checkbox("policy-blockName", draft.blockName, "policy.blockName", "policy.blockNameHint", (v) => set({ blockName: v }))}
           <div {...stylex.props(styles.expiry)}>

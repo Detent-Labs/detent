@@ -2585,6 +2585,27 @@ The change repaired the UI-strings screen and left seven points to a later chang
   Upgrade entry: a sticky `th` at 40rem and wider, and `area`, `locale` and
   `q` mirrored into the search params.
 
+## Open from password-policy (needs its own OpenSpec change)
+
+The browser audit of `password-policy` (2026-12-17) surfaced two gaps outside
+that change's scope. The PWPOLICY tag is local to this section.
+
+- **PWPOLICY-1: the policy view's two checkboxes are 13px native boxes.** The
+  label row carries the pointer target. This is the same class as FIELDCARD-15.
+  Risk (Low): the target meets WCAG 2.5.8 only through the label row.
+
+  Upgrade entry: pad the label row to 24px or more, or enlarge the box, in
+  `PasswordPolicyView.tsx`.
+- **PWPOLICY-2: stored defaults never read as "Defaults apply" again.** Once an
+  operator saves any policy, even one equal to the defaults, the status line
+  reads "Saved by ...". No UI deletes the stored row. An operator cannot tell
+  stored defaults from untouched defaults at a glance. Risk (Low): a test
+  tenant stays dirty and the status text misleads.
+
+  This is a product question, so the owner decides. Either Restore defaults
+  plus Save deletes the row, or the status text says the stored policy equals
+  the defaults.
+
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 
 Each entry below names a cut somebody proposed, the reason a reviewer refused
