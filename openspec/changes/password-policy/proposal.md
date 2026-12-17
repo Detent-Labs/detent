@@ -73,7 +73,8 @@ the per-account exemption, expiry and the account holder's own change
 - Code: `src/auth/users.ts`, `src/auth/cli.ts`, a new
   `src/auth/password-policy.ts`, `src/http/admin-routes.ts`,
   `src/http/server.ts`, `src/http/errors.ts`, `src/engine/store.ts`
-  (`initSchema`), the blocklist asset and `scripts/seed.ts`.
+  (`initSchema`), the blocklist asset and `scripts/seed.ts`. The e2e harness
+  (`scripts/e2e.ts`) draws its password from a new `scripts/e2e-password.ts`.
 - Web: the admin area (`packages/web/src/areas/admin/`, Users screen, routing
   and API module) and its catalog (`packages/web/src/i18n/catalogs/admin.ts`,
   EN and DE). The shared web module (`packages/web/src/api/client.ts`,
@@ -90,4 +91,7 @@ the per-account exemption, expiry and the account holder's own change
 - Data: two new tables per tenant database. No column changes on an existing
   table, so the schema step upgrades an existing tenant database in place.
 - Tests: about 200 calls write passwords the defaults refuse, and sixteen
-  files truncate `auth_users` alone. Both need a sweep.
+  files truncate `auth_users` alone. Both need a sweep. New tests cover the
+  e2e password (`test/e2e-password.test.ts`) and the view's flow
+  (`e2e/password-policy.e2e.ts`). The studio keeps its sub-row ids in a new
+  `packages/web/src/areas/studio/panels/subTabIds.ts`.
