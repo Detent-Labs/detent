@@ -8,6 +8,7 @@ import {
   planSessionChange,
   planReplacement,
   planUnauthorized,
+  planLogout,
   storageChangeFor,
   replacedSession,
   withNewestToken,
@@ -226,6 +227,11 @@ describe("the plan for a session change", () => {
 
   it("keeps the session on a late 401 while storage holds the same actor's new token", () => {
     expect(planUnauthorized(session, stored)).toEqual({ action: "rotate", held: stored, rotate: ["tok_abc", "tok_new"] });
+  });
+
+  it("ends a chosen logout whatever storage holds", () => {
+    expect(planLogout()).toEqual({ action: "end" });
+    expect(planUnauthorized(session, stored).action).toBe("rotate");
   });
 
   it("ends on a 401 when storage is empty, names another actor, or holds the same token", () => {
