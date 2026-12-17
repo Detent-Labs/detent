@@ -14,9 +14,9 @@
 
 ## 3. Login branch
 
-- [ ] 3.1 Return the email and the stored display name from `verifyLogin`, and extend the `toEqual` pin in `test/auth-users.test.ts`. Add the branch to `handleLogin`, per design.md D3: write a missing state row, and skip an exempt account. Check the three reasons in their order. Verify: tests cover every scenario of "A login records a missing password state". The same holds for "A login requires a password change for three reasons".
-- [ ] 3.2 Sign the change token and send the change answer, per design.md D3 and D4. Move the session signing into `issueSession`, which the login calls. Verify: tests cover every scenario of "The change answer carries a change token and no session". Tests also cover both scenarios of the `password-policy` expiry requirement.
-- [ ] 3.3 Rewrite the comments in `src/auth/login.ts` and `src/auth/users.ts` that the branch and the cutoff make false. That covers `setPasswordById`'s sentence on outstanding tokens and the resolver's comments in `src/auth/jwt.ts`. Verify: `rg -n "keeps authenticating|does not reach a JWT" src` finds nothing.
+- [x] 3.1 Return the email and the stored display name from `verifyLogin`, and extend the `toEqual` pin in `test/auth-users.test.ts`. Add the branch to `handleLogin`, per design.md D3: write a missing state row, and skip an exempt account. Check the three reasons in their order. Verify: tests cover every scenario of "A login records a missing password state". The same holds for "A login requires a password change for three reasons".
+- [x] 3.2 Sign the change token and send the change answer, per design.md D3 and D4. Move the session signing into `issueSession`, which the login calls. Verify: tests cover every scenario of "The change answer carries a change token and no session". Tests also cover both scenarios of the `password-policy` expiry requirement.
+- [x] 3.3 Rewrite the comments in `src/auth/login.ts` and `src/auth/users.ts` that the branch and the cutoff make false. That covers `setPasswordById`'s sentence on outstanding tokens and the resolver's comments in `src/auth/jwt.ts`. Verify: `rg -n "keeps authenticating|does not reach a JWT" src` finds nothing.
 
 ## 4. Account routes
 

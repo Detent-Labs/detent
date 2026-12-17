@@ -213,7 +213,11 @@ const DUMMY_HASH = Bun.password.hash(crypto.randomUUID());
  * `return` before verifying (the no-such-row shape) would make the unknown-
  * email path roughly two orders of magnitude faster than a known one.
  */
-export async function verifyLogin(email: string, password: string, db: SQL = sql): Promise<{ userId: string; roles: string[]; displayName: string } | undefined> {
+export async function verifyLogin(
+  email: string,
+  password: string,
+  db: SQL = sql,
+): Promise<{ userId: string; roles: string[]; displayName: string; email: string; storedDisplayName: string | null } | undefined> {
   const rows = (await db`SELECT user_id, email, password_hash, roles, disabled, display_name FROM auth_users WHERE email = ${email}`) as {
     user_id: string;
     email: string;
@@ -225,7 +229,16 @@ export async function verifyLogin(email: string, password: string, db: SQL = sql
   const row = rows[0];
   const valid = await Bun.password.verify(normalizePassword(password), row?.password_hash ?? (await DUMMY_HASH));
   if (!row || !valid || row.disabled) return undefined;
-  return { userId: row.user_id, roles: row.roles, displayName: resolveDisplayName(row.display_name, row.email) };
+  return { userId: row.user_id, roles: row.roles, displayName: resolveDisplayName(row.display_name, row.email), email: row.email, storedDisplayName: row.display_name };
+}
+
+/**
+ * Writes the state row of an account that has none: the login time as
+ * `changed_at`, no session cutoff, no mark. An existing row stays as it is.
+ * Ends no session.
+ */
+export async function recordFirstLogin(userId: string, db: SQL = sql): Promise<void> {
+  await db`INSERT INTO auth_password_state (user_id, changed_at) VALUES (${userId}, ${writeTime()}) ON CONFLICT (user_id) DO NOTHING`;
 }
 
 /**
