@@ -47,8 +47,8 @@
 
 ## 8. Web: Users screen
 
-- [ ] 8.1 Turn the reset editor into the password editor of design.md D13. Add the checkbox to the creation form and the state line to the status column. Rewrite `users.resetCaveat` and `users.disableConfirm` to say that the account's sessions end. Verify: logic tests cover the mutual disabling, the exempt account's unticked box and the own-row line. They cover the status line's order too: a marked, expired account reads the mark. A further test updates a row from a route's answer.
-- [ ] 8.2 Add the admin API calls and types for the state route and the three summary fields. Add every new admin string in EN and DE. Verify: typecheck passes, and the catalog parity tests pass in the full suite.
+- [x] 8.1 Turn the reset editor into the password editor of design.md D13. Add the checkbox to the creation form and the state line to the status column. Rewrite `users.resetCaveat` and `users.disableConfirm` to say that the account's sessions end. Verify: logic tests cover the mutual disabling, the exempt account's unticked box and the own-row line. They cover the status line's order too: a marked, expired account reads the mark. A further test updates a row from a route's answer.
+- [x] 8.2 Add the admin API calls and types for the state route and the three summary fields. Add every new admin string in EN and DE. Verify: typecheck passes, and the catalog parity tests pass in the full suite.
 
 ## 9. Browser flows and records
 
