@@ -12,6 +12,8 @@ import type {
   MigrationResult,
   OutboxPage,
   OutboxRow,
+  PasswordPolicyRecord,
+  PasswordPolicySettings,
   PendingTimerPage,
   ProcessSummary,
   UiStringOverrideMap,
@@ -141,6 +143,20 @@ export async function setUserPassword(userId: string, password: string, token: s
     body: JSON.stringify({ password }),
   });
   return (await res.json()) as UserSummary;
+}
+
+export function getPasswordPolicy(token: string): Promise<PasswordPolicyRecord> {
+  return getJson<PasswordPolicyRecord>("/admin/password-policy", token);
+}
+
+/** The body carries exactly the six settings; the server answers 400 for a bound violation. */
+export async function putPasswordPolicy(policy: PasswordPolicySettings, token: string): Promise<PasswordPolicyRecord> {
+  const res = await request("/admin/password-policy", token, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(policy),
+  });
+  return (await res.json()) as PasswordPolicyRecord;
 }
 
 export async function disableUser(userId: string, token: string): Promise<UserSummary> {

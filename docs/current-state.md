@@ -130,7 +130,7 @@ accounts log in with a password under a rate limit. Roles such as
 `system:admin` and `system:author` gate each area, and grants gate a process.
 
 - Paths: `src/auth/`
-- Specs: `actor-resolution`, `jwt-authentication`, `local-user-accounts`,
+- Specs: `actor-resolution`, `jwt-authentication`, `local-user-accounts`, `password-policy`,
   `auth-token-lifetime-consolidation`, `authorization`,
   `process-access-roles`, `permission-grant-administration`,
   `account-self-service`

@@ -559,32 +559,19 @@ word. `ROADMAP.md` carries stage-by-stage status.
     need the edit screen's fixed frame. A touch audience would reopen both.
   - This entry does not decide FORMS-18 in the Forms tab audits section. A
     200% zoom on a desktop window is no phone width.
-- **SEC-2: no password floor on any write path.** `requireNonBlank` is the
-  whole check on `POST /admin/users/:userId/password`
-  (`src/http/admin-routes.ts:259`), and the route comment states the position
-  at `:248`. `createUser` (`src/auth/users.ts:74`), `setPassword` (`:151`) and
-  `setPasswordById` (`:247`) apply nothing either. Risk: a one-character
-  password reaches storage for an account that may hold `system:admin`. The
-  review recommends a length-only floor in `src/auth/users.ts`, shared by both
-  routes and the CLI.
-
-  Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
-  before 1.0. Shape: a length-only floor of 15 characters in
-  `src/auth/users.ts`, on every write path. NIST SP 800-63B sets 15 for a
-  password-only factor and forbids composition rules. Follow-up change:
-  `password-floor-and-self-rotation`.
 - **SEC-3: an account cannot rotate its own password.** `PATCH /account/me`
   accepts `displayName` and `locale` alone
   (`src/http/account-routes.ts:31`), and the file exposes two handlers,
   `handleGetAccount` (`:62`) and `handlePatchAccount` (`:113`). Every password
   write runs through `system:admin` or the recovery CLI. Risk: a holder who
   suspects their password is exposed must ask an operator, who then knows the
-  new value. It shares SEC-2's validator, so one change covers both.
+  new value. It shares `password-policy`, the policy check every password
+  write already runs, so one change covers both.
 
   Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
-  before 1.0. Shape: `PATCH /account/me` takes the current and the new
+  before 1.0. Shape: `POST /account/password` takes the current and the new
   password. The account screen gets a field for it. Follow-up change:
-  `password-floor-and-self-rotation`, shared with SEC-2.
+  `password-change-at-login`.
 - **SEC-5 (closed as `postgres-login-rate-limit`)**: see
   `docs/decisions-archive.md`.
 - **SEC-6: no ceiling on an instance's total attachment bytes.**
@@ -2162,7 +2149,7 @@ come from those two reports.
   author misses a view past the edge, and Tab stops on every view.
 
   Upgrade entry: reuse the tab row's edge fade and roving tabindex in
-  `panels/SubRow.tsx`.
+  `shell/SubRow.tsx`.
 - **FIELDCARD-22: the Kind picker lists 17 flat options.** It mixes value and
   control in one list. The entry "custom (plugin)" stands outside a Developer
   view. Risk (Medium): an author scans a long list of near twins.
@@ -2597,6 +2584,27 @@ The change repaired the UI-strings screen and left seven points to a later chang
 
   Upgrade entry: a sticky `th` at 40rem and wider, and `area`, `locale` and
   `q` mirrored into the search params.
+
+## Open from password-policy (needs its own OpenSpec change)
+
+The browser audit of `password-policy` (2026-12-17) surfaced two gaps outside
+that change's scope. The PWPOLICY tag is local to this section.
+
+- **PWPOLICY-1: the policy view's two checkboxes are 13px native boxes.** The
+  label row carries the pointer target. This is the same class as FIELDCARD-15.
+  Risk (Low): the target meets WCAG 2.5.8 only through the label row.
+
+  Upgrade entry: pad the label row to 24px or more, or enlarge the box, in
+  `PasswordPolicyView.tsx`.
+- **PWPOLICY-2: stored defaults never read as "Defaults apply" again.** Once an
+  operator saves any policy, even one equal to the defaults, the status line
+  reads "Saved by ...". No UI deletes the stored row. An operator cannot tell
+  stored defaults from untouched defaults at a glance. Risk (Low): a test
+  tenant stays dirty and the status text misleads.
+
+  This is a product question, so the owner decides. Either Restore defaults
+  plus Save deletes the row, or the status text says the stored policy equals
+  the defaults.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 

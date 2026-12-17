@@ -528,7 +528,7 @@ describe("every new component's styles compile", () => {
     "src/areas/studio/panels/EntityTabs.tsx",
     "src/areas/studio/panels/StepsRail.tsx",
     "src/areas/studio/panels/StepPage.tsx",
-    "src/areas/studio/panels/SubRow.tsx",
+    "src/shell/SubRow.tsx",
     "src/areas/studio/panels/FieldsTabViews.tsx",
     "src/areas/studio/panels/SettingsTab.tsx",
     "src/areas/studio/panels/ProcessSettingsPanel.tsx",

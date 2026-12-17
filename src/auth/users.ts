@@ -11,7 +11,8 @@
  */
 import { SQL } from "bun";
 import { z } from "zod";
-import { sql } from "../engine/store.js";
+import { sql, withTransaction } from "../engine/store.js";
+import { checkAgainstStoredHashes, checkPassword, normalizePassword, PASSWORD_POLICY_BOUNDS, PasswordPolicyError, readPasswordPolicy } from "./password-policy.js";
 import { encodeCursor, decodeCursor } from "../pagination.js";
 import { MAX_LIST_LIMIT, type Page } from "../engine/admin-queries.js";
 
@@ -76,8 +77,14 @@ export async function createUser(email: string, password: string, roles: string[
   // `Error`, for the reason `normalizeDisplayName` states; the HTTP route checks first.
   if (!emailAddressSchema.safeParse(email).success) throw new Error("email is not a valid address");
   const userId = `user_${crypto.randomUUID()}`;
-  const passwordHash = await Bun.password.hash(password);
-  await db`INSERT INTO auth_users (user_id, email, password_hash, roles, display_name) VALUES (${userId}, ${email}, ${passwordHash}, ${db.array(roles, "TEXT")}, ${normalizeDisplayName(displayName)})`;
+  // The account does not exist yet, so the name rule reads the email and display name about to be stored.
+  const storedName = normalizeDisplayName(displayName);
+  const candidate = normalizePassword(password);
+  const { policy } = await readPasswordPolicy(db);
+  const issues = checkPassword(candidate, policy, { email, displayName: storedName });
+  if (issues.length > 0) throw new PasswordPolicyError(issues);
+  const passwordHash = await Bun.password.hash(candidate);
+  await db`INSERT INTO auth_users (user_id, email, password_hash, roles, display_name) VALUES (${userId}, ${email}, ${passwordHash}, ${db.array(roles, "TEXT")}, ${storedName})`;
   return { userId };
 }
 
@@ -109,7 +116,7 @@ export async function verifyLogin(email: string, password: string, db: SQL = sql
     display_name: string | null;
   }[];
   const row = rows[0];
-  const valid = await Bun.password.verify(password, row?.password_hash ?? (await DUMMY_HASH));
+  const valid = await Bun.password.verify(normalizePassword(password), row?.password_hash ?? (await DUMMY_HASH));
   if (!row || !valid || row.disabled) return undefined;
   return { userId: row.user_id, roles: row.roles, displayName: resolveDisplayName(row.display_name, row.email) };
 }
@@ -148,9 +155,67 @@ export async function setRoles(email: string, roles: string[], db: SQL = sql): P
   await db`UPDATE auth_users SET roles = ${db.array(roles, "TEXT")} WHERE email = ${email}`;
 }
 
+/**
+ * Sets the password of the account holding `email`. An unknown email changes
+ * nothing and raises nothing, as it always has. A password the tenant's policy
+ * refuses raises `PasswordPolicyError` and leaves the stored hash as it was.
+ */
 export async function setPassword(email: string, password: string, db: SQL = sql): Promise<void> {
-  const passwordHash = await Bun.password.hash(password);
-  await db`UPDATE auth_users SET password_hash = ${passwordHash} WHERE email = ${email}`;
+  const rows = (await db`SELECT user_id FROM auth_users WHERE email = ${email}`) as { user_id: string }[];
+  const row = rows[0];
+  if (!row) return;
+  await replacePassword(row.user_id, password, db);
+}
+
+/** The most re-checks a write makes when concurrent writes keep replacing the hash it checked against. */
+const MAX_PASSWORD_WRITE_ATTEMPTS = 3;
+
+/**
+ * The one password replacement behind `setPassword` and `setPasswordById`:
+ * normalize, check every rule, hash, then replace under a row lock. Returns the
+ * updated row, or `undefined` when the account does not exist.
+ *
+ * The argon2 work (same-as-current, history, the new hash) runs before the
+ * transaction opens, so no verify holds the lock. The transaction locks the
+ * account row and re-reads its hash. If another write replaced it since the
+ * checks, they run again against the new hash, so two concurrent resets cannot
+ * both pass on a stale read. A third replacement in a row raises a plain
+ * `Error`, which the HTTP layer maps to a 500: sustained contention on one
+ * account's password is not a state a caller can act on.
+ */
+async function replacePassword(userId: string, password: string, db: SQL): Promise<UserRow | undefined> {
+  const candidate = normalizePassword(password);
+  const { policy } = await readPasswordPolicy(db);
+  let newHash: string | undefined;
+  for (let attempt = 0; attempt < MAX_PASSWORD_WRITE_ATTEMPTS; attempt++) {
+    const found = (await db`SELECT email, display_name, password_hash FROM auth_users WHERE user_id = ${userId}`) as {
+      email: string;
+      display_name: string | null;
+      password_hash: string;
+    }[];
+    const account = found[0];
+    if (!account) return undefined;
+    const issues = [
+      ...checkPassword(candidate, policy, { email: account.email, displayName: account.display_name }),
+      ...(await checkAgainstStoredHashes(db, candidate, account.password_hash, userId, policy)),
+    ];
+    if (issues.length > 0) throw new PasswordPolicyError(issues);
+    newHash ??= await Bun.password.hash(candidate);
+    const hash = newHash;
+    const result = await withTransaction(db, async (tx) => {
+      const locked = (await tx`SELECT password_hash FROM auth_users WHERE user_id = ${userId} FOR UPDATE`) as { password_hash: string }[];
+      const current = locked[0];
+      if (!current) return { kind: "gone" as const };
+      if (current.password_hash !== account.password_hash) return { kind: "changed" as const };
+      await tx`INSERT INTO auth_password_history (user_id, password_hash) VALUES (${userId}, ${current.password_hash})`;
+      await tx`DELETE FROM auth_password_history WHERE user_id = ${userId} AND ctid NOT IN (SELECT ctid FROM auth_password_history WHERE user_id = ${userId} ORDER BY set_at DESC LIMIT ${PASSWORD_POLICY_BOUNDS.historyCount.max})`;
+      const rows = (await tx`UPDATE auth_users SET password_hash = ${hash} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name`) as UserRow[];
+      return { kind: "written" as const, row: rows[0]! };
+    });
+    if (result.kind === "gone") return undefined;
+    if (result.kind === "written") return result.row;
+  }
+  throw new Error("password changed concurrently; retry");
 }
 
 export interface UserSummary {
@@ -239,15 +304,17 @@ export async function setRolesById(userId: string, roles: string[], db: SQL = sq
 /**
  * Keyed by `userId`, unlike `setPassword` — the browser holds ids, never
  * emails. Returns the updated row, or `undefined` if no such `userId` exists.
+ * An unknown id answers `undefined` before any rule runs. A password the
+ * tenant's policy refuses raises `PasswordPolicyError` and leaves the hash as
+ * it was.
  *
- * Writes `password_hash` alone. A reset does not touch `disabled`, and it does
- * not reach a JWT already issued to the account: no token claim derives from
- * the password, so an outstanding one keeps authenticating until it expires.
+ * Writes `password_hash` alone, and files the replaced hash in
+ * `auth_password_history`. A reset does not touch `disabled`, and it does not
+ * reach a JWT already issued to the account: no token claim derives from the
+ * password, so an outstanding one keeps authenticating until it expires.
  */
 export async function setPasswordById(userId: string, password: string, db: SQL = sql): Promise<UserSummary | undefined> {
-  const passwordHash = await Bun.password.hash(password);
-  const rows = (await db`UPDATE auth_users SET password_hash = ${passwordHash} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name`) as UserRow[];
-  const row = rows[0];
+  const row = await replacePassword(userId, password, db);
   return row ? toSummary(row) : undefined;
 }
 

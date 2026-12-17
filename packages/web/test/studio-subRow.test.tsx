@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SubRow, subTabDomId, subTabPanelDomId } from "../src/areas/studio/panels/SubRow.js";
+import { SubRow } from "../src/shell/SubRow.js";
+import { subTabDomId, subTabPanelDomId } from "../src/areas/studio/panels/subTabIds.js";
 
 /**
  * The sub-row follows `spa-accessibility`'s plain-button pattern: a `tablist`
@@ -13,7 +14,8 @@ import { SubRow, subTabDomId, subTabPanelDomId } from "../src/areas/studio/panel
 function render(open: "catalog" | "matrix" = "matrix"): string {
   return renderToStaticMarkup(
     <SubRow
-      tab="fields"
+      tabDomId={(v) => subTabDomId("fields", v)}
+      panelDomId={(v) => subTabPanelDomId("fields", v)}
       views={[
         { id: "catalog", label: "Catalog" },
         { id: "matrix", label: "Where fields appear" },
@@ -93,7 +95,7 @@ describe("The sub-row", () => {
 describe("The sub-row's open entry", () => {
   // The scroll runs in a layout effect, which a static render never runs, so
   // this reads the source; the browser check covers the scroll itself.
-  const source = readFileSync(new URL("../src/areas/studio/panels/SubRow.tsx", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/shell/SubRow.tsx", import.meta.url), "utf8");
 
   it("scrolls the open entry's button into view in a layout effect keyed on the open view", () => {
     expect(source).toMatch(
