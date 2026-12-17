@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { fetchAccount, patchAccount } from "../api/client.js";
+import { changePassword, fetchAccount, fetchPasswordRules, patchAccount } from "../api/client.js";
 import { useFail } from "./useFail.js";
-import { t } from "./catalog.js";
+import { t, shellTranslate } from "./catalog.js";
+import { PasswordRules, passwordDescribedBy, passwordInvalid } from "./PasswordRules.js";
+import { hintSentences, issueSentence } from "./passwordSentences.js";
+import { EMPTY_PASSWORD_FIELDS, profileFailure, repeatMismatch, sessionFromChange, type PasswordFields } from "./passwordFlow.js";
 import { ABSENT, accountChanges, editSeed, rolesText, type ProfileEdits } from "./profileFields.js";
-import type { AccountView } from "../api/types.js";
+import type { AccountView, PasswordIssue, PasswordRulesView } from "../api/types.js";
 import type { UiLocale } from "../i18n/locale.js";
 import type { Session } from "./session.js";
 import { layout, colors, fonts, space } from "form-ui/tokens.stylex";
@@ -73,6 +76,19 @@ const styles = stylex.create({
     fontSize: "0.85rem",
     color: colors.textMuted,
   },
+  passwordSection: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s3,
+    marginTop: space.s6,
+  },
+  passwordLabel: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s1,
+    fontSize: "0.85rem",
+    maxWidth: "22rem",
+  },
   note: {
     maxWidth: "34rem",
     color: colors.textMuted,
@@ -98,13 +114,21 @@ interface ProfilePageProps {
  * manager) plus a name box and a locale picker, and one primary action commits
  * both.
  */
-export function ProfilePage({ token, locale, onSaved, onUnauthorized }: ProfilePageProps) {
+export function ProfilePage({ token, locale, onSaved, onUnauthorized, onSessionReplaced }: ProfilePageProps) {
   const [account, setAccount] = useState<AccountView | undefined>(undefined);
   const [edits, setEdits] = useState<ProfileEdits | undefined>(undefined);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [rules, setRules] = useState<PasswordRulesView | undefined>(undefined);
+  const [fields, setFields] = useState<PasswordFields>(EMPTY_PASSWORD_FIELDS);
+  const [changing, setChanging] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const [currentWrong, setCurrentWrong] = useState(false);
+  const [mismatch, setMismatch] = useState(false);
+  const [issues, setIssues] = useState<PasswordIssue[]>([]);
+  const [passwordMessage, setPasswordMessage] = useState<"rate-limited" | "generic" | undefined>(undefined);
   const failLoad = useFail(onUnauthorized, () => setLoadFailed(true));
   const failSave = useFail(onUnauthorized, () => setSaveFailed(true));
 
@@ -126,6 +150,47 @@ export function ProfilePage({ token, locale, onSaved, onUnauthorized }: ProfileP
     // `locale` seeds the picker only for an account that never chose one, and a
     // language change mid-page must not refetch and discard a typed name.
   }, [token, failLoad]);
+
+  // The rule hint is best-effort: while the read is open or failed the page prints none, and the server still checks.
+  const editable = account?.editable === true;
+  useEffect(() => {
+    if (!editable) return;
+    let live = true;
+    void fetchPasswordRules(token)
+      .then((loaded) => {
+        if (live) setRules(loaded);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [token, editable]);
+
+  const submitPassword = async () => {
+    if (repeatMismatch(fields.next, fields.repeat)) {
+      setMismatch(true);
+      return;
+    }
+    setChanging(true);
+    setChanged(false);
+    setCurrentWrong(false);
+    setIssues([]);
+    setPasswordMessage(undefined);
+    try {
+      const next = sessionFromChange(await changePassword(token, { currentPassword: fields.current, newPassword: fields.next }));
+      setFields(EMPTY_PASSWORD_FIELDS);
+      setChanged(true);
+      onSessionReplaced?.(next);
+    } catch (err) {
+      const failure = profileFailure(err);
+      if (failure.kind === "unauthorized") onUnauthorized();
+      else if (failure.kind === "current-password") setCurrentWrong(true);
+      else if (failure.kind === "refused") setIssues(failure.issues);
+      else setPasswordMessage(failure.kind === "rate-limited" ? "rate-limited" : "generic");
+    } finally {
+      setChanging(false);
+    }
+  };
 
   const submit = async (current: ProfileEdits) => {
     setSaving(true);
@@ -168,6 +233,7 @@ export function ProfilePage({ token, locale, onSaved, onUnauthorized }: ProfileP
     <main className={`shell-profile ${screenProps.className}`} style={screenProps.style}>
       <h1>{t(locale, "profile.title")}</h1>
       {account.editable ? (
+        <>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -230,6 +296,90 @@ export function ProfilePage({ token, locale, onSaved, onUnauthorized }: ProfileP
           </div>
           {saveFailed ? <p {...stylex.props(styles.error)}>{t(locale, "profile.saveFailed")}</p> : null}
         </form>
+        <form
+          {...stylex.props(styles.passwordSection)}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submitPassword();
+          }}
+        >
+          <h2>{t(locale, "profile.password.title")}</h2>
+          <label {...stylex.props(styles.passwordLabel)}>
+            {t(locale, "profile.password.current")}
+            <input
+              type="password"
+              required
+              value={fields.current}
+              disabled={changing}
+              autoComplete="current-password"
+              aria-describedby={currentWrong ? "profile-current-wrong" : undefined}
+              aria-invalid={currentWrong ? true : undefined}
+              onChange={(e) => {
+                setFields({ ...fields, current: e.target.value });
+                setCurrentWrong(false);
+              }}
+            />
+          </label>
+          {currentWrong && (
+            <p id="profile-current-wrong" role="alert" {...stylex.props(styles.error)}>
+              {t(locale, "profile.password.currentWrong")}
+            </p>
+          )}
+          <label {...stylex.props(styles.passwordLabel)}>
+            {t(locale, "password.new")}
+            <input
+              type="password"
+              required
+              value={fields.next}
+              disabled={changing}
+              autoComplete="new-password"
+              aria-describedby={passwordDescribedBy("profile-new", rules !== undefined, issues)}
+              aria-invalid={passwordInvalid(issues)}
+              onChange={(e) => {
+                setFields({ ...fields, next: e.target.value });
+                setMismatch(false);
+              }}
+            />
+          </label>
+          <PasswordRules
+            id="profile-new"
+            hint={rules ? hintSentences(rules, shellTranslate(locale)) : undefined}
+            refusals={issues.map((issue) => issueSentence(issue, shellTranslate(locale)))}
+          />
+          <label {...stylex.props(styles.passwordLabel)}>
+            {t(locale, "password.repeat")}
+            <input
+              type="password"
+              required
+              value={fields.repeat}
+              disabled={changing}
+              autoComplete="new-password"
+              aria-describedby={mismatch ? "profile-repeat-mismatch" : undefined}
+              aria-invalid={mismatch ? true : undefined}
+              onChange={(e) => {
+                setFields({ ...fields, repeat: e.target.value });
+                setMismatch(false);
+              }}
+            />
+          </label>
+          {mismatch && (
+            <p id="profile-repeat-mismatch" role="alert" {...stylex.props(styles.error)}>
+              {t(locale, "password.mismatch")}
+            </p>
+          )}
+          <div {...stylex.props(styles.actions)}>
+            <button type="submit" className="btn btn-secondary" disabled={changing}>
+              {t(locale, "profile.password.submit")}
+            </button>
+            <p {...stylex.props(styles.status)} role="status">
+              {changed ? t(locale, "profile.password.changed") : ""}
+            </p>
+          </div>
+          {passwordMessage && (
+            <p {...stylex.props(styles.error)}>{t(locale, passwordMessage === "rate-limited" ? "profile.password.rateLimited" : "error.generic")}</p>
+          )}
+        </form>
+        </>
       ) : (
         <>
           <dl {...stylex.props(styles.facts)}>
