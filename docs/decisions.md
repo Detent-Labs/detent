@@ -559,19 +559,6 @@ word. `ROADMAP.md` carries stage-by-stage status.
     need the edit screen's fixed frame. A touch audience would reopen both.
   - This entry does not decide FORMS-18 in the Forms tab audits section. A
     200% zoom on a desktop window is no phone width.
-- **SEC-3: an account cannot rotate its own password.** `PATCH /account/me`
-  accepts `displayName` and `locale` alone
-  (`src/http/account-routes.ts:31`), and the file exposes two handlers,
-  `handleGetAccount` (`:62`) and `handlePatchAccount` (`:113`). Every password
-  write runs through `system:admin` or the recovery CLI. Risk: a holder who
-  suspects their password is exposed must ask an operator, who then knows the
-  new value. It shares `password-policy`, the policy check every password
-  write already runs, so one change covers both.
-
-  Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
-  before 1.0. Shape: `POST /account/password` takes the current and the new
-  password. The account screen gets a field for it. Follow-up change:
-  `password-change-at-login`.
 - **SEC-5 (closed as `postgres-login-rate-limit`)**: see
   `docs/decisions-archive.md`.
 - **SEC-6: no ceiling on an instance's total attachment bytes.**
@@ -598,12 +585,13 @@ word. `ROADMAP.md` carries stage-by-stage status.
   revokes `system:admin` from an account that stays active waits for that
   expiry.
 
-  The per-request check, `isActiveUser` (`src/auth/users.ts:127`), reads
-  only the account's `disabled` flag. Re-enabling the account therefore
-  revives the old token with its old roles. The zero-code method is to keep the account disabled
-  until its last issued token expires, up to eight hours, and then re-enable
-  it. The next login issues the reduced set. That method sits in no operator
-  document today.
+  The per-request check, `isLiveSession` (`src/auth/users.ts:273`), reads the
+  account's `disabled` flag and its session cutoff. Re-enabling the account
+  therefore revives the old token with its old roles. One zero-code method is
+  to keep the account disabled until its last issued token expires, up to
+  eight hours, and then re-enable it. The next login issues the reduced set.
+  A second method is an operator's password write, which ends the account's
+  sessions at once. Neither method sits in an operator document today.
 
   Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
   before 1.0. Shape: for a token this engine issued, the per-request

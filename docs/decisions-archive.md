@@ -916,6 +916,24 @@ system that resulted; this file explains why it took that shape.
   The change `password-policy` shipped 2026-12-17. It replaced the fixed
   15-character floor with a per-tenant policy that an operator sets. The
   defaults follow NIST SP 800-63B.
+- **SEC-3: an account cannot rotate its own password.** `PATCH /account/me`
+  accepts `displayName` and `locale` alone
+  (`src/http/account-routes.ts:31`), and the file exposes two handlers,
+  `handleGetAccount` (`:62`) and `handlePatchAccount` (`:113`). Every password
+  write runs through `system:admin` or the recovery CLI. Risk: a holder who
+  suspects their password is exposed must ask an operator, who then knows the
+  new value. It shares `password-policy`, the policy check every password
+  write already runs, so one change covers both.
+
+  Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
+  before 1.0. Shape: `POST /account/password` takes the current and the new
+  password. The account screen gets a field for it. Follow-up change:
+  `password-change-at-login`.
+
+  The change `password-change-at-login` shipped 2026-12-17. The route
+  `POST /account/password` takes the current and the new password. The profile
+  page has a Password section for it. The change also added the login change
+  step and the operator's password editor.
 - **The glossary and the live spec name the Access tab differently.**
   `.claude/rules/ui-glossary.md` names it "Access tab", over
   `panels/AccessPanel.tsx`. `openspec/specs/studio-app/spec.md:4675`,

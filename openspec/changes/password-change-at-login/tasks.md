@@ -52,9 +52,9 @@
 
 ## 9. Browser flows and records
 
-- [ ] 9.1 Add an e2e flow. It creates an account with `mustChange: true` through the admin API, then signs in as it in the browser. It chooses a new password in the change step and reaches its area. It also signs in with the new password a second time and reaches the area directly. Verify: `bun run e2e` passes the new flow.
-- [ ] 9.2 Add one entry to `docs/browser-checks.md` for what the e2e flow cannot see. That covers the step's wording in German, the focus on the step's heading and the layout at 390px. It covers the profile section and the password editor's disabled checkbox too. A last step changes the password in one of two tabs. The other tab keeps its screen, and its studio editor keeps unsaved input. Verify: the antislop linter reports no new finding in that file.
-- [ ] 9.3 Close SEC-3 in `docs/decisions.md`: move it word for word to `docs/decisions-archive.md` with a closing line naming this change. Add `password-lifecycle` to the Authentication specs list in `docs/current-state.md`. Verify: `antislop check` reports no more findings in either file than before the task.
+- [x] 9.1 Add an e2e flow. It creates an account with `mustChange: true` through the admin API, then signs in as it in the browser. It chooses a new password in the change step and reaches its area. It also signs in with the new password a second time and reaches the area directly. Verify: `bun run e2e` passes the new flow.
+- [x] 9.2 Add one entry to `docs/browser-checks.md` for what the e2e flow cannot see. That covers the step's wording in German, the focus on the step's heading and the layout at 390px. It covers the profile section and the password editor's disabled checkbox too. A last step changes the password in one of two tabs. The other tab keeps its screen, and its studio editor keeps unsaved input. Verify: the antislop linter reports no new finding in that file.
+- [x] 9.3 Close SEC-3 in `docs/decisions.md`: move it word for word to `docs/decisions-archive.md` with a closing line naming this change. Add `password-lifecycle` to the Authentication specs list in `docs/current-state.md`. Verify: `antislop check` reports no more findings in either file than before the task.
 
 ## 10. Verification
 
