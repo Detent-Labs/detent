@@ -2,8 +2,8 @@
 
 ## 1. Test passwords that pass the defaults
 
-- [ ] 1.1 Add `TEST_PASSWORD` and `TEST_PASSWORD_2` to a shared test helper under `test/`. Each holds 15 or more characters and appears on no common list. Neither contains a test email's local part or a word of a test display name. Verify: typecheck passes.
-- [ ] 1.2 Replace every password literal under `test/` with those constants, per design.md D1. That covers function arguments, HTTP request bodies and CLI arguments. Keep each test's own meaning, for example a wrong-password test still submits a wrong one. A test that checks a refusal keeps its value and gets a comment. Verify: an `rg` over the literals design.md Context lists finds only commented refusal tests. The full `bun test` run with `DATABASE_URL` set passes.
+- [x] 1.1 Add `TEST_PASSWORD` and `TEST_PASSWORD_2` to a shared test helper under `test/`. Each holds 15 or more characters and appears on no common list. Neither contains a test email's local part or a word of a test display name. Verify: typecheck passes.
+- [x] 1.2 Replace every password literal under `test/` with those constants, per design.md D1. That covers function arguments, HTTP request bodies and CLI arguments. Keep each test's own meaning, for example a wrong-password test still submits a wrong one. A test that checks a refusal keeps its value and gets a comment. Verify: an `rg` over the literals design.md Context lists finds only commented refusal tests. The full `bun test` run with `DATABASE_URL` set passes.
 
 ## 2. Policy store and rules
 

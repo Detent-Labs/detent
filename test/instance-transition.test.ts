@@ -3,6 +3,7 @@
  * (`instance-transition-action`'s requirements). DB-backed; skips when
  * DATABASE_URL is unset — a skip is visible, a false green is not.
  */
+import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, beforeAll } from "bun:test";
 import { sql, initSchema, loadInstance, createInstance } from "../src/engine/store.js";
 import { startInstance, commitManualTransition, cancelInstance } from "../src/engine/transition.js";
@@ -565,7 +566,7 @@ const unresolvedEvents = async (instanceId: string): Promise<InstanceEvent[]> =>
 };
 
 const newUserId = async (label: string): Promise<string> =>
-  (await createUser(`it-${label}-${crypto.randomUUID()}@example.com`, "pw", [])).userId;
+  (await createUser(`it-${label}-${crypto.randomUUID()}@example.com`, TEST_PASSWORD, [])).userId;
 
 /**
  * Publish `targetBody_` with the full assignment registry, create the target

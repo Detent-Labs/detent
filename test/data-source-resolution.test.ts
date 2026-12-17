@@ -4,6 +4,7 @@
  * createProcessInstance (membership validation). DB-backed; skips when
  * DATABASE_URL is unset. Mirrors runtime-api.test.ts's style.
  */
+import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach } from "bun:test";
 import { sql, initSchema } from "../src/engine/store.js";
 import { publishBody } from "../src/engine/definitions.js";
@@ -412,7 +413,7 @@ const personBody = (allowedGroups: string[], over: Record<string, unknown> = {})
 
 async function seedGroup(name: string, memberEmails: string[]): Promise<{ groupId: string; userIds: string[] }> {
   const userIds: string[] = [];
-  for (const email of memberEmails) userIds.push((await createUser(email, "pw", [])).userId);
+  for (const email of memberEmails) userIds.push((await createUser(email, TEST_PASSWORD, [])).userId);
   const group = await createGroup(name, { type: "global" });
   await setGroupMembers(group.groupId, userIds);
   return { groupId: group.groupId, userIds };
@@ -515,7 +516,7 @@ test.skipIf(!DB)("a group_ value from allowedGroups submits, since the group ent
 
 test.skipIf(!DB)("a user_ id outside the expansion draws invalid-option", async () => {
   const { groupId } = await seedGroup("Finance", ["p8@example.com"]);
-  const outsider = await createUser("p9@example.com", "pw", []);
+  const outsider = await createUser("p9@example.com", TEST_PASSWORD, []);
   const dsReg = createDefaultDataSourceRegistry();
   await publishBody(PERSON_PID, personBody([groupId]), reg, dsReg);
   const created = await createProcessInstance(PERSON_PID, actor, dsReg);
@@ -537,7 +538,7 @@ test.skipIf(!DB)("a user_ id outside the expansion draws invalid-option", async 
 
 test.skipIf(!DB)("a literal person default outside the expansion fails createProcessInstance on a shown field", async () => {
   const { groupId } = await seedGroup("Finance", ["pa@example.com"]);
-  const outsider = await createUser("pb@example.com", "pw", []);
+  const outsider = await createUser("pb@example.com", TEST_PASSWORD, []);
   const dsReg = createDefaultDataSourceRegistry();
   await publishBody(PERSON_PID, personBody([groupId], { default: outsider.userId }), reg, dsReg);
   let raised: unknown;
@@ -554,7 +555,7 @@ test.skipIf(!DB)("the same default on a field the initial view does NOT show cre
   // The off-view arm reads the catalog entry's own `options`, absent on a bare
   // person field, so no membership check runs there (design.md Decision 8).
   const { groupId } = await seedGroup("Finance", ["pc@example.com"]);
-  const outsider = await createUser("pd@example.com", "pw", []);
+  const outsider = await createUser("pd@example.com", TEST_PASSWORD, []);
   const body = personBody([groupId]) as any;
   body.fields[2].default = outsider.userId; // field_hidden, absent from step_a's view
   const dsReg = createDefaultDataSourceRegistry();

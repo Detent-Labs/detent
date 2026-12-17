@@ -3,6 +3,7 @@
  * (src/http/studio-routes.ts): the draft gate, the 200/201/204 answers and the
  * 400/404/409 mappings. DB-backed — skips when DATABASE_URL is unset.
  */
+import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach } from "bun:test";
 import { sql } from "../src/engine/store.js";
 import { DB, initDb, authedReq } from "./helpers/http-fixture.js";
@@ -134,7 +135,7 @@ test.skipIf(!DB)("the list answers items newest first, with the bound and no cop
 });
 
 test.skipIf(!DB)("the list names the creating account, and null where no local account exists", async () => {
-  const { userId } = await createUser(`sp-${crypto.randomUUID()}@example.test`, "pw", [], "Demo Superuser");
+  const { userId } = await createUser(`sp-${crypto.randomUUID()}@example.test`, TEST_PASSWORD, [], "Demo Superuser");
   const named: Actor = { id: userId, roles: [DEVELOPER_ROLE, CREATE_ROLE] };
   const processId = pid();
   const revision = await seedDraft(processId);
