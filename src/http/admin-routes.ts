@@ -32,6 +32,8 @@ import {
   setRolesById,
   setManagerById,
   setPasswordById,
+  setPasswordState,
+  getUserSummary,
   setDisplayName,
   validateDisplayName,
   emailAddressSchema,
@@ -201,10 +203,9 @@ function requireNonBlank(value: unknown, label: string): string {
  * `handleAdminSetUserRoles` wraps `setRolesById`, and bounds `roles` through
  * the same `parseRoles` that route uses.
  *
- * The 201 body is built here rather than read back: `createUser`'s INSERT sets
- * `email` and `roles` to exactly these values, and `disabled`/`manager_user_id`
- * to their column defaults. A follow-up SELECT would add a round trip to learn
- * what the statement above it just wrote.
+ * The 201 body is the new account's summary, password state included, as
+ * `createUser` returns it. An optional boolean `mustChange` marks the account
+ * for a change at its first login; a non-boolean answers 400.
  *
  * A duplicate email answers 409 from the column's own UNIQUE constraint. A
  * SELECT ahead of the insert would race a concurrent create for the same
@@ -217,27 +218,26 @@ function requireNonBlank(value: unknown, label: string): string {
  */
 export async function handleAdminCreateUser(req: Request, resolver: ActorResolver, db: SQL): Promise<HttpResult> {
   return route(req, resolver, db, (actor) => requireRole(actor, ADMIN_ROLE), async () => {
-    const body = (await readJson(req)) as { email?: unknown; password?: unknown; roles?: unknown };
+    const body = (await readJson(req)) as { email?: unknown; password?: unknown; roles?: unknown; mustChange?: unknown };
     const email = requireNonBlank(body.email, "email").trim();
     const password = requireNonBlank(body.password, "password");
     if (!emailAddressSchema.safeParse(email).success) throw new RequestShapeError("email must be a valid address");
     const roles = body.roles === undefined ? [] : parseRoles(body.roles);
+    const mustChange = optionalBoolean(body.mustChange, "mustChange");
 
     let created: Awaited<ReturnType<typeof createUser>>;
     try {
       // No display name at creation: the account gets one from `PATCH
       // /admin/users/:id/name`, or keeps its email as the resolved name. One
       // field, one route, rather than a second way to set it.
-      created = await createUser(email, password, roles, null, db);
+      created = await createUser(email, password, roles, null, db, { mustChange });
     } catch (err) {
       if (isEmailUniqueViolation(err)) {
         return { status: 409, body: { error: { type: "email-in-use", message: `an account already holds ${email}` } } };
       }
       throw err;
     }
-    // `displayName` resolves to the email while `display_name` is NULL, the
-    // rule `resolveDisplayName` applies to every other user-returning read.
-    return { status: 201, body: { userId: created.userId, email, roles, disabled: false, managerUserId: undefined, displayName: email } };
+    return { status: 201, body: created };
   });
 }
 
@@ -248,21 +248,51 @@ function isEmailUniqueViolation(err: unknown): boolean {
   return e.errno === "23505" && e.constraint === "auth_users_email_key";
 }
 
+/** An optional boolean body key: `undefined` when absent, a 400 for any other type. */
+function optionalBoolean(value: unknown, label: string): boolean | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "boolean") throw new RequestShapeError(`${label} must be a boolean`);
+  return value;
+}
+
+/**
+ * Set or clear the must-change mark and the exemption, with no new password.
+ * The body holds `mustChange`, `exempt` or both as booleans and no other key.
+ * An unknown account answers 404 and a result carrying both flags answers 400
+ * with type `password-state-conflict`. The write ends no session.
+ */
+export async function handleAdminSetUserPasswordState(userId: string, req: Request, resolver: ActorResolver, db: SQL): Promise<HttpResult> {
+  return route(req, resolver, db, (actor) => requireRole(actor, ADMIN_ROLE), async () => {
+    const body = await readJson(req);
+    if (typeof body !== "object" || body === null || Array.isArray(body)) throw new RequestShapeError("body must be an object");
+    const keys = Object.keys(body);
+    if (keys.length === 0 || keys.some((k) => k !== "mustChange" && k !== "exempt")) {
+      throw new RequestShapeError("body must hold mustChange, exempt or both, and no other key");
+    }
+    const { mustChange, exempt } = body as { mustChange?: unknown; exempt?: unknown };
+    const state = await setPasswordState(userId, { mustChange: optionalBoolean(mustChange, "mustChange"), exempt: optionalBoolean(exempt, "exempt") }, db);
+    if (!state) return notFound(`no user: ${userId}`);
+    const summary = await getUserSummary(userId, db);
+    if (!summary) return notFound(`no user: ${userId}`);
+    return { status: 200, body: summary };
+  });
+}
+
 /**
  * Set an account's password on its holder's behalf. `setPasswordById` checks
  * the tenant's password policy, the same check the CLI's `set-password` runs.
  * An unknown account answers 404 before any rule runs. A refused password
  * answers 422 with type `password-policy`, and the stored hash stays as it was.
  *
- * The write does not revoke a token already issued to that account. No JWT
- * claim derives from the password, so an outstanding one keeps authenticating
- * until it expires. Disable is the control that ends a session at once.
+ * The write sets the account's session cutoff, so every token issued before it
+ * stops authenticating on its next request.
  */
 export async function handleAdminSetUserPassword(userId: string, req: Request, resolver: ActorResolver, db: SQL): Promise<HttpResult> {
   return route(req, resolver, db, (actor) => requireRole(actor, ADMIN_ROLE), async () => {
-    const body = (await readJson(req)) as { password?: unknown };
+    const body = (await readJson(req)) as { password?: unknown; mustChange?: unknown };
     const password = requireNonBlank(body.password, "password");
-    const updated = await setPasswordById(userId, password, db);
+    const mustChange = optionalBoolean(body.mustChange, "mustChange");
+    const updated = await setPasswordById(userId, password, db, { mustChange });
     if (!updated) return notFound(`no user: ${userId}`);
     return { status: 200, body: updated };
   });

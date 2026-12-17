@@ -48,7 +48,7 @@ test.skipIf(!DB)(
   "starting the http server against a database with the schema dropped creates it, and requests succeed",
   async () => {
     // Every table initSchema creates today — a genuinely fresh database.
-    await sql`DROP TABLE IF EXISTS outbox, instances, history_entries, instance_events, definitions, migration_plans, auth_users, auth_password_history, password_policy, drafts, draft_save_points, instance_drafts, data_list_values, data_lists CASCADE`;
+    await sql`DROP TABLE IF EXISTS outbox, instances, history_entries, instance_events, definitions, migration_plans, auth_users, auth_password_history, auth_password_state, password_policy, drafts, draft_save_points, instance_drafts, data_list_values, data_lists CASCADE`;
 
     const prevPort = process.env.PORT;
     // The OS picks (`development-toolchain`: "A test that spawns a server takes
@@ -99,7 +99,7 @@ test.skipIf(!DB)(
 test.skipIf(!DB)(
   "bun run src/auth/cli.ts add-user against a database with auth_users dropped creates the schema and completes",
   async () => {
-    await sql`DROP TABLE IF EXISTS auth_users, auth_password_history CASCADE`;
+    await sql`DROP TABLE IF EXISTS auth_users, auth_password_history, auth_password_state CASCADE`;
 
     const proc = Bun.spawn(
       ["bun", "run", "src/auth/cli.ts", "add-user", "fresh-db-cli@example.com", TEST_PASSWORD, "employee"],

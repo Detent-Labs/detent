@@ -25,7 +25,7 @@ const fetch = createServer(dataSourceReg, reg, sql, devHeaderResolver);
 
 beforeAll(initDb);
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE auth_users, auth_password_history, password_policy`;
+  if (DB) await sql`TRUNCATE auth_users, auth_password_history, auth_password_state, password_policy`;
 });
 
 /** The signed-in actor behind a local `auth_users` row: `Actor.id` equals `user_id`. */

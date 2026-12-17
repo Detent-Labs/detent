@@ -39,7 +39,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   if (!DB) return;
-  await sql`TRUNCATE outbox, instances, history_entries, instance_events, definitions, reports, report_principals, groups, auth_users, auth_password_history, password_policy, permission_grants`;
+  await sql`TRUNCATE outbox, instances, history_entries, instance_events, definitions, reports, report_principals, groups, auth_users, auth_password_history, auth_password_state, password_policy, permission_grants`;
   await sql`TRUNCATE instance_principals, instance_principals_denied`;
   await clearInstanceAudit();
 });

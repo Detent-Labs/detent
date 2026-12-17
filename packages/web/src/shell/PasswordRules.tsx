@@ -1,9 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { colors, fonts, space } from "form-ui/tokens.stylex";
-import type { PasswordIssue } from "../../../api/types.js";
-import type { UiLocale } from "../../../i18n/locale.js";
-import type { PasswordPolicySettings } from "../api/types.js";
-import { hintSentences, issueSentence } from "./passwordPolicyLogic.js";
+import type { PasswordIssue } from "../api/types.js";
 
 const styles = stylex.create({
   hint: {
@@ -39,29 +36,30 @@ export function passwordInvalid(issues: readonly PasswordIssue[]): true | undefi
 interface Props {
   /** A stable id stem, unique per password input on the screen. */
   id: string;
-  locale: UiLocale;
-  /** The effective policy; undefined while it is unread or failed to load, which prints no hint. */
-  policy: PasswordPolicySettings | undefined;
-  issues: readonly PasswordIssue[];
+  /** The effective rules as sentences; undefined while they are unread or failed to load, which prints no hint. */
+  hint: readonly string[] | undefined;
+  /** One sentence per broken rule, in the order the server listed them. */
+  refusals: readonly string[];
 }
 
 /**
  * The rules under a password input and each rule a refused write broke. Both
  * are siblings of the input's label, never inside it (`DESIGN.md`, Inputs /
- * Fields). The input points at both through `aria-describedby`.
+ * Fields). The input points at both through `aria-describedby`. The caller
+ * words both from its own catalog.
  */
-export function PasswordRules({ id, locale, policy, issues }: Props) {
+export function PasswordRules({ id, hint, refusals }: Props) {
   return (
     <>
-      {policy && (
+      {hint && (
         <p id={`${id}-hint`} {...stylex.props(styles.hint)}>
-          {hintSentences(policy, locale).join(" ")}
+          {hint.join(" ")}
         </p>
       )}
-      {issues.length > 0 && (
+      {refusals.length > 0 && (
         <ul id={`${id}-issues`} role="alert" {...stylex.props(styles.issues)}>
-          {issues.map((issue) => (
-            <li key={issue.rule}>{issueSentence(issue, locale)}</li>
+          {refusals.map((sentence, i) => (
+            <li key={i}>{sentence}</li>
           ))}
         </ul>
       )}

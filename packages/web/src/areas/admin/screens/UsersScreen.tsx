@@ -1,21 +1,34 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { layout, colors, fonts, space } from "form-ui/tokens.stylex";
-import { listUsers, createUser, disableUser, enableUser, setUserRoles, setUserManager, setUserPassword } from "../api/client.js";
+import { listUsers, createUser, disableUser, enableUser, setUserRoles, setUserManager, setUserPassword, setPasswordState } from "../api/client.js";
 import type { UserSummary } from "../api/types.js";
 import type { PasswordIssue } from "../../../api/types.js";
 import type { Route } from "../routing.js";
 import { SubRow } from "../../../shell/SubRow.js";
 import { PasswordPolicyView } from "./PasswordPolicyView.js";
-import { PasswordRules, passwordDescribedBy, passwordInvalid } from "./PasswordRules.js";
+import { PasswordRules, passwordDescribedBy, passwordInvalid } from "../../../shell/PasswordRules.js";
+import { hintSentences, issueSentence } from "../../../shell/passwordSentences.js";
 import { usePasswordPolicy } from "./usePasswordPolicy.js";
-import { passwordIssuesOf } from "./passwordPolicyLogic.js";
+import { adminTranslate, passwordIssuesOf } from "./passwordPolicyLogic.js";
 import { usersViewDomId, usersViewPanelDomId, type UsersView } from "./usersViews.js";
 import { useRefresh } from "../useRefresh.js";
 import { DIRECTORY_FOCUS_INTERVAL_MS } from "../refreshLogic.js";
 import { describeCaughtError } from "../errors.js";
 import { useFail } from "../../../shell/useFail.js";
 import { ErrorBanner } from "../../../shell/ErrorBanner.js";
+import {
+  seedPasswordEditor,
+  draftAfterPasswordSet,
+  editorLocks,
+  mustChangeToSend,
+  stateChanges,
+  isOwnRow,
+  passwordStateLine,
+  applyRowAnswer,
+  NEW_ACCOUNT_MUST_CHANGE,
+  type PasswordEditorDraft,
+} from "./passwordEditorLogic.js";
 import { parseRoles, appendRole, managerChoices, managerLabel, managerValueOf } from "./usersLogic.js";
 import { t, tFill } from "../catalog.js";
 import type { UiLocale } from "../../../i18n/locale.js";
@@ -23,6 +36,8 @@ import type { UiLocale } from "../../../i18n/locale.js";
 interface UsersScreenProps {
   token: string;
   locale: UiLocale;
+  /** The signed-in operator, for the own-row line. */
+  actorId?: string;
   view: UsersView;
   navigate: (route: Route) => void;
   onUnauthorized: () => void;
@@ -66,6 +81,9 @@ const RESERVED_ROLES = [
   "system:create",
   "system:owner",
 ];
+
+const DISABLE_CONFIRM_KEYS = ["users.disableConfirm", "users.disableConfirmSessions", "users.disableConfirmAsk"] as const;
+const LINE_KEYS = { marked: "users.lineMarked", exempt: "users.lineExempt", expired: "users.lineExpired" } as const;
 
 /** `app.css`'s screen/controls/table/editor/role rules, as StyleX.
  * `roleInput` and `field` merge their two source declarations each
@@ -214,13 +232,58 @@ const styles = stylex.create({
   editorRowTd: {
     paddingBlock: space.s3,
   },
+  // The cell spans the whole table, which can be wider than the viewport. The
+  // sticky column keeps the editor's text inside the visible scroll area.
+  editorColumn: {
+    position: "sticky",
+    left: space.s3,
+    width: "min(34rem, calc(100vw - 3rem))",
+    minWidth: 0,
+    boxSizing: "border-box",
+  },
+  passwordInput: {
+    maxWidth: "22rem",
+  },
   editorActions: {
     display: "flex",
     gap: space.s2,
   },
+  group: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s2,
+    margin: 0,
+    paddingBlock: space.s2,
+    paddingInline: 0,
+    borderWidth: 0,
+    minWidth: 0,
+  },
+  legend: {
+    padding: 0,
+    fontWeight: 800,
+    fontSize: "0.85rem",
+  },
+  checkRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s2,
+    fontSize: "0.85rem",
+  },
+  stateLine: {
+    margin: 0,
+    marginTop: space.s1,
+    fontSize: 12,
+    color: colors.textMuted,
+  },
 });
 
-export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: UsersScreenProps) {
+/** The session-end caveat of the password editor. It renders on the signed-in operator's own row only. */
+export function OwnRowNote({ user, actorId, locale }: { user: Pick<UserSummary, "userId">; actorId: string | undefined; locale: UiLocale }) {
+  if (!isOwnRow(user, actorId)) return null;
+  return <p {...stylex.props(styles.roleCaveat)}>{t(locale, "users.ownRowCaveat")} {t(locale, "users.ownRowCaveatProfile")}</p>;
+}
+
+export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthorized }: UsersScreenProps) {
   const [items, setItems] = useState<UserSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -232,12 +295,14 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
   const [draftRoles, setDraftRoles] = useState("");
   const [draftManager, setDraftManager] = useState("");
   const [draftPassword, setDraftPassword] = useState("");
+  const [pwDraft, setPwDraft] = useState<PasswordEditorDraft>({ setMustChange: true, stateMustChange: false, stateExempt: false });
   // The creation form is its own row rather than a per-row editor, so it keeps
   // its own drafts. A reload must not reset a half-typed account either.
   const [creating, setCreating] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newRoles, setNewRoles] = useState("");
+  const [newMustChange, setNewMustChange] = useState(NEW_ACCOUNT_MUST_CHANGE);
   const { reloadToken, refresh } = useRefresh({ minFocusIntervalMs: DIRECTORY_FOCUS_INTERVAL_MS });
   const fail = useFail(onUnauthorized, (err) => setError(describeCaughtError(err, locale)));
   const policy = usePasswordPolicy(token, locale, reloadToken, onUnauthorized);
@@ -245,6 +310,9 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
   // `NEW_USER_ROW` or an account's `userId`. The input keeps what was typed.
   const [refusal, setRefusal] = useState<{ target: string; issues: PasswordIssue[] } | undefined>(undefined);
   const issuesFor = (target: string): PasswordIssue[] => (refusal?.target === target ? refusal.issues : []);
+
+  const editingUser = editing?.field === "password" ? items.find((u) => u.userId === editing.userId) : undefined;
+  const locks = editorLocks(editingUser ?? { passwordExempt: false }, pwDraft);
 
   const editingRoles = (userId: string) => editing?.userId === userId && editing.field === "roles";
   const editingManager = (userId: string) => editing?.userId === userId && editing.field === "manager";
@@ -299,7 +367,7 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
   }, [load, reloadToken]);
 
   const toggle = async (user: UserSummary) => {
-    if (!user.disabled && !window.confirm(t(locale, "users.disableConfirm"))) return;
+    if (!user.disabled && !window.confirm(DISABLE_CONFIRM_KEYS.map((key) => t(locale, key)).join(" "))) return;
     await busy(user.userId, async () => {
       if (user.disabled) await enableUser(user.userId, token);
       else await disableUser(user.userId, token);
@@ -324,6 +392,7 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
     setRefusal(undefined);
     setEditing({ userId: user.userId, field: "password" });
     setDraftPassword("");
+    setPwDraft(seedPasswordEditor(user, isOwnRow(user, actorId)));
   };
 
   const cancelEditing = () => {
@@ -341,6 +410,7 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
     setNewEmail("");
     setNewPassword("");
     setNewRoles("");
+    setNewMustChange(NEW_ACCOUNT_MUST_CHANGE);
   };
 
   const cancelCreating = () => {
@@ -349,6 +419,7 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
     setNewEmail("");
     setNewPassword("");
     setNewRoles("");
+    setNewMustChange(NEW_ACCOUNT_MUST_CHANGE);
   };
 
   // A self-strip refusal reads through `describeError`'s `self-role-strip`
@@ -374,18 +445,30 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
   const savePassword = async (user: UserSummary) => {
     setRefusal(undefined);
     await busy(user.userId, async () => {
+      let answer: UserSummary;
       try {
-        await setUserPassword(user.userId, draftPassword, token);
+        answer = await setUserPassword(user.userId, draftPassword, token, mustChangeToSend(user, pwDraft));
       } catch (err) {
         const issues = passwordIssuesOf(err);
         if (!issues) throw err;
         setRefusal({ target: user.userId, issues });
         return;
       }
+      const kept = draftAfterPasswordSet(user, pwDraft);
+      if (kept) setDraftPassword("");
+      else cancelEditing();
+      setItems((rows) => applyRowAnswer(rows, answer));
+    });
+  };
+
+  // A conflict (400) leaves the editor open and the row as stored.
+  const saveState = async (user: UserSummary) => {
+    const body = stateChanges(user, pwDraft);
+    if (!body) return;
+    await busy(user.userId, async () => {
+      const answer = await setPasswordState(token, user.userId, body);
       cancelEditing();
-      // Nothing in a row shows a password, so this reloads for one reason: the
-      // rest of the screen may have moved while the editor was open.
-      refresh();
+      setItems((rows) => applyRowAnswer(rows, answer));
     });
   };
 
@@ -394,8 +477,9 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
   const saveNewUser = async () => {
     setRefusal(undefined);
     await busy(NEW_USER_ROW, async () => {
+      let created: UserSummary;
       try {
-        await createUser(newEmail, newPassword, parseRoles(newRoles), token);
+        created = await createUser(newEmail, newPassword, parseRoles(newRoles), token, newMustChange);
       } catch (err) {
         const issues = passwordIssuesOf(err);
         if (!issues) throw err;
@@ -403,7 +487,7 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
         return;
       }
       cancelCreating();
-      refresh();
+      setItems((rows) => applyRowAnswer(rows, created));
     });
   };
 
@@ -523,7 +607,15 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
                           spellCheck={false}
                         />
                       </label>
-                      <PasswordRules id="new-password" locale={locale} policy={policy.record} issues={issuesFor(NEW_USER_ROW)} />
+                      <PasswordRules
+                        id="new-password"
+                        hint={policy.record && hintSentences(policy.record, adminTranslate(locale))}
+                        refusals={issuesFor(NEW_USER_ROW).map((i) => issueSentence(i, adminTranslate(locale)))}
+                      />
+                      <label {...stylex.props(styles.checkRow)}>
+                        <input type="checkbox" checked={newMustChange} onChange={(e) => setNewMustChange(e.target.checked)} />
+                        <span>{t(locale, "users.mustChange")}</span>
+                      </label>
                       <p {...stylex.props(styles.roleCaveat)}>{t(locale, "users.createCaveat")}</p>
                     </div>
                   </td>
@@ -645,6 +737,10 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
                       <span {...stylex.props(styles.badge, user.disabled ? styles.badgeRefusal : styles.badgeSettled)}>
                         {t(locale, user.disabled ? "users.statusDisabled" : "users.statusEnabled")}
                       </span>
+                      {(() => {
+                        const line = passwordStateLine(user, policy.record?.expiryDays, Date.now());
+                        return line && <p {...stylex.props(styles.stateLine)}>{t(locale, LINE_KEYS[line])}</p>;
+                      })()}
                     </td>
                     <td {...stylex.props(styles.td)}>
                       {editingRoles(user.userId) && (
@@ -691,37 +787,108 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
                     // under a heading that names something else.
                     <tr>
                       <td {...stylex.props(styles.editorRowTd)} colSpan={5}>
-                        <div {...stylex.props(styles.roleEditor)}>
-                          <label {...stylex.props(styles.field)}>
-                            <span {...stylex.props(styles.fieldLabel)}>{tFill(locale, "users.newPasswordFor", { email: user.email })}</span>
-                            {/* autoFocus: the single input of an editor the operator just opened by an explicit click. */}
-                            <input
-                              type="text"
-                              {...stylex.props(styles.roleInput)}
-                              value={draftPassword}
-                              onChange={(e) => setDraftPassword(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" && draftPassword.trim()) void savePassword(user);
-                                if (e.key === "Escape") cancelEditing();
-                              }}
-                              aria-describedby={passwordDescribedBy(`reset-${user.userId}`, policy.record !== undefined, issuesFor(user.userId))}
-                              aria-invalid={passwordInvalid(issuesFor(user.userId))}
-                              autoComplete="off"
-                              spellCheck={false}
-                              autoFocus
+                        <div {...stylex.props(styles.roleEditor, styles.editorColumn)}>
+                          <OwnRowNote user={user} actorId={actorId} locale={locale} />
+                          <fieldset {...stylex.props(styles.group)}>
+                            <legend {...stylex.props(styles.legend)}>{t(locale, "users.setGroup")}</legend>
+                            <label {...stylex.props(styles.field)}>
+                              <span {...stylex.props(styles.fieldLabel)}>{tFill(locale, "users.newPasswordFor", { email: user.email })}</span>
+                              {/* autoFocus: the first input of an editor the operator just opened by an explicit click. */}
+                              <input
+                                type="text"
+                                {...stylex.props(styles.roleInput, styles.passwordInput)}
+                                value={draftPassword}
+                                onChange={(e) => setDraftPassword(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" && draftPassword.trim()) void savePassword(user);
+                                  if (e.key === "Escape") cancelEditing();
+                                }}
+                                aria-describedby={passwordDescribedBy(`reset-${user.userId}`, policy.record !== undefined, issuesFor(user.userId))}
+                                aria-invalid={passwordInvalid(issuesFor(user.userId))}
+                                autoComplete="off"
+                                spellCheck={false}
+                                autoFocus
+                              />
+                            </label>
+                            <PasswordRules
+                              id={`reset-${user.userId}`}
+                              hint={policy.record && hintSentences(policy.record, adminTranslate(locale))}
+                              refusals={issuesFor(user.userId).map((i) => issueSentence(i, adminTranslate(locale)))}
                             />
-                          </label>
-                          <PasswordRules id={`reset-${user.userId}`} locale={locale} policy={policy.record} issues={issuesFor(user.userId)} />
-                          <p {...stylex.props(styles.roleCaveat)}>{t(locale, "users.resetCaveat")}</p>
+                            <label {...stylex.props(styles.checkRow)}>
+                              <input
+                                type="checkbox"
+                                checked={mustChangeToSend(user, pwDraft)}
+                                disabled={locks.setMustChange}
+                                aria-describedby={locks.setMustChange ? `lock-set-${user.userId}` : undefined}
+                                onChange={(e) => setPwDraft({ ...pwDraft, setMustChange: e.target.checked })}
+                              />
+                              <span>{t(locale, "users.mustChange")}</span>
+                            </label>
+                            {locks.setMustChange && (
+                              <p id={`lock-set-${user.userId}`} {...stylex.props(styles.roleCaveat)}>
+                                {t(locale, "users.lockExempt")}
+                              </p>
+                            )}
+                            <p {...stylex.props(styles.roleCaveat)}>{t(locale, "users.resetCaveat")}</p>
+                            <div {...stylex.props(styles.editorActions)}>
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                onClick={() => void savePassword(user)}
+                                disabled={busyId === user.userId || !draftPassword.trim()}
+                              >
+                                {t(locale, "users.setPassword")}
+                              </button>
+                            </div>
+                          </fieldset>
+                          <fieldset {...stylex.props(styles.group)}>
+                            <legend {...stylex.props(styles.legend)}>{t(locale, "users.stateGroup")}</legend>
+                            <label {...stylex.props(styles.checkRow)}>
+                              <input
+                                type="checkbox"
+                                checked={pwDraft.stateMustChange}
+                                disabled={locks.stateMustChange}
+                                aria-describedby={locks.stateMustChange ? `lock-mark-${user.userId}` : undefined}
+                                onChange={(e) => setPwDraft({ ...pwDraft, stateMustChange: e.target.checked })}
+                              />
+                              <span>{t(locale, "users.mustChange")}</span>
+                            </label>
+                            {locks.stateMustChange && (
+                              <p id={`lock-mark-${user.userId}`} {...stylex.props(styles.roleCaveat)}>
+                                {t(locale, "users.lockExempt")}
+                              </p>
+                            )}
+                            <label {...stylex.props(styles.checkRow)}>
+                              <input
+                                type="checkbox"
+                                checked={pwDraft.stateExempt}
+                                disabled={locks.stateExempt}
+                                aria-describedby={locks.stateExempt ? `exempt-note-${user.userId} lock-exempt-${user.userId}` : `exempt-note-${user.userId}`}
+                                onChange={(e) => setPwDraft({ ...pwDraft, stateExempt: e.target.checked })}
+                              />
+                              <span>{t(locale, "users.exempt")}</span>
+                            </label>
+                            <p id={`exempt-note-${user.userId}`} {...stylex.props(styles.roleCaveat)}>
+                              {t(locale, "users.exemptHint")} {t(locale, "users.exemptHintPolicy")}
+                            </p>
+                            {locks.stateExempt && (
+                              <p id={`lock-exempt-${user.userId}`} {...stylex.props(styles.roleCaveat)}>
+                                {t(locale, "users.lockMarked")}
+                              </p>
+                            )}
+                            <div {...stylex.props(styles.editorActions)}>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                onClick={() => void saveState(user)}
+                                disabled={busyId === user.userId || !stateChanges(user, pwDraft)}
+                              >
+                                {t(locale, "users.saveState")}
+                              </button>
+                            </div>
+                          </fieldset>
                           <div {...stylex.props(styles.editorActions)}>
-                            <button
-                              type="button"
-                              className="btn btn-primary"
-                              onClick={() => void savePassword(user)}
-                              disabled={busyId === user.userId || !draftPassword.trim()}
-                            >
-                              {t(locale, "users.setPassword")}
-                            </button>
                             <button type="button" className="btn btn-ghost" onClick={cancelEditing} disabled={busyId === user.userId}>
                               {t(locale, "common.cancel")}
                             </button>

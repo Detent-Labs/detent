@@ -33,7 +33,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE auth_users, auth_password_history, password_policy`;
+  if (DB) await sql`TRUNCATE auth_users, auth_password_history, auth_password_state, password_policy`;
 });
 
 test.skipIf(!DB)("initSchema creates auth_users with a unique constraint on email", async () => {
@@ -52,7 +52,7 @@ test.skipIf(!DB)("initSchema creates auth_users with a unique constraint on emai
 test.skipIf(!DB)("a created user's password verifies and returns userId/roles", async () => {
   const { userId } = await createUser("b@example.com", TEST_PASSWORD, ["employee"]);
   const result = await verifyLogin("b@example.com", TEST_PASSWORD);
-  expect(result).toEqual({ userId, roles: ["employee"], displayName: "b@example.com" });
+  expect(result).toEqual({ userId, roles: ["employee"], displayName: "b@example.com", email: "b@example.com", storedDisplayName: null });
 });
 
 // Every notification reads `auth_users.email` as an SMTP address, so the writer
@@ -161,7 +161,7 @@ test.skipIf(!DB)("listUsers returns every user without password_hash", async () 
 test.skipIf(!DB)("setDisabled flips the flag and returns the updated row, or undefined for an unknown userId", async () => {
   const { userId } = await createUser("i@example.com", TEST_PASSWORD, ["employee"]);
   const updated = await setDisabled(userId, true);
-  expect(updated).toEqual({ userId, email: "i@example.com", roles: ["employee"], disabled: true, managerUserId: undefined, displayName: "i@example.com" });
+  expect(updated).toEqual({ userId, email: "i@example.com", roles: ["employee"], disabled: true, managerUserId: undefined, displayName: "i@example.com", mustChangePassword: false, passwordExempt: false, passwordChangedAt: expect.any(String) });
   const [after] = (await listUsers()).items;
   expect(after!.disabled).toBe(true);
   expect(await setDisabled("user_does_not_exist", true)).toBeUndefined();
@@ -170,7 +170,7 @@ test.skipIf(!DB)("setDisabled flips the flag and returns the updated row, or und
 test.skipIf(!DB)("setRolesById replaces the whole set and returns the updated row, or undefined for an unknown userId", async () => {
   const { userId } = await createUser("k@example.com", TEST_PASSWORD, ["a", "b"]);
   const updated = await setRolesById(userId, ["a"]);
-  expect(updated).toEqual({ userId, email: "k@example.com", roles: ["a"], disabled: false, managerUserId: undefined, displayName: "k@example.com" });
+  expect(updated).toEqual({ userId, email: "k@example.com", roles: ["a"], disabled: false, managerUserId: undefined, displayName: "k@example.com", mustChangePassword: false, passwordExempt: false, passwordChangedAt: expect.any(String) });
   expect(await setRolesById("user_does_not_exist", ["a"])).toBeUndefined();
 });
 
@@ -340,7 +340,7 @@ test.skipIf(!DB)("setPasswordById replaces the hash and returns the row, or unde
   const before = (await sql`SELECT password_hash FROM auth_users WHERE user_id = ${userId}`) as { password_hash: string }[];
 
   const updated = await setPasswordById(userId, TEST_PASSWORD_2);
-  expect(updated).toEqual({ userId, email: "pw1@example.com", roles: ["employee"], disabled: false, managerUserId: undefined, displayName: "pw1@example.com" });
+  expect(updated).toEqual({ userId, email: "pw1@example.com", roles: ["employee"], disabled: false, managerUserId: undefined, displayName: "pw1@example.com", mustChangePassword: false, passwordExempt: false, passwordChangedAt: expect.any(String) });
 
   const after = (await sql`SELECT password_hash FROM auth_users WHERE user_id = ${userId}`) as { password_hash: string }[];
   expect(after[0]!.password_hash).not.toBe(before[0]!.password_hash);
@@ -361,7 +361,7 @@ test.skipIf(!DB)("setPasswordById writes password_hash alone", async () => {
   await setDisabled(userId, true);
 
   const updated = await setPasswordById(userId, TEST_PASSWORD_2);
-  expect(updated).toEqual({ userId, email: "pw3@example.com", roles: ["a", "b"], disabled: true, managerUserId: boss.userId, displayName: "pw3@example.com" });
+  expect(updated).toEqual({ userId, email: "pw3@example.com", roles: ["a", "b"], disabled: true, managerUserId: boss.userId, displayName: "pw3@example.com", mustChangePassword: false, passwordExempt: false, passwordChangedAt: expect.any(String) });
 });
 
 /**

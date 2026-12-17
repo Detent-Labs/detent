@@ -133,7 +133,7 @@ accounts log in with a password under a rate limit. Roles such as
 - Specs: `actor-resolution`, `jwt-authentication`, `local-user-accounts`, `password-policy`,
   `auth-token-lifetime-consolidation`, `authorization`,
   `process-access-roles`, `permission-grant-administration`,
-  `account-self-service`
+  `account-self-service`, `password-lifecycle`
 
 ## Multi-tenancy
 
