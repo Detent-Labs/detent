@@ -103,8 +103,14 @@ const entryOf = (path: string): string => {
 // password-change-at-login). The live spec's route list does not carry these
 // two until the change archives, so the test names them directly.
 test("the account password routes are documented under their method and path", () => {
-  expect(documentedMethods.get("/account/password")?.has("POST")).toBe(true);
-  expect(documentedMethods.get("/account/password-policy")?.has("GET")).toBe(true);
+  const required: Array<[string, string]> = [
+    ["POST", "/account/password"],
+    ["GET", "/account/password-policy"],
+  ];
+  const missing = required
+    .filter(([method, path]) => !documentedMethods.get(path)?.has(method))
+    .map(([method, path]) => `${method} ${path}`);
+  expect(missing).toEqual([]);
 });
 
 test("the login entry describes the session answer and the change answer", () => {

@@ -279,9 +279,10 @@ DATABASE_URL=<tenant-url> bun -e "await (await import('./src/engine/store.ts')).
 The `login_attempts`, `password_policy`, `auth_password_history` and
 `auth_password_state` tables are such additions. A tenant database without
 `login_attempts` answers every login with 500 until its schema step runs. One
-without `password_policy` answers every password write and both policy routes
-with 500. One without `auth_password_history` answers every password change
-with 500. Logins stay unaffected by those two.
+without `password_policy` answers every password write, all three policy
+routes and every login of a non-exempt account with 500. One without
+`auth_password_history` answers every password change with 500. Logins stay
+unaffected by it.
 
 A tenant database without `auth_password_state` answers every login with 500.
 Every local token on it answers 401, since the resolver reads that table. The

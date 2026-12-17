@@ -64,9 +64,11 @@ test.skipIf(!DB)("a login leaves an existing state row alone", async () => {
 test.skipIf(!DB)("the first login leaves other sessions open", async () => {
   const { userId } = await createUser("open@example.com", TEST_PASSWORD, ["employee"]);
   await sql`DELETE FROM auth_password_state WHERE user_id = ${userId}`;
-  const first = ((await login("open@example.com")).body as { token: string }).token;
+  // The session predates any state row; the first login writes the row later.
+  const first = (await issueSession(userId, ["employee"], "open", SECRET)).token;
   setSystemTime(new Date(Date.now() + 3000));
-  await login("open@example.com");
+  expect((await login("open@example.com")).status).toBe(200);
+  expect((await readPasswordState(userId)).sessionsAfter).toBeNull();
   const fetch = createServer(createDataSourceRegistry(), createRegistry(), sql, resolveAuthResolver({ AUTH_JWT_SECRET: SECRET }));
   const res = await fetch(new Request("http://x/instances?scope=mine", { headers: { Authorization: `Bearer ${first}` } }));
   expect(res.status).toBe(200);

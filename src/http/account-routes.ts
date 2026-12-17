@@ -18,6 +18,7 @@ import {
   updateAccount,
   validateDisplayName,
   setPasswordById,
+  verifyCurrentPassword,
   readPasswordState,
   CurrentPasswordError,
   DISPLAY_NAME_MAX_LENGTH,
@@ -26,7 +27,7 @@ import {
 import { ActorResolutionError, type ActorResolver } from "../auth/resolve.js";
 import { LOCAL_ISSUER, bearerTokenOf, verifyChangeToken } from "../auth/jwt.js";
 import { issueSession, checkAndRecordAttempt, clearEmailAttempts, MAX_ATTEMPTS } from "../auth/login.js";
-import { normalizePassword, readPasswordPolicy } from "../auth/password-policy.js";
+import { readPasswordPolicy } from "../auth/password-policy.js";
 import { AuthorizationError } from "../auth/authorize.js";
 import { RequestShapeError, type HttpResult } from "./errors.js";
 import { resolveActor, guarded, readJson } from "./routes.js";
@@ -204,9 +205,7 @@ export async function handleChangePassword(
       if ((await checkAndRecordAttempt(db, "email", normalizedEmail, MAX_ATTEMPTS)) === "limited") {
         return { status: 429, body: { error: { type: "rate-limited", message: "too many attempts, try again later" } } };
       }
-      const rows = (await db`SELECT password_hash FROM auth_users WHERE user_id = ${actor.id}`) as { password_hash: string }[];
-      const hash = rows[0]?.password_hash;
-      if (!hash || !(await Bun.password.verify(normalizePassword(body.currentPassword!), hash))) throw new CurrentPasswordError();
+      if (!(await verifyCurrentPassword(actor.id, body.currentPassword!, db))) throw new CurrentPasswordError();
       await clearEmailAttempts(db, normalizedEmail);
       userId = actor.id;
       newPassword = body.newPassword!;

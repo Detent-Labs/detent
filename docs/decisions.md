@@ -127,7 +127,7 @@ word. `ROADMAP.md` carries stage-by-stage status.
   This change answers it with a view-level `tabs` list instead of the
   nesting `ViewEntry` member the record above described.
 - `NotFoundError` is served as HTTP 500 where most APIs answer 404. The
-  mapping sits at `src/http/errors.ts:97`, and the header comment at `:11-16`
+  mapping sits at `src/http/errors.ts:100`, and the header comment at `:11-16`
   calls it the one exception carved out of the message-free fallback. The
   2026-08-01 code review rated it Medium as its ARCH-1: a request for a
   nonexistent instance raises the 5xx rate, so an alert built on that rate
@@ -335,7 +335,7 @@ word. `ROADMAP.md` carries stage-by-stage status.
   is built, not pending: the identity provider is the authority on who
   someone is and which groups they hold, and the installation is the
   authority on what a group may do inside it. `claimToRoles`
-  (`src/auth/jwt.ts:113`) passes an issuer's claim through verbatim, so
+  (`src/auth/jwt.ts:134`) passes an issuer's claim through verbatim, so
   `Actor.roles` needed no new shape. A grant maps a role string to a
   permission and a scope, `{ type: "process", config: { processId } }` the
   only type shipped. Encoding the scope into the grant's own name
@@ -446,7 +446,7 @@ word. `ROADMAP.md` carries stage-by-stage status.
   settled the shape on 2026-08-23: a dedicated Name column before Email,
   display only, with no editor on the screen. The API side is already done.
   `GET /admin/users` returns the resolved `displayName`
-  (`src/auth/users.ts:163-164`), and
+  (`src/auth/users.ts:428`), and
   `openspec/specs/admin-user-management/spec.md:18` pins it in the list body.
   The web client drops the field: the `UserSummary` mirror omits it
   (`packages/web/src/areas/admin/api/types.ts:113-120`) and `UsersScreen.tsx`
@@ -468,11 +468,11 @@ word. `ROADMAP.md` carries stage-by-stage status.
   email. Building it waits on the owner's go-ahead.
 - **The hand-rolled router in `src/http/server.ts` reimplements
   `Bun.serve({ routes })`.** Finding 11 of the ponytail audit, verified at the
-  code on 2026-09-10. The `Route` type sits at `src/http/server.ts:235`, `seg`
-  at `:307` and `match` at `:340`. The OPTIONS branch at `:849-852` collects the
+  code on 2026-09-10. The `Route` type sits at `src/http/server.ts:242`, `seg`
+  at `:315` and `match` at `:348`. The OPTIONS branch at `:879-882` collects the
   allowed methods by filtering the same table. `Bun.serve` takes
-  `{ fetch, port, maxRequestBodySize }` at `src/http/server.ts:954`, with no
-  `routes` key. Two facts make the cut risky. `createServer` at `:559`
+  `{ fetch, port, maxRequestBodySize }` at `src/http/server.ts:981`, with no
+  `routes` key. Two facts make the cut risky. `createServer` at `:567`
   returns the `fetch` function itself, and the test suite drives that return
   value directly. The per-request tenant resolve runs inside the dispatch
   path, at `:859-862`. The rewrite needs an OpenSpec change of its own; this
@@ -574,7 +574,7 @@ word. `ROADMAP.md` carries stage-by-stage status.
   `SUM` inside `uploadAttachment`'s transaction, under the instance row
   lock, so two concurrent uploads cannot both pass. Over the limit answers
   the same status as the per-file limit, 400 today (`RequestShapeError`,
-  `src/http/routes.ts:370`, mapped at `src/http/errors.ts:90`). Follow-up
+  `src/http/routes.ts:370`, mapped at `src/http/errors.ts:93`). Follow-up
   change: `instance-attachment-byte-ceiling`.
 - **SEC-9: a role reduction waits for the issued token to expire.**
   `src/auth/jwt.ts:170-177` checks `isActiveAccount` on every locally issued
@@ -602,7 +602,7 @@ word. `ROADMAP.md` carries stage-by-stage status.
 - **`initSchema` takes no lock at startup.** `initSchema`
   (`src/engine/store.ts:76`) runs its `CREATE ... IF NOT EXISTS` statements
   with no lock, and the server calls it at startup
-  (`src/http/server.ts:943`). Two processes that start together against a
+  (`src/http/server.ts:970`). Two processes that start together against a
   new or upgraded schema can race on those statements. One process that
   finishes startup first leaves the others no table to add. The runbook's
   "Running more than one engine process" section names the workaround
@@ -691,13 +691,13 @@ build.
   A script that runs on the origin can read the token from `localStorage`
   and send it away. The attacker can then replay it from anywhere until it
   expires, up to eight hours (`TOKEN_LIFETIME_HOURS`,
-  `src/auth/login.ts:23`). An `HttpOnly` cookie would stop that theft. It
+  `src/auth/login.ts:25`). An `HttpOnly` cookie would stop that theft. It
   would still let such a script misuse the open session. The owner accepted
   this residual risk on 2026-09-23.
 - **SEC-8: attachment `contentType` is caller-supplied and echoed on
   download.** The upload schema at `src/http/routes.ts:113` constrains it to
   `MIME_TOKEN_PAIR` (`:112`), and the download handler at `:394` returns it
-  as `Content-Type` through `toBinaryResponse` (`src/http/server.ts:202`).
+  as `Content-Type` through `toBinaryResponse` (`src/http/server.ts:209`).
   Every binary response carries `X-Content-Type-Options: nosniff`, and
   `BINARY_ROUTES` gives this route `Content-Disposition: attachment`, so a
   stored `text/html` downloads rather than renders. Risk (Low): a later change that drops one of those layers turns a
@@ -708,7 +708,7 @@ build.
   layers stop a stored file from rendering, starting with the download
   route's own bearer-header requirement, so a plain link cannot open it.
   The API response carries `X-Content-Type-Options: nosniff` and
-  `Content-Disposition: attachment` (`src/http/server.ts:202-215`), guarded
+  `Content-Disposition: attachment` (`src/http/server.ts:209-222`), guarded
   by `test/http-disposition.test.ts`. The SPA fetches the file and saves it
   through `<a download>`
   (`packages/web/src/areas/app/screens/TaskScreen.tsx:404-410`) and revokes
@@ -721,7 +721,7 @@ build.
   The Pod spec `scripts/dev-pod.sh` generates sets `ALLOW_INSECURE_DEV_AUTH`
   to `"1"` and `POSTGRES_PASSWORD` to `postgres`. Both serve a disposable
   local stack, the server prints `AUTH DISABLED` at startup
-  (`src/http/server.ts:410`) whenever the first applies, and the production
+  (`src/http/server.ts:417`) whenever the first applies, and the production
   image in `deploy/engine.Dockerfile` inherits neither. Risk (Informational): a pod
   played from the generated spec outside the devcontainer runs with auth
   disabled. The review recorded it for completeness and recommends nothing.
@@ -785,7 +785,7 @@ the anchor that holds today. The owner decided the other three on
 2026-09-23. See "Decided, not yet built" and "Accepted risks" above. The
 four Low ones stay open.
 - **ARCH-2: `BINARY_ROUTES` is a hand-kept ledger.** The
-  list sits at `src/http/server.ts:274`, and `test/http-disposition.test.ts`
+  list sits at `src/http/server.ts:281`, and `test/http-disposition.test.ts`
   drives every declared entry. TEST-1 above covers the review's second
   ledger, the per-handler role checks. Risk (Low, narrowed): a binary route added and never
   declared ships without `Content-Disposition`, and no test notices. That
@@ -2594,6 +2594,11 @@ that change's scope. The PWPOLICY tag is local to this section.
   plus Save deletes the row, or the status text says the stored policy equals
   the defaults.
 
+## Open from password-change-at-login (needs its own OpenSpec change)
+
+The audit of `password-change-at-login` (2026-12-17) surfaced two gaps outside
+that change's scope. The PWCHANGE tag is local to this section.
+
 - **PWCHANGE-1: three copies of the Bearer parse.** The dispatcher
   (`hasBearer`, `tenantKeyOf`) and the resolver each parse the `Authorization`
   header beside `bearerTokenOf` in `src/auth/jwt.ts`. The three agree today.
@@ -2605,6 +2610,9 @@ that change's scope. The PWPOLICY tag is local to this section.
   seen a rotation can persist its old token to storage, through hydration or a
   locale change in the gap. Risk (Low): both tabs end their session once at
   their next request, and the person signs in with the new password. No loop.
+
+  Upgrade entry: have the persist paths in `App.tsx` re-read storage and skip
+  the write when it holds the same actor's newer token.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 

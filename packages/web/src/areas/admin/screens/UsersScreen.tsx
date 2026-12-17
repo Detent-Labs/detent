@@ -277,6 +277,12 @@ const styles = stylex.create({
   },
 });
 
+/** The session-end caveat of the password editor. It renders on the signed-in operator's own row only. */
+export function OwnRowNote({ user, actorId, locale }: { user: Pick<UserSummary, "userId">; actorId: string | undefined; locale: UiLocale }) {
+  if (!isOwnRow(user, actorId)) return null;
+  return <p {...stylex.props(styles.roleCaveat)}>{t(locale, "users.ownRowCaveat")} {t(locale, "users.ownRowCaveatProfile")}</p>;
+}
+
 export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthorized }: UsersScreenProps) {
   const [items, setItems] = useState<UserSummary[]>([]);
   const [loading, setLoading] = useState(false);
@@ -782,7 +788,7 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
                     <tr>
                       <td {...stylex.props(styles.editorRowTd)} colSpan={5}>
                         <div {...stylex.props(styles.roleEditor, styles.editorColumn)}>
-                          {isOwnRow(user, actorId) && <p {...stylex.props(styles.roleCaveat)}>{t(locale, "users.ownRowCaveat")} {t(locale, "users.ownRowCaveatProfile")}</p>}
+                          <OwnRowNote user={user} actorId={actorId} locale={locale} />
                           <fieldset {...stylex.props(styles.group)}>
                             <legend {...stylex.props(styles.legend)}>{t(locale, "users.setGroup")}</legend>
                             <label {...stylex.props(styles.field)}>

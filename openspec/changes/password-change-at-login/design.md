@@ -181,7 +181,8 @@ carries a `purpose` claim, whatever its value. `src/auth/jwt.ts` exports
 The function verifies the
 signature, the issuer and the algorithm. It requires the claims `sub`, `iat`
 and `exp`. The `purpose` must equal `"password-change"`. The token's age must
-stay within 10 minutes (`maxTokenAge`). It returns `{ userId, issuedAt }`.
+stay within 10 minutes (`maxTokenAge`). It returns `{ userId, issuedAt, tenant }`.
+The change route refuses a token that names another tenant.
 
 The change route refuses a change token when `iat <= sessions_after`. The
 comparison is stricter than the session cutoff. Each successful write sets
@@ -412,6 +413,8 @@ The shell therefore keeps the token a tab signed in with as its React
   goes through `rotateToken`, and `heldSession` moves to it.
 - The hydration effect compares the newest token of each side through the
   map.
+- On a `401` the shell asks `planUnauthorized` first. When storage holds a newer
+  token of the same account, the shell adopts it and does not end the session.
 - A reload reads the newest token from storage and starts with an empty map.
 
 A unit test shows that a rotation leaves `session.token` alone and that
