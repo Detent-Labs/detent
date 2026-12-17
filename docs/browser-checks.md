@@ -7759,3 +7759,28 @@ audit` on the route.
 - **Styling in the unstyled envelope**: view the section at 1280px and 1440px,
   in light and dark. Pass: each label and select reads like the rest of the
   section.
+
+### Password policy: German hints, 390px and focus after a save (`password-policy`)
+
+Source: `password-policy` task 6.7.
+
+`e2e/password-policy.e2e.ts` covers the save, the hint's number and the
+refusal in English. It cannot judge wording in German, a narrow layout or where
+focus lands. Open `/admin/users` as an operator, on a tenant with no stored
+policy.
+
+Switch the interface language to German. Open "New user". Pass: the line under
+the password input starts "Mindestens 15 Zeichen." and reads as plain German.
+Open the "Passwortrichtlinie" view. Pass: each setting prints its range and
+"NIST-Standard". The status line reads "Es gelten die Standardwerte (NIST SP
+800-63B)."
+
+Set the window to 390px wide. Pass on the policy view: the form stays in one
+column with no sideways scroll. Each hint wraps under its control, and Save and
+Restore stay reachable. Pass on the create row: the password input and its
+hint stay readable. The refusal list wraps inside the row.
+
+Change the minimum length and press Save. Pass: the status line takes focus,
+shows a visible focus ring, and a screen reader reads "Richtlinie gespeichert."
+Press Tab. Pass: focus moves to the first control and does not jump to the page
+top.
