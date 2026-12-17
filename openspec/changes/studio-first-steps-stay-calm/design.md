@@ -18,7 +18,7 @@ See `proposal.md`, Why. Paths under `studio/` sit in
 | The way-out menu's "A new step" | `CanvasView.tsx::onWayOutPicked`, then `addWayOut` | the new way out, announced |
 
 Only the step page derives a step key from a name, in `StepPage.tsx::updateStepLabel`
-through `panels/stepsPanelLogic.ts::nextStepKey`. The function `newPath` derives a
+through `nextStepKey`, which this change moves to `draft/deriveKey.ts`. The function `newPath` derives a
 way out's label once, at creation. An empty step label gives the "(unnamed step)"
 placeholder.
 
