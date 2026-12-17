@@ -164,7 +164,7 @@ async function readPasswordBody(req: Request, keys: string[]): Promise<Record<st
 
 /**
  * `POST /account/password`. A local token with a `purpose` claim takes the
- * change path, anything else the session path (design.md D5). Both end in one
+ * change path, anything else the session path. Both end in one
  * write with `mustChange: false` and answer the login's session body.
  *
  * The change path's second refusal of a spent token runs inside the write's

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { createUser, setUserPassword } from "../src/areas/admin/api/client.js";
 import {
   seedPasswordEditor,
+  draftAfterPasswordSet,
   editorLocks,
   mustChangeToSend,
   stateChanges,
@@ -29,6 +30,17 @@ const daysAgo = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
 describe("password editor seed and locks", () => {
   it("ticks the set-password box by default and seeds the state boxes from the account", () => {
     expect(seedPasswordEditor(user({ mustChangePassword: true }))).toEqual({ setMustChange: true, stateMustChange: true, stateExempt: false });
+  });
+
+  it("the operator's own row starts with the set-password box unticked", () => {
+    expect(seedPasswordEditor(user(), true)).toEqual({ setMustChange: false, stateMustChange: false, stateExempt: false });
+    expect(seedPasswordEditor(user(), false).setMustChange).toBe(true);
+  });
+
+  it("a password set keeps an unsaved second-group edit and closes the editor otherwise", () => {
+    const edited = { setMustChange: true, stateMustChange: false, stateExempt: true };
+    expect(draftAfterPasswordSet(user(), edited)).toEqual(edited);
+    expect(draftAfterPasswordSet(user(), seedPasswordEditor(user()))).toBeUndefined();
   });
 
   it("an ordinary account locks nothing", () => {

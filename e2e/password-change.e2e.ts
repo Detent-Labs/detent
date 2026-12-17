@@ -1,6 +1,5 @@
 /**
- * The **password change at login** flow (`password-change-at-login`, design
- * D10). An account marked must-change signs in, meets the change step, chooses
+ * The **password change at login** flow (`password-change-at-login`). An account marked must-change signs in, meets the change step, chooses
  * a new password and reaches its area. A second sign-in with the new password
  * reaches the area with no step.
  *

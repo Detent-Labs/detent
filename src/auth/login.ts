@@ -29,7 +29,7 @@ const CHANGE_TOKEN_LIFETIME_MINUTES = 10;
 const CHANGE_TOKEN_LIFETIME_MS = CHANGE_TOKEN_LIFETIME_MINUTES * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type ChangeReason = "must-change" | "expired" | "policy";
+type ChangeReason = "must-change" | "expired" | "policy";
 
 /**
  * Signs a session token for `userId` and builds the session answer body. The
@@ -192,7 +192,7 @@ export async function handleLogin(
   // try one password against every other account for free.
   await clearEmailAttempts(db, normalizedEmail);
 
-  // A missing state row starts the expiry clock at this login (design D1/D3).
+  // A missing state row starts the expiry clock at this login.
   await recordFirstLogin(result.userId, db);
   const state = await readPasswordState(result.userId, db);
   if (state.exempt) return { status: 200, body: await issueSession(result.userId, result.roles, result.displayName, secret, tenant) };

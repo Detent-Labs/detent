@@ -19,6 +19,7 @@ import { useFail } from "../../../shell/useFail.js";
 import { ErrorBanner } from "../../../shell/ErrorBanner.js";
 import {
   seedPasswordEditor,
+  draftAfterPasswordSet,
   editorLocks,
   mustChangeToSend,
   stateChanges,
@@ -373,7 +374,7 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
     setRefusal(undefined);
     setEditing({ userId: user.userId, field: "password" });
     setDraftPassword("");
-    setPwDraft(seedPasswordEditor(user));
+    setPwDraft(seedPasswordEditor(user, isOwnRow(user, actorId)));
   };
 
   const cancelEditing = () => {
@@ -435,7 +436,9 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
         setRefusal({ target: user.userId, issues });
         return;
       }
-      cancelEditing();
+      const kept = draftAfterPasswordSet(user, pwDraft);
+      if (kept) setDraftPassword("");
+      else cancelEditing();
       setItems((rows) => applyRowAnswer(rows, answer));
     });
   };

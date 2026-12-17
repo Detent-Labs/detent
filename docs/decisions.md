@@ -577,7 +577,7 @@ word. `ROADMAP.md` carries stage-by-stage status.
   `src/http/routes.ts:370`, mapped at `src/http/errors.ts:90`). Follow-up
   change: `instance-attachment-byte-ceiling`.
 - **SEC-9: a role reduction waits for the issued token to expire.**
-  `src/auth/jwt.ts:148-156` checks `isActiveAccount` on every locally issued
+  `src/auth/jwt.ts:170-177` checks `isActiveAccount` on every locally issued
   token and reads roles from the token's own claim, and the comment there
   points at the `admin-user-management` spec. Disabling an account ends its
   session at the next request, while removing one role leaves the old set
@@ -2593,6 +2593,18 @@ that change's scope. The PWPOLICY tag is local to this section.
   This is a product question, so the owner decides. Either Restore defaults
   plus Save deletes the row, or the status text says the stored policy equals
   the defaults.
+
+- **PWCHANGE-1: three copies of the Bearer parse.** The dispatcher
+  (`hasBearer`, `tenantKeyOf`) and the resolver each parse the `Authorization`
+  header beside `bearerTokenOf` in `src/auth/jwt.ts`. The three agree today.
+  Risk (Low): one drifts and a request picks a tenant from one parse and a
+  token from another.
+
+  Upgrade entry: route all three through `bearerTokenOf`.
+- **PWCHANGE-2: a tab can write the dead token back.** A tab that has not yet
+  seen a rotation can persist its old token to storage, through hydration or a
+  locale change in the gap. Risk (Low): both tabs end their session once at
+  their next request, and the person signs in with the new password. No loop.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 
