@@ -3294,7 +3294,7 @@ names another account.
 8. **The offer ends.** Change a label. Pass: the "Versions" button is gone.
    Wait until the line reads "Saved just now". Pass: it does not return. Reload the page. Pass: the line reads
    "Saved · v2 published" and the offer stays away.
-9. **A blocked draft.** Add a step named "Loose" that no path reaches. Pass: "1 check blocks
+9. **A blocked draft.** On this named draft, add a task step named "Loose" and leave it with no way out. Pass: "1 check blocks
    publishing" leads Publish on the bar's row. Choose Publish. Pass: the Checks
    tab opens and holds the focus, with no dialog. Sign in as
    `demo-developer@example.test`. Pass: Publish reads outlined and dimmed, and
@@ -6879,8 +6879,8 @@ Open each draft below. In the browser, read Publish's computed `opacity` and
 Pass: Publish draws outlined, opacity 1, with no `aria-disabled`. The reason
 reads "Publish needs a first step". A press opens the Checks tab.
 
-**2. Blocked.** Add a step named "Loose" that no path reaches. Pass: Publish draws outlined,
-opacity 1. The reason reads "1 check blocks publishing" in the refusal tone. A
+**2. Blocked.** Give the draft a name if it has none. Add a first task step
+named "Loose", with no way out yet. Pass: Publish draws outlined, opacity 1. The reason reads "1 check blocks publishing" in the refusal tone. A
 press opens the Checks tab, with no dialog and no request.
 
 **3. Ready.** Fix every blocking row. Pass: Publish takes the accent fill,
@@ -6921,7 +6921,8 @@ Enter. Pass: the step "Approve" stands where the dashed node stood, selected.
 Focus and the roving stop stand on its node. No structural banner stands.
 
 **4. A press on empty canvas keeps a typed name.** Press Add step and type
-"Review". Press empty canvas. Pass: the step "Review" exists.
+"Review". Press empty canvas. Pass: the step "Review" exists. Pass: focus
+stands on the canvas, and `document.activeElement` is never the page body.
 
 **5. The menu's new step comes into view.** Pan until a step stands at the
 frame's right edge. Focus that step. Press C, then End, then Enter. Pass: the

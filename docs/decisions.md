@@ -1630,8 +1630,8 @@ to this section.
 
 ## Open from studio-fresh-draft-starts-clean (needs its own OpenSpec change)
 
-The change's final review parked three findings. The START tag is local to
-this section.
+The change's final review parked three findings. `studio-first-steps-stay-calm`
+closed two of them, and START-2 stays. The START tag is local to this section.
 
 - **START-2: an unavailable Publish shows a dim focus ring.** The shared
   `.btn` rule sets 0.45 opacity on `aria-disabled`, so the ring drops to about
@@ -2606,6 +2606,23 @@ that change's scope. The PWCHANGE tag is local to this section.
 
   Upgrade entry: have the persist paths in `App.tsx` re-read storage and skip
   the write when it holds the same actor's newer token.
+
+## Open from studio-first-steps-stay-calm (needs its own OpenSpec change)
+
+The change's review parked one finding. The FIRSTSTEP tag is local to this
+section.
+
+- **FIRSTSTEP-1: a name with no Latin letter mints the key `_2`.** A base-locale
+  name such as "审批" derives the empty key. Beside a sibling keyed `""` the
+  dedupe then answers `_2`, and `_3` beside both. With no such sibling the key
+  stays `""`. Measured 2026-12-18 through `newNamedStep`. Both routes that write
+  a step's label meet it: a pending step's name and the step page's name line.
+  Risk (Low): `Step.key` is format-free and nothing reads it, so the junk key
+  only reads oddly in a Developer view.
+
+  Upgrade entry: have `draft/deriveKey.ts::nextStepKey` return `""` without a
+  dedupe when the derived key is empty, as `newNamedStep` already does for
+  another content locale.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 
