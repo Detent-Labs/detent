@@ -23,6 +23,20 @@ test("a saved minimum length reaches the create row and its refusal", async ({ p
   await page.getByRole("tab", { name: "Password policy", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/users\/password-policy$/);
 
+  // The operator holds every admin role, so the nav keeps all eight entries and Users stays current on both views.
+  const areaNav = page.getByRole("navigation").filter({ has: page.getByRole("button", { name: "Users", exact: true }) });
+  await expect(areaNav.getByRole("button")).toHaveCount(8);
+  await expect(areaNav.getByRole("button", { name: "Users", exact: true })).toHaveAttribute("aria-current", "page");
+
+  // The sub-row moves by keyboard: ArrowRight from Accounts reaches Password policy.
+  await page.getByRole("tab", { name: "Accounts", exact: true }).click();
+  await expect(areaNav.getByRole("button", { name: "Users", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("tab", { name: "Accounts", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Password policy", exact: true })).toBeFocused();
+  await page.getByRole("tab", { name: "Password policy", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/users\/password-policy$/);
+
   try {
     await page.getByLabel("Minimum length", { exact: true }).fill("20");
     await savePolicy(page);
