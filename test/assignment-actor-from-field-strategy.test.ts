@@ -27,7 +27,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE auth_users, groups, definitions`;
+  if (DB) await sql`TRUNCATE auth_users, auth_password_history, password_policy, groups, definitions`;
 });
 
 const FIELD_ID = "field_approver";

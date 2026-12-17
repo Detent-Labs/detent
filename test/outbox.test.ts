@@ -233,7 +233,7 @@ beforeAll(async () => {
 // from an empty outbox to keep delivered-count assertions exact. auth_users is
 // included so the disabled-account test's fixed email survives a re-run.
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE outbox, auth_users`;
+  if (DB) await sql`TRUNCATE outbox, auth_users, auth_password_history, password_policy`;
 });
 
 // --- enqueue in the commit tx ---

@@ -33,7 +33,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE auth_users`;
+  if (DB) await sql`TRUNCATE auth_users, auth_password_history, password_policy`;
 });
 
 test.skipIf(!DB)("initSchema creates auth_users with a unique constraint on email", async () => {

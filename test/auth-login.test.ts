@@ -39,7 +39,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE auth_users, login_attempts, outbox, instances, history_entries, instance_events, definitions`;
+  if (DB) await sql`TRUNCATE auth_users, auth_password_history, password_policy, login_attempts, outbox, instances, history_entries, instance_events, definitions`;
   if (DB) await clearInstanceAudit();
 });
 
@@ -417,7 +417,7 @@ async function betaDatabase(): Promise<SQL> {
   const beta = new SQL(betaUrl.toString());
   try {
     await initSchema(beta);
-    await beta`TRUNCATE auth_users, login_attempts`;
+    await beta`TRUNCATE auth_users, auth_password_history, password_policy, login_attempts`;
   } catch (e) {
     await beta.close();
     throw e;

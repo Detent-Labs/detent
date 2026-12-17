@@ -15,7 +15,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE auth_users`;
+  if (DB) await sql`TRUNCATE auth_users, auth_password_history, password_policy`;
 });
 
 /** One CLI invocation, through the actual binary. Returns its exit code. */
