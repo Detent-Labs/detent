@@ -1381,8 +1381,9 @@ paths:
                 $ref: "#/components/schemas/LoginResponse"
         "400":
           description: >-
-            The body is not a JSON object, carries a key outside the path's
-            set, holds a non-string value, or has an empty `newPassword`.
+            The body is not a JSON object, misses a required key, carries a key
+            outside the path's set, holds a non-string value, or has an empty
+            `newPassword`.
           content:
             application/json:
               schema:
@@ -1407,7 +1408,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
+                oneOf:
+                  - $ref: "#/components/schemas/IssuesErrorEnvelope"
+                  - $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: Too many session-path tries for this account's email within the rate-limit window. The change-token path has no limit.
           content:
@@ -2158,7 +2161,8 @@ components:
         blockName:
           type: boolean
         expiryDays:
-          type: [integer, "null"]
+          type: integer
+          nullable: true
           description: Days a password lasts. `null` means no expiry.
       required: [minLength, requiredClasses, historyCount, blockCommon, blockName, expiryDays]
 
