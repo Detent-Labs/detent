@@ -173,7 +173,7 @@ export type ClientError =
   // `POST /account/password` refusing the current password sent with it (422).
   | { type: "current-password"; message: string }
   // An admin password-state write the account's state refuses (400), such as a
-  // must-change mark on an account that has no password.
+  // must-change mark and the exemption set on one account.
   | { type: "password-state-conflict"; message: string }
   // A route throttled by its attempt limit (429).
   | { type: "rate-limited"; message: string }

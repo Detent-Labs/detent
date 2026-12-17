@@ -9,9 +9,26 @@ export interface PasswordEditorDraft {
   stateExempt: boolean;
 }
 
-/** The editor's seed: the set-password box ticked unless the account is exempt, the state boxes as stored. */
-export function seedPasswordEditor(user: Pick<UserSummary, "mustChangePassword" | "passwordExempt">): PasswordEditorDraft {
-  return { setMustChange: !user.passwordExempt, stateMustChange: user.mustChangePassword, stateExempt: user.passwordExempt };
+/**
+ * The editor's seed: the set-password box ticked unless the account is exempt
+ * or the row is the operator's own, the state boxes as stored. The own row
+ * starts unticked, since a mark would sign the operator out and then show the
+ * change step.
+ */
+export function seedPasswordEditor(user: Pick<UserSummary, "mustChangePassword" | "passwordExempt">, ownRow = false): PasswordEditorDraft {
+  return { setMustChange: !user.passwordExempt && !ownRow, stateMustChange: user.mustChangePassword, stateExempt: user.passwordExempt };
+}
+
+/**
+ * The draft the editor keeps after a password set, or `undefined` to close it.
+ * An unsaved edit in the second group (it differs from the account before the
+ * set) stays, so the set does not discard it.
+ */
+export function draftAfterPasswordSet(
+  user: Pick<UserSummary, "mustChangePassword" | "passwordExempt">,
+  draft: PasswordEditorDraft,
+): PasswordEditorDraft | undefined {
+  return stateChanges(user, draft) ? draft : undefined;
 }
 
 /** The `mustChange` a new account's form starts with. */

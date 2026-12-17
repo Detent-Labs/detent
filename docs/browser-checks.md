@@ -7814,11 +7814,15 @@ names the error.
 
 Sign in as an operator and go to `/admin/users`. Press "Password" on an exempt account.
 Pass: the must-change box in the first group starts unticked and disabled. A
-line says why, and a screen reader reads that line with the box. Untick
-nothing. Pass: a set password sends no mark.
+line says why, and a screen reader reads that line with the box. Set a
+password without touching the box. Pass: the set password sends no mark.
 
 Open the studio edit screen in tab A and type into a field without waiting for
 the autosave. Open the profile page in tab B and change the password. Pass in
 tab A: the screen stays open, the unsaved input stays in place, and the next
 save succeeds. Pass in tab B: the status line says the other sessions ended.
 Reload tab A. Pass: the page loads signed in.
+
+Change the password in tab A. In tab B, act before its screen refreshes, so
+the request from tab B carries the old token. Pass: tab B stays signed in and
+its next action works.

@@ -436,13 +436,14 @@ The owner chose the single editor over two more row buttons on 2026-12-17.
      secondary and enabled only after a change.
 - On an exempt account, the first group's must-change box starts unticked and
   disabled, and a set password sends `mustChange: false`.
-- Ticking one of the two flags disables the other, in both groups. The
-  disabled box carries a line saying why, for example "An exempt account
+- Ticking one of the two flags disables the other. The disabled box carries a line saying why, for example "An exempt account
   cannot carry this mark." A screen reader reaches that line through
-  `aria-describedby`.
+  `aria-describedby`. The first group's box locks on the stored exemption
+  alone. The cross-lock between the two flags applies inside the second
+  group, on its draft.
 - On the operator's own row, the editor adds "Setting your own password here
   ends your session too. The profile page changes it and keeps you signed
-  in."
+  in." The first group's must-change box starts unticked there.
 - The new-account form gains the same must-change checkbox, ticked by default.
 - The status column keeps its one stamp. A plain line in muted text under the
   stamp names the password state. A marked account reads "Must change
@@ -516,7 +517,7 @@ alone. A delta cannot carry a Purpose, so the sync edits both by hand.
   `token` rather than silently.
 - [Two engine processes whose clocks differ by a second or more. A login on
   the lagging process right after a change on the other gets an `iat` before
-  `sessions_after`. The route refuses that token at once.] → NTP keeps the skew
+  `sessions_after`. The engine refuses that token on its first request.] → NTP keeps the skew
   under a second. The person signs in again. The runbook names the clock
   requirement.
 - [An operator who sets their own password through the admin route ends their

@@ -292,7 +292,7 @@ change answer with no `token`.
 
 Engine processes serving one tenant need clocks within one second of each
 other. A login on the lagging process can get a token dated before a change
-on the other process. The route refuses that token at once. Run NTP. The
+on the other process. The engine refuses that token on its first request. Run NTP. The
 person signs in again.
 
 Every schema statement is idempotent, so a run against a current database

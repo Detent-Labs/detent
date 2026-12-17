@@ -89,7 +89,7 @@ export class PasswordStateConflictError extends Error {
   }
 }
 
-/** The engine clock truncated to whole seconds, the precision of a token's `iat` (design D2). Never the database's `now()`. */
+/** The engine clock truncated to whole seconds, the precision of a token's `iat`. Never the database's `now()`. */
 function writeTime(): Date {
   return new Date(Math.floor(Date.now() / 1000) * 1000);
 }
@@ -391,7 +391,7 @@ export interface UserSummary {
   displayName: string;
   /** The account must change its password at its next login. `false` for an account with no state row. */
   mustChangePassword: boolean;
-  /** The account is exempt from the must-change mark. `false` for an account with no state row. */
+  /** The account is exempt from the whole login check: the must-change mark, the expiry and the policy. `false` for an account with no state row. */
   passwordExempt: boolean;
   /** When the password was last written (ISO 8601), or `null` for an account with no state row. */
   passwordChangedAt: string | null;

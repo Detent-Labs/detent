@@ -55,7 +55,7 @@ async function main(argv: string[]): Promise<void> {
   switch (command) {
     case "add-user": {
       const [email, password, rolesArg, displayNameArg] = args;
-      if (!email || !password) throw new Error("usage: add-user <email> <password> [role,role,...] [display-name]");
+      if (!email || !password) throw new Error("usage: add-user <email> <password> [role,role,...] [display-name] [--must-change]");
       const roles = rolesArg ? rolesArg.split(",").map((r) => r.trim()).filter(Boolean) : [];
       const { userId } = await createUser(email, password, roles, displayNameArg, undefined, { mustChange });
       console.log(`created ${userId} (${email}), roles: [${roles.join(", ")}]`);
@@ -71,7 +71,7 @@ async function main(argv: string[]): Promise<void> {
     }
     case "set-password": {
       const [email, password] = args;
-      if (!email || !password) throw new Error("usage: set-password <email> <password>");
+      if (!email || !password) throw new Error("usage: set-password <email> <password> [--must-change]");
       await setPassword(email, password, undefined, { mustChange });
       console.log(`${email} password updated`);
       break;
