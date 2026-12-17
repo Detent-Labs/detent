@@ -33,11 +33,11 @@
 
 ## 6. Admin area
 
-- [ ] 6.1 Add the `users` view to the admin routing, per design.md D9. Verify: routing tests map `/users` to accounts and `/users/password-policy` to the policy view, and back.
-- [ ] 6.2 Add the `password-policy` variant to `ClientError` and its branch in `parseErrorBody`, per design.md D2. Then add the admin API calls for the two policy routes. Verify: typecheck passes, and a `bun:test` case decodes a 422 `password-policy` body with its issues.
-- [ ] 6.3 Add the sub-row and the Password policy view to the Users screen, per design.md D10. It asks before a view switch drops unsaved input. Follow D10's Refresh bullet for the shared policy state. Verify: typecheck passes. Logic tests cover the unsaved-input decision, Restore defaults and a refused save that keeps the input. A further logic test shows a save updating the hint the Accounts view reads.
-- [ ] 6.4 Add the policy hint and the per-rule refusal list to the new-account and reset password inputs, per design.md D10. Verify: a logic test turns each broken-rule kind into its catalog sentence.
-- [ ] 6.5 Add every new string to `packages/web/src/i18n/catalogs/admin.ts` in EN and DE, one sentence per key. Verify: the catalog parity tests pass in the full suite.
+- [x] 6.1 Add the `users` view to the admin routing, per design.md D9. Verify: routing tests map `/users` to accounts and `/users/password-policy` to the policy view, and back.
+- [x] 6.2 Add the `password-policy` variant to `ClientError` and its branch in `parseErrorBody`, per design.md D2. Then add the admin API calls for the two policy routes. Verify: typecheck passes, and a `bun:test` case decodes a 422 `password-policy` body with its issues.
+- [x] 6.3 Add the sub-row and the Password policy view to the Users screen, per design.md D10. It asks before a view switch drops unsaved input. Follow D10's Refresh bullet for the shared policy state. Verify: typecheck passes. Logic tests cover the unsaved-input decision, Restore defaults and a refused save that keeps the input. A further logic test shows a save updating the hint the Accounts view reads.
+- [x] 6.4 Add the policy hint and the per-rule refusal list to the new-account and reset password inputs, per design.md D10. Verify: a logic test turns each broken-rule kind into its catalog sentence.
+- [x] 6.5 Add every new string to `packages/web/src/i18n/catalogs/admin.ts` in EN and DE, one sentence per key. Verify: the catalog parity tests pass in the full suite.
 - [ ] 6.6 Add an e2e flow. It opens the policy view and saves a minimum length of 20. Then it adds an account with a 16-character password and reads the refusal. Verify: `bun run e2e` passes the new flow.
 - [ ] 6.7 Add one entry to `docs/browser-checks.md` for what the e2e flow cannot see. That is the hint wording in German, the layout at 390px, and the focus after a save. Verify: the antislop linter reports no new finding in that file.
 
