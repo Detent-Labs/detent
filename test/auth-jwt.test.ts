@@ -8,7 +8,7 @@
 import type { SQL } from "bun";
 import { test, expect, describe } from "bun:test";
 import { SignJWT, generateKeyPair, exportJWK } from "jose";
-import { jwtResolver, tenantKeyOf, tenantsByIssuer, LOCAL_ISSUER, type IssuerConfig } from "../src/auth/jwt.js";
+import { jwtResolver, verifyChangeToken, CHANGE_TOKEN_PURPOSE, tenantKeyOf, tenantsByIssuer, LOCAL_ISSUER, type IssuerConfig } from "../src/auth/jwt.js";
 import { parseAuthIssuers } from "../src/http/server.js";
 import { ActorResolutionError } from "../src/auth/resolve.js";
 
@@ -41,18 +41,21 @@ async function localToken(opts: { secret?: string; roles?: string[]; expired?: b
 }
 
 /**
- * Stands in for `isActiveUser`, so these stay the pure, DB-free tests the rest
+ * Stands in for `isLiveSession`, so these stay the pure, DB-free tests the rest
  * of this file is. `test/auth-login.test.ts` proves the real lookup end to end,
  * through the resolver the server builds itself. `seen` records which subjects
  * the resolver actually asked about, which is how a test asserts that a branch
  * consulted no directory.
  */
-function calls(answer: boolean): { seen: string[]; isActiveAccount: (userId: string) => Promise<boolean> } {
+function calls(answer: boolean): { seen: string[]; issued: number[]; isActiveAccount: (userId: string, issuedAt: number) => Promise<boolean> } {
   const seen: string[] = [];
+  const issued: number[] = [];
   return {
     seen,
-    isActiveAccount: async (userId) => {
+    issued,
+    isActiveAccount: async (userId, issuedAt) => {
       seen.push(userId);
+      issued.push(issuedAt);
       return answer;
     },
   };
@@ -288,6 +291,20 @@ describe("JWKS-backed external issuer", () => {
       expect(seen).toEqual([]);
     });
   });
+
+  test("an external token with a purpose claim still resolves", async () => {
+    await withJwksServer(async (issuer, privateKey) => {
+      const token = await new SignJWT({ roles: ["employee"], purpose: "password-change" })
+        .setProtectedHeader({ alg: "RS256" })
+        .setIssuer(issuer.iss)
+        .setSubject("oid-p")
+        .setAudience(issuer.audience)
+        .setExpirationTime("8h")
+        .sign(privateKey);
+      const resolver = jwtResolver({ issuers: [issuer] });
+      expect(await resolver(headers(`Bearer ${token}`), noDb)).toEqual({ id: "oid-p", roles: ["employee"] });
+    });
+  });
 });
 
 describe("the account directory behind a locally issued token", () => {
@@ -331,6 +348,100 @@ describe("the account directory behind a locally issued token", () => {
     const token = await localToken({ secret: "a-different-secret-at-least-32-bytes!!" });
     await expectRejects(() => resolver(headers(`Bearer ${token}`), noDb));
     expect(seen).toEqual([]);
+  });
+});
+
+/** A locally signed token with free claims, for the purpose and change-token cases. */
+async function claimsToken(claims: Record<string, unknown>, opts: { iat?: number | null; exp?: string | number; secret?: string } = {}): Promise<string> {
+  const jwt = new SignJWT(claims).setProtectedHeader({ alg: "HS256" }).setIssuer(LOCAL_ISSUER).setSubject("user_1").setExpirationTime(opts.exp ?? "10m");
+  if (opts.iat !== null) jwt.setIssuedAt(opts.iat);
+  return jwt.sign(new TextEncoder().encode(opts.secret ?? SECRET));
+}
+
+describe("a locally signed token that names a purpose", () => {
+  test("a valid change token resolves no actor", async () => {
+    const resolver = jwtResolver({ localSecret: SECRET });
+    const token = await claimsToken({ purpose: CHANGE_TOKEN_PURPOSE });
+    await expectRejects(() => resolver(headers(`Bearer ${token}`), noDb));
+  });
+
+  test("any purpose value, even an empty one, resolves no actor and reads no directory", async () => {
+    const { seen, isActiveAccount } = calls(true);
+    const resolver = jwtResolver({ localSecret: SECRET, isActiveAccount });
+    for (const purpose of ["other", "", null]) {
+      const token = await claimsToken({ purpose, roles: ["admin"] });
+      await expectRejects(() => resolver(headers(`Bearer ${token}`), noDb));
+    }
+    expect(seen).toEqual([]);
+  });
+});
+
+describe("the issue time handed to the account read", () => {
+  test("the token's iat reaches the callback in seconds", async () => {
+    const { issued, isActiveAccount } = calls(true);
+    const resolver = jwtResolver({ localSecret: SECRET, isActiveAccount });
+    const iat = Math.floor(Date.now() / 1000) - 30;
+    await resolver(headers(`Bearer ${await claimsToken({ roles: [] }, { iat, exp: "8h" })}`), noDb);
+    expect(issued).toEqual([iat]);
+  });
+
+  test("a token with no iat passes 0", async () => {
+    const { issued, isActiveAccount } = calls(true);
+    const resolver = jwtResolver({ localSecret: SECRET, isActiveAccount });
+    await resolver(headers(`Bearer ${await claimsToken({ roles: [] }, { iat: null, exp: "8h" })}`), noDb);
+    expect(issued).toEqual([0]);
+  });
+
+  test("a callback that refuses the issue time rejects the token", async () => {
+    const resolver = jwtResolver({ localSecret: SECRET, isActiveAccount: async (_u, issuedAt) => issuedAt >= 2_000_000_000 });
+    const token = await localToken();
+    await expectRejects(() => resolver(headers(`Bearer ${token}`), noDb));
+  });
+});
+
+describe("verifyChangeToken", () => {
+  test("a valid change token yields its subject and issue time", async () => {
+    const iat = Math.floor(Date.now() / 1000) - 5;
+    const token = await claimsToken({ purpose: CHANGE_TOKEN_PURPOSE }, { iat });
+    expect(await verifyChangeToken(token, SECRET)).toEqual({ userId: "user_1", issuedAt: iat });
+  });
+
+  test("a wrong purpose is refused", async () => {
+    await expectRejects(() => claimsToken({ purpose: "other" }).then((t) => verifyChangeToken(t, SECRET)));
+  });
+
+  test("a session token with no purpose is refused", async () => {
+    await expectRejects(async () => verifyChangeToken(await localToken(), SECRET));
+  });
+
+  test("a token with no iat is refused", async () => {
+    const token = await claimsToken({ purpose: CHANGE_TOKEN_PURPOSE }, { iat: null });
+    await expectRejects(() => verifyChangeToken(token, SECRET));
+  });
+
+  test("a token issued more than 10 minutes ago is refused even when its exp lies ahead", async () => {
+    const token = await claimsToken({ purpose: CHANGE_TOKEN_PURPOSE }, { iat: Math.floor(Date.now() / 1000) - 11 * 60, exp: "1h" });
+    await expectRejects(() => verifyChangeToken(token, SECRET));
+  });
+
+  test("a wrong signature is refused", async () => {
+    const token = await claimsToken({ purpose: CHANGE_TOKEN_PURPOSE }, { secret: "a-different-secret-at-least-32-bytes!!" });
+    await expectRejects(() => verifyChangeToken(token, SECRET));
+  });
+
+  test("a token with a foreign issuer is refused", async () => {
+    const token = await new SignJWT({ purpose: CHANGE_TOKEN_PURPOSE })
+      .setProtectedHeader({ alg: "HS256" })
+      .setIssuer("someone-else")
+      .setSubject("user_1")
+      .setIssuedAt()
+      .setExpirationTime("10m")
+      .sign(new TextEncoder().encode(SECRET));
+    await expectRejects(() => verifyChangeToken(token, SECRET));
+  });
+
+  test("garbage is refused", async () => {
+    await expectRejects(() => verifyChangeToken("not-a-jwt", SECRET));
   });
 });
 

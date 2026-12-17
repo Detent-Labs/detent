@@ -25,7 +25,7 @@ import { hasBearer, tenantKeyOf, tenantsByIssuer } from "../auth/jwt.js";
 import { serveWebAsset, resolveWebRoot, isNavigationRequest } from "./static.js";
 import { jwtResolver, type IssuerConfig } from "../auth/jwt.js";
 import { handleLogin } from "../auth/login.js";
-import { isActiveUser } from "../auth/users.js";
+import { isLiveSession } from "../auth/users.js";
 import {
   handleCreateInstance,
   handleGetInstanceView,
@@ -431,7 +431,7 @@ export function resolveAuthResolver(
     issuers,
     // `db` arrives per call: an actor's liveness is a fact of that actor's own
     // tenant, and a handle bound here would check one directory for every tenant.
-    isActiveAccount: (userId, db) => isActiveUser(userId, db),
+    isActiveAccount: (userId, issuedAt, db) => isLiveSession(userId, issuedAt, db),
   });
 }
 

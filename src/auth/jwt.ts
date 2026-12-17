@@ -9,14 +9,22 @@
  * identities are indistinguishable downstream and accepted simultaneously.
  *
  * The local branch also asks the account directory whether that subject is
- * still live, when configured with an `isActiveAccount` callback. That is what
- * makes an operator's disable end an open session on the next request.
+ * still live and whether the token's `iat` falls at or after the account's
+ * session cutoff, when configured with an `isActiveAccount` callback. That is
+ * what makes an operator's disable, or a password write, end an open session on
+ * the next request. A local token with a `purpose` claim resolves no actor.
  */
 import type { SQL } from "bun";
 import { decodeJwt, jwtVerify, createRemoteJWKSet } from "jose";
 import { ActorResolutionError, type ActorResolver } from "./resolve.js";
 
 export const LOCAL_ISSUER = "bps";
+
+/** The `purpose` claim of the token the login answer hands to a person who must change the password. */
+export const CHANGE_TOKEN_PURPOSE = "password-change";
+
+/** The lifetime of a change token, as `jose`'s `maxTokenAge`. */
+const CHANGE_TOKEN_MAX_AGE = "10m";
 
 /**
  * The tenant a request belongs to, or `undefined` for a single-tenant
@@ -94,10 +102,12 @@ export interface JwtResolverConfig {
   issuers?: IssuerConfig[];
   /**
    * Answers whether the local account directory still holds `userId` as a live
-   * account. Called on every LOCALLY issued token, after the signature
-   * verifies, so an operator's disable ends that account's open session on its
-   * next request rather than at its token's `exp`. A deleted account answers
-   * the same as a disabled one.
+   * account and the token, issued at `issuedAt` (`iat` in seconds, `0` when
+   * absent), is not older than the account's session cutoff. Called on every
+   * LOCALLY issued token, after the signature verifies, so an operator's
+   * disable or a password write ends that account's open session on its next
+   * request rather than at its token's `exp`. A deleted account answers the
+   * same as a disabled one.
    *
    * A callback rather than a database handle, so this file keeps holding no
    * SQL. `resolveAuthResolver` (`src/http/server.ts`) supplies the real one.
@@ -107,7 +117,7 @@ export interface JwtResolverConfig {
    * Never called for an externally issued token: that issuer owns revocation,
    * and this engine holds no row for its subjects.
    */
-  isActiveAccount?: (userId: string, db: SQL) => Promise<boolean>;
+  isActiveAccount?: (userId: string, issuedAt: number, db: SQL) => Promise<boolean>;
 }
 
 function claimToRoles(payload: Record<string, unknown>, rolesClaim: string): string[] {
@@ -145,13 +155,14 @@ export function jwtResolver(config: JwtResolverConfig): ActorResolver {
       if (iss === LOCAL_ISSUER) {
         if (!localKey) throw new ActorResolutionError(`unconfigured issuer: ${iss}`);
         const { payload } = await jwtVerify(token, localKey, { issuer: LOCAL_ISSUER, algorithms: LOCAL_ALGORITHMS });
+        if ("purpose" in payload) throw new ActorResolutionError("token is issued for a purpose, not a session");
         const actor = toActor(payload, localRolesClaim);
         // Only `Actor.id` comes from this read. `roles` stays the token's own
         // claim, so a grant still reaches the actor at their next login and not
         // before — see the admin-user-management spec, "A role change does not
         // reach an already-issued token".
-        if (config.isActiveAccount && !(await config.isActiveAccount(actor.id, db))) {
-          throw new ActorResolutionError("account is disabled or no longer exists");
+        if (config.isActiveAccount && !(await config.isActiveAccount(actor.id, payload.iat ?? 0, db))) {
+          throw new ActorResolutionError("account is disabled, no longer exists or has a newer password");
         }
         return actor;
       }
@@ -174,4 +185,30 @@ export function jwtResolver(config: JwtResolverConfig): ActorResolver {
       throw new ActorResolutionError(err instanceof Error ? err.message : "token verification failed");
     }
   };
+}
+
+/**
+ * Verifies a change token (`purpose: "password-change"`, local key, HS256) and
+ * returns its subject and issue time. Requires `sub`, `iat` and `exp` and
+ * refuses a token older than 10 minutes. Raises `ActorResolutionError` on any
+ * refusal. Reads no database: the caller compares `issuedAt` with the
+ * account's cutoff.
+ */
+export async function verifyChangeToken(token: string, secret: string): Promise<{ userId: string; issuedAt: number }> {
+  try {
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {
+      issuer: LOCAL_ISSUER,
+      algorithms: LOCAL_ALGORITHMS,
+      requiredClaims: ["sub", "iat", "exp"],
+      maxTokenAge: CHANGE_TOKEN_MAX_AGE,
+    });
+    if (payload.purpose !== CHANGE_TOKEN_PURPOSE) throw new ActorResolutionError("token is not a change token");
+    if (typeof payload.sub !== "string" || !payload.sub || typeof payload.iat !== "number") {
+      throw new ActorResolutionError("change token carries no subject or issue time");
+    }
+    return { userId: payload.sub, issuedAt: payload.iat };
+  } catch (err) {
+    if (err instanceof ActorResolutionError) throw err;
+    throw new ActorResolutionError(err instanceof Error ? err.message : "token verification failed");
+  }
 }
