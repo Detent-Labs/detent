@@ -37,11 +37,31 @@ export interface Actor {
   roles: string[];
 }
 
+/** A session answer: `POST /auth/login` and `POST /account/password` both send one. */
 export interface LoginResponse {
   token: string;
   expiresAt: string;
   actor: Actor;
 }
+
+/** Why a login asks for a new password. */
+export type PasswordChangeReason = "must-change" | "expired" | "policy";
+
+/**
+ * `POST /auth/login` when the account must choose a new password first. The
+ * `changeToken` signs `POST /account/password` and nothing else.
+ */
+export interface PasswordChangeRequired {
+  passwordChangeRequired: true;
+  changeToken: string;
+  expiresAt: string;
+  reasons: PasswordChangeReason[];
+  issues: PasswordIssue[];
+  rules: PasswordRulesView;
+}
+
+/** The two answers `POST /auth/login` can send. */
+export type LoginAnswer = LoginResponse | PasswordChangeRequired;
 
 /**
  * `GET`/`PATCH /account/me`, the actor's own account. A federated actor holds no
@@ -59,6 +79,16 @@ export interface AccountView {
   email?: string;
   managerUserId?: string;
   locale?: string;
+}
+
+/** The six settings `PUT /admin/password-policy` takes and `GET /account/password-policy` returns. `expiryDays: null` means no expiry. */
+export interface PasswordRulesView {
+  minLength: number;
+  requiredClasses: number;
+  historyCount: number;
+  blockCommon: boolean;
+  blockName: boolean;
+  expiryDays: number | null;
 }
 
 /** One broken password rule, as `PasswordPolicyError` sends it: `{ rule, ...values }`. */
@@ -140,6 +170,13 @@ export type ClientError =
   // name plus the values that rule reports; the area words it from its catalog.
   | { type: "password-policy"; issues: PasswordIssue[] }
   | { type: "cross-process-validation"; message: string }
+  // `POST /account/password` refusing the current password sent with it (422).
+  | { type: "current-password"; message: string }
+  // An admin password-state write the account's state refuses (400), such as a
+  // must-change mark on an account that has no password.
+  | { type: "password-state-conflict"; message: string }
+  // A route throttled by its attempt limit (429).
+  | { type: "rate-limited"; message: string }
   // A fetch that never reached the server. Distinct from `internal`, which is
   // the server answering with a failure.
   | { type: "network"; message: string }

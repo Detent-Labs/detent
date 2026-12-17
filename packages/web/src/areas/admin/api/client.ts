@@ -13,7 +13,6 @@ import type {
   OutboxPage,
   OutboxRow,
   PasswordPolicyRecord,
-  PasswordPolicySettings,
   PendingTimerPage,
   ProcessSummary,
   UiStringOverrideMap,
@@ -21,6 +20,7 @@ import type {
   UserSummary,
   VersionSummary,
 } from "./types.js";
+import type { PasswordRulesView } from "../../../api/types.js";
 import { AppClientError, getInstanceRecord, getJson, request } from "../../../api/client.js";
 
 /** The admin area threw its own error class before the consolidation; this keeps the name its screens use. */
@@ -150,7 +150,7 @@ export function getPasswordPolicy(token: string): Promise<PasswordPolicyRecord> 
 }
 
 /** The body carries exactly the six settings; the server answers 400 for a bound violation. */
-export async function putPasswordPolicy(policy: PasswordPolicySettings, token: string): Promise<PasswordPolicyRecord> {
+export async function putPasswordPolicy(policy: PasswordRulesView, token: string): Promise<PasswordPolicyRecord> {
   const res = await request("/admin/password-policy", token, {
     method: "PUT",
     headers: { "content-type": "application/json" },

@@ -1,4 +1,5 @@
 export type { Actor, LoginResponse, ClientError, VersionSummary, InstanceRecordElement, InstanceRecordPage } from "../../../api/types.js";
+import type { PasswordRulesView } from "../../../api/types.js";
 import type { LocalizedText, LocaleCode } from "workflow-engine/schema";
 
 export type { LocalizedText, LocaleCode };
@@ -242,18 +243,8 @@ export interface DataListDetail {
 /** `area -> locale -> key -> value`, the shape both the admin read and the public read return. */
 export type UiStringOverrideMap = Record<string, Record<string, Record<string, string>>>;
 
-/** The six settings `PUT /admin/password-policy` takes, and `GET` returns beside its provenance. `expiryDays: null` means no expiry. */
-export interface PasswordPolicySettings {
-  minLength: number;
-  requiredClasses: number;
-  historyCount: number;
-  blockCommon: boolean;
-  blockName: boolean;
-  expiryDays: number | null;
-}
-
 /** Mirrors `GET /admin/password-policy`. `updatedAt`, `updatedBy` and `updatedByName` are null while `isDefault` holds. */
-export interface PasswordPolicyRecord extends PasswordPolicySettings {
+export interface PasswordPolicyRecord extends PasswordRulesView {
   isDefault: boolean;
   updatedAt: string | null;
   updatedBy: string | null;

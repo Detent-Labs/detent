@@ -1,13 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import {
   BOUNDS,
+  adminTranslate,
   DEFAULT_POLICY,
   checkDraft,
   draftAfterSave,
   draftFromSettings,
-  hintSentences,
   isDirty,
-  issueSentence,
   passwordIssuesOf,
   reconcileDraft,
   restoreDefaults,
@@ -17,6 +16,7 @@ import {
   viewState,
   statusLine,
 } from "../src/areas/admin/screens/passwordPolicyLogic.js";
+import { hintSentences } from "../src/shell/passwordSentences.js";
 import { AdminClientError } from "../src/areas/admin/api/client.js";
 import type { PasswordIssue } from "../src/api/types.js";
 import type { PasswordPolicyRecord } from "../src/areas/admin/api/types.js";
@@ -145,53 +145,15 @@ describe("saving the policy", () => {
   it("updates the hint the Accounts view reads", async () => {
     // The screen holds one record; the Accounts view words its hint from it.
     let shared = record();
-    expect(hintSentences(shared, "en")[0]).toBe("At least 15 characters.");
+    expect(hintSentences(shared, adminTranslate("en"))[0]).toBe("At least 15 characters.");
     const result = await savePolicy({ ...draftFromSettings(DEFAULT_POLICY), minLength: "20" }, async (p) => record({ ...p, isDefault: false }));
     if (result.ok) shared = result.record;
-    expect(hintSentences(shared, "en")[0]).toBe("At least 20 characters.");
-    expect(hintSentences(shared, "de")[0]).toBe("Mindestens 20 Zeichen.");
+    expect(hintSentences(shared, adminTranslate("en"))[0]).toBe("At least 20 characters.");
+    expect(hintSentences(shared, adminTranslate("de"))[0]).toBe("Mindestens 20 Zeichen.");
   });
 });
 
-describe("the password hint", () => {
-  it("states the defaults", () => {
-    expect(hintSentences(DEFAULT_POLICY, "en")).toEqual(["At least 15 characters.", "Not a common password.", "Does not contain the account's name or email."]);
-  });
-
-  it("adds a sentence for each rule the policy switches on", () => {
-    const hint = hintSentences({ ...DEFAULT_POLICY, requiredClasses: 3, historyCount: 5, blockCommon: false, blockName: false }, "en");
-    expect(hint).toEqual([
-      "At least 15 characters.",
-      "At least 3 of the four character types: lowercase, uppercase, digits and symbols.",
-      "Not one of the last 5 passwords.",
-    ]);
-  });
-});
-
-describe("each broken rule reads as one catalog sentence", () => {
-  const cases: { issue: PasswordIssue; en: string; de: string }[] = [
-    { issue: { rule: "min-length", min: 15 }, en: "The password needs at least 15 characters.", de: "Das Passwort braucht mindestens 15 Zeichen." },
-    { issue: { rule: "max-length", max: 128 }, en: "The password can have at most 128 characters.", de: "Das Passwort darf höchstens 128 Zeichen haben." },
-    {
-      issue: { rule: "classes", required: 3, found: 1 },
-      en: "The password uses 1 of the four character types and needs 3.",
-      de: "Das Passwort nutzt 1 der vier Zeichenarten und braucht 3.",
-    },
-    { issue: { rule: "common" }, en: "That password is too common.", de: "Dieses Passwort ist zu gängig." },
-    { issue: { rule: "contains-name" }, en: "The password contains the account's name or email.", de: "Das Passwort enthält Namen oder E-Mail des Kontos." },
-    { issue: { rule: "same-as-current" }, en: "The new password matches the current one.", de: "Das neue Passwort entspricht dem aktuellen." },
-    { issue: { rule: "history", count: 5 }, en: "The password repeats one of the last 5 passwords.", de: "Das Passwort wiederholt eines der letzten 5 Passwörter." },
-    { issue: { rule: "history", count: 1 }, en: "The password repeats the previous password.", de: "Das Passwort wiederholt das bisherige Passwort." },
-  ];
-  for (const c of cases) {
-    it(`${c.issue.rule}${"count" in c.issue ? ` (${c.issue.count})` : ""}`, () => {
-      expect(issueSentence(c.issue, "en")).toBe(c.en);
-      expect(issueSentence(c.issue, "de")).toBe(c.de);
-      // No machine key, no unfilled placeholder.
-      for (const text of [c.en, c.de]) expect(text).not.toMatch(/[{}]|-length|same-as/);
-    });
-  }
-
+describe("a refused write's issues", () => {
   it("picks the issues out of a refused write and ignores any other failure", () => {
     const issues: PasswordIssue[] = [{ rule: "common" }];
     expect(passwordIssuesOf(new AdminClientError({ type: "password-policy", issues }, 422))).toEqual(issues);

@@ -43,6 +43,20 @@ export const en = {
   "error.generic": "Something went wrong.",
   "error.retry": "Retry",
   "error.failed": "Failed",
+  "hint.minLength": "At least {min} characters.",
+  "hint.classes": "At least {required} of the four character types: lowercase, uppercase, digits and symbols.",
+  "hint.common": "Not a common password.",
+  "hint.containsName": "Does not contain the account's name or email.",
+  "hint.history": "Not one of the last {count} passwords.",
+  "hint.historyOne": "Not the previous password.",
+  "refusal.minLength": "The password needs at least {min} characters.",
+  "refusal.maxLength": "The password can have at most {max} characters.",
+  "refusal.classes": "The password uses {found} of the four character types and needs {required}.",
+  "refusal.common": "That password is too common.",
+  "refusal.containsName": "The password contains the account's name or email.",
+  "refusal.sameAsCurrent": "The new password matches the current one.",
+  "refusal.history": "The password repeats one of the last {count} passwords.",
+  "refusal.historyOne": "The password repeats the previous password.",
 };
 
 export const de: Record<keyof typeof en, string> = {
@@ -78,6 +92,20 @@ export const de: Record<keyof typeof en, string> = {
   "error.generic": "Etwas ist schiefgelaufen.",
   "error.retry": "Erneut versuchen",
   "error.failed": "Fehlgeschlagen",
+  "hint.minLength": "Mindestens {min} Zeichen.",
+  "hint.classes": "Mindestens {required} der vier Zeichenarten: Klein- und Grossbuchstaben, Ziffern und Sonderzeichen.",
+  "hint.common": "Kein gängiges Passwort.",
+  "hint.containsName": "Enthält weder Namen noch E-Mail des Kontos.",
+  "hint.history": "Keines der letzten {count} Passwörter.",
+  "hint.historyOne": "Nicht das bisherige Passwort.",
+  "refusal.minLength": "Das Passwort braucht mindestens {min} Zeichen.",
+  "refusal.maxLength": "Das Passwort darf höchstens {max} Zeichen haben.",
+  "refusal.classes": "Das Passwort nutzt {found} der vier Zeichenarten und braucht {required}.",
+  "refusal.common": "Dieses Passwort ist zu gängig.",
+  "refusal.containsName": "Das Passwort enthält Namen oder E-Mail des Kontos.",
+  "refusal.sameAsCurrent": "Das neue Passwort entspricht dem aktuellen.",
+  "refusal.history": "Das Passwort wiederholt eines der letzten {count} Passwörter.",
+  "refusal.historyOne": "Das Passwort wiederholt das bisherige Passwort.",
 };
 
 export type CatalogKey = keyof typeof en;
