@@ -24,7 +24,7 @@
 - [x] 4.2 Add the change-token path to the same route, per design.md D4 and D5. Pass the token's `iat` into `replacePassword`, which checks the cutoff again inside its lock. Verify: tests cover every scenario of "A change token opens the change route alone". A concurrent test sends one token twice at once and sees exactly one success.
 - [x] 4.3 Cover the session ends of `password-lifecycle`. Verify: tests cover every scenario of "A password write ends every older session of the account". Each test moves the write a second past the login with `setSystemTime`.
 - [x] 4.4 Add `GET /account/password-policy`, per design.md D6. Verify: a test covers "A participant reads the rules", and another shows a change token gets `401`.
-- [x] 4.5 Change `docs/openapi.yaml`. Give `POST /auth/login` both answers, and add `POST /account/password` and `GET /account/password-policy` with their error bodies. The new route lists `429`. Make `test/openapi-exclusions.test.ts` read the routes of "The document covers the account password routes" too. Verify: tests cover both scenarios of that requirement and the changed `429` scenario. The antislop linter reports no new finding in the file.
+- [x] 4.5 Change `docs/openapi.yaml`. Give `POST /auth/login` both answers, and add `POST /account/password` and `GET /account/password-policy` with their error bodies. The new route lists `429`. Give `test/openapi-exclusions.test.ts` its own list of the two routes, and the test names a missing route. Verify: tests cover both scenarios of that requirement and the changed `429` scenario. The antislop linter reports no new finding in the file.
 
 ## 5. Admin routes and CLI
 

@@ -121,7 +121,7 @@ closes the gap. It is change 2 of the design brief the owner approved on
     removed rule leaves `http-admin-password-policy`.
   - Web tests: `admin-passwordEditorLogic`, `login-changeStep`, `passwordFlow`,
     `passwordSentences`, `tokenRotation`, `session`, `passwordRules` (renamed),
-    `admin-passwordPolicyLogic` and `admin-groupsLogic`.
+    `admin-passwordPolicyLogic`, `admin-groupsLogic` and `admin-passwordCaveats`.
   - A new e2e flow under `e2e/`.
 - An integration that logs in with a local account needs the exemption. Else
   it can stall on the change answer once the policy tightens.
