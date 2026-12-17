@@ -69,9 +69,16 @@ test("NFKC makes a composed and a decomposed umlaut one password", () => {
 });
 
 test("checks run on the normalized password", () => {
-  // Eight code points once composed, ten before.
-  const decomposed = "a\u0308".repeat(8);
-  expect(checkPassword(decomposed, policy({ minLength: 8, blockName: false }), account)).toEqual([]);
+  const open = policy({ minLength: 8, blockCommon: false, blockName: false });
+  // 128 decomposed umlauts are 256 raw code points, 128 once composed: with the
+  // identity this reads max-length.
+  expect(checkPassword("a\u0308".repeat(128), open, account)).toEqual([]);
+  // Raw, U+0308 counts as a second class (other); composed, the password holds one.
+  expect(checkPassword("a\u0308".repeat(10), policy({ ...open, requiredClasses: 2 }), account)).toEqual([
+    { rule: "classes", required: 2, found: 1 },
+  ]);
+  // Fullwidth text equals the listed `password123` only after NFKC.
+  expect(checkPassword("\uff30\uff41\uff53\uff53\uff57\uff4f\uff52\uff44\uff11\uff12\uff13", policy({ minLength: 8 }), account)).toEqual([{ rule: "common" }]);
 });
 
 // --- length -----------------------------------------------------------------

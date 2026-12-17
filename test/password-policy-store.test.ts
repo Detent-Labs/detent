@@ -27,11 +27,17 @@ beforeEach(async () => {
 
 const policy = (over: Partial<PasswordPolicy> = {}): PasswordPolicy => ({ ...DEFAULT_PASSWORD_POLICY, ...over });
 
-test.skipIf(!DB)("initSchema creates both tables and the history index", async () => {
+test.skipIf(!DB)("initSchema creates both tables, the history index and the cascading key on a database without them", async () => {
+  // Other suites expect both tables, so initSchema recreates them in the same test.
+  await sql`DROP TABLE IF EXISTS auth_password_history, password_policy`;
+  await initSchema();
   const tables = (await sql`SELECT table_name FROM information_schema.tables WHERE table_name IN ('password_policy', 'auth_password_history')`) as { table_name: string }[];
   expect(tables.map((t) => t.table_name).sort()).toEqual(["auth_password_history", "password_policy"]);
-  const idx = (await sql`SELECT indexname FROM pg_indexes WHERE tablename = 'auth_password_history'`) as { indexname: string }[];
-  expect(idx.map((i) => i.indexname)).toContain("auth_password_history_user_idx");
+  const idx = (await sql`SELECT indexdef FROM pg_indexes WHERE tablename = 'auth_password_history' AND indexname = 'auth_password_history_user_idx'`) as { indexdef: string }[];
+  expect(idx).toHaveLength(1);
+  expect(idx[0]!.indexdef).toContain("(user_id, set_at DESC)");
+  const fk = (await sql`SELECT confdeltype FROM pg_constraint WHERE conrelid = 'auth_password_history'::regclass AND contype = 'f'`) as { confdeltype: string }[];
+  expect(fk.map((f) => f.confdeltype)).toEqual(["c"]);
 });
 
 test.skipIf(!DB)("the constraints refuse a second row and a min_length of 7", async () => {
