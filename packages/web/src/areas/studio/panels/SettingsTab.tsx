@@ -9,7 +9,8 @@ import { ContractPanel } from "./ContractPanel.js";
 import type { DraftToolbarActions } from "./DraftToolbar.js";
 import { ProcessSettingsPanel } from "./ProcessSettingsPanel.js";
 import { SavePointsPanel } from "./SavePointsPanel.js";
-import { SubRow, subTabDomId, subTabPanelDomId } from "./SubRow.js";
+import { SubRow } from "../../../shell/SubRow.js";
+import { subTabDomId, subTabPanelDomId } from "./subTabIds.js";
 
 const styles = stylex.create({
   // The sub-row, then one view body growing into the height the tab body
@@ -110,7 +111,8 @@ export function SettingsTab({
   return (
     <div {...stylex.props(styles.column)}>
       <SubRow
-        tab="settings"
+        tabDomId={(v) => subTabDomId("settings", v)}
+        panelDomId={(v) => subTabPanelDomId("settings", v)}
         views={[
           { id: "process", label: t("settings.process") },
           { id: "contract", label: t("settings.contract") },

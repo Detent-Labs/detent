@@ -28,8 +28,8 @@
 
 ## 5. Shared sub-row
 
-- [ ] 5.1 Move `areas/studio/panels/SubRow.tsx` to `packages/web/src/shell/SubRow.tsx`, generic over the view key with the id builders as props, per design.md D8. Re-point the two studio callers and the tests. Verify: typecheck passes, the studio's sub-row tests pass in the full suite, and its DOM ids stay as they were.
-- [ ] 5.2 Re-point `.claude/rules/ui-glossary.md`'s sub-row row to `shell/SubRow.tsx` and name the Users screen as a second user. Re-point FIELDCARD-21's path in `docs/decisions.md`. Add `password-policy` to the Authentication specs list in `docs/current-state.md`. Verify: `rg -n 'panels/SubRow' . .claude` finds nothing outside the archive, and the antislop count of each file does not rise.
+- [x] 5.1 Move `areas/studio/panels/SubRow.tsx` to `packages/web/src/shell/SubRow.tsx`, generic over the view key with the id builders as props, per design.md D8. Re-point the two studio callers and the tests. Verify: typecheck passes, the studio's sub-row tests pass in the full suite, and its DOM ids stay as they were.
+- [x] 5.2 Re-point `.claude/rules/ui-glossary.md`'s sub-row row to `shell/SubRow.tsx` and name the Users screen as a second user. Re-point FIELDCARD-21's path in `docs/decisions.md`. Add `password-policy` to the Authentication specs list in `docs/current-state.md`. Verify: `rg -n 'panels/SubRow' . .claude` finds nothing outside the archive, and the antislop count of each file does not rise.
 
 ## 6. Admin area
 

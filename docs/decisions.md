@@ -2162,7 +2162,7 @@ come from those two reports.
   author misses a view past the edge, and Tab stops on every view.
 
   Upgrade entry: reuse the tab row's edge fade and roving tabindex in
-  `panels/SubRow.tsx`.
+  `shell/SubRow.tsx`.
 - **FIELDCARD-22: the Kind picker lists 17 flat options.** It mixes value and
   control in one list. The entry "custom (plugin)" stands outside a Developer
   view. Risk (Medium): an author scans a long list of near twins.
