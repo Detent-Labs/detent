@@ -26,7 +26,7 @@ import {
 import { ActorResolutionError, type ActorResolver } from "../auth/resolve.js";
 import { LOCAL_ISSUER, bearerTokenOf, verifyChangeToken } from "../auth/jwt.js";
 import { issueSession, checkAndRecordAttempt, clearEmailAttempts, MAX_ATTEMPTS } from "../auth/login.js";
-import { normalizePassword } from "../auth/password-policy.js";
+import { normalizePassword, readPasswordPolicy } from "../auth/password-policy.js";
 import { AuthorizationError } from "../auth/authorize.js";
 import { RequestShapeError, type HttpResult } from "./errors.js";
 import { resolveActor, guarded, readJson } from "./routes.js";
@@ -214,5 +214,20 @@ export async function handleChangePassword(
     const written = await setPasswordById(userId, newPassword, db, { mustChange: false, ...(issuedAt !== undefined ? { changeTokenIssuedAt: issuedAt } : {}) });
     if (!written) throw new ActorResolutionError("account is unknown");
     return { status: 200, body: await issueSession(userId, written.roles, written.displayName, secret, tenant) };
+  });
+}
+
+/**
+ * `GET /account/password-policy`. Any resolvable session reads the six
+ * effective settings, so the change form can show the rules before a write.
+ * The stored row's `isDefault`, `updatedAt` and `updatedBy` stay admin-only. A
+ * change token is no session: the resolver refuses it with 401.
+ */
+export async function handleGetPasswordPolicy(req: Request, resolver: ActorResolver, db: SQL): Promise<HttpResult> {
+  return guarded(req, async () => {
+    await resolveActor(req, resolver, db);
+    const { policy } = await readPasswordPolicy(db);
+    const { minLength, requiredClasses, historyCount, blockCommon, blockName, expiryDays } = policy;
+    return { status: 200, body: { minLength, requiredClasses, historyCount, blockCommon, blockName, expiryDays } };
   });
 }
