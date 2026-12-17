@@ -446,7 +446,7 @@ word. `ROADMAP.md` carries stage-by-stage status.
   settled the shape on 2026-08-23: a dedicated Name column before Email,
   display only, with no editor on the screen. The API side is already done.
   `GET /admin/users` returns the resolved `displayName`
-  (`src/auth/users.ts:428`), and
+  (`src/auth/users.ts:440`), and
   `openspec/specs/admin-user-management/spec.md:18` pins it in the list body.
   The web client drops the field: the `UserSummary` mirror omits it
   (`packages/web/src/areas/admin/api/types.ts:113-120`) and `UsersScreen.tsx`
@@ -475,7 +475,7 @@ word. `ROADMAP.md` carries stage-by-stage status.
   `routes` key. Two facts make the cut risky. `createServer` at `:567`
   returns the `fetch` function itself, and the test suite drives that return
   value directly. The per-request tenant resolve runs inside the dispatch
-  path, at `:859-862`. The rewrite needs an OpenSpec change of its own; this
+  path, at `:889-892`. The rewrite needs an OpenSpec change of its own; this
   entry records the finding and leaves its shape open.
 - **Three lines in `studio-canvas` still say "palette".** Lines 698,
   1868 and 1877, in "The canvas is keyboard-operable, and traversal follows
@@ -585,7 +585,7 @@ word. `ROADMAP.md` carries stage-by-stage status.
   revokes `system:admin` from an account that stays active waits for that
   expiry.
 
-  The per-request check, `isLiveSession` (`src/auth/users.ts:273`), reads the
+  The per-request check, `isLiveSession` (`src/auth/users.ts:285`), reads the
   account's `disabled` flag and its session cutoff. Re-enabling the account
   therefore revives the old token with its old roles. One zero-code method is
   to keep the account disabled until its last issued token expires, up to

@@ -505,7 +505,8 @@ characters that grows. The three MODIFIED blocks of `unified-shell` and
 `http-api-documentation` states that no documented route but the login lists
 `429`. Its route-list test reads one requirement's list. The delta changes
 that scenario. It adds the two account routes in a requirement of their own.
-`test/openapi-exclusions.test.ts` reads the new requirement's routes too.
+`test/openapi-exclusions.test.ts` keeps its own list of the two routes. A
+red run names the missing route.
 
 Two Purpose sections go stale: `local-user-accounts` names no self-service
 password change, and `account-self-service` names display name and locale
