@@ -47,7 +47,7 @@ Before publishing.
 - **THEN** the header bar shows, under the name, the sentence "The process
   needs a name in English. Type it in the name field at the top of the page."
 - **AND** no source label stands beside it there
-- **AND** no text reads "missing baseLocale"
+- **AND** no text in the header bar reads "missing baseLocale"
 
 #### Scenario: The name sentence counts as a blocker
 

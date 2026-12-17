@@ -128,15 +128,28 @@ process" or "New end". The hint "Enter adds the step · Esc cancels" stands unde
 it, tied through `aria-describedby`. The input is a plain `<input type="text">`.
 
 Enter creates the step of that kind at the end of the list, through `appendStep`.
-The step becomes the selection, and the step page opens on it. Focus then lands on
+On Enter, the step becomes the selection, and the step page opens on it. Focus then lands on
 the new step's row in the steps rail, `STEPS_RAIL_CURRENT_ID`. The author tabs on
 into the step page. Esc closes the input, and focus returns to the control that
 opened it.
 
 **Map tab.** Each gesture draws the pending step at its spot as a dashed node. A
-dashed border means "not there yet", per `DESIGN.md`. The node holds the same
-input and hint in a `<foreignObject>`, focused. The node lives in the new
-component `canvas/PendingStepNode.tsx`, and its host carries `panzoom-exclude`.
+dashed border means "not there yet", per `DESIGN.md`. The border is a 1.5px dashed
+stroke in slate, with no accent. A 2px dashed accent ring already marks keyboard
+focus on a step. The pending node must not read as a focused step.
+
+The node holds the same input in a `<foreignObject>` on the node's 180 × 60
+box, focused. D18 keeps its text at 14px, so at a small zoom it reaches past
+the box. The hint stands on the node visually hidden, and stays the input's
+description. The node lives in the new component `canvas/PendingStepNode.tsx`,
+and its host carries `panzoom-exclude`. It has no `canvas-node` class and no
+`data-step-id`, so nothing that counts steps counts it.
+
+Before the input takes focus, the canvas pans by the least distance that shows
+the pending node whole. It reuses `CanvasView.tsx`'s `revealRect`. The input then
+takes focus with `preventScroll: true`, so the browser's own scroll leaves the
+pan library's transform alone. The way-out menu's spot can lie past the frame's
+edge, so this pan matters most there.
 
 | Gesture | Spot | Esc returns focus to |
 |---|---|---|
@@ -159,10 +172,22 @@ a text input, per `CanvasView.tsx::onCanvasKeyDown`.
 Leaving the input with text commits. Leaving it empty cancels. A blur moves no
 focus: the author already chose where focus goes.
 
+On the Steps tab, a blur commit adds the step and changes no selection. Only Enter
+selects it. A blur often comes from a press on the step page. Selecting the new
+step there would remount the page before the click lands. The page would then drop
+the click.
+
+On the Map tab, a blur commit still selects the new step. A press on a
+node reselects that node after it.
+
+A blur while `document.hasFocus()` reads false settles nothing. An author who
+switches windows to copy a name finds the pending step still waiting.
+
 ### D4. Key and locale
 
 The commit derives the key the way `StepPage.updateStepLabel` does, through
-`nextStepKey`, deduped against every sibling step's key. A new helper beside
+`nextStepKey`, deduped against every sibling step's key. A collision takes the
+suffix `_2`, then `_3`, as `deriveKey.ts::dedupeKey` writes it. A new helper beside
 `newStep` builds the named step:
 
 ```ts
@@ -232,7 +257,9 @@ opens the dialog as today, and the engine checks again at publish. The Checks ta
 color keeps its own rule.
 
 The dialog's blocked warning stays. A press with zero rows can still meet a
-blocker: the registry may load while the dialog stands open.
+blocker: the registry may load while the dialog stands open. The warning reads the
+same count as the gate. It stands while `blockingRowCount(validation.issues)` reads
+more than 0. A held-back check with no row raises no warning in the dialog.
 
 ### D9. The reason text
 
@@ -248,8 +275,9 @@ which counts advisory rows too.
 
 ### D10. The decision lives in the hook
 
-`useDraftToolbarActions` takes the gate as a new option, `publishGate`. Its
-`publish()` returns `"conflict" | "checks" | undefined`. A standing conflict still
+`useDraftToolbarActions` takes three new options: `canPublish`, `blockingRows` and
+`noStepYet`. It computes the gate itself and returns it on `DraftToolbarActions` as
+`publishGate`. Its `publish()` returns `"conflict" | "checks" | undefined`. A standing conflict still
 answers first. A gate that opens Checks answers `"checks"` and opens no dialog.
 
 The header bar gains one prop, `onOpenChecks`. On `"checks"` it calls the prop,
@@ -268,8 +296,14 @@ export type PublishGate =
 export function publishAvailability(canPublish: boolean | undefined, blockingRows: number, noStepYet?: boolean): PublishGate;
 ```
 
-`EditScreen.tsx` computes it once and passes it to the hook and to the header bar.
-`PublishNavControl` and `PublishReasonLine` read it and compute nothing.
+`EditScreen.tsx` passes `canPublish`, `blockingRowCount(validation.issues)` and
+`validation.noStepYet` to the hook. The header bar reads `actions.publishGate`.
+`PublishNavControl` and `PublishReasonLine` read it and compute nothing. The rule
+stays in the hook, as `studio-canvas` "The header bar keeps no command logic"
+requires.
+
+*Alternative rejected:* `EditScreen.tsx` computes the gate and hands it to the
+hook and the bar. The rule then lives in a third place.
 
 *Alternative rejected:* the header bar alone reads the gate and calls
 `onOpenChecks`. That splits one command's logic across the bar and the hook
@@ -332,8 +366,8 @@ author then has to find the new step again before the next act.
 `EditScreen.tsx` holds the one `PendingStep` value. It passes the rail origin to
 `StepsRail`, and the three Map origins to `CanvasView`.
 
-- `StepsRail` draws the foot's input and calls `onPendingCommit(name)` or
-  `onPendingCancel()`.
+- `StepsRail` draws the foot's input and calls `onPendingCommit` or
+  `onPendingClear`.
 - `CanvasView` draws `PendingStepNode` for a `bar`, `connect` or `menu` origin.
 - `EditScreen.tsx` commits the `rail` and `bar` origins, the code of
   `onAddStep`, `onCanvasBarAddStep` and `onCanvasBarDrop`.
@@ -342,6 +376,18 @@ author then has to find the new step again before the next act.
   today.
 - `CanvasView` opens a `connect` or `menu` pending step through a new prop,
   `onPendingStep`.
+
+Both components take the same two callbacks:
+
+```ts
+/** Commits a `rail` or `bar` pending step. Returns the new step's id, or undefined when nothing was written. */
+onPendingCommit(name: string, by: "enter" | "blur"): string | undefined;
+/** Drops the pending step: Esc, an empty input, or `CanvasView`'s own commit of a `connect` or `menu` origin. */
+onPendingClear(): void;
+```
+
+After an Enter commit of a `bar` origin, `CanvasView` focuses the node of the id
+`onPendingCommit` returns, once that node draws.
 
 The commit re-reads its source step and its split path by id. When either has
 left the draft, the commit writes nothing and clears the pending step.
@@ -362,6 +408,16 @@ in the order the delta lists them. Every other requirement takes a MODIFIED bloc
 that keeps every scenario. The new rules that fit no existing requirement come as
 ADDED.
 
+Three MODIFIED blocks keep a live rule true beside the new ones.
+
+- In `studio-canvas`, "A step's key auto-derives from its label on the step page"
+  names the step page alone. A pending step's input now writes a label too.
+- `studio-canvas` "The menu places a new step beside its source" panned only for
+  the new step. It now pans for the pending step too.
+- `studio-app` "A LocalizedText entry missing the current locale draws an inline
+  warning" said the bar keeps one row. A process check now adds a second row
+  inside the bar.
+
 ### D17. Records
 
 - `docs/decisions.md`: START-1, START-3 and CHECKS-11 close. Each moves word for
@@ -370,14 +426,35 @@ ADDED.
   permission case. CHECKS-20 and FIELDS-3 each gain a line: a placed check no
   longer raises the banner.
 - `docs/authoring-guide.md` states two rules this change moves. A drop on empty
-  space adds a step, and Publish waits for a first step. Both passages change in
-  the same commit.
+  space adds a step, and Publish waits for a first step. Its § 10 "Publish" also
+  teaches press-then-refuse. All three passages change in the same commit.
 - `docs/browser-checks.md`: the walks that add a step type a name first. The walks
   for path names, the blocked Publish and the fresh draft change. Two walks join:
   the dashed pending node and the three looks of Publish.
 - `.claude/rules/ui-glossary.md` gains the term *pending step*.
+- `DESIGN.md`'s dashed-border list and its canvas section gain the pending node.
+  `.claude/rules/design-language.md` repeats that list, so it changes with it.
 - `ROADMAP.md` stays. Stage 64 closed, and its row lists only the changes that
   built the stage. `password-change-at-login` added no row either.
+
+### D18. The pending input reads at one size at any zoom
+
+The owner settled this on 2026-12-17. The pending step's name input keeps 14px
+text at any canvas zoom. The dashed node scales with the canvas, as every node
+does. At a small zoom the input may reach past the node.
+
+A `<foreignObject>` inside the zoomed canvas draws its content at the zoom level.
+The component `PendingStepNode.tsx` therefore scales the input's box by one over
+the canvas's current zoom. That zoom is the value the zoom announcement reads. The
+host grows by the same factor and keeps `overflow: visible`, so the input never
+clips. The
+node's dashed box stays at the canvas scale.
+
+*Alternative rejected:* let the input scale with the canvas. After a fit near
+40 %, its text reads at about 5 px.
+
+*Alternative rejected:* zoom the canvas to 100 % when naming starts. The author
+loses the view they chose, and the zoom jumps under the pointer.
 
 ## Risks / Trade-offs
 
