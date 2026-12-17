@@ -31,7 +31,7 @@ const rowCount = async (userId: string): Promise<number> =>
 const hashOf = async (userId: string): Promise<string> =>
   ((await sql`SELECT password_hash FROM auth_users WHERE user_id = ${userId}`) as { password_hash: string }[])[0]!.password_hash;
 
-test.skipIf(!DB)("initSchema on an empty database creates auth_password_state", async () => {
+test.skipIf(!DB)("initSchema on a database without it creates auth_password_state", async () => {
   await sql`DROP TABLE IF EXISTS auth_password_state`;
   await initSchema();
   const t = (await sql`SELECT table_name FROM information_schema.tables WHERE table_name = 'auth_password_state'`) as unknown[];
@@ -90,10 +90,10 @@ test.skipIf(!DB)("setPassword with mustChange sets the mark", async () => {
 test.skipIf(!DB)("a set-password creates the row of an account that has none", async () => {
   const { userId } = await createUser("norow@example.com", TEST_PASSWORD);
   await sql`DELETE FROM auth_password_state WHERE user_id = ${userId}`;
+  setSystemTime(new Date("2034-04-05T06:07:08.900Z"));
   await setPasswordById(userId, TEST_PASSWORD_2);
-  const s = await readPasswordState(userId);
-  expect(s.changedAt).not.toBeNull();
-  expect(s.sessionsAfter).toEqual(s.changedAt);
+  const at = new Date("2034-04-05T06:07:08.000Z");
+  expect(await readPasswordState(userId)).toMatchObject({ changedAt: at, sessionsAfter: at });
 });
 
 test.skipIf(!DB)("a set-password keeps the exemption", async () => {
@@ -110,7 +110,8 @@ test.skipIf(!DB)("mustChange on an exempt account is refused and leaves the hash
   const stateBefore = await readPasswordState(userId);
   let caught: unknown;
   try {
-    await setPasswordById(userId, TEST_PASSWORD_2, sql, { mustChange: true });
+    // The current password also breaks same-as-current, so only a check that runs first yields the conflict.
+    await setPasswordById(userId, TEST_PASSWORD, sql, { mustChange: true });
   } catch (e) {
     caught = e;
   }
@@ -158,4 +159,12 @@ test.skipIf(!DB)("setPasswordStateByEmail writes by email and throws for an unkn
   await setPasswordStateByEmail("byemail@example.com", { exempt: true });
   expect((await readPasswordState(userId)).exempt).toBe(true);
   await expect(setPasswordStateByEmail("nobody@example.com", { exempt: true })).rejects.toThrow("no such user: nobody@example.com");
+});
+
+test.skipIf(!DB)("setPasswordState with no change writes nothing", async () => {
+  const { userId } = await createUser("empty@example.com", TEST_PASSWORD);
+  await sql`DELETE FROM auth_password_state WHERE user_id = ${userId}`;
+  expect(await setPasswordState(userId, {})).toEqual({ mustChange: false, exempt: false, changedAt: null, sessionsAfter: null });
+  expect(await rowCount(userId)).toBe(0);
+  expect(await setPasswordState("user_missing", {})).toBeUndefined();
 });

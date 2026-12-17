@@ -95,10 +95,10 @@ function writeTime(): Date {
 
 /** Rethrows the database's refusal of a marked exempt row as `PasswordStateConflictError`; any other error passes through. */
 function rethrowStateConflict(e: unknown): never {
-  const err = e as { errno?: string; code?: string; constraint?: string; constraintName?: string } | undefined;
-  const code = err?.errno ?? err?.code;
-  const constraint = err?.constraint ?? err?.constraintName;
-  if (code === "23514" && (constraint === undefined || constraint === "auth_password_state_mark_or_exempt")) throw new PasswordStateConflictError();
+  if (typeof e === "object" && e !== null) {
+    const err = e as { errno?: unknown; constraint?: unknown };
+    if (err.errno === "23514" && err.constraint === "auth_password_state_mark_or_exempt") throw new PasswordStateConflictError();
+  }
   throw e;
 }
 
@@ -135,6 +135,9 @@ export async function setPasswordState(
   changes: { mustChange?: boolean; exempt?: boolean },
   db: SQL = sql,
 ): Promise<PasswordState | undefined> {
+  if (changes.mustChange === undefined && changes.exempt === undefined) {
+    return (await accountExists(userId, db)) ? await readPasswordState(userId, db) : undefined;
+  }
   try {
     return await withTransaction(db, async (tx) => {
       const locked = (await tx`SELECT user_id FROM auth_users WHERE user_id = ${userId} FOR UPDATE`) as unknown[];
@@ -286,6 +289,11 @@ const MAX_PASSWORD_WRITE_ATTEMPTS = 3;
  * both pass on a stale read. A third replacement in a row raises a plain
  * `Error`, which the HTTP layer maps to a 500: sustained contention on one
  * account's password is not a state a caller can act on.
+ *
+ * The transaction also upserts the account's `auth_password_state` row:
+ * `changed_at` and `sessions_after` take the write time, `must_change` takes
+ * `options.mustChange`, and `exempt` stays. `mustChange: true` on an exempt
+ * account raises `PasswordStateConflictError` before any policy or argon2 work.
  */
 async function replacePassword(userId: string, password: string, db: SQL, options: PasswordWriteOptions = {}): Promise<UserRow | undefined> {
   const mustChange = options.mustChange ?? false;
@@ -422,8 +430,10 @@ export async function setRolesById(userId: string, roles: string[], db: SQL = sq
  * tenant's policy refuses raises `PasswordPolicyError` and leaves the hash as
  * it was.
  *
- * Writes `password_hash` alone, and files the replaced hash in
- * `auth_password_history`. A reset does not touch `disabled`, and it does not
+ * Writes `password_hash`, files the replaced hash in `auth_password_history`
+ * and writes the account's `auth_password_state` row (`changed_at`,
+ * `sessions_after` and `must_change`). Raises `PasswordStateConflictError` for
+ * `mustChange: true` on an exempt account. A reset does not touch `disabled`, and it does not
  * reach a JWT already issued to the account: no token claim derives from the
  * password, so an outstanding one keeps authenticating until it expires.
  */
@@ -614,6 +624,10 @@ export async function displayNamesForUserIds(userIds: string[], db: SQL = sql): 
   const rows = (await db`SELECT user_id, email, display_name FROM auth_users
     WHERE user_id = ANY(${db.array(userIds, "TEXT")})`) as { user_id: string; email: string; display_name: string | null }[];
   return new Map(rows.map((r) => [r.user_id, resolveDisplayName(r.display_name, r.email)]));
+}
+
+async function accountExists(userId: string, db: SQL): Promise<boolean> {
+  return ((await db`SELECT 1 FROM auth_users WHERE user_id = ${userId}`) as unknown[]).length > 0;
 }
 
 async function userIdForEmail(email: string, db: SQL): Promise<string | undefined> {
