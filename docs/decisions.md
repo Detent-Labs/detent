@@ -998,6 +998,8 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   separates the two scroll regions: the rail drops its right-hand border
   there (`:87`). Risk (Medium): the rail keeps its 20rem and the editor gets
   what remains.
+
+  A placed check no longer raises the banner.
 - **FIELDS-4 (resolved by `studio-focus-ring-clipping`): the entity rail and
   the editor pane clip the focus ring.** This
   is RAIL-3 on the Fields tab. The shell's 2px ring at a 2px offset
@@ -1639,9 +1641,6 @@ this section.
   `.btn` rule sets 0.45 opacity on `aria-disabled`, so the ring drops to about
   2:1 contrast. Every fresh draft now shows it. The fix belongs in the shared
   `.btn` rule.
-- **START-3: the name sentence names no locale.** It misleads when
-  `baseLocale` is not `en`. An author who typed an English name still reads
-  "The process needs a name". Change 12's message map should carry the locale.
 
 ## Open from studio-six-tabs (needs its own OpenSpec change)
 
@@ -2260,7 +2259,8 @@ local to this section. Paths under `panels/`, `draft/` and `screens/` start at
   `workflow.steps[0]`. Risk (Low): a developer reads one place as two.
 - **CHECKS-20: the structural banner pushes the page down.** Measured 2026-09-13,
   it adds 35px at 1400px and 99px at 900px, on every tab but Checks. Risk
-  (Low): the tab row jumps as a check opens or clears.
+  (Low): the tab row jumps as a check opens or clears. A placed check no
+  longer raises the banner.
 
 ## Open from studio-one-dialog-form (needs its own OpenSpec change)
 

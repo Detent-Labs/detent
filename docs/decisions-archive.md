@@ -1501,3 +1501,11 @@ system that resulted; this file explains why it took that shape.
   Closed by `studio-draft-autosave-and-save-points`: the e2e settle flow is
   green. A label, a drag, an Arrange and a JSON apply save exactly 4 times, and
   5 idle seconds add none. No write re-dirties the draft after an answer.
+
+## Closed by `studio-first-steps-stay-calm`
+
+- **START-3: the name sentence names no locale.** It misleads when
+  `baseLocale` is not `en`. An author who typed an English name still reads
+  "The process needs a name". Change 12's message map should carry the locale.
+
+  Closed by `studio-first-steps-stay-calm`: D13 names the base language in both name sentences.

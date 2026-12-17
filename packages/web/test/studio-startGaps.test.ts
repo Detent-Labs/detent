@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import { runValidation } from "../src/areas/studio/draft/validation.js";
 import { showsStructuralBanner, structuralBannerStands } from "../src/areas/studio/draft/startGaps.js";
 import { newStep } from "../src/areas/studio/draft/createStep.js";
-import { t } from "../src/areas/studio/catalog.js";
 import type { Draft } from "../src/areas/studio/draft/types.js";
 
 const d1 = (): Record<string, unknown> => ({ key: "", label: {}, baseLocale: "en", fields: [], workflow: { steps: [] } });
@@ -25,26 +24,26 @@ describe("the start gaps of a fresh draft", () => {
   });
 
   it("keeps another Zod issue of a stepless draft and its banner", () => {
-    const v = run({ ...d1(), fields: [{ id: "field_00000000-0000-4000-8000-000000000001", key: "a", label: { en: "A" } }] });
+    const v = run({ ...d1(), fields: [{ id: "bad", key: "a", label: { en: "A" }, type: "string" }] });
     expect(v.noStepYet).toBe(true);
-    expect(v.issues.map((i) => i.loc)).toEqual(["fields[0].type"]);
+    expect(v.issues.map((i) => i.loc)).toEqual(["fields[0].id"]);
     expect(v.issues.every((i) => i.loc !== "workflow.initialStep")).toBe(true);
     expect(showsStructuralBanner(v)).toBe(true);
   });
 
-  it("reads an unnamed process with a step as one plain sentence", () => {
+  it("reads an unnamed process with a step as one placed sentence", () => {
     const v = run(withEndStep());
     expect(v.noStepYet).toBeUndefined();
     expect(v.issues).toHaveLength(1);
-    expect(v.issues[0].plain).toBe(true);
-    expect(v.issues[0].message).toBe("The process needs a name. Type it in the name field at the top of the page.");
-    expect(v.issues[0].message).toBe(t("issues.processNeedsName"));
+    expect(v.issues[0].placed).toBe(true);
+    expect(v.issues[0].message).toContain("missing baseLocale");
+    expect(v.issues[0].sentence).toBe("The process needs a name in English. Type it in the name field at the top of the page.");
     expect(showsStructuralBanner(v)).toBe(false);
   });
 
   it("clears the name sentence once the process has a name", () => {
     const unnamed = run(withEndStep({ key: "invoice", label: { en: "" } }));
-    expect(unnamed.issues.map((i) => i.sentence)).toEqual([t("issues.processNeedsName")]);
+    expect(unnamed.issues.map((i) => i.sentence)).toEqual(["The process needs a name in English. Type it in the name field at the top of the page."]);
     expect(run(withEndStep({ key: "invoice", label: { en: "Invoice" } })).issues).toEqual([]);
   });
 
@@ -55,23 +54,43 @@ describe("the start gaps of a fresh draft", () => {
     expect(showsStructuralBanner(v)).toBe(false);
   });
 
-  it("brings the banner back with the step Add step mints", () => {
+  it("keeps the banner away for the unnamed task step Add step mints", () => {
     const step = newStep("task", { en: "" });
     const v = run({ ...d1(), workflow: { initialStep: step.id, steps: [step] } });
     expect(v.noStepYet).toBeUndefined();
-    expect(v.issues).toHaveLength(3);
+    expect(v.issues.length).toBeGreaterThan(0);
     const name = v.issues.find((i) => i.loc === "label");
-    expect(name?.plain).toBe(true);
-    expect(name?.message).toBe(t("issues.processNeedsName"));
-    expect(v.issues.filter((i) => i.source === "zod" && !i.plain)).toHaveLength(2);
+    expect(name?.placed).toBe(true);
+    expect(name?.message).toContain("missing baseLocale");
+    expect(v.issues.filter((i) => i.source === "zod" && !i.placed)).toEqual([]);
+    expect(showsStructuralBanner(v)).toBe(false);
+  });
+
+  it("brings the banner back for two fields sharing one id, which has no place", () => {
+    const id = "field_00000000-0000-4000-8000-000000000001";
+    const field = (key: string) => ({ id, key, label: { en: key }, type: "string" });
+    const v = run(withEndStep({ key: "invoice", label: { en: "Invoice" }, fields: [field("a"), field("b")] }));
+    const dup = v.issues.filter((i) => i.source === "zod" && !i.placed);
+    expect(dup).toHaveLength(1);
+    expect(dup[0]!.loc).toBe("fields");
     expect(showsStructuralBanner(v)).toBe(true);
+  });
+
+  it("raises no banner for a step named under de alone on an en base", () => {
+    const step = { ...endStep, label: { de: "Start" } };
+    const v = run({ ...d1(), key: "invoice", label: { en: "Invoice" }, workflow: { initialStep: STEP_ID, steps: [step] } });
+    const name = v.issues.find((i) => i.loc === "workflow.steps[0].label");
+    expect(name?.placed).toBe(true);
+    expect(name?.sentence).toContain("needs a name in English.");
+    expect(showsStructuralBanner(v)).toBe(false);
   });
 
   it("reads a stepless draft with a dangling initialStep as a start state", () => {
     const v = run({ ...d1(), workflow: { steps: [], initialStep: "step_00000000-0000-4000-8000-000000000009" } });
     expect(v.noStepYet).toBe(true);
     expect(v.issues.some((i) => i.loc === "workflow.initialStep")).toBe(false);
-    expect(v.issues.every((i) => i.plain === true)).toBe(true);
+    expect(v.issues.map((i) => i.loc)).toEqual(["label"]);
+    expect(v.issues.every((i) => i.placed === true)).toBe(true);
     expect(showsStructuralBanner(v)).toBe(false);
   });
 

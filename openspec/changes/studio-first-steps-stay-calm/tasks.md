@@ -10,34 +10,34 @@ decision named D1 to D18 lives in `design.md`. Each group ends green: typecheck,
 
 ## 2. Name sentences name the base language, and the banner reads the place (studio-checks-rail, studio-process-tabs)
 
-- [ ] 2.1 In `packages/web/src/i18n/catalogs/studio.ts`, set the two D13 texts for `issues.processNeedsName` and `checks.step.name`.
-- [ ] 2.2 In `studio/draft/checkSentence.ts::settle`, add the `language` slot of D13. Import `languageName` from `screens/draftToolbarState.ts`.
-- [ ] 2.3 In `studio-checkSentence.test.ts`, pin the two new catalog texts at `:252`.
-- [ ] 2.4 At `:711`, expect "“Step 1” needs a name in English. Type it in the Name box at the top of its page."
-- [ ] 2.5 In "the process's name" (`:672-679`), drop the swapped-message case. Expect the sentence with "English" filled.
-- [ ] 2.6 In "reads the process's name gap" (`:733-739`), drop `issue.plain`. Expect the raw `missing baseLocale` message.
-- [ ] 2.7 In the same test, expect the sentence with "English" filled.
-- [ ] 2.8 In the same file, add a test: a `de` base reads "German" in both sentences. Add one: no `baseLocale` reads "English".
-- [ ] 2.9 In `studio/draft/issues.ts`, replace `plain?: true` on `EditorIssue` with `placed?: true`, as D6 states.
-- [ ] 2.10 In `studio/draft/validation.ts::runValidation`, set `placed` from `checkPlace` where it sets `sentence`.
-- [ ] 2.11 A place of `"json"` or `undefined` leaves `placed` unset. Check this with the tests in 2.16 to 2.20.
-- [ ] 2.12 In `runValidation`, stop writing `issues.processNeedsName` into the name gap's `message`. Remove `isProcessNameGap` from `studio/draft/startGaps.ts`.
-- [ ] 2.13 Rewrite the doc of `propertyRule` in `studio/draft/checkSentence.ts:458-461`: no message reaches it swapped.
-- [ ] 2.14 Rewrite the doc of the new `placed` field in `studio/draft/issues.ts`, where the `plain` doc stood.
-- [ ] 2.15 In `studio/draft/startGaps.ts::showsStructuralBanner`, read `source === "zod"` and no `placed`. Rewrite its doc comment.
-- [ ] 2.16 In `studio-startGaps.test.ts`, replace every `plain` assertion with `placed`. The name gap's message is the raw Zod text.
-- [ ] 2.17 There, `:40-41`, `:47` and `:65` expect the raw message and the filled sentence in place of the unfilled template.
-- [ ] 2.18 Rewrite the test "brings the banner back with the step Add step mints". The unnamed task step keeps the banner away.
-- [ ] 2.19 Add a test with two fields sharing one id: that Zod issue has no place, and the banner stands.
-- [ ] 2.20 Add a test: a step named under `de` alone, on an `en` base, raises no banner.
-- [ ] 2.21 In `docs/browser-checks.md` "The structurally-invalid banner's color" (`:4341`), open a draft with two fields sharing one id.
-- [ ] 2.22 In the same file's fresh-draft walk (`:6826`), step 4 adds a named task step. The banner stays away.
-- [ ] 2.23 In the same walk's step 2 (`:6841`), quote "The process needs a name in English. Type it in the name field at the top of the page."
-- [ ] 2.24 In "Checks by subject" step 1 (`:7528`), add two fields sharing one id, written on the JSON surface.
-- [ ] 2.25 In its step 2 (`:7542`), the banner stands on every tab but Checks only because of that duplicate id.
-- [ ] 2.26 In `docs/decisions.md`, close START-3. Move it word for word to `docs/decisions-archive.md`.
-- [ ] 2.27 Put it under a new section "Closed by `studio-first-steps-stay-calm`", with one closing line naming D13.
-- [ ] 2.28 Add one line to CHECKS-20 and to FIELDS-3: a placed check no longer raises the banner.
+- [x] 2.1 In `packages/web/src/i18n/catalogs/studio.ts`, set the two D13 texts for `issues.processNeedsName` and `checks.step.name`.
+- [x] 2.2 In `studio/draft/checkSentence.ts::settle`, add the `language` slot of D13. Import `languageName` from `screens/draftToolbarState.ts`.
+- [x] 2.3 In `studio-checkSentence.test.ts`, pin the two new catalog texts at `:252`.
+- [x] 2.4 At `:711`, expect "“Step 1” needs a name in English. Type it in the Name box at the top of its page."
+- [x] 2.5 In "the process's name" (`:672-679`), drop the swapped-message case. Expect the sentence with "English" filled.
+- [x] 2.6 In "reads the process's name gap" (`:733-739`), drop `issue.plain`. Expect the raw `missing baseLocale` message.
+- [x] 2.7 In the same test, expect the sentence with "English" filled.
+- [x] 2.8 In the same file, add a test: a `de` base reads "German" in both sentences. Add one: no `baseLocale` reads "English".
+- [x] 2.9 In `studio/draft/issues.ts`, replace `plain?: true` on `EditorIssue` with `placed?: true`, as D6 states.
+- [x] 2.10 In `studio/draft/validation.ts::runValidation`, set `placed` from `checkPlace` where it sets `sentence`.
+- [x] 2.11 A place of `"json"` or `undefined` leaves `placed` unset. Check this with the tests in 2.16 to 2.20.
+- [x] 2.12 In `runValidation`, stop writing `issues.processNeedsName` into the name gap's `message`. Remove `isProcessNameGap` from `studio/draft/startGaps.ts`.
+- [x] 2.13 Rewrite the doc of `propertyRule` in `studio/draft/checkSentence.ts:458-461`: no message reaches it swapped.
+- [x] 2.14 Rewrite the doc of the new `placed` field in `studio/draft/issues.ts`, where the `plain` doc stood.
+- [x] 2.15 In `studio/draft/startGaps.ts::showsStructuralBanner`, read `source === "zod"` and no `placed`. Rewrite its doc comment.
+- [x] 2.16 In `studio-startGaps.test.ts`, replace every `plain` assertion with `placed`. The name gap's message is the raw Zod text.
+- [x] 2.17 There, `:40-41`, `:47` and `:65` expect the raw message and the filled sentence in place of the unfilled template.
+- [x] 2.18 Rewrite the test "brings the banner back with the step Add step mints". The unnamed task step keeps the banner away.
+- [x] 2.19 Add a test with two fields sharing one id: that Zod issue has no place, and the banner stands.
+- [x] 2.20 Add a test: a step named under `de` alone, on an `en` base, raises no banner.
+- [x] 2.21 In `docs/browser-checks.md` "The structurally-invalid banner's color" (`:4341`), open a draft with two fields sharing one id.
+- [x] 2.22 In the same file's fresh-draft walk (`:6826`), step 4 adds a named task step. The banner stays away.
+- [x] 2.23 In the same walk's step 2 (`:6841`), quote "The process needs a name in English. Type it in the name field at the top of the page."
+- [x] 2.24 In "Checks by subject" step 1 (`:7528`), add two fields sharing one id, written on the JSON surface.
+- [x] 2.25 In its step 2 (`:7542`), the banner stands on every tab but Checks only because of that duplicate id.
+- [x] 2.26 In `docs/decisions.md`, close START-3. Move it word for word to `docs/decisions-archive.md`.
+- [x] 2.27 Put it under a new section "Closed by `studio-first-steps-stay-calm`", with one closing line naming D13.
+- [x] 2.28 Add one line to CHECKS-20 and to FIELDS-3: a placed check no longer raises the banner.
 
 ## 3. The header bar's sentences under the name (studio-canvas, studio-checks-rail)
 
