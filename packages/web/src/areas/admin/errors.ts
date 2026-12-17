@@ -31,6 +31,8 @@ export function describeError(error: ClientError, locale: UiLocale): string {
       return t(locale, "error.selfManager");
     case "unknown-manager":
       return t(locale, "error.unknownManager");
+    case "password-state-conflict":
+      return t(locale, "error.passwordStateConflict");
     case "email-in-use":
       return t(locale, "error.emailInUse");
     case "network":

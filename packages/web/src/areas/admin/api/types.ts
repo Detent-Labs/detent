@@ -118,6 +118,12 @@ export interface UserSummary {
   disabled: boolean;
   /** The `userId` of this account's manager, absent when none is on record. Read by the `org.manager-of-starter` assignment strategy. */
   managerUserId?: string;
+  /** The account must choose a new password at its next login. */
+  mustChangePassword: boolean;
+  /** The account skips the password check at login. */
+  passwordExempt: boolean;
+  /** ISO time of the last password change, null when none is on record. */
+  passwordChangedAt: string | null;
 }
 
 export interface UserPage {
