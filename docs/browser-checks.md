@@ -272,8 +272,8 @@ matters on its own. It starts from the zoom level the first one set. The old
 code read that state back through a transformed rect.
 
 Then drag a Step from the canvas bar onto empty canvas, twice. Do it once at
-the opening zoom level, and once after a fit has zoomed out. Pass: each drop
-adds a step.
+the opening zoom level, and once after a fit has zoomed out. Name each
+dropped step and press Enter. Pass: each drop adds a step.
 
 The second drop is the one that earns its place. Panzoom scales the SVG
 element itself, so a zoomed-out canvas leaves most of the wrap outside the
@@ -373,16 +373,18 @@ stroke instead: the targeted path draws at 3px in the accent.
 Drag a step from an add control and release it outside the canvas body.
 Pass: the drop adds nothing.
 
-Press Add step once. Pass, measured: the step lands at the visible canvas
-centre. Press it again, with no drag between the two presses. Pass,
-measured: the second step lands 200px right of the first, `NODE_WIDTH +
-GRID_STEP`.
+Press Add step once. Pass: a dashed pending step stands at the visible canvas
+centre, its name input focused. Type "First" and press Enter. Pass, measured:
+the step lands at that centre. Press Add step again, with no drag between the
+two presses, and name the step "Second". Pass, measured: the second step lands
+200px right of the first, `NODE_WIDTH + GRID_STEP`.
 
 Start a drag from an add control. Release the pointer off every drop
 target, so the click never lands. Press that control's keyboard activation
-once. Pass: the shared flag swallows that press, and adds nothing. Press it
-again. Pass:
-the second press adds a step.
+once. Pass: the shared flag swallows that press, and adds nothing.
+
+Press it again. Pass: the second press draws a pending step. Name it and press
+Enter. Pass: the step joins the draft.
 
 Two reviewers accepted that swallow as a narrow, acceptable cost of one
 shared flag. Confirm it reaches only that single press, never a second one.
@@ -1062,8 +1064,8 @@ Pan the canvas, then drag a step. Pass: the dots travelled with the graph, and
 the step lands on one of them. The dots and the steps move together, never
 against each other.
 
-Drop a step from the canvas bar. Pass: it lands on a dot, at whatever zoom
-you are at.
+Drop a step from the canvas bar, name it and press Enter. Pass: it lands on a
+dot, at whatever zoom you are at.
 
 Open a draft nobody has dragged yet. Pass: every step already sits on a dot.
 Drag one by a whole number of dots. Pass: it moves by exactly that, with no
@@ -1163,7 +1165,8 @@ around an obstacle, by decision, and stage 33's control points are the answer.
 ### Canvas subprocess marker (`canvas-subprocess-step-shape`)
 
 Open Studio and a draft. Drag the canvas bar's Subprocess entry onto the
-canvas, beside an ordinary step. This entry is a visual judgment. No test in
+canvas, beside an ordinary step. Name the pending step and press Enter. This
+entry is a visual judgment. No test in
 this repository reads a rendered node.
 
 Read the two nodes. Pass: the subprocess step carries a second rule inside its
@@ -1703,7 +1706,8 @@ holds one `<button type="button">` carrying `aria-expanded="false"` and
 checks summary.
 
 Activate the control. Pass: the full canvas shows, with the palette. Drag a
-Step entry onto the canvas. Pass: a new step lands at the drop point.
+Step entry onto the canvas, name the pending step and press Enter. Pass: a new
+step lands at the drop point.
 
 Reload. Pass: the ribbon shows its band again. Expand it, wait until the header
 bar reads "Saved just now", then read the saved `layout` blob. Pass: it carries no key naming the ribbon.
@@ -1863,19 +1867,23 @@ Open a draft holding at least one path between two steps. Drag a Step from
 the expanded ribbon and hold it over that path before releasing.
 
 Pass: the path renders in a heavier, accent-colored stroke while the drag
-holds over it. No other path does. Release. Pass: a new step lands at the
-release point, selected. The source step's path now names the new step, with
-its guard and priority unchanged. The new step holds one path naming the old
-target.
+holds over it. No other path does. Release. Pass: a dashed pending step stands
+at the release point, and the path keeps its heavier stroke. Type "Check" and
+press Enter.
 
-Drag an End from the rail over the same kind of path and release. Pass: the
-end step drops free-standing, at the release point. The path it released over
+Pass: the step "Check" lands at the release point, selected. The source step's
+path now names the new step, with its guard and priority unchanged. The new
+step holds one path naming the old target.
+
+Drag an End from the rail over the same kind of path and release. Name the
+pending step and press Enter. Pass: the end step drops free-standing, at the
+release point. The path it released over
 still names its original target. No drop-target stroke drew during that drag
 either.
 
 Then collapse a group holding the source step, so its path renders to the
-group's box. Repeat the first drag over that path. Pass: the drop still
-inserts the new step. The new step joins no group and stays visible.
+group's box. Repeat the first drag over that path, and name the pending step.
+Pass: the drop still inserts the new step. The new step joins no group and stays visible.
 
 A synthetic `click` cannot drive this. The rail's drag reports its moving
 position through `onPointerMove`. Only a real pointer sequence fires that, a
@@ -2634,14 +2642,16 @@ Drag a docking point from one named step to another. Pass: the new path
 appears in the step page's Ways out section with a derived `label` reading
 `"<source step> → <target step>"`, and a non-empty `key`.
 
-Drag a docking point from a step to empty canvas. Pass: the gesture creates
-both a new step and a path to it. The new step carries no name yet. The new
-path's label names it with the "unnamed step" placeholder, on the target
-side.
+Drag a docking point from the step "Submit" to empty canvas. Pass: a dashed
+pending step stands at the drop point, and the draft has no new step yet.
+Type "Approve" and press Enter. Pass: the draft holds the step "Approve" and a
+path to it. The new path's label reads "Submit → Approve", and its key reads
+`submit-approve`.
 
-Drop a step from the expanded ribbon's palette onto an existing path. Pass: the
-retargeted path keeps its own `key`/`label` unchanged. The new path from
-the dropped step carries the "unnamed step" placeholder on its source side.
+Drop a step from the canvas bar onto an existing path. Name the pending step
+"Check" and press Enter. Pass: the retargeted path keeps its own `key`/`label`
+unchanged. The new path from the dropped step names "Check" on its source
+side.
 
 On the Steps tab, open a step's Ways out section. Use "add path" without
 choosing a target first. Pass: "add path" stays disabled, and clicking it creates no path
@@ -3284,7 +3294,7 @@ names another account.
 8. **The offer ends.** Change a label. Pass: the "Versions" button is gone.
    Wait until the line reads "Saved just now". Pass: it does not return. Reload the page. Pass: the line reads
    "Saved · v2 published" and the offer stays away.
-9. **A blocked draft.** Add a step no path reaches. Pass: "1 check blocks
+9. **A blocked draft.** Add a step named "Loose" that no path reaches. Pass: "1 check blocks
    publishing" leads Publish on the bar's row. Choose Publish. Pass: the Checks
    tab opens and holds the focus, with no dialog. Sign in as
    `demo-developer@example.test`. Pass: Publish reads outlined and dimmed, and
@@ -3510,8 +3520,9 @@ These two stay manual. A pointer press and a focus move are both invisible to
 
 The smoke flows in `e2e/canvas-keyboard.e2e.ts` cover what follows. At 200
 percent, Down leaves the frame's scroll offsets at 0. Enter and a double-click
-land on a Name input. The `c` key and Enter add a way out, and End then Enter adds a new step. After `+` the live
+land on a Name input. The `c` key and Enter add a way out. End then Enter asks the new step's name, and "Approve" adds it. After `+` the live
 region reads "Map at 125 percent", and Escape in the menu returns to the step.
+
 The entry for `studio-map-labels` walks each double-click.
 
 Pan the canvas with a drag on its background, or zoom in. A step then sits past the frame's edge. Tab onto the
@@ -4269,7 +4280,8 @@ class hashes, so no markup assertion can name a weight. An announcement needs
 a real assistive technology to judge.
 
 Open a draft with no open issue, on the Map tab. Add a step from the canvas
-bar. Leave it unconnected, so it leads nowhere.
+bar. Type the name "Loose" in its input and press Enter. Leave it unconnected,
+so it leads nowhere.
 
 Pass: the Checks count turns bold as well as red, while the Map tab stays
 open. Every other tab's count keeps its ordinary weight. Switch to the dark
@@ -5238,9 +5250,10 @@ See this file's "Before you start" section for the build and the address.
 Seed the database and sign in as `demo-superuser@example.test`, password
 `seed-demo-password`.
 
-Open the IT Offboarding draft on the Map tab. Add a step from the canvas bar. Leave it
-unconnected, so the Checks tab counts a blocker. Narrow the window to
-400px. Run the probe on every tab in turn. Autosave stores the step about a
+Open the IT Offboarding draft on the Map tab. Add a step from the canvas bar. Type the
+name "Loose" in its input and press Enter. Leave it unconnected, so the Checks tab counts a blocker.
+
+Narrow the window to 400px. Run the probe on every tab in turn. Autosave stores the step about a
 second after you add it, so a reload keeps it.
 
 Pass: `scrollWidth` equals `clientWidth` on every tab. The Checks tab's
@@ -6518,8 +6531,8 @@ Open Studio at `/studio`. Seed the examples first, so the process list holds
 Start a new draft. Give it a task step as its initial step. On the Fields tab,
 add a text field `applicant_name` and a number field `requested_amount`.
 
-On the Map tab, add a subprocess step from the canvas bar. Add a path from
-the initial step to it. Select the subprocess step on the Steps tab. Open
+On the Map tab, add a subprocess step from the canvas bar's menu. Name it
+"Credit check" and press Enter. Add a path from the initial step to it. Select the subprocess step on the Steps tab. Open
 "Which process it calls".
 
 Pass: the section shows the process select alone. The binding select, the
@@ -6544,7 +6557,8 @@ Give the row the CEL text `data.requested_amount`.
 
 Pass: the Checks tab lists no row for the step's spec.
 
-Add an end step. Add a path from the subprocess step to it. Publish the draft.
+Add an end step. Type the name "Done" in its input and press Enter. Add a path
+from the subprocess step to it. Publish the draft.
 
 Pass: the publish succeeds.
 
@@ -6865,7 +6879,7 @@ Open each draft below. In the browser, read Publish's computed `opacity` and
 Pass: Publish draws outlined, opacity 1, with no `aria-disabled`. The reason
 reads "Publish needs a first step". A press opens the Checks tab.
 
-**2. Blocked.** Add a step no path reaches. Pass: Publish draws outlined,
+**2. Blocked.** Add a step named "Loose" that no path reaches. Pass: Publish draws outlined,
 opacity 1. The reason reads "1 check blocks publishing" in the refusal tone. A
 press opens the Checks tab, with no dialog and no request.
 
@@ -6878,6 +6892,57 @@ Its reason reads "Needs the publish permission for this process". A press does
 nothing.
 
 Pass: of the four, only the ready state reads the accent fill.
+
+### Studio: a new step takes its name first (`studio-first-steps-stay-calm`)
+
+Source: `studio-first-steps-stay-calm` group 6. The bun tests assert the pending
+node's markup and the 2.5 scale of its input at a zoom of 0.4. This walk reads
+what they cannot: the dashed border, each focus move, the pan and the input's
+size on screen.
+
+Use the production bundle. Run every step at 1440 and at 1024 px wide, first in
+the light scheme, then in the dark scheme.
+
+**1. The dashed node.** On the Map tab, press Add step in the canvas bar. Pass:
+a node with a dashed slate border stands at the visible canvas centre. Its
+border shows no accent. Its input holds focus and reads "New step". The draft
+has no new step yet.
+
+**2. Esc returns focus.** Press Esc. Pass: the dashed node leaves, the draft
+has no new step, and focus stands on Add step. Open the caret's menu and choose
+an end. Press Esc. Pass: focus stands on the caret.
+
+Drag Add step onto the canvas. Press Esc. Pass: focus stands on the canvas.
+Drag from a step's docking point to empty canvas. Press Esc. Pass: focus stands
+on that step.
+
+**3. Enter focuses the new node.** Press Add step. Type "Approve" and press
+Enter. Pass: the step "Approve" stands where the dashed node stood, selected.
+Focus and the roving stop stand on its node. No structural banner stands.
+
+**4. A press on empty canvas keeps a typed name.** Press Add step and type
+"Review". Press empty canvas. Pass: the step "Review" exists.
+
+**5. The menu's new step comes into view.** Pan until a step stands at the
+frame's right edge. Focus that step. Press C, then End, then Enter. Pass: the
+dashed node stands whole in the frame.
+
+Type "Next" and press Enter. Pass: the new way out holds focus.
+
+**6. The input keeps its size at a small zoom.** Fit the canvas. Zoom out until
+the zoom announcement reads about 40 percent. Press Add step. Pass: the input's
+text reads at 14px on screen. Its box measures the same height as at
+100 percent.
+
+Pass: the dashed node draws at the canvas scale, and the zoom stays where it
+was.
+
+**7. The Steps tab.** On the Steps tab, press Add a step at the rail's foot.
+Pass: the foot's name input holds focus. Press Esc. Pass: focus returns to Add
+a step.
+
+Press Add a step again. Type "Review" and press Enter. Pass: focus stands on the
+row of "Review".
 
 ### Studio: no key beside a caption (`studio-vocabulary-no-key-echo`)
 
@@ -7210,8 +7275,8 @@ rail.
 Read the heading of the way out that leads to the second step. Pass: it ends
 in "→ Review (step N)" with that step's rail number.
 
-**3. A step with no label reads as unnamed.** Drop a new step on the canvas
-and clear its label. Open "Leads to" on another step. Pass: the new step's
+**3. A step with no label reads as unnamed.** Drop a new step on the canvas.
+Name it "Draft" and press Enter. Then clear its label on the step page. Open "Leads to" on another step. Pass: the new step's
 option reads "(unnamed step)".
 
 **4. The time limit lists way-out headings.** Name a way out "Approve". Point
@@ -7797,7 +7862,7 @@ audit` on the route.
   field, and focus returns to "Add a person field".
 - **A person field nothing writes**: after "Add a person field", look at the
   header. Pass: it reads To do with no Done mark.
-- **A fresh fixed list**: add a step and pick the fixed list. Pass: the
+- **A fresh fixed list**: add a step, name it and press Enter. Pick the fixed list. Pass: the
   `required` line reads on the empty list.
 - **Styling in the unstyled envelope**: view the section at 1280px and 1440px,
   in light and dark. Pass: each label and select reads like the rest of the
