@@ -12,13 +12,16 @@
  * (`METRICS_TOKEN`). `test/metrics.test.ts` covers `/metrics`.
  */
 import { test, expect } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { sql } from "../src/engine/store.js";
 import { createServer } from "../src/http/server.js";
 import { createRegistry, createDataSourceRegistry } from "../src/engine/registry.js";
 import { devHeaderResolver } from "../src/auth/resolve.js";
 
 const SOURCE = readFileSync(new URL("../src/http/server.ts", import.meta.url), "utf8");
+
+// A secret registers the routes that exist only with one, so the walk reaches them.
+const SECRET = "http-route-auth-test-secret-0123456789";
 
 const ROW = /method: "(\w+)", segments: seg\("([^"]+)"\)/g;
 const ROWS = [...SOURCE.matchAll(ROW)].map((m) => ({ method: m[1]!, path: m[2]!, key: `${m[1]} ${m[2]}` }));
@@ -41,7 +44,7 @@ test("every EXEMPT entry names a row of the route table", () => {
 });
 
 test("every route outside EXEMPT answers 401 to a request without credentials", async () => {
-  const handler = createServer(createDataSourceRegistry(), createRegistry(), sql, devHeaderResolver);
+  const handler = createServer(createDataSourceRegistry(), createRegistry(), sql, devHeaderResolver, undefined, SECRET);
   const offenders: string[] = [];
   for (const row of ROWS) {
     if (row.key in EXEMPT) continue;
@@ -50,4 +53,30 @@ test("every route outside EXEMPT answers 401 to a request without credentials", 
     if (res.status !== 401) offenders.push(`${row.key} answered ${res.status}`);
   }
   expect(offenders).toEqual([]);
+});
+
+// local-user-accounts: "only those nine and `POST /account/password` set a
+// password". The route handlers live in sibling files, so the walk takes each
+// exported `handle*` function whose body calls a password writer and finds the
+// table rows that call it. A new writer then fails this list instead of
+// slipping past it.
+test("exactly three routes write a password", () => {
+  const WRITERS = /\b(createUser|setPasswordById|setPassword|replacePassword)\(/;
+  const dir = new URL("../src/http/", import.meta.url);
+  const writerHandlers: string[] = [];
+  for (const file of readdirSync(dir)) {
+    if (!file.endsWith(".ts") || file === "server.ts") continue;
+    const chunks = readFileSync(new URL(file, dir), "utf8").split(/^export (?:async )?function /m).slice(1);
+    for (const chunk of chunks) {
+      const name = /^(\w+)/.exec(chunk)![1]!;
+      if (name.startsWith("handle") && WRITERS.test(chunk)) writerHandlers.push(name);
+    }
+  }
+  expect(writerHandlers.length).toBeGreaterThan(0);
+  const rowTexts = SOURCE.split("method: ").slice(1);
+  const writes = ROWS.filter((row) => {
+    const text = rowTexts.find((t) => t.startsWith(`"${row.method}", segments: seg("${row.path}")`))!;
+    return writerHandlers.some((h) => text.includes(`${h}(`));
+  }).map((r) => r.key);
+  expect(writes.sort()).toEqual(["POST /account/password", "POST /admin/users", "POST /admin/users/:userId/password"]);
 });

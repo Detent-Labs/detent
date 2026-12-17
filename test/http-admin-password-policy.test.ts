@@ -2,7 +2,7 @@
  * `GET`/`PUT /admin/password-policy` (src/http/admin-routes.ts): the defaults,
  * a write read back, bounds and shape refusals that leave the row alone, the
  * role gate, a second write replacing the row, two tenants with separate
- * policies, and an expiry setting that blocks no login. DB-backed.
+ * policies. DB-backed.
  */
 import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach } from "bun:test";
@@ -13,7 +13,7 @@ import { createRegistry, createDataSourceRegistry } from "../src/engine/registry
 import { createServer } from "../src/http/server.js";
 import { devHeaderResolver } from "../src/auth/resolve.js";
 import { ADMIN_ROLE } from "../src/auth/authorize.js";
-import { createUser, verifyLogin } from "../src/auth/users.js";
+import { createUser } from "../src/auth/users.js";
 import { DEFAULT_PASSWORD_POLICY } from "../src/auth/password-policy.js";
 import type { Actor } from "../src/cel/eval.js";
 
@@ -21,7 +21,7 @@ const fetch = createServer(createDataSourceRegistry(), createRegistry(), sql, de
 
 beforeAll(initDb);
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE auth_users, auth_password_history, password_policy`;
+  if (DB) await sql`TRUNCATE auth_users, auth_password_history, auth_password_state, password_policy`;
 });
 
 const admin: Actor = { id: "user_admin", roles: [ADMIN_ROLE] };
@@ -99,14 +99,6 @@ test.skipIf(!DB)("a second write replaces the row", async () => {
   expect(await (await get()).json()).toMatchObject({ minLength: 33, expiryDays: null });
 });
 
-test.skipIf(!DB)("an expiry setting does not block a login", async () => {
-  // No login code reads expiryDays, so storing 1 day is enough: the account
-  // below logs in however old its password is.
-  await createUser("old@corp.example", TEST_PASSWORD, [], null, sql);
-  expect((await put({ ...policy, expiryDays: 1 })).status).toBe(200);
-  expect(await verifyLogin("old@corp.example", TEST_PASSWORD, sql)).toBeDefined();
-});
-
 async function betaDatabase(): Promise<SQL> {
   const url = new URL(process.env.DATABASE_URL as string);
   const name = `${url.pathname.replace(/^\//, "")}_policy_beta`;
@@ -125,7 +117,7 @@ async function betaDatabase(): Promise<SQL> {
   const beta = new SQL(betaUrl.toString());
   try {
     await initSchema(beta);
-    await beta`TRUNCATE auth_users, auth_password_history, password_policy`;
+    await beta`TRUNCATE auth_users, auth_password_history, auth_password_state, password_policy`;
   } catch (e) {
     await beta.close();
     throw e;

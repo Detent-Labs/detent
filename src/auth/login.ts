@@ -1,6 +1,7 @@
 /**
  * `POST /auth/login`: email + password in, an 8-hour `iss: "bps"` token
- * signed with `AUTH_JWT_SECRET` out. Registered only when that key is set
+ * signed with `AUTH_JWT_SECRET` out. An account that must change its password
+ * gets a 10-minute change token instead, and no session (`handleLogin`). Registered only when that key is set
  * (`src/http/server.ts`) — there is no state in which this route is reachable
  * without a signing key. Wrong password, unknown email and disabled user all
  * produce the same generic 401 (`verifyLogin`'s non-disclosure rule).
@@ -16,13 +17,60 @@
  */
 import { SQL } from "bun";
 import { SignJWT } from "jose";
-import { verifyLogin } from "./users.js";
-import { LOCAL_ISSUER } from "./jwt.js";
+import { verifyLogin, readPasswordState, recordFirstLogin } from "./users.js";
+import { LOCAL_ISSUER, CHANGE_TOKEN_PURPOSE } from "./jwt.js";
+import { readPasswordPolicy, checkPassword } from "./password-policy.js";
 import type { HttpResult } from "../http/errors.js";
 
 const TOKEN_LIFETIME_HOURS = 8;
 const TOKEN_LIFETIME = `${TOKEN_LIFETIME_HOURS}h`;
 const TOKEN_LIFETIME_MS = TOKEN_LIFETIME_HOURS * 60 * 60 * 1000;
+const CHANGE_TOKEN_LIFETIME_MINUTES = 10;
+const CHANGE_TOKEN_LIFETIME_MS = CHANGE_TOKEN_LIFETIME_MINUTES * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+type ChangeReason = "must-change" | "expired" | "policy";
+
+/**
+ * Signs a session token for `userId` and builds the session answer body. The
+ * `tenant` claim names the database the token belongs to, so every later
+ * request resolves its own without another host lookup. It is absent in a
+ * single-tenant deployment, and the resolver reads its absence as "the process
+ * database". `LOCAL_ISSUER` stays one constant: every deployment issues under
+ * it, so the issuer cannot name a tenant and this claim must. `displayName` is
+ * a presentation field on the answer only. It never joins the trusted `Actor`
+ * the resolver hands to CEL and authorization.
+ */
+export async function issueSession(
+  userId: string,
+  roles: string[],
+  displayName: string,
+  secret: string,
+  tenant?: string,
+): Promise<{ token: string; expiresAt: string; actor: { id: string; roles: string[]; displayName: string } }> {
+  const key = new TextEncoder().encode(secret);
+  const token = await new SignJWT({ roles, ...(tenant ? { tenant } : {}) })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuer(LOCAL_ISSUER)
+    .setSubject(userId)
+    .setIssuedAt()
+    .setExpirationTime(TOKEN_LIFETIME)
+    .sign(key);
+  const expiresAt = new Date(Date.now() + TOKEN_LIFETIME_MS).toISOString();
+  return { token, expiresAt, actor: { id: userId, roles, displayName } };
+}
+
+/** Signs a change token: a `password-change` purpose, no roles, 10 minutes. It opens `POST /account/password` alone. */
+async function issueChangeToken(userId: string, secret: string, tenant?: string): Promise<{ changeToken: string; expiresAt: string }> {
+  const changeToken = await new SignJWT({ purpose: CHANGE_TOKEN_PURPOSE, ...(tenant ? { tenant } : {}) })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuer(LOCAL_ISSUER)
+    .setSubject(userId)
+    .setIssuedAt()
+    .setExpirationTime(`${CHANGE_TOKEN_LIFETIME_MINUTES}m`)
+    .sign(new TextEncoder().encode(secret));
+  return { changeToken, expiresAt: new Date(Date.now() + CHANGE_TOKEN_LIFETIME_MS).toISOString() };
+}
 
 export const MAX_ATTEMPTS = 5;
 export const WINDOW_MS = 15 * 60 * 1000;
@@ -89,6 +137,11 @@ export async function checkAndRecordAttempt(
   return rows[0]!.attempts <= maxAttempts ? "ok" : "limited";
 }
 
+/** Clears the email window of `normalizedEmail` after a verified password. The address window stays. */
+export async function clearEmailAttempts(db: SQL, normalizedEmail: string): Promise<void> {
+  await db`DELETE FROM login_attempts WHERE scope = 'email' AND key = ${attemptKey(normalizedEmail)}`;
+}
+
 export async function handleLogin(
   req: Request,
   secret: string,
@@ -137,24 +190,21 @@ export async function handleLogin(
   // The email's window clears; the address's does not. Clearing it would let a
   // caller holding one valid account reset the address window at will, and so
   // try one password against every other account for free.
-  await db`DELETE FROM login_attempts WHERE scope = 'email' AND key = ${attemptKey(normalizedEmail)}`;
+  await clearEmailAttempts(db, normalizedEmail);
 
-  const key = new TextEncoder().encode(secret);
-  // The tenant this database belongs to, so every later request resolves its
-  // own without another host lookup. Absent in a single-tenant deployment, and
-  // the resolver reads its absence as "the process database". LOCAL_ISSUER
-  // stays one constant: every deployment issues under it, so the issuer cannot
-  // name a tenant and this claim must.
-  const token = await new SignJWT({ roles: result.roles, ...(tenant ? { tenant } : {}) })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuer(LOCAL_ISSUER)
-    .setSubject(result.userId)
-    .setIssuedAt()
-    .setExpirationTime(TOKEN_LIFETIME)
-    .sign(key);
+  // A missing state row starts the expiry clock at this login.
+  await recordFirstLogin(result.userId, db);
+  const state = await readPasswordState(result.userId, db);
+  if (state.exempt) return { status: 200, body: await issueSession(result.userId, result.roles, result.displayName, secret, tenant) };
 
-  const expiresAt = new Date(Date.now() + TOKEN_LIFETIME_MS).toISOString();
-  // `displayName` is a presentation field on this response only. It never joins
-  // the trusted `Actor` the resolver hands to CEL and authorization.
-  return { status: 200, body: { token, expiresAt, actor: { id: result.userId, roles: result.roles, displayName: result.displayName } } };
+  const { policy } = await readPasswordPolicy(db);
+  const reasons: ChangeReason[] = [];
+  if (state.mustChange) reasons.push("must-change");
+  if (policy.expiryDays !== null && state.changedAt !== null && state.changedAt.getTime() + policy.expiryDays * DAY_MS <= Date.now()) reasons.push("expired");
+  const issues = checkPassword(body.password, policy, { email: result.email, displayName: result.storedDisplayName });
+  if (issues.length > 0) reasons.push("policy");
+  if (reasons.length === 0) return { status: 200, body: await issueSession(result.userId, result.roles, result.displayName, secret, tenant) };
+
+  const { changeToken, expiresAt } = await issueChangeToken(result.userId, secret, tenant);
+  return { status: 200, body: { passwordChangeRequired: true, changeToken, expiresAt, reasons, issues, rules: policy } };
 }

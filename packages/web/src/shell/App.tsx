@@ -8,13 +8,16 @@ import {
   browserStorage,
   hydrateSession,
   needsHydration,
-  endedByStorageChange,
+  planSessionChange,
+  planReplacement,
+  planUnauthorized,
+  withNewestToken,
   SESSION_STORAGE_KEY,
   type Session,
 } from "./session.js";
 import { AREAS, landingArea, mayEnter, type Area } from "./areas.js";
 import { adoptHydratedLocale, loadLocale, persistLocale, type UiLocale } from "../i18n/locale.js";
-import { fetchAccount, patchAccount } from "../api/client.js";
+import { fetchAccount, newestToken, patchAccount, rotateToken } from "../api/client.js";
 import { syncLocaleChange } from "./localeSync.js";
 import { t } from "./catalog.js";
 import { LoginScreen } from "./LoginScreen.js";
@@ -74,14 +77,29 @@ export function App() {
     loadLocale(browserStorage(), typeof navigator === "undefined" ? undefined : navigator.language),
   );
 
-  // The session this tab holds, as every late callback must see it: a layout
-  // effect moves it to the committed session, and the storage handler and
-  // `logout` clear it at once, ahead of the render they queue. A request that
-  // answers in that gap therefore finds no session to write or clear.
+  // The newest session this tab holds, as every late callback must see it, and
+  // as storage holds it. `session.token` stays the token this tab signed in
+  // with: a password change rotates the token (`rotateToken`) without touching
+  // React state, since every area reloads when its `token` prop changes. A
+  // layout effect moves the ref to the committed session, token resolved to the
+  // newest. The storage handler and `logout` clear it at once, ahead of the
+  // render they queue, so a request that answers in that gap finds no session
+  // to write or clear.
   const heldSession = useRef(session);
   useLayoutEffect(() => {
-    heldSession.current = session;
+    heldSession.current = session && withNewestToken(session, newestToken);
   }, [session]);
+
+  // A password change in this tab stored `next`: later requests send its token,
+  // and storage and the held session carry it. React state stays as it was.
+  const replaceSession = useCallback((next: Session) => {
+    const held = heldSession.current;
+    if (!held) return;
+    const plan = planReplacement(held, next);
+    rotateToken(...plan.rotate);
+    heldSession.current = plan.held;
+    persistSession(plan.held);
+  }, []);
 
   // Memoized: passed down as `onUnauthorized`/`onLogout` and, through EditScreen's
   // `load`, into a useCallback dependency array. An inline arrow here gets a new
@@ -94,6 +112,7 @@ export function App() {
     // Already ended by a storage event: a late 401 must neither clear storage
     // nor hide the notice.
     if (!held) return;
+    // The Log out action consults no storage: it always ends.
     heldSession.current = undefined;
     // Never removes a newer session that another tab stored since.
     clearIfHeld(held);
@@ -102,13 +121,37 @@ export function App() {
     go(LOGIN_PATH);
   }, [go]);
 
-  // Another tab removed or replaced the stored session: this tab ends its own
-  // at once, client-side only, and adopts nothing. A tab already on the login
-  // screen holds no session, so it ignores the event.
+  // A `401` from an API call. A request that raced another tab's password
+  // change answers 401 while storage already holds the same actor's new token:
+  // adopt it and keep the session. The screen that got the 401 keeps its state
+  // until its next refresh. Any other case ends the session.
+  const unauthorized = useCallback(() => {
+    const held = heldSession.current;
+    if (!held) return;
+    const plan = planUnauthorized(held, loadSession());
+    if (plan.action === "rotate") {
+      rotateToken(...plan.rotate);
+      heldSession.current = plan.held;
+      return;
+    }
+    logout();
+  }, [logout]);
+
+  // Another tab removed or replaced the stored session. A gone session or
+  // another actor ends this tab's own at once, client-side only, adopting
+  // nothing. The same actor's new token (a password change) rotates this tab's
+  // token and keeps its screen. A tab already on the login screen holds no
+  // session, so it ignores the event.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== SESSION_STORAGE_KEY && e.key !== null) return;
-      if (!endedByStorageChange(heldSession.current, loadSession())) return;
+      const plan = planSessionChange(heldSession.current, loadSession());
+      if (plan.action === "keep") return;
+      if (plan.action === "rotate") {
+        rotateToken(...plan.rotate);
+        heldSession.current = plan.held;
+        return;
+      }
       heldSession.current = undefined;
       setSession(undefined);
       setEndedElsewhere(true);
@@ -126,7 +169,7 @@ export function App() {
     const updated = syncLocaleChange(next, { session, storage: browserStorage(), patchAccount });
     if (!updated) return;
     setSession(updated);
-    persistSession(updated);
+    persistSession(withNewestToken(updated, newestToken));
   };
 
   // `displayName` and `locale` come from `GET /account/me`, not from the login
@@ -134,7 +177,7 @@ export function App() {
   // `loadSession()` restored a stored session that predates hydration. Neither
   // login nor the first render waits on it, so a failure costs the two fields and
   // nothing else. A dead token surfaces as the 401 an area's own call already
-  // routes to `logout`.
+  // routes to `unauthorized`.
   //
   // One attempt per token. A federated actor's response carries neither field, so
   // `needsHydration` stays true afterwards and the guard below is what stops a
@@ -150,10 +193,10 @@ export function App() {
     let live = true;
     void fetchAccount(session.token)
       .then((account) => {
-        if (!live || heldSession.current?.token !== session.token) return;
+        if (!live || heldSession.current?.token !== newestToken(session.token)) return;
         const hydrated = hydrateSession(session, account);
         setSession(hydrated);
-        persistSession(hydrated);
+        persistSession(withNewestToken(hydrated, newestToken));
         const adopted = adoptHydratedLocale(account.locale, browserStorage());
         if (adopted) setLocale(adopted);
       })
@@ -204,7 +247,7 @@ export function App() {
           onSaved={(account) => {
             // A save that resolves after another tab ended this session
             // arrives with a closure over the ended one. It writes nothing.
-            if (heldSession.current?.token !== session.token) return;
+            if (heldSession.current?.token !== newestToken(session.token)) return;
             // The account of record just moved, so the session follows it, and
             // a locale chosen here becomes the active one at once. The form's
             // own PATCH already carried it to the account, so this writes the
@@ -213,13 +256,14 @@ export function App() {
             // this callback closed over.
             const next = hydrateSession(session, account);
             setSession(next);
-            persistSession(next);
+            persistSession(withNewestToken(next, newestToken));
             if (next.locale) {
               setLocale(next.locale);
               persistLocale(next.locale, browserStorage());
             }
           }}
-          onUnauthorized={logout}
+          onUnauthorized={unauthorized}
+          onSessionReplaced={replaceSession}
         />
       </Chrome>
     );
@@ -261,7 +305,7 @@ export function App() {
           locale={locale}
           localPath={here.path}
           go={go}
-          onUnauthorized={logout}
+          onUnauthorized={unauthorized}
           onLocaleChange={changeLocale}
           onLogout={logout}
         />

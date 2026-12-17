@@ -231,17 +231,25 @@ breaks, however many there are. The engine SHALL store nothing when it refuses.
 - **AND** `issues` holds a `min-length` issue with `min` 15 and a `classes`
   issue with `required` 3 and `found` 1
 
-### Requirement: The policy stores the expiry setting, and no login reads it yet
+### Requirement: The policy stores the expiry setting, and the login enforces it
 
-The policy SHALL store the expiry setting and return it on read. This
-capability SHALL NOT refuse a login or a write because a password is old. The
-change `password-change-at-login` enforces expiry at login.
+The policy SHALL store the expiry setting and return it on read. A login
+SHALL demand a change once that many days have passed since the account's
+change time, as `password-lifecycle` states. A password write SHALL never fail
+for age. An exempt account's login SHALL ignore expiry.
 
-#### Scenario: An expiry setting does not block a login
+#### Scenario: An old password requires a change at login
 
 - **WHEN** an operator stores an expiry of 1 day
 - **AND** an account set its password 30 days ago
-- **THEN** that account's login still succeeds
+- **THEN** that account's login answers with `passwordChangeRequired: true`
+  and the reason `expired`
+
+#### Scenario: No expiry setting, no expiry
+
+- **WHEN** the policy stores no expiry
+- **AND** an account set its password 3 years ago
+- **THEN** that account's login answers with a session token
 
 ### Requirement: Two admin routes read and write the policy
 

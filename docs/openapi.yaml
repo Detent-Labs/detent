@@ -69,6 +69,15 @@ paths:
         Registered only when `AUTH_JWT_SECRET` is set. Returns an 8-hour
         JWT. Repeated failed attempts for one email are rate-limited
         before the credential check runs.
+
+
+        A correct password answers `200` in one of two shapes. The session
+        answer carries `token`, `expiresAt` and `actor`. The change answer
+        carries `passwordChangeRequired: true` and no session: it holds a
+        `changeToken`, the `reasons` the change is due (`must-change`,
+        `expired`, `policy`), the `issues` the current password breaks, and
+        the effective `rules`. The change token works on
+        `POST /account/password` alone.
       security: []
       requestBody:
         required: true
@@ -78,11 +87,15 @@ paths:
               $ref: "#/components/schemas/LoginRequest"
       responses:
         "200":
-          description: Login succeeded.
+          description: >-
+            Login succeeded. The body is a session answer, or a change answer
+            when the account must change its password.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/LoginResponse"
+                oneOf:
+                  - $ref: "#/components/schemas/LoginResponse"
+                  - $ref: "#/components/schemas/PasswordChangeRequired"
         "400":
           description: >-
             Request body is not valid JSON, is missing `email`/`password`, or
@@ -99,7 +112,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
-          description: Too many failed attempts for this email within the rate-limit window. No other route in this document returns 429.
+          description: Too many failed attempts for this email within the rate-limit window. Only `POST /account/password` also returns 429, for the same per-email window.
           content:
             application/json:
               schema:
@@ -1299,8 +1312,7 @@ paths:
         stored name, so the resolved value falls back to the email.
 
 
-        Password self-service is not part of this route, or of any other.
-        Setting a password stays a CLI operation.
+        Passwords change through `POST /account/password`, not here.
       requestBody:
         required: true
         content:
@@ -1331,6 +1343,99 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: The actor's id matches no local account, so there is nothing to change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /account/password:
+    post:
+      tags: [account]
+      operationId: changePassword
+      summary: Change the caller's own password
+      description: >-
+        Registered only when `AUTH_JWT_SECRET` is set. Takes one of two
+        tokens. A session token needs no role and a body of `currentPassword`
+        and `newPassword`. The change token from `POST /auth/login` takes a
+        body of `newPassword` alone and counts as spent once the write lands.
+        Any other key is refused with `400`.
+
+
+        A session path try counts in the login's per-email rate-limit window,
+        and a correct current password clears it. A wrong current password
+        answers `422`, never `401`, so a client keeps the session. A write
+        ends every session issued before it. The answer is the login's
+        session answer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordChangeRequest"
+      responses:
+        "200":
+          description: The password changed. A new session for the account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: >-
+            The body is not a JSON object, misses a required key, carries a key
+            outside the path's set, holds a non-string value, or has an empty
+            `newPassword`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: No session resolves, or the change token is invalid, expired, spent, issued for another tenant, or names a disabled account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The session's actor has no local account, so there is no password to change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: >-
+            Type `password-policy` with `issues` when `newPassword` breaks the
+            tenant's rules, or type `current-password` when `currentPassword`
+            does not match. No hash changes.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/IssuesErrorEnvelope"
+                  - $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many session-path tries for this account's email within the rate-limit window. The change-token path has no limit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /account/password-policy:
+    get:
+      tags: [account]
+      operationId: getPasswordPolicy
+      summary: Read the effective password rules
+      description: >-
+        Needs a token and no role: any resolvable session reaches it. A
+        change token is no session. The answer holds the six effective
+        settings and no bookkeeping.
+      responses:
+        "200":
+          description: The tenant's effective password rules.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordRules"
+        "401":
+          description: No actor could be resolved from the request, or the token is a change token.
           content:
             application/json:
               schema:
@@ -2039,6 +2144,64 @@ components:
         actor:
           $ref: "#/components/schemas/LoginActor"
       required: [token, expiresAt, actor]
+
+    PasswordRules:
+      type: object
+      properties:
+        minLength:
+          type: integer
+        requiredClasses:
+          type: integer
+          description: How many of the four character classes a password needs.
+        historyCount:
+          type: integer
+          description: How many earlier passwords a new one must differ from.
+        blockCommon:
+          type: boolean
+        blockName:
+          type: boolean
+        expiryDays:
+          type: integer
+          nullable: true
+          description: Days a password lasts. `null` means no expiry.
+      required: [minLength, requiredClasses, historyCount, blockCommon, blockName, expiryDays]
+
+    PasswordChangeRequired:
+      type: object
+      description: The login answer for an account that must change its password. It carries no session.
+      properties:
+        passwordChangeRequired:
+          type: boolean
+          enum: [true]
+        changeToken:
+          type: string
+          description: Works on `POST /account/password` alone, once.
+        expiresAt:
+          type: string
+          format: date-time
+        reasons:
+          type: array
+          items:
+            type: string
+            enum: [must-change, expired, policy]
+        issues:
+          type: array
+          description: The rules the current password breaks.
+          items:
+            type: object
+        rules:
+          $ref: "#/components/schemas/PasswordRules"
+      required: [passwordChangeRequired, changeToken, expiresAt, reasons, issues, rules]
+
+    PasswordChangeRequest:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          description: Required under a session token, refused under a change token.
+        newPassword:
+          type: string
+      required: [newPassword]
 
     LocalAccount:
       type: object
