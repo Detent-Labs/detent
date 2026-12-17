@@ -354,16 +354,30 @@ describe("the Fix control's landing", () => {
 
   it("selects the committed step and asks for focus on its rail row, on Enter only", () => {
     const commit = handlerBody(body(), "onPendingCommit");
-    const select = commit.indexOf("onSelectStep(");
-    const focus = commit.indexOf('setPendingFocus({ tab: "steps", elementId: STEPS_RAIL_CURRENT_ID })');
+    const guard = 'if (by === "enter") {';
+    const at = commit.indexOf(guard);
+    const open = commit.indexOf("{", at);
+    let close = open;
+    for (let depth = 0, i = open; i < commit.length; i++) {
+      if (commit[i] === "{") depth++;
+      else if (commit[i] === "}" && --depth === 0) {
+        close = i;
+        break;
+      }
+    }
+    const inside = commit.slice(open + 1, close);
+    const outside = commit.slice(0, at) + commit.slice(close + 1);
 
     expect(commit).toContain("namedStepFor(");
-    expect(commit).toContain("appendStep(");
-    expect(commit.indexOf("appendStep(")).toBeLessThan(select);
-    expect(select).toBeGreaterThan(-1);
-    expect(focus).toBeGreaterThan(select);
-    // Both calls sit behind a condition: nothing before `select` but the write and its guard.
-    expect(commit.slice(0, select)).toContain("if (");
+    expect(commit.indexOf("appendStep(")).toBeGreaterThan(-1);
+    expect(commit.indexOf("appendStep(")).toBeLessThan(at);
+    // A blur commit selects nothing on the Steps tab (design D3): both calls sit
+    // inside the Enter guard, and neither stands outside it.
+    expect(at).toBeGreaterThan(-1);
+    expect(inside).toContain("onSelectStep(");
+    expect(inside).toContain('setPendingFocus({ tab: "steps", elementId: STEPS_RAIL_CURRENT_ID })');
+    expect(outside).not.toContain("onSelectStep(");
+    expect(outside).not.toContain("setPendingFocus(");
   });
 
   it("passes the section request to the page, and the field request to the Fields tab", () => {
@@ -589,10 +603,10 @@ describe("the canvas opens the Steps tab, and keeps its own selection behavior",
 describe("the Map tab's pending step", () => {
   const PENDING_NODE = "src/areas/studio/canvas/usePendingNode.ts";
 
-  /** The body of the first brace pair after `const name =`, cut by brace matching. */
-  const bodyOf = (code: string, name: string): string => {
-    const at = code.indexOf(`const ${name} =`);
-    const open = code.indexOf("{", at);
+  /** The body of the first brace pair at or after `from`, cut by brace matching. */
+  const blockAt = (code: string, from: number): string => {
+    if (from < 0) return "";
+    const open = code.indexOf("{", from);
     let depth = 0;
     for (let i = open; i < code.length; i++) {
       if (code[i] === "{") depth++;
@@ -600,22 +614,25 @@ describe("the Map tab's pending step", () => {
     }
     return "";
   };
+  const bodyOf = (code: string, name: string): string => blockAt(code, code.indexOf(`const ${name} =`));
 
   it("reads a connect or menu source again by id and writes nothing when it is gone", () => {
     const commit = bodyOf(stripComments(read(PENDING_NODE)), "commit");
     const reread = commit.indexOf("steps.findIndex((s) => s.id === pending.sourceStepId)");
-    const gone = commit.indexOf("if (sourceIndex < 0) return;");
+    const gone = blockAt(commit, commit.indexOf("if (sourceIndex < 0) {"));
 
     expect(reread).toBeGreaterThan(-1);
-    expect(gone).toBeGreaterThan(reread);
-    expect(commit.indexOf("addWayOut(")).toBeGreaterThan(gone);
+    expect(commit.indexOf("if (sourceIndex < 0) {")).toBeGreaterThan(reread);
+    expect(gone).toContain("return;");
+    expect(gone).not.toContain("addWayOut(");
+    expect(commit.indexOf("addWayOut(")).toBeGreaterThan(commit.indexOf("if (sourceIndex < 0) {"));
   });
 
   it("selects a connect or menu step after Enter and after a blur alike", () => {
     const commit = bodyOf(stripComments(read(PENDING_NODE)), "commit");
     const write = commit.indexOf("addWayOut(");
     const select = commit.indexOf("onSelectStep(added.targetId)");
-    const enterOnly = commit.indexOf('if (by !== "enter") return;');
+    const enterOnly = commit.lastIndexOf('if (by !== "enter") return;');
 
     // After the bar branch's own return, so both the connect and the menu
     // origin reach it; before the Enter guard, so a blur reaches it too.

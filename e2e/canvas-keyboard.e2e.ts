@@ -171,3 +171,91 @@ test("End then Enter on the new-step item asks the name, then adds a step and a 
     })
     .toBe(true);
 });
+
+/** A client point on the canvas where a press meets no node, path or pending
+ * step: the canvas `<svg>` itself or the frame around it. */
+async function emptyCanvasPoint(page: Page): Promise<{ x: number; y: number }> {
+  const svg = page.locator("[role=application]");
+  const box = await svg.locator("..").boundingBox();
+  if (!box) throw new Error("the canvas frame has no box");
+  const candidates: { x: number; y: number }[] = [];
+  for (let fy = 0.9; fy >= 0.3; fy -= 0.1) {
+    for (let fx = 0.1; fx <= 0.9; fx += 0.1) candidates.push({ x: box.x + box.width * fx, y: box.y + box.height * fy });
+  }
+  const found = await svg.evaluate(
+    (el, spots) =>
+      spots.find((spot) => {
+        const hit = el.ownerDocument.elementFromPoint(spot.x, spot.y);
+        return hit === el || hit === el.parentElement;
+      }) ?? null,
+    candidates,
+  );
+  if (found === null) throw new Error("no empty canvas point in the frame");
+  return found;
+}
+
+test("the canvas bar's Add step asks the name: Esc returns to the button, Enter adds, selects and focuses the step", async ({ page }) => {
+  const nodes = await openMap(page);
+  const steps = await nodes.count();
+  const addStep = page.locator("#studio-canvas-bar-add-step");
+  const name = page.getByRole("textbox", { name: "New step" });
+
+  // Esc writes nothing and hands focus back to the pressed control.
+  await addStep.click();
+  await expect(name).toBeFocused();
+  await expect(nodes).toHaveCount(steps);
+  await page.keyboard.press("Escape");
+  await expect(name).toHaveCount(0);
+  await expect(nodes).toHaveCount(steps);
+  await expect(addStep).toBeFocused();
+
+  // Enter adds the named step, selects it, and moves focus to its node.
+  await addStep.click();
+  await expect(name).toBeFocused();
+  await page.keyboard.type("Bar step");
+  await page.keyboard.press("Enter");
+  await expect(nodes).toHaveCount(steps + 1);
+  await expect(page.locator(".canvas-node:focus")).toHaveCount(1);
+  await expect(page.locator(".canvas-node:focus")).toContainText("Bar step");
+  await expect(page.getByRole("button", { name: "Remove step", exact: true })).toBeVisible();
+});
+
+test("a press on empty canvas commits a typed pending name and leaves focus on the canvas", async ({ page }) => {
+  const nodes = await openMap(page);
+  const steps = await nodes.count();
+  await page.locator("#studio-canvas-bar-add-step").click();
+  await expect(page.getByRole("textbox", { name: "New step" })).toBeFocused();
+  await page.keyboard.type("Blur step");
+  const empty = await emptyCanvasPoint(page);
+  await page.mouse.click(empty.x, empty.y);
+  await expect(nodes).toHaveCount(steps + 1);
+  await expect(page.locator(".canvas-node", { hasText: "Blur step" })).toHaveCount(1);
+  // The press moves focus to the canvas, never to the page body.
+  await expect(page.locator("[role=application]")).toBeFocused();
+});
+
+test("a connect drop on empty canvas asks the name, then adds the step and its way out and focuses the step", async ({ page }) => {
+  const nodes = await openMap(page);
+  const steps = await nodes.count();
+  const edges = await page.locator("[data-kind=edge]").count();
+  const source = nodes.first();
+  const sourceId = await source.getAttribute("data-step-id");
+  await source.hover();
+  const point = page.locator(`[data-docking-step-id="${sourceId}"] [data-docking-point^="right"] rect`).first();
+  await expect(point).toBeVisible();
+  const from = await point.boundingBox();
+  if (!from) throw new Error("the docking point has no box");
+  const empty = await emptyCanvasPoint(page);
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(empty.x, empty.y, { steps: 8 });
+  await page.mouse.up();
+  const name = page.getByRole("textbox", { name: "New step" });
+  await expect(name).toBeFocused();
+  await expect(nodes).toHaveCount(steps);
+  await page.keyboard.type("Connect step");
+  await page.keyboard.press("Enter");
+  await expect(nodes).toHaveCount(steps + 1);
+  await expect(page.locator("[data-kind=edge]")).toHaveCount(edges + 1);
+  await expect(page.locator(".canvas-node:focus")).toContainText("Connect step");
+});

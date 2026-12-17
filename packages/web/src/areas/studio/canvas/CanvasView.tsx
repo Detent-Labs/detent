@@ -1485,11 +1485,13 @@ export function CanvasView({
    * A node, edge or toolbar press reaches this too, so it needs the same
    * `.panzoom-exclude` guard the wheel listener uses.
    *
-   * Every press first blurs a focused pending input (design D3). Panzoom
-   * cancels the press's default, so the browser would move no focus and the
-   * pending step would wait on. The blur settles it by the shared rule, before
-   * the press acts as it always does. A press on the pending node itself
-   * keeps it.
+   * Every press first moves focus from a focused pending input to the canvas
+   * `<svg>` (design D3). Panzoom cancels the press's default, so the browser
+   * would move no focus and the pending step would wait on. The input's blur
+   * settles it by the shared rule, before the press acts as it always does: a
+   * node press then moves focus on to its node. A bare blur would leave focus
+   * on the page body once the input leaves. A press on the pending node
+   * itself keeps it.
    */
   const onCanvasPointerDownCapture = (e: React.PointerEvent) => {
     const active = document.activeElement;
@@ -1498,7 +1500,8 @@ export function CanvasView({
       active.closest(PENDING_STEP_SELECTOR) &&
       !(e.target as Element).closest(PENDING_STEP_SELECTOR)
     ) {
-      active.blur();
+      setFocus({ kind: "root" });
+      svgRef.current?.focus({ preventScroll: true });
     }
     if (!e.shiftKey) return;
     if ((e.target as Element).closest(".panzoom-exclude")) return;

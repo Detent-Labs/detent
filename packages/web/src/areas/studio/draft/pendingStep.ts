@@ -42,7 +42,9 @@ export type PendingInputAction =
   | { do: "commit"; name: string; by: "enter" | "blur" }
   | { do: "cancel"; escape: boolean };
 
-export type PendingInputEvent = { type: "key"; key: string } | { type: "blur"; windowFocused: boolean };
+/** `composing` is true while an input method composes text: its Enter picks a
+ * candidate and must not commit the name. */
+export type PendingInputEvent = { type: "key"; key: string; composing?: boolean } | { type: "blur"; windowFocused: boolean };
 
 /** The one rule both tabs' pending inputs share (D1, D3): Enter commits a
  * typed name and cancels a blank one, Esc cancels, a blur follows
@@ -51,6 +53,7 @@ export function pendingInputAction(event: PendingInputEvent, text: string, settl
   if (settled) return { do: "none" };
   const name = pendingName(text);
   if (event.type === "key") {
+    if (event.composing === true) return { do: "none" };
     if (event.key === "Escape") return { do: "cancel", escape: true };
     if (event.key !== "Enter") return { do: "none" };
     return name === undefined ? { do: "cancel", escape: true } : { do: "commit", name, by: "enter" };
