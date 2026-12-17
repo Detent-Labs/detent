@@ -24,7 +24,7 @@ import {
   type AccountRecord,
 } from "../auth/users.js";
 import { ActorResolutionError, type ActorResolver } from "../auth/resolve.js";
-import { LOCAL_ISSUER, verifyChangeToken } from "../auth/jwt.js";
+import { LOCAL_ISSUER, bearerTokenOf, verifyChangeToken } from "../auth/jwt.js";
 import { issueSession, checkAndRecordAttempt, clearEmailAttempts, MAX_ATTEMPTS } from "../auth/login.js";
 import { normalizePassword } from "../auth/password-policy.js";
 import { AuthorizationError } from "../auth/authorize.js";
@@ -137,13 +137,6 @@ export async function handlePatchAccount(req: Request, resolver: ActorResolver, 
   });
 }
 
-/** The bearer token of `req`, read without verifying it; `undefined` when the header carries none. */
-function bearerToken(req: Request): string | undefined {
-  const header = req.headers.get("authorization");
-  const match = header ? /^Bearer\s+(.+)$/i.exec(header) : null;
-  return match ? match[1]!.trim() : undefined;
-}
-
 /** True for a locally issued token with a `purpose` claim. The token is only decoded, so this picks the path and proves nothing. */
 function isChangeTokenShape(token: string | undefined): boolean {
   if (token === undefined) return false;
@@ -187,12 +180,13 @@ export async function handleChangePassword(
   tenant?: string,
 ): Promise<HttpResult> {
   return guarded(req, async () => {
-    const token = bearerToken(req);
+    const token = bearerTokenOf(req.headers);
     let userId: string;
     let issuedAt: number | undefined;
     let newPassword: string;
     if (isChangeTokenShape(token)) {
       const verified = await verifyChangeToken(token!, secret);
+      if (verified.tenant !== tenant) throw new ActorResolutionError("change token belongs to another tenant");
       const body = await readPasswordBody(req, ["newPassword"]);
       const account = await getAccountById(verified.userId, db);
       if (!account || account.disabled) throw new ActorResolutionError("account is unknown or disabled");

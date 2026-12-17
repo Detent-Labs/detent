@@ -403,7 +403,7 @@ describe("verifyChangeToken", () => {
   test("a valid change token yields its subject and issue time", async () => {
     const iat = Math.floor(Date.now() / 1000) - 5;
     const token = await claimsToken({ purpose: CHANGE_TOKEN_PURPOSE }, { iat });
-    expect(await verifyChangeToken(token, SECRET)).toEqual({ userId: "user_1", issuedAt: iat });
+    expect(await verifyChangeToken(token, SECRET)).toEqual({ userId: "user_1", issuedAt: iat, tenant: undefined });
   });
 
   test("a wrong purpose is refused", async () => {
