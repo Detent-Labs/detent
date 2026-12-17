@@ -161,8 +161,7 @@ test.skipIf(!DB)("a malformed body answers 400 on both paths", async () => {
 test.skipIf(!DB)("the route answers 401 with no credential and is not registered without a secret", async () => {
   expect((await post(server(), undefined, { newPassword: TEST_PASSWORD_2 })).status).toBe(401);
   const noSecret = createServer(createDataSourceRegistry(), createRegistry(), sql, resolveAuthResolver({ AUTH_JWT_SECRET: SECRET }));
-  expect((await post(noSecret, "x", { newPassword: TEST_PASSWORD_2 })).status).not.toBe(200);
-  expect((await post(noSecret, "x", { newPassword: TEST_PASSWORD_2 })).status).not.toBe(422);
+  expect((await post(noSecret, "x", { newPassword: TEST_PASSWORD_2 })).status).toBe(404);
 });
 
 test.skipIf(!DB)("a session token answered with the new session carries the tenant claim", async () => {
@@ -190,7 +189,7 @@ test.skipIf(!DB)("a session token answered with the new session carries the tena
 test.skipIf(!DB)("the change path answers a token with the tenant claim too", async () => {
   await createUser("saas2@example.com", TEST_PASSWORD, [], null, sql, { mustChange: true });
   at(3);
-  const token = await changeToken("saas2@example.com");
+  const token = ((await handleLogin(loginReq("saas2@example.com", TEST_PASSWORD), SECRET, sql, undefined, "beta")).body as { changeToken: string }).changeToken;
   const fetch = createServer(createDataSourceRegistry(), createRegistry(), sql, resolveAuthResolver({ AUTH_JWT_SECRET: SECRET }), undefined, SECRET, undefined, undefined, undefined, () => "beta");
   const res = await post(fetch, token, { newPassword: TEST_PASSWORD_2 });
   expect(res.status).toBe(200);
@@ -345,4 +344,44 @@ test.skipIf(!DB)("the write itself refuses a spent change token inside its lock 
   await expect(setPasswordById(userId, "another quiet meadow thread", sql, { changeTokenIssuedAt: cutoff })).rejects.toThrow("change token already used");
   expect(await hashOf("lock@example.com")).toBe(before);
   expect(await setPasswordById(userId, "another quiet meadow thread", sql, { changeTokenIssuedAt: cutoff + 1 })).toBeDefined();
+});
+
+test.skipIf(!DB)("a change token under another tenant is refused and writes nothing", async () => {
+  await createUser("tenant@example.com", TEST_PASSWORD, [], null, sql, { mustChange: true });
+  at(3);
+  const res = await handleLogin(loginReq("tenant@example.com", TEST_PASSWORD), SECRET, sql, undefined, "acme");
+  const token = (res.body as { changeToken: string }).changeToken;
+  const before = await hashOf("tenant@example.com");
+  const other = createServer(createDataSourceRegistry(), createRegistry(), sql, resolveAuthResolver({ AUTH_JWT_SECRET: SECRET }), undefined, SECRET, undefined, undefined, undefined, () => "beta");
+  expect((await post(other, token, { newPassword: TEST_PASSWORD_2 })).status).toBe(401);
+  const none = server();
+  expect((await post(none, token, { newPassword: TEST_PASSWORD_2 })).status).toBe(401);
+  expect(await hashOf("tenant@example.com")).toBe(before);
+});
+
+test.skipIf(!DB)("a lowercase bearer scheme does not take the change path", async () => {
+  await createUser("lower@example.com", TEST_PASSWORD, [], null, sql, { mustChange: true });
+  at(3);
+  const token = await changeToken("lower@example.com");
+  const before = await hashOf("lower@example.com");
+  const res = await server()(
+    new Request("http://x/account/password", {
+      method: "POST",
+      headers: { "content-type": "application/json", Authorization: `bearer ${token}` },
+      body: JSON.stringify({ newPassword: TEST_PASSWORD_2 }),
+    }),
+  );
+  expect(res.status).toBe(401);
+  expect(await hashOf("lower@example.com")).toBe(before);
+});
+
+test.skipIf(!DB)("the session path clears the must-change mark", async () => {
+  const { userId } = await createUser("clearmark@example.com", TEST_PASSWORD, []);
+  at(3);
+  const token = await sessionToken("clearmark@example.com");
+  await setPasswordState(userId, { mustChange: true });
+  expect((await readPasswordState(userId)).mustChange).toBe(true);
+  at(6);
+  expect((await post(server(), token, { currentPassword: TEST_PASSWORD, newPassword: TEST_PASSWORD_2 })).status).toBe(200);
+  expect((await readPasswordState(userId)).mustChange).toBe(false);
 });

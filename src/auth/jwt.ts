@@ -55,6 +55,17 @@ export function tenantKeyOf(credential: unknown, byIssuer?: ReadonlyMap<string, 
 }
 
 /**
+ * The token after the exact `Bearer ` prefix of `headers`' Authorization, or
+ * `undefined` when the header is absent, uses another spelling or holds no token.
+ * The tenant dispatcher and the resolver read the header the same way.
+ */
+export function bearerTokenOf(headers: Headers): string | undefined {
+  const authorization = headers.get("Authorization");
+  if (!authorization || !authorization.startsWith(BEARER_PREFIX)) return undefined;
+  return authorization.slice(BEARER_PREFIX.length).trim() || undefined;
+}
+
+/**
  * Whether the request carries an `Authorization: Bearer ...` header. A request
  * that does takes its tenant from the token alone, so the host it arrived on
  * can never stand in for a token whose tenant does not resolve.
@@ -189,12 +200,12 @@ export function jwtResolver(config: JwtResolverConfig): ActorResolver {
 
 /**
  * Verifies a change token (`purpose: "password-change"`, local key, HS256) and
- * returns its subject and issue time. Requires `sub`, `iat` and `exp` and
+ * returns its subject, issue time and `tenant` claim (`undefined` when absent). Requires `sub`, `iat` and `exp` and
  * refuses a token older than 10 minutes. Raises `ActorResolutionError` on any
  * refusal. Reads no database: the caller compares `issuedAt` with the
  * account's cutoff.
  */
-export async function verifyChangeToken(token: string, secret: string): Promise<{ userId: string; issuedAt: number }> {
+export async function verifyChangeToken(token: string, secret: string): Promise<{ userId: string; issuedAt: number; tenant: string | undefined }> {
   try {
     const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {
       issuer: LOCAL_ISSUER,
@@ -206,7 +217,7 @@ export async function verifyChangeToken(token: string, secret: string): Promise<
     if (typeof payload.sub !== "string" || !payload.sub || typeof payload.iat !== "number") {
       throw new ActorResolutionError("change token carries no subject or issue time");
     }
-    return { userId: payload.sub, issuedAt: payload.iat };
+    return { userId: payload.sub, issuedAt: payload.iat, tenant: typeof payload.tenant === "string" ? payload.tenant : undefined };
   } catch (err) {
     if (err instanceof ActorResolutionError) throw err;
     throw new ActorResolutionError(err instanceof Error ? err.message : "token verification failed");
