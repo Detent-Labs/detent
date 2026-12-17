@@ -4344,8 +4344,9 @@ The banner for a draft that fails structural validation now reads in the
 refusal color. It read as plain text before. Whether it reads as a warning
 without a border or a stamp is a visual judgment.
 
-Open a draft whose body fails Zod validation. Pass: the banner text reads in
-the refusal color, with no border and no rotated stamp around it. Switch to
+Open a draft with two fields sharing one id, which no surface places. Pass:
+the banner text reads in the refusal color, with no border and no rotated
+stamp around it. Switch to
 the dark scheme. Pass: the color still reads against the screen's ground.
 
 ### An issue's source as a label (`studio-checks-signal-reach`)
@@ -6838,14 +6839,15 @@ tab body shows "No step yet. Add the first
 step on the Map tab or the Steps tab."
 
 **2. A name sentence stands beside the name.** Add an end step and give it a
-name. Leave the process unnamed. Pass: "The process needs a name. Type it in the name field
-at the top of the page." stands beside the name field. No banner appears.
+name. Leave the process unnamed. Pass: "The process needs a name in English.
+Type it in the name field at the top of the page." stands beside the name
+field. No banner appears.
 
 **3. The sentence leaves with the name.** Type a process name. Pass: the
 sentence leaves.
 
-**4. The banner returns with a task step.** Add a task step. Pass: the
-banner returns. The change's design expects this.
+**4. A named task step keeps the banner away.** Add a task step and give it
+a name. Pass: the banner stays away.
 
 ### Studio: no key beside a caption (`studio-vocabulary-no-key-echo`)
 
@@ -7528,8 +7530,9 @@ view. Clear another step's name. Remove the step a way out leads to, so its row
 reads "(step removed)". On the Fields tab, clear a field's name, and add a data
 source with no name.
 
-On the JSON surface, delete the process's `key` line, and give a time limit the
-length `P1X`. Press Apply, then press the Checks tab.
+On the JSON surface, add two fields sharing one id. Delete the process's `key`
+line, and give a time limit the length `P1X`. Press Apply, then press the
+Checks tab.
 
 Pass: the tab press leaves the JSON surface and opens Checks. Pass: at 1024px and 420px nothing scrolls sideways.
 
@@ -7539,7 +7542,8 @@ hairline. Pass: the first two list rows, and the third holds the line.
 
 Pass: a subject with no row prints no heading. Before publishing is the one
 exception, since it holds the line. Pass: the steps follow the draft's own order.
-Pass: the structural banner stands on every tab but Checks.
+Pass: the structural banner stands on every tab but Checks, only because of
+the duplicate id.
 
 **3. The words.** Pass: each row opens with the word Must fix in the refusal
 color. Add a view flag finding through the JSON surface, for example a field

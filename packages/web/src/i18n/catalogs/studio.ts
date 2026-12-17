@@ -1042,7 +1042,7 @@ export const en = {
   "checks.process.duplicateSourceKey": "Two places values come from share one name. On the Fields tab, under Where values come from, rename one.",
   "checks.process.cancelSink": "The step kept for cancelled cases was changed by hand. Remove it in the JSON surface, and publishing adds it back.",
   "checks.process.unknownEntry": "The definition holds an entry the studio does not know. Remove it in the JSON surface.",
-  "checks.step.name": "“{step}” needs a name. Type it in the Name box at the top of its page.",
+  "checks.step.name": "“{step}” needs a name in {language}. Type it in the Name box at the top of its page.",
   "checks.step.description": "The description of “{step}” has no text in the base language. Type it at the top of its page.",
   "checks.step.key": "The internal name of “{step}” cannot be used. Under {section}, change it in the Developer view.",
   "checks.step.kind": "“{step}” has no kind. Choose one at the top of its page.",
@@ -1151,7 +1151,7 @@ export const en = {
   "jsonView.apply": "Apply",
 
   // The process has no name in its base locale. One whole sentence.
-  "issues.processNeedsName": "The process needs a name. Type it in the name field at the top of the page.",
+  "issues.processNeedsName": "The process needs a name in {language}. Type it in the name field at the top of the page.",
 
   // A badge for a check the browser holds back. Each is one whole sentence.
   "issues.registryNotChecked": "Registry config: not checked",
