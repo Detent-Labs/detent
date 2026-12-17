@@ -57,7 +57,8 @@ const styles = stylex.create({
     marginBottom: space.s3,
   },
   // The name, state, the note and the Versions offer. It takes the row's free
-  // space from a zero basis and wraps inside itself, so a control appearing here moves nothing in the trailing cluster.
+  // space from a zero basis and wraps inside itself, so a control appearing
+  // here moves nothing in the trailing cluster.
   // The minimum basis keeps the name readable: where the row cannot give the
   // group that much beside the cluster, the cluster wraps under it.
   leading: {
@@ -332,8 +333,8 @@ const PUBLISH_REASON_ID = "studio-publish-reason";
 
 /**
  * The header bar's Publish control (studio-publish: "Publish takes the
- * accent fill only when a press opens the dialog"). `PublishReasonLine` below renders the reason itself, from its
- * own place on the header row.
+ * accent fill only when a press opens the dialog"). `PublishReasonLine` below
+ * renders the reason itself, from its own place on the header row.
  *
  * Three looks exist (`PublishGate`). Only `ready` takes the accent fill. A
  * draft with no step, or with a blocking row, draws outlined at full strength

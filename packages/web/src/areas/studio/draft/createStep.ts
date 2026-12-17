@@ -2,7 +2,7 @@ import type { Step } from "workflow-engine/schema";
 import type { DraftOf } from "./types";
 import { mintId } from "./ids";
 import type { DraftLocalizedText } from "./localized-text";
-import { nextStepKey } from "../panels/stepsPanelLogic.js";
+import { nextStepKey } from "./deriveKey.js";
 
 export type DraftStep = DraftOf<Step>;
 
@@ -13,9 +13,8 @@ export type DraftStep = DraftOf<Step>;
  * comment: "terminal is a property, not a type"). */
 export type StepKind = "task" | "subprocess" | "end";
 
-/** One Draft mutation for every "add a step" entry point: the palette's
- * drag-to-place, and the steps rail's own add controls. Two call sites, one
- * function, so neither can drift in which fields it sets (design.md). */
+/** The one place a new step's fields are set. `newNamedStep` calls it for
+ * every creation gesture, so no gesture can drift in which fields it sets. */
 export function newStep(kind: StepKind, label: DraftLocalizedText): DraftStep {
   const id = mintId("step");
   const base: DraftStep = { id, key: "", label, type: "task" };

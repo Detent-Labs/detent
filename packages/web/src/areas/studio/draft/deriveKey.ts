@@ -1,3 +1,5 @@
+import { resolveDraftLocalizedText, type DraftLocalizedText } from "./localized-text.js";
+
 const LETTER_MAP: Readonly<Record<string, string>> = {
   "ä": "ae",
   "ö": "oe",
@@ -54,4 +56,32 @@ export function dedupeKey(base: string, taken: ReadonlySet<string>): string {
  * against the previous derivation, not a stored flag". */
 export function shouldAutoDeriveKey(currentKey: string, previousLabelDerivedKey: string): boolean {
   return currentKey === "" || currentKey === previousLabelDerivedKey;
+}
+
+/**
+ * A step's label edit's whole key decision (design.md: "Extract the step-key
+ * decision"), read by the two routes that write a step's label: the step
+ * page's name line and a pending step's name (`newNamedStep`).
+ *
+ * Derivation reads only the base-locale entry of both the prior and the new
+ * label (design.md Decisions: "Derivation reads only the base-locale
+ * entry"), so an edit to a non-base content locale's entry resolves to the
+ * same base-locale text on both sides and the lock check sees no change.
+ *
+ * Returns the derived-and-deduped key when the lock check says auto-fill is
+ * still live, or `undefined` when it says to leave `key` untouched — the
+ * caller applies the return value only when it's defined.
+ */
+export function nextStepKey(
+  currentKey: string,
+  priorLabel: DraftLocalizedText,
+  newLabel: DraftLocalizedText,
+  baseLocale: string,
+  siblingKeys: ReadonlySet<string>,
+): string | undefined {
+  const priorDerived = deriveKey(resolveDraftLocalizedText(priorLabel, baseLocale, baseLocale) ?? "");
+  if (!shouldAutoDeriveKey(currentKey, priorDerived)) return undefined;
+
+  const newDerived = deriveKey(resolveDraftLocalizedText(newLabel, baseLocale, baseLocale) ?? "");
+  return dedupeKey(newDerived, siblingKeys);
 }
