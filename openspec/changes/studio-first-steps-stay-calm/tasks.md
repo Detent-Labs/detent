@@ -62,56 +62,56 @@ decision named D1 to D18 lives in `design.md`. Each group ends green: typecheck,
 
 ## 4. Publish's three looks (studio-publish)
 
-- [ ] 4.1 Add `blockingRowCount(issues)` to `studio/draft/checksRail.ts`. It counts issues whose `issueSeverity` reads `"blocker"`.
-- [ ] 4.2 Test it in `studio-checksRail.test.ts`: two blockers and one `view` issue count 2.
-- [ ] 4.3 Rewrite `studio/screens/draftToolbarState.ts::publishAvailability` to return the D10 `PublishGate`. Its second argument is `blockingRows`.
-- [ ] 4.4 Add `draftToolbar.publishBlockedOne` and `draftToolbar.publishBlockedMany` with the D9 texts. Remove `draftToolbar.publishBlockedReason`.
-- [ ] 4.5 Rewrite the `publishAvailability` tests in `studio-draftToolbarState.test.ts` (`:291-343`) for the four gate values.
-- [ ] 4.6 Add a test: no permission and no step answers `denied`. Add one: zero blocking rows answers `ready`.
-- [ ] 4.7 In `studio/panels/DraftToolbar.tsx`, give `useDraftToolbarActions` three options: `canPublish`, `blockingRows` and `noStepYet`.
-- [ ] 4.8 The hook computes `publishAvailability` itself and returns it as `publishGate` on `DraftToolbarActions` (D10).
-- [ ] 4.9 Put `publishGate` after `discarding` in the returned object. The test `studio-discardDraftDialog.test.tsx:110` pins that order.
-- [ ] 4.10 Make `publish()` return `"conflict" | "checks" | undefined`. A conflict answers first, as today.
-- [ ] 4.11 A gate whose `look` reads `opensChecks` answers `"checks"` and opens no dialog. A `denied` gate opens no dialog.
-- [ ] 4.12 In `studio/screens/EditScreen.tsx`, pass `canPublish`, `blockingRowCount(validation.issues)` and `validation.noStepYet` to the hook.
-- [ ] 4.13 In `ProcessHeaderBar`, read `actions.publishGate` for Publish and its reason. Drop the `checksDotState` read at `:773`.
-- [ ] 4.14 Remove the `canPublish` prop from `ProcessHeaderBar`'s `Props` and from `EditScreen.tsx:1270`. The checks rail keeps its own.
-- [ ] 4.15 Remove the `canPublish` option from `renderHeader` in `studio-processHeaderBar-publishGate.test.tsx`.
-- [ ] 4.16 Give `PublishConfirmDialog`'s `blocked` prop `blockingRowCount(validation.issues) > 0`, as D8 states.
-- [ ] 4.17 Give `ProcessHeaderBar` the prop `onOpenChecks`. In `EditScreen.tsx`, move the tab row's `onOpen` body into one function, `pressTab(target)`.
-- [ ] 4.18 Make `pressTab` end with `setPendingFocus({ tab: target })`. Pass it to the tab row as `onOpen`.
-- [ ] 4.19 Wire `onOpenChecks={() => pressTab("checks")}`. The JSON surface then asks first and closes. The form editor leaves (D10).
-- [ ] 4.20 In `studio-processSurface.test.ts`, assert that `onOpenChecks` calls `pressTab`, the handler the tab row's `onOpen` takes.
-- [ ] 4.21 In `PublishNavControl`, take `btn btn-primary` for `ready` and `btn btn-secondary` for every other look.
-- [ ] 4.22 Set `aria-disabled` for `denied` alone. On `"checks"`, call `onOpenChecks`. Keep the Reload focus on `"conflict"`.
-- [ ] 4.23 In `PublishReasonLine`, take the refusal tone for the two blocked keys. Fill `{count}` from the gate.
-- [ ] 4.24 Rewrite the regex in `studio-autosave-wiring.test.ts:170` to the new `onPublish` body.
-- [ ] 4.25 Keep that regex checking the Reload focus on `"conflict"`, and add a check for the `onOpenChecks` call.
-- [ ] 4.26 In `studio-processHeaderBar-publishGate.test.tsx`, a stepless draft draws `btn-secondary` with no `aria-disabled`.
-- [ ] 4.27 In the same file, activating that control calls `onOpenChecks`, sends no request and opens no dialog.
-- [ ] 4.28 In the same file, a blocked draft draws `btn-secondary` and the reason "1 check blocks publishing".
-- [ ] 4.29 In the same file, a press there calls `onOpenChecks`. Two blocking rows read "2 checks block publishing".
-- [ ] 4.30 In the same file, a permission-denied draft draws `btn-secondary` with `aria-disabled="true"`. A ready draft draws `btn-primary`.
-- [ ] 4.31 Rewrite the dialog test at `:410`: the dialog's blocked warning stands when the gate read `ready` at the press.
-- [ ] 4.32 Add a test: a held-back draft with no row opens the dialog with no blocked warning.
-- [ ] 4.33 In `docs/browser-checks.md` "The header bar's two rows" step 9 (`:3287`), a press on the blocked Publish opens Checks.
-- [ ] 4.34 In that step (`:3290`) and in the publish-path walk (`:3208`), a denied actor's Publish reads outlined and dimmed.
-- [ ] 4.35 In "Publish's pre-click reason" (`:4308`), Publish draws outlined at full strength, and a click opens the Checks tab.
-- [ ] 4.36 In the fresh-draft walk (`:6836`), Publish draws outlined, and a press opens the Checks tab.
-- [ ] 4.37 Add a walk "Publish's three looks (`studio-first-steps-stay-calm`)": fresh, blocked, ready and permission-denied at 1440 px.
-- [ ] 4.38 In that walk, read each state's computed opacity and fill. Only the ready state takes the accent fill.
-- [ ] 4.39 In `docs/authoring-guide.md` (`:1059`), say that Publish opens Checks until the draft holds a step. Say the same for a blocking check.
-- [ ] 4.40 In the guide's § 10 "Publish" (`:1413`), say that Publish draws outlined and opens Checks while a check blocks publishing.
-- [ ] 4.41 In `docs/decisions.md`, narrow START-2 to the permission case. Close CHECKS-11 and move it word for word to the archive section.
-- [ ] 4.42 In `DESIGN.md` (`:481` and `:836`), change "one filled primary action per screen" to "at most one", with D17's reason.
-- [ ] 4.43 Make the same change in `.claude/rules/design-language.md`'s Actions paragraph.
-- [ ] 4.44 In `studio-processHeaderBar-findingFallback.test.tsx:65-74`, give the `actions` value a `publishGate` and pass `onOpenChecks`.
-- [ ] 4.45 In `studio-processHeaderBar-publishGate.test.tsx`, move every `PublishNavControl`, `PublishReasonLine` and `renderHeader` call to the gate.
-- [ ] 4.46 Keep the two placement tests at `:632-649` there, on the new reason text "1 check blocks publishing".
-- [ ] 4.47 In `docs/browser-checks.md` step 10 (`:7619`), a press on the blocked Publish opens the Checks tab.
-- [ ] 4.48 That step reaches the dialog's warning another way. The modal dialog holds the keyboard and the pointer, so the registry raises the blocker.
-- [ ] 4.49 On a draft with an unknown action type, hold the registry request with a playwright route. Open Publish.
-- [ ] 4.50 Release the request. Pass: the dialog's blocked warning appears while the dialog stands.
+- [x] 4.1 Add `blockingRowCount(issues)` to `studio/draft/checksRail.ts`. It counts issues whose `issueSeverity` reads `"blocker"`.
+- [x] 4.2 Test it in `studio-checksRail.test.ts`: two blockers and one `view` issue count 2.
+- [x] 4.3 Rewrite `studio/screens/draftToolbarState.ts::publishAvailability` to return the D10 `PublishGate`. Its second argument is `blockingRows`.
+- [x] 4.4 Add `draftToolbar.publishBlockedOne` and `draftToolbar.publishBlockedMany` with the D9 texts. Remove `draftToolbar.publishBlockedReason`.
+- [x] 4.5 Rewrite the `publishAvailability` tests in `studio-draftToolbarState.test.ts` (`:291-343`) for the four gate values.
+- [x] 4.6 Add a test: no permission and no step answers `denied`. Add one: zero blocking rows answers `ready`.
+- [x] 4.7 In `studio/panels/DraftToolbar.tsx`, give `useDraftToolbarActions` three options: `canPublish`, `blockingRows` and `noStepYet`.
+- [x] 4.8 The hook computes `publishAvailability` itself and returns it as `publishGate` on `DraftToolbarActions` (D10).
+- [x] 4.9 Put `publishGate` after `discarding` in the returned object. The test `studio-discardDraftDialog.test.tsx:110` pins that order.
+- [x] 4.10 Make `publish()` return `"conflict" | "checks" | undefined`. A conflict answers first, as today.
+- [x] 4.11 A gate whose `look` reads `opensChecks` answers `"checks"` and opens no dialog. A `denied` gate opens no dialog.
+- [x] 4.12 In `studio/screens/EditScreen.tsx`, pass `canPublish`, `blockingRowCount(validation.issues)` and `validation.noStepYet` to the hook.
+- [x] 4.13 In `ProcessHeaderBar`, read `actions.publishGate` for Publish and its reason. Drop the `checksDotState` read at `:773`.
+- [x] 4.14 Remove the `canPublish` prop from `ProcessHeaderBar`'s `Props` and from `EditScreen.tsx:1270`. The checks rail keeps its own.
+- [x] 4.15 Remove the `canPublish` option from `renderHeader` in `studio-processHeaderBar-publishGate.test.tsx`.
+- [x] 4.16 Give `PublishConfirmDialog`'s `blocked` prop `blockingRowCount(validation.issues) > 0`, as D8 states.
+- [x] 4.17 Give `ProcessHeaderBar` the prop `onOpenChecks`. In `EditScreen.tsx`, move the tab row's `onOpen` body into one function, `pressTab(target)`.
+- [x] 4.18 Make `pressTab` end with `setPendingFocus({ tab: target })`. Pass it to the tab row as `onOpen`.
+- [x] 4.19 Wire `onOpenChecks={() => pressTab("checks")}`. The JSON surface then asks first and closes. The form editor leaves (D10).
+- [x] 4.20 In `studio-processSurface.test.ts`, assert that `onOpenChecks` calls `pressTab`, the handler the tab row's `onOpen` takes.
+- [x] 4.21 In `PublishNavControl`, take `btn btn-primary` for `ready` and `btn btn-secondary` for every other look.
+- [x] 4.22 Set `aria-disabled` for `denied` alone. On `"checks"`, call `onOpenChecks`. Keep the Reload focus on `"conflict"`.
+- [x] 4.23 In `PublishReasonLine`, take the refusal tone for the two blocked keys. Fill `{count}` from the gate.
+- [x] 4.24 Rewrite the regex in `studio-autosave-wiring.test.ts:170` to the new `onPublish` body.
+- [x] 4.25 Keep that regex checking the Reload focus on `"conflict"`, and add a check for the `onOpenChecks` call.
+- [x] 4.26 In `studio-processHeaderBar-publishGate.test.tsx`, a stepless draft draws `btn-secondary` with no `aria-disabled`.
+- [x] 4.27 In the same file, activating that control calls `onOpenChecks`, sends no request and opens no dialog.
+- [x] 4.28 In the same file, a blocked draft draws `btn-secondary` and the reason "1 check blocks publishing".
+- [x] 4.29 In the same file, a press there calls `onOpenChecks`. Two blocking rows read "2 checks block publishing".
+- [x] 4.30 In the same file, a permission-denied draft draws `btn-secondary` with `aria-disabled="true"`. A ready draft draws `btn-primary`.
+- [x] 4.31 Rewrite the dialog test at `:410`: the dialog's blocked warning stands when the gate read `ready` at the press.
+- [x] 4.32 Add a test: a held-back draft with no row opens the dialog with no blocked warning.
+- [x] 4.33 In `docs/browser-checks.md` "The header bar's two rows" step 9 (`:3287`), a press on the blocked Publish opens Checks.
+- [x] 4.34 In that step (`:3290`) and in the publish-path walk (`:3208`), a denied actor's Publish reads outlined and dimmed.
+- [x] 4.35 In "Publish's pre-click reason" (`:4308`), Publish draws outlined at full strength, and a click opens the Checks tab.
+- [x] 4.36 In the fresh-draft walk (`:6836`), Publish draws outlined, and a press opens the Checks tab.
+- [x] 4.37 Add a walk "Publish's three looks (`studio-first-steps-stay-calm`)": fresh, blocked, ready and permission-denied at 1440 px.
+- [x] 4.38 In that walk, read each state's computed opacity and fill. Only the ready state takes the accent fill.
+- [x] 4.39 In `docs/authoring-guide.md` (`:1059`), say that Publish opens Checks until the draft holds a step. Say the same for a blocking check.
+- [x] 4.40 In the guide's § 10 "Publish" (`:1413`), say that Publish draws outlined and opens Checks while a check blocks publishing.
+- [x] 4.41 In `docs/decisions.md`, narrow START-2 to the permission case. Close CHECKS-11 and move it word for word to the archive section.
+- [x] 4.42 In `DESIGN.md` (`:481` and `:836`), change "one filled primary action per screen" to "at most one", with D17's reason.
+- [x] 4.43 Make the same change in `.claude/rules/design-language.md`'s Actions paragraph.
+- [x] 4.44 In `studio-processHeaderBar-findingFallback.test.tsx:65-74`, give the `actions` value a `publishGate` and pass `onOpenChecks`.
+- [x] 4.45 In `studio-processHeaderBar-publishGate.test.tsx`, move every `PublishNavControl`, `PublishReasonLine` and `renderHeader` call to the gate.
+- [x] 4.46 Keep the two placement tests at `:632-649` there, on the new reason text "1 check blocks publishing".
+- [x] 4.47 In `docs/browser-checks.md` step 10 (`:7619`), a press on the blocked Publish opens the Checks tab.
+- [x] 4.48 That step reaches the dialog's warning another way. The modal dialog holds the keyboard and the pointer, so the registry raises the blocker.
+- [x] 4.49 On a draft with an unknown action type, hold the registry request with a playwright route. Open Publish.
+- [x] 4.50 Release the request. Pass: the dialog's blocked warning appears while the dialog stands.
 
 ## 5. The pending step and the steps rail's foot (studio-step-page)
 

@@ -268,14 +268,36 @@ describe("the Fix control's landing", () => {
     expect(effect).toContain("setPendingFocus(undefined);");
   });
 
+  // `pressTab` is the handler the tab row's `onOpen` takes. The body is cut by
+  // brace matching from its `const`, so a function declared after it is not in it.
+  const pressTabBody = (code: string): string => {
+    const open = code.indexOf("{", code.indexOf("const pressTab = "));
+    let depth = 0;
+    for (let i = open; i < code.length; i++) {
+      if (code[i] === "{") depth++;
+      else if (code[i] === "}" && --depth === 0) return code.slice(open + 1, i);
+    }
+    return "";
+  };
+
   it("leaves the JSON surface on any tab press, and drops the check's sentence with it", () => {
-    const code = body();
-    const press = slice(code, "onOpen={(target) =>", "jsonOpen={jsonOpen}");
+    const press = pressTabBody(body());
 
     expect(press).toContain("setJsonOpen(false);");
     expect(press).toContain("setJsonNote(undefined);");
     expect(press).toContain("goToTab(target)");
     expect(press).toContain("leaveFormEditorFor(target)");
+  });
+
+  it("lands focus on the pressed tab only after the JSON surface lets go", () => {
+    expect(pressTabBody(body())).toContain("setPendingFocus({ tab: target })");
+  });
+
+  it("hands the tab row pressTab, and the header bar's Checks press the same handler", () => {
+    const code = body();
+
+    expect(code).toContain("onOpen={pressTab}");
+    expect(code).toContain('onOpenChecks={() => pressTab("checks")}');
   });
 
   it("drops the check's sentence when the menu entry toggles the surface", () => {

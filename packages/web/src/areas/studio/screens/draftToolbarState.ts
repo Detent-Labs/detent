@@ -40,50 +40,49 @@ export function isDraftDirty(
   return isDirty(body, savedBody) || isLayoutDirty(layout, savedLayout);
 }
 
-/** What the Publish control renders, resolved from the loaded draft's own
- * `canPublish` report and the draft's own worst open issue. */
-export interface PublishAvailability {
-  available: boolean;
-  /** The catalog key of the reason, when the control carries one. An
-   * unavailable control always carries one. An available control carries the
-   * blocked reason too, so a blocking issue reads before the click rather
-   * than only inside the dialog the click opens. */
-  reasonKey?:
-    | "draftToolbar.publishUnavailable"
-    | "draftToolbar.publishNeedsStep"
-    | "draftToolbar.publishBlockedReason";
-}
+/** What the Publish control draws and where a press goes. `denied` is the
+ * unavailable look. `opensChecks` draws outlined at full strength and a press
+ * opens the Checks tab. `ready` takes the accent fill and a press opens the
+ * dialog. */
+export type PublishGate =
+  | { look: "denied"; reasonKey: "draftToolbar.publishUnavailable" }
+  | { look: "opensChecks"; reasonKey: "draftToolbar.publishNeedsStep" }
+  | {
+      look: "opensChecks";
+      reasonKey: "draftToolbar.publishBlockedOne" | "draftToolbar.publishBlockedMany";
+      count: number;
+    }
+  | { look: "ready" };
 
 /**
- * Whether the studio offers Publish at all (studio-publish spec: "The studio
- * offers Publish only where the engine would admit it"). The argument is the
- * loaded record's `canPublish`, never a role: neither authoring role implies
- * the publish permission, and a scoped grant reaches it without either role,
- * so a role check answers wrong in both directions.
- *
- * `undefined` reads as unavailable. A response that carries no field is a
- * response the engine never blessed, and the safe reading of an absent
- * permission is that it is absent.
- *
- * `blocked` is whether the draft's worst open issue is a blocker. A blocked
- * draft stays publishable, so this reports `available: true` beside the
- * reason. The two reasons never compete for the one span: the early return
- * below answers the permission first, and reaches `blocked` only once the
- * permission holds.
- *
- * `noStepYet` is whether the draft has no step. Such a draft cannot publish,
- * so the control is unavailable with its own reason. The order is fixed:
- * permission, then the missing step, then `blocked`.
+ * The Publish control's gate (studio-publish). The first argument is the
+ * loaded record's `canPublish`, never a role. `undefined` reads as denied: a
+ * response that carries no field is one the engine never blessed. The order is
+ * fixed: permission, then the missing step, then the blocking rows.
+ * `blockingRows` counts rows only (`checksRail.ts::blockingRowCount`), so a
+ * held-back check with no row leaves the gate `ready`.
  */
 export function publishAvailability(
   canPublish: boolean | undefined,
-  blocked: boolean,
+  blockingRows: number,
   noStepYet = false,
-): PublishAvailability {
-  if (canPublish !== true) return { available: false, reasonKey: "draftToolbar.publishUnavailable" };
-  if (noStepYet) return { available: false, reasonKey: "draftToolbar.publishNeedsStep" };
-  if (blocked) return { available: true, reasonKey: "draftToolbar.publishBlockedReason" };
-  return { available: true };
+): PublishGate {
+  if (canPublish !== true) return { look: "denied", reasonKey: "draftToolbar.publishUnavailable" };
+  if (noStepYet) return { look: "opensChecks", reasonKey: "draftToolbar.publishNeedsStep" };
+  if (blockingRows === 1) return { look: "opensChecks", reasonKey: "draftToolbar.publishBlockedOne", count: 1 };
+  if (blockingRows > 1) {
+    return { look: "opensChecks", reasonKey: "draftToolbar.publishBlockedMany", count: blockingRows };
+  }
+  return { look: "ready" };
+}
+
+/** What a Publish press does. A standing conflict answers first, then the
+ * gate: `denied` does nothing, `opensChecks` goes to the Checks tab, `ready`
+ * opens the dialog. */
+export function publishPress(conflict: boolean, gate: PublishGate): "conflict" | "checks" | "dialog" | "none" {
+  if (conflict) return "conflict";
+  if (gate.look === "denied") return "none";
+  return gate.look === "opensChecks" ? "checks" : "dialog";
 }
 
 /**
