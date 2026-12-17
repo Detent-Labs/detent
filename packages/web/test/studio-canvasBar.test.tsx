@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CanvasBar } from "../src/areas/studio/canvas/CanvasBar.js";
+import { CANVAS_BAR_ADD_MORE_ID, CANVAS_BAR_ADD_STEP_ID, CanvasBar } from "../src/areas/studio/canvas/CanvasBar.js";
 import { t } from "../src/areas/studio/catalog.js";
 import { newStepNote, newStepPhrase } from "../src/areas/studio/draft/guided-labels.js";
 import type { StepKind } from "../src/areas/studio/draft/createStep.js";
@@ -62,6 +62,21 @@ describe("CanvasBar with nothing selected", () => {
     expect(html).not.toContain(t("canvas.unconnected"));
     expect(html).not.toContain(`>${t("canvas.selectionRemoveOne")}<`);
     expect(html).not.toContain(`>${t("canvas.selectionRemove")}<`);
+  });
+});
+
+describe("CanvasBar's add controls", () => {
+  // Esc in a pending step returns focus to the control that opened it, found
+  // by these two ids (design D2).
+  it("gives the step button and the caret stable ids", () => {
+    const html = render();
+    const step = new RegExp(`<button[^>]*\\sid="${CANVAS_BAR_ADD_STEP_ID}"[^>]*>([^<]*)</button>`).exec(html);
+    const caret = new RegExp(`<button[^>]*\\sid="${CANVAS_BAR_ADD_MORE_ID}"[^>]*>`).exec(html);
+
+    expect(CANVAS_BAR_ADD_STEP_ID).toBe("studio-canvas-bar-add-step");
+    expect(CANVAS_BAR_ADD_MORE_ID).toBe("studio-canvas-bar-add-more");
+    expect(step?.[1]).toBe(t("canvas.addStep"));
+    expect(caret?.[0]).toContain(`aria-label="${t("canvas.addStepMore")}"`);
   });
 });
 

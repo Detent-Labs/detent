@@ -189,8 +189,15 @@ const styles = stylex.create({
   },
 });
 
+/** The step button's id. Esc in a pending step that button opened returns
+ * focus here (design D2). */
+export const CANVAS_BAR_ADD_STEP_ID = "studio-canvas-bar-add-step";
+/** The caret's id. Esc in a pending step a menu item opened returns focus
+ * here. */
+export const CANVAS_BAR_ADD_MORE_ID = "studio-canvas-bar-add-more";
+
 interface Props {
-  /** A press with no drag: add a step of this kind at the visible canvas
+  /** A press with no drag: a pending step of this kind at the visible canvas
    * centre. */
   onAddStep: (kind: StepKind) => void;
   /** A drag's release, in screen (client) coordinates: the bar holds no canvas
@@ -351,6 +358,7 @@ export function CanvasBar({
     <div {...stylex.props(styles.bar)}>
       <div {...stylex.props(styles.addGroup)}>
         <button
+          id={CANVAS_BAR_ADD_STEP_ID}
           type="button"
           className={`btn btn-secondary ${stylex.props(styles.control).className ?? ""}`.trim()}
           {...dragProps("task")}
@@ -359,6 +367,7 @@ export function CanvasBar({
         </button>
         <button
           ref={triggerRef}
+          id={CANVAS_BAR_ADD_MORE_ID}
           type="button"
           className={`btn btn-secondary ${stylex.props(styles.control, styles.caret).className ?? ""}`.trim()}
           aria-label={t("canvas.addStepMore")}

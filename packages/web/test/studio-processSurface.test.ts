@@ -334,6 +334,24 @@ describe("the Fix control's landing", () => {
     expect(add).not.toContain("onSelectStep(");
   });
 
+  it("opens a bar pending step from the canvas bar's press and drop, and writes nothing to the draft", () => {
+    for (const name of ["onCanvasBarAddStep", "onCanvasBarDrop"]) {
+      const handler = handlerBody(body(), name);
+
+      expect(handler).toContain('setPendingStep({ origin: "bar"');
+      expect(handler).not.toContain("appendStep(");
+      expect(handler).not.toContain("insertOnPath(");
+    }
+  });
+
+  it("commits a bar pending step through the bar's own writes", () => {
+    const commit = handlerBody(body(), "commitBarStep");
+
+    expect(commit).toContain("newNamedStep(");
+    expect(commit).toContain("insertOnPath(");
+    expect(commit).toContain("appendStep(");
+  });
+
   it("selects the committed step and asks for focus on its rail row, on Enter only", () => {
     const commit = handlerBody(body(), "onPendingCommit");
     const select = commit.indexOf("onSelectStep(");
@@ -490,10 +508,11 @@ describe("the canvas opens the Steps tab, and keeps its own selection behavior",
 
     expect(down).toContain("setConnectDrag({ sourceStepId: stepId, pressed, refused, start: p, current: p })");
     expect(up).toContain(guard);
-    // The guard returns before any write: a way out, a new step or a toast.
-    // Both adds go through `addWayOut`, the one writer the menu shares.
+    // The guard returns before any write: a way out, a pending step or a
+    // toast. A drop on a step adds through `addWayOut`, the one writer the menu
+    // shares; a drop on empty canvas opens a pending step first.
     const afterGuard = up.indexOf("return;", up.indexOf(guard));
-    for (const write of ["resolveConnectDrop(", "addWayOut(", "showRejection("]) {
+    for (const write of ["resolveConnectDrop(", "addWayOut(", "onPendingStep?.(", "showRejection("]) {
       expect(up.indexOf(write)).toBeGreaterThan(afterGuard);
     }
   });
