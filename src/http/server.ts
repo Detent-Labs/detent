@@ -88,7 +88,7 @@ import {
   handleRevokePermissionGrant,
   handleGetUiStrings,
 } from "./admin-routes.js";
-import { handleGetAccount, handlePatchAccount } from "./account-routes.js";
+import { handleGetAccount, handlePatchAccount, handleChangePassword } from "./account-routes.js";
 import {
   handleReportingListProcesses,
   handleReportingCycleTime,
@@ -603,7 +603,11 @@ export function createServer(
              // `db` is already this host's tenant, resolved by the dispatcher, so
              // the password verifies against that tenant's own directory and the
              // token it mints names that tenant.
-             handleLogin(req, secret, db, clientAddress, tenantOf?.(req)) } satisfies Route]),
+             handleLogin(req, secret, db, clientAddress, tenantOf?.(req)) } satisfies Route,
+         // Answers with a session token, so it needs the signing key as the login does.
+         { method: "POST", segments: seg("/account/password"),
+           handler: (_p: string[], req: Request, _c: string | undefined, db: SQL) =>
+             handleChangePassword(req, resolver, secret, db, tenantOf?.(req)) } satisfies Route]),
     // Resolves no actor and requires no role, the way `POST /auth/login` above
     // does: the login screen renders before a token exists, so its own wording
     // must be fetchable without one. It belongs in this table rather than
