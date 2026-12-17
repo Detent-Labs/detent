@@ -41,7 +41,7 @@ bar, the tab row, then one tab body.
 | Term | Names | Lives in |
 |---|---|---|
 | process surface | the one screen a draft opens on: the tab row and the body under it | `screens/EditScreen.tsx` |
-| header bar | the process-identity row: back control, name, state line, Test, Publish and the `⋮` menu. It has no Save control, since the draft saves itself | `panels/ProcessHeaderBar.tsx` |
+| header bar | the process-identity row: back control, name, state line, Test, Publish and the `⋮` menu. It has no Save control, since the draft saves itself. Its check sentences stand under that row, inside the bar | `panels/ProcessHeaderBar.tsx` |
 | state line | the header bar's one status text, the whole autosave interface. It reads Unsaved changes, Saving…, Saved just now, Saved at a time or Saved, then the published version. Only Unsaved changes prints in the refusal tone | `panels/ProcessHeaderBar.tsx` (`DraftStateLine`) |
 | save point | a named copy of the draft that an author makes by hand and can come back to. A restore keeps the work it replaces as a second save point. A save point is no version. A publish leaves the points alone, and they go with a discarded draft. Never *snapshot*, *checkpoint* or *backup* | `panels/SavePointsPanel.tsx`, `src/engine/draft-save-points.ts` |
 | restore notice | the notice under the header bar that offers a stored copy of unsaved work. A session end or a browser Back kept it in the tab. It stands over the form editor too | `panels/RestoreNotice.tsx` |

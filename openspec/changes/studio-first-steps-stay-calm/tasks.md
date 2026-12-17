@@ -41,24 +41,24 @@ decision named D1 to D18 lives in `design.md`. Each group ends green: typecheck,
 
 ## 3. The header bar's sentences under the name (studio-canvas, studio-checks-rail)
 
-- [ ] 3.1 Give `studio/panels/shared/LocalizedTextInput.tsx` two optional props, `ariaInvalid` and `ariaDescribedBy`. Each passes to the input.
-- [ ] 3.2 Add `PROCESS_HEADER_NAME_CHECK_ID = "process-header-name-check"` beside `PROCESS_HEADER_NAME_ID` in `studio/draft/process-tabs.ts`.
-- [ ] 3.3 In `studio/panels/ProcessHeaderBar.tsx`, remove `<IssueList entityId="process" />` from the leading row.
-- [ ] 3.4 Under the bar's first row, draw the D11 block: the name gap's list, then the other process issues' list.
-- [ ] 3.5 The name gap is the process issue at `loc` `label`. Its list takes `anchorId={PROCESS_HEADER_NAME_CHECK_ID}`.
-- [ ] 3.6 The block starts at the name's left edge, inside the bar, above its bottom rule. Use a grid column for the back control.
-- [ ] 3.7 Add the new styles after `warning` in the file's `stylex.create`. The test `studio-processSurface.test.ts` slices to `warning`.
-- [ ] 3.8 While the name gap stands, pass `ariaInvalid` and `ariaDescribedBy={PROCESS_HEADER_NAME_CHECK_ID}` to the name input.
-- [ ] 3.9 Add `studio-processHeaderBar-issues.test.tsx`. Draw the bar for an unnamed draft holding one named end step.
-- [ ] 3.10 In that test, assert the name sentence follows the leading row and the input's `aria-invalid` and `aria-describedby`.
-- [ ] 3.11 In the same file, assert a named draft's input has neither attribute. Assert a key issue prints in the second list.
-- [ ] 3.12 In the same file, draw a draft edited in `de` on an `en` base with no `en` name. The sentence names English.
-- [ ] 3.13 Assert that no locale code prints in that bar.
-- [ ] 3.14 In `docs/browser-checks.md` fresh-draft step 2 (`:6840`), the sentence stands under the name, inside the bar.
-- [ ] 3.15 In the same step, add: at 1024 px the bar's controls keep the first row.
-- [ ] 3.16 Add: at 375 px the cluster wraps and stays right-aligned. The sentence block stands under it, inside the bar.
-- [ ] 3.17 Close START-1 in `docs/decisions.md`. Move it word for word to the archive section from 2.27, with a closing line naming D12.
-- [ ] 3.18 In `.claude/rules/ui-glossary.md`'s header bar row, add: its check sentences stand under that row, inside the bar.
+- [x] 3.1 Give `studio/panels/shared/LocalizedTextInput.tsx` two optional props, `ariaInvalid` and `ariaDescribedBy`. Each passes to the input.
+- [x] 3.2 Add `PROCESS_HEADER_NAME_CHECK_ID = "process-header-name-check"` beside `PROCESS_HEADER_NAME_ID` in `studio/draft/process-tabs.ts`.
+- [x] 3.3 In `studio/panels/ProcessHeaderBar.tsx`, remove `<IssueList entityId="process" />` from the leading row.
+- [x] 3.4 Under the bar's first row, draw the D11 block: the name gap's list, then the other process issues' list.
+- [x] 3.5 The name gap is the process issue at `loc` `label`. Its list takes `anchorId={PROCESS_HEADER_NAME_CHECK_ID}`.
+- [x] 3.6 The block starts at the name's left edge, inside the bar, above its bottom rule. Use a grid column for the back control.
+- [x] 3.7 Add the new styles after `warning` in the file's `stylex.create`. The test `studio-processSurface.test.ts` slices to `warning`.
+- [x] 3.8 While the name gap stands, pass `ariaInvalid` and `ariaDescribedBy={PROCESS_HEADER_NAME_CHECK_ID}` to the name input.
+- [x] 3.9 Add `studio-processHeaderBar-issues.test.tsx`. Draw the bar for an unnamed draft holding one named end step.
+- [x] 3.10 In that test, assert the name sentence follows the leading row and the input's `aria-invalid` and `aria-describedby`.
+- [x] 3.11 In the same file, assert a named draft's input has neither attribute. Assert a key issue prints in the second list.
+- [x] 3.12 In the same file, draw a draft edited in `de` on an `en` base with no `en` name. The sentence names English.
+- [x] 3.13 Assert that no locale code prints in that bar.
+- [x] 3.14 In `docs/browser-checks.md` fresh-draft step 2 (`:6840`), the sentence stands under the name, inside the bar.
+- [x] 3.15 In the same step, add: at 1024 px the bar's controls keep the first row.
+- [x] 3.16 Add: at 375 px the cluster wraps and stays right-aligned. The sentence block stands under it, inside the bar.
+- [x] 3.17 Close START-1 in `docs/decisions.md`. Move it word for word to the archive section from 2.27, with a closing line naming D12.
+- [x] 3.18 In `.claude/rules/ui-glossary.md`'s header bar row, add: its check sentences stand under that row, inside the bar.
 
 ## 4. Publish's three looks (studio-publish)
 
