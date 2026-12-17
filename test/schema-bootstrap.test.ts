@@ -6,6 +6,7 @@
  * variable, instead of deferring an opaque connection error to whichever
  * query happens to run first.
  */
+import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, afterEach } from "bun:test";
 import { sql, initSchema } from "../src/engine/store.js";
 import { startHttpServer } from "../src/http/server.js";
@@ -101,7 +102,7 @@ test.skipIf(!DB)(
     await sql`DROP TABLE IF EXISTS auth_users CASCADE`;
 
     const proc = Bun.spawn(
-      ["bun", "run", "src/auth/cli.ts", "add-user", "fresh-db-cli@example.com", "correct-horse", "employee"],
+      ["bun", "run", "src/auth/cli.ts", "add-user", "fresh-db-cli@example.com", TEST_PASSWORD, "employee"],
       { env: { ...process.env }, stdout: "pipe", stderr: "pipe" },
     );
     const exitCode = await proc.exited;
@@ -119,7 +120,7 @@ test.skipIf(!DB)("running the CLI with DATABASE_URL unset fails immediately, nam
   const env = { ...process.env };
   delete env.DATABASE_URL;
 
-  const proc = Bun.spawn(["bun", "run", "src/auth/cli.ts", "add-user", "no-db@example.com", "correct-horse"], {
+  const proc = Bun.spawn(["bun", "run", "src/auth/cli.ts", "add-user", "no-db@example.com", TEST_PASSWORD], {
     env,
     stdout: "pipe",
     stderr: "pipe",

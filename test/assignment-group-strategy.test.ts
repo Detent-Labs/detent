@@ -4,6 +4,7 @@
  * empty resolution, and the config-schema publish-time rejection.
  * DB-backed, skips when DATABASE_URL is unset.
  */
+import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach } from "bun:test";
 import { sql, initSchema } from "../src/engine/store.js";
 import { createUser, setDisabled } from "../src/auth/users.js";
@@ -40,8 +41,8 @@ const stepWith = (groupId: string): Step =>
 const ctx = () => ({ id: "inst_1", startedBy: undefined, data: {} });
 
 test.skipIf(!DB)("the strategy resolves the group's current members, both active", async () => {
-  const a = await createUser("ga@example.com", "pw", []);
-  const b = await createUser("gb@example.com", "pw", []);
+  const a = await createUser("ga@example.com", TEST_PASSWORD, []);
+  const b = await createUser("gb@example.com", TEST_PASSWORD, []);
   const group = await createGroup("Finance", { type: "global" });
   await setGroupMembers(group.groupId, [a.userId, b.userId]);
 
@@ -51,8 +52,8 @@ test.skipIf(!DB)("the strategy resolves the group's current members, both active
 });
 
 test.skipIf(!DB)("the resolved list excludes a disabled member", async () => {
-  const a = await createUser("gc@example.com", "pw", []);
-  const b = await createUser("gd@example.com", "pw", []);
+  const a = await createUser("gc@example.com", TEST_PASSWORD, []);
+  const b = await createUser("gd@example.com", TEST_PASSWORD, []);
   await setDisabled(b.userId, true);
   const group = await createGroup("Finance2", { type: "global" });
   await setGroupMembers(group.groupId, [a.userId, b.userId]);
@@ -68,8 +69,8 @@ test.skipIf(!DB)("a groupId naming no group resolves to no candidates, with noth
 });
 
 test.skipIf(!DB)("a membership change made after the first entry reaches the next entry, with no republish", async () => {
-  const a = await createUser("ge@example.com", "pw", []);
-  const b = await createUser("gf@example.com", "pw", []);
+  const a = await createUser("ge@example.com", TEST_PASSWORD, []);
+  const b = await createUser("gf@example.com", TEST_PASSWORD, []);
   const group = await createGroup("Finance3", { type: "global" });
   await setGroupMembers(group.groupId, [a.userId]);
 

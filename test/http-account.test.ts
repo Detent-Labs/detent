@@ -9,6 +9,7 @@
  * `user_id`, which is what makes the local path — rather than the federated
  * one — the path under test. DB-backed: skips when DATABASE_URL is unset.
  */
+import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach } from "bun:test";
 import { sql } from "../src/engine/store.js";
 import { DB, initDb, authedReq } from "./helpers/http-fixture.js";
@@ -55,8 +56,8 @@ const storedRow = async (userId: string): Promise<{ display_name: string | null;
 // ============================================================
 
 test.skipIf(!DB)("GET /account/me returns the local account's own record", async () => {
-  const boss = await createUser("boss@example.com", "pw", []);
-  const { userId } = await createUser("rita@example.com", "pw", ["finance:approver"], "Rita Alvarez");
+  const boss = await createUser("boss@example.com", TEST_PASSWORD, []);
+  const { userId } = await createUser("rita@example.com", TEST_PASSWORD, ["finance:approver"], "Rita Alvarez");
   await setManagerById(userId, boss.userId);
   await sql`UPDATE auth_users SET locale = 'de' WHERE user_id = ${userId}`;
 
@@ -76,7 +77,7 @@ test.skipIf(!DB)("GET /account/me returns the local account's own record", async
 });
 
 test.skipIf(!DB)("GET /account/me reaches an actor holding no system:* role", async () => {
-  const { userId } = await createUser("plain@example.com", "pw", []);
+  const { userId } = await createUser("plain@example.com", TEST_PASSWORD, []);
   const res = await getMe(selfActor(userId));
   expect(res.status).toBe(200);
   const body = (await res.json()) as AccountBody;
@@ -112,7 +113,7 @@ test.skipIf(!DB)("GET /account/me without a credential maps to 401", async () =>
 // ============================================================
 
 test.skipIf(!DB)("PATCH /account/me sets the caller's own display name", async () => {
-  const { userId } = await createUser("rita2@example.com", "pw", []);
+  const { userId } = await createUser("rita2@example.com", TEST_PASSWORD, []);
   const res = await patchMe(selfActor(userId), { displayName: "Rita Alvarez" });
   expect(res.status).toBe(200);
   const body = (await res.json()) as AccountBody;
@@ -121,7 +122,7 @@ test.skipIf(!DB)("PATCH /account/me sets the caller's own display name", async (
 });
 
 test.skipIf(!DB)("PATCH /account/me with displayName null clears the column and falls back to the email", async () => {
-  const { userId } = await createUser("rita3@example.com", "pw", [], "Rita Alvarez");
+  const { userId } = await createUser("rita3@example.com", TEST_PASSWORD, [], "Rita Alvarez");
   const res = await patchMe(selfActor(userId), { displayName: null });
   expect(res.status).toBe(200);
   const body = (await res.json()) as AccountBody;
@@ -130,21 +131,21 @@ test.skipIf(!DB)("PATCH /account/me with displayName null clears the column and 
 });
 
 test.skipIf(!DB)("PATCH /account/me refuses a display name that is empty after trimming", async () => {
-  const { userId } = await createUser("rita4@example.com", "pw", [], "Keep Me");
+  const { userId } = await createUser("rita4@example.com", TEST_PASSWORD, [], "Keep Me");
   const res = await patchMe(selfActor(userId), { displayName: "   " });
   expect(res.status).toBe(400);
   expect((await storedRow(userId)).display_name).toBe("Keep Me");
 });
 
 test.skipIf(!DB)("PATCH /account/me refuses a display name past the bound", async () => {
-  const { userId } = await createUser("rita5@example.com", "pw", [], "Keep Me");
+  const { userId } = await createUser("rita5@example.com", TEST_PASSWORD, [], "Keep Me");
   const res = await patchMe(selfActor(userId), { displayName: "x".repeat(DISPLAY_NAME_MAX_LENGTH + 1) });
   expect(res.status).toBe(400);
   expect((await storedRow(userId)).display_name).toBe("Keep Me");
 });
 
 test.skipIf(!DB)("PATCH /account/me accepts a display name exactly at the bound", async () => {
-  const { userId } = await createUser("rita5b@example.com", "pw", []);
+  const { userId } = await createUser("rita5b@example.com", TEST_PASSWORD, []);
   const atBound = "x".repeat(DISPLAY_NAME_MAX_LENGTH);
   const res = await patchMe(selfActor(userId), { displayName: atBound });
   expect(res.status).toBe(200);
@@ -155,7 +156,7 @@ test.skipIf(!DB)("PATCH /account/me accepts a display name exactly at the bound"
 // `displayName`, which is the email for a nameless account, so a locale-only
 // save wrote that email into the column. The route must leave the column null.
 test.skipIf(!DB)("PATCH /account/me changing only the locale leaves a nameless account nameless", async () => {
-  const { userId } = await createUser("rita5c@example.com", "pw", []);
+  const { userId } = await createUser("rita5c@example.com", TEST_PASSWORD, []);
   const res = await patchMe(selfActor(userId), { locale: "de" });
   expect(res.status).toBe(200);
   const body = (await res.json()) as AccountBody;
@@ -165,7 +166,7 @@ test.skipIf(!DB)("PATCH /account/me changing only the locale leaves a nameless a
 });
 
 test.skipIf(!DB)("PATCH /account/me sets the caller's own locale", async () => {
-  const { userId } = await createUser("rita6@example.com", "pw", []);
+  const { userId } = await createUser("rita6@example.com", TEST_PASSWORD, []);
   const res = await patchMe(selfActor(userId), { locale: "de" });
   expect(res.status).toBe(200);
   const body = (await res.json()) as AccountBody;
@@ -174,7 +175,7 @@ test.skipIf(!DB)("PATCH /account/me sets the caller's own locale", async () => {
 });
 
 test.skipIf(!DB)("PATCH /account/me refuses a locale outside the supported set", async () => {
-  const { userId } = await createUser("rita7@example.com", "pw", []);
+  const { userId } = await createUser("rita7@example.com", TEST_PASSWORD, []);
   await sql`UPDATE auth_users SET locale = 'en' WHERE user_id = ${userId}`;
   const res = await patchMe(selfActor(userId), { locale: "fr" });
   expect(res.status).toBe(400);
@@ -182,7 +183,7 @@ test.skipIf(!DB)("PATCH /account/me refuses a locale outside the supported set",
 });
 
 test.skipIf(!DB)("PATCH /account/me refuses a body key outside displayName and locale", async () => {
-  const { userId } = await createUser("rita8@example.com", "pw", ["keep"], "Keep Me");
+  const { userId } = await createUser("rita8@example.com", TEST_PASSWORD, ["keep"], "Keep Me");
   const res = await patchMe(selfActor(userId), { roles: ["system:admin"] });
   expect(res.status).toBe(400);
   const rows = (await sql`SELECT roles, display_name FROM auth_users WHERE user_id = ${userId}`) as { roles: string[]; display_name: string | null }[];
@@ -191,21 +192,21 @@ test.skipIf(!DB)("PATCH /account/me refuses a body key outside displayName and l
 });
 
 test.skipIf(!DB)("PATCH /account/me refuses an unknown key even beside a valid one", async () => {
-  const { userId } = await createUser("rita9@example.com", "pw", [], "Keep Me");
+  const { userId } = await createUser("rita9@example.com", TEST_PASSWORD, [], "Keep Me");
   const res = await patchMe(selfActor(userId), { displayName: "Changed", disabled: true });
   expect(res.status).toBe(400);
   expect((await storedRow(userId)).display_name).toBe("Keep Me");
 });
 
 test.skipIf(!DB)("PATCH /account/me writes both fields in one request", async () => {
-  const { userId } = await createUser("rita10@example.com", "pw", []);
+  const { userId } = await createUser("rita10@example.com", TEST_PASSWORD, []);
   const res = await patchMe(selfActor(userId), { displayName: "Rita Alvarez", locale: "de" });
   expect(res.status).toBe(200);
   expect(await storedRow(userId)).toEqual({ display_name: "Rita Alvarez", locale: "de" });
 });
 
 test.skipIf(!DB)("PATCH /account/me leaves the field a request omits untouched", async () => {
-  const { userId } = await createUser("rita11@example.com", "pw", [], "Rita Alvarez");
+  const { userId } = await createUser("rita11@example.com", TEST_PASSWORD, [], "Rita Alvarez");
   await sql`UPDATE auth_users SET locale = 'de' WHERE user_id = ${userId}`;
   const res = await patchMe(selfActor(userId), { locale: "en" });
   expect(res.status).toBe(200);
@@ -213,7 +214,7 @@ test.skipIf(!DB)("PATCH /account/me leaves the field a request omits untouched",
 });
 
 test.skipIf(!DB)("PATCH /account/me refuses a federated actor's write with 403 and changes no row", async () => {
-  const { userId } = await createUser("bystander@example.com", "pw", [], "Untouched");
+  const { userId } = await createUser("bystander@example.com", TEST_PASSWORD, [], "Untouched");
   const res = await patchMe(selfActor("user_from_entra"), { displayName: "Anyone" });
   expect(res.status).toBe(403);
   expect((await storedRow(userId)).display_name).toBe("Untouched");
@@ -222,7 +223,7 @@ test.skipIf(!DB)("PATCH /account/me refuses a federated actor's write with 403 a
 });
 
 test.skipIf(!DB)("PATCH /account/me refuses a body that is not a JSON object", async () => {
-  const { userId } = await createUser("rita12@example.com", "pw", [], "Keep Me");
+  const { userId } = await createUser("rita12@example.com", TEST_PASSWORD, [], "Keep Me");
   const res = await fetch(
     new Request("http://x/account/me", { method: "PATCH", headers: { "Content-Type": "application/json", "X-Actor-Id": userId }, body: "[]" }),
   );
