@@ -4344,10 +4344,10 @@ The banner for a draft that fails structural validation now reads in the
 refusal color. It read as plain text before. Whether it reads as a warning
 without a border or a stamp is a visual judgment.
 
-Open a draft with two fields sharing one id, which no surface places. Pass:
-the banner text reads in the refusal color, with no border and no rotated
-stamp around it. Switch to
-the dark scheme. Pass: the color still reads against the screen's ground.
+Open a draft with two fields sharing one id, written on the JSON surface.
+No surface places that check. Pass: the banner text reads in the refusal
+color, with no border and no rotated stamp around it. Switch to the dark
+scheme. Pass: the color still reads against the screen's ground.
 
 ### An issue's source as a label (`studio-checks-signal-reach`)
 

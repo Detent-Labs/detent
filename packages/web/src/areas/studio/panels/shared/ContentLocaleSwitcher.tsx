@@ -5,7 +5,7 @@ import { useDraft } from "../../draft/store";
 import { t } from "../../catalog.js";
 import { localeGapCount, resolveAddLocaleAttempt } from "../../draft/localized-text";
 import type { Draft } from "../../draft/types";
-import { languageName } from "../../screens/draftToolbarState.js";
+import { languageName } from "../../draft/localized-text.js";
 import { StudioSelect } from "./StudioSelect";
 
 const styles = stylex.create({

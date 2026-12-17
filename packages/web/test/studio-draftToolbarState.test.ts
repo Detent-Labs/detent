@@ -12,11 +12,11 @@ import {
   type HeaderStateLine,
   formatSavedTime,
   editingLocaleNote,
-  languageName,
   justPublishedAfter,
   saveFocusTarget,
 } from "../src/areas/studio/screens/draftToolbarState.js";
 import { applyReload, applySaveResult, initialSaveState } from "../src/areas/studio/screens/draftSaveLogic.js";
+import { languageName } from "../src/areas/studio/draft/localized-text.js";
 import type { Draft } from "../src/areas/studio/draft/types.js";
 
 /**

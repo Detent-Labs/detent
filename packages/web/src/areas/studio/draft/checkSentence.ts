@@ -7,7 +7,7 @@ import { timeLimitParts } from "./time-limit";
 import { isDraftViewField, type DraftViewEntry } from "./view-layout";
 import { tailAfterField, tokenize, type EditorIssue, type Token } from "./issues";
 import { t, type CatalogKey } from "../catalog.js";
-import { languageName } from "../screens/draftToolbarState.js";
+import { languageName } from "./localized-text.js";
 import { sectionByEntityId, sectionOfIssue, sectionOfOutputTarget } from "../panels/sectionIssues.js";
 import { sectionLabel, sectionsFor, type SectionName } from "../panels/sectionsFor.js";
 import { fill, stepText, stepTextMap } from "../panels/shared/optionText.js";
@@ -456,7 +456,7 @@ function processPropertyRule(site: Site): Aim | undefined {
 
 /** Tier 3: the location's entity and property pick a sentence. Three answers hold
  * for any message: a malformed id, a plugin's own config schema, and the process's
- * name. No message reaches this tier swapped. The rest serve Zod's
+ * name, which arrives with its raw Zod message. The rest serve Zod's
  * built-in messages, so a message no rule knows reaches tier 4. */
 function propertyRule(site: Site): Aim | undefined {
   const last = site.names.at(-1);

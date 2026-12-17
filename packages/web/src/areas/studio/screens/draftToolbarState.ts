@@ -1,5 +1,5 @@
 import { canonicalize } from "workflow-engine/schema/canonical-json";
-import { resolveAddLocaleAttempt } from "../draft/localized-text.js";
+import { languageName, resolveAddLocaleAttempt } from "../draft/localized-text.js";
 
 /**
  * Whether the currently-open draft differs from the last body successfully
@@ -203,19 +203,6 @@ export function saveFocusTarget(answer: {
 /** The clock time of a save, hour and minute, in the browser's locale. */
 export function formatSavedTime(at: Date): string {
   return at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
-
-/**
- * The English name of a language code, or the code itself when no name
- * exists. `Intl.DisplayNames#of` throws on a malformed tag and echoes a
- * well-formed code it cannot name, so a throw prints the code too.
- */
-export function languageName(code: string): string {
-  try {
-    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
 }
 
 /**
