@@ -20,6 +20,20 @@
  */
 import { createUser, setRoles, setPassword, setManagerByEmail, setDisplayNameByEmail } from "./users.js";
 import { initSchema } from "../engine/store.js";
+import { PasswordPolicyError, type PasswordIssue } from "./password-policy.js";
+
+/** One human line per broken rule. */
+export function describeIssue(issue: PasswordIssue): string {
+  switch (issue.rule) {
+    case "min-length": return `password is too short: at least ${issue.min} characters required`;
+    case "max-length": return `password is too long: at most ${issue.max} characters allowed`;
+    case "classes": return `password needs ${issue.required} character classes (upper, lower, digit, other), found ${issue.found}`;
+    case "common": return "password is on the list of common passwords";
+    case "contains-name": return "password contains the account's email name or display name";
+    case "same-as-current": return "password is the same as the current one";
+    case "history": return `password matches one of the last ${issue.count} passwords`;
+  }
+}
 
 async function main(argv: string[]): Promise<void> {
   // Every statement in initSchema is CREATE ... IF NOT EXISTS, so this is a
@@ -79,6 +93,10 @@ async function main(argv: string[]): Promise<void> {
 
 if (import.meta.main) {
   main(process.argv.slice(2)).catch((err) => {
+    if (err instanceof PasswordPolicyError) {
+      for (const issue of err.issues) console.error(describeIssue(issue));
+      process.exit(1);
+    }
     console.error(err instanceof Error ? err.message : String(err));
     process.exit(1);
   });

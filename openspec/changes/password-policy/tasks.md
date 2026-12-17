@@ -15,11 +15,11 @@
 
 ## 3. Write paths and login
 
-- [ ] 3.1 Route `createUser`, `setPassword` and `setPasswordById` through the check, then hash the normalized password. Write the replaced hash to history and trim it to 24 rows in one transaction, per design.md D1 and D4. Lock the account row as D4 says. Verify: tests cover the two `local-user-accounts` refusal scenarios, the 24-row trim, and the cascade on account deletion. A test shows an unknown id still answers 404 with a refused password.
-- [ ] 3.2 Normalize in `verifyLogin` before its one verify, on the dummy path too, per design.md D5. Verify: a test logs in with a decomposed umlaut against a composed one, and the existing timing tests still pass.
-- [ ] 3.3 Add `PasswordPolicyError` to `src/http/errors.ts`'s issue-bearing list at 422, type `password-policy`. Rewrite the comments of `handleAdminCreateUser`, `handleAdminSetUserPassword` and `setPasswordById`, which the policy check makes false. Verify: both routes pass the `admin-user-management` scenario "The route refuses a password the policy rejects". The `admin-operations-api` policy-refusal scenario passes too.
-- [ ] 3.4 Make the CLI print one line per broken rule and exit non-zero on a refusal. Verify: tests cover both scenarios of "The CLI refuses a password the policy rejects".
-- [ ] 3.5 Make the seed skip `setPassword` on an existing demo account whose hash already verifies the demo password, per design.md D1. Check `scripts/e2e.ts` and `deploy/demo/` against the defaults. Verify: the seed runs twice in a row on one database, and both runs exit 0. Then `bash scripts/dev-up.sh` runs twice with no error.
+- [x] 3.1 Route `createUser`, `setPassword` and `setPasswordById` through the check, then hash the normalized password. Write the replaced hash to history and trim it to 24 rows in one transaction, per design.md D1 and D4. Lock the account row as D4 says. Verify: tests cover the two `local-user-accounts` refusal scenarios, the 24-row trim, and the cascade on account deletion. A test shows an unknown id still answers 404 with a refused password.
+- [x] 3.2 Normalize in `verifyLogin` before its one verify, on the dummy path too, per design.md D5. Verify: a test logs in with a decomposed umlaut against a composed one, and the existing timing tests still pass.
+- [x] 3.3 Add `PasswordPolicyError` to `src/http/errors.ts`'s issue-bearing list at 422, type `password-policy`. Rewrite the comments of `handleAdminCreateUser`, `handleAdminSetUserPassword` and `setPasswordById`, which the policy check makes false. Verify: both routes pass the `admin-user-management` scenario "The route refuses a password the policy rejects". The `admin-operations-api` policy-refusal scenario passes too.
+- [x] 3.4 Make the CLI print one line per broken rule and exit non-zero on a refusal. Verify: tests cover both scenarios of "The CLI refuses a password the policy rejects".
+- [x] 3.5 Make the seed skip `setPassword` on an existing demo account whose hash verifies the demo password (design.md D1). Check `scripts/e2e.ts` and `deploy/demo/` against the defaults. Verify: the seed runs twice in a row on one database, and both runs exit 0. Then `bash scripts/dev-up.sh` runs twice with no error.
 
 ## 4. Policy routes
 

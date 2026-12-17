@@ -42,6 +42,7 @@ import {
 import { DurationValidationError, CompileValidationError } from "../schema/compile.js";
 import { DraftConflictError } from "../engine/drafts.js";
 import { MigrationPlanError } from "../engine/migration.js";
+import { PasswordPolicyError } from "../auth/password-policy.js";
 import { ZodError } from "zod";
 import { RequestShapeError, NotFoundError, InstanceNotRunningError, InstanceRunningError, UnknownActorError } from "../errors.js";
 import { log } from "../log.js";
@@ -83,6 +84,7 @@ const ISSUES_ERRORS: IssuesMapping[] = [
   { ctor: CelValidationError, status: 422, type: "cel-validation" },
   { ctor: DurationValidationError, status: 422, type: "duration-validation" },
   { ctor: CompileValidationError, status: 422, type: "compile-validation" },
+  { ctor: PasswordPolicyError, status: 422, type: "password-policy" },
   { ctor: ZodError, status: 422, type: "schema-validation" },
 ];
 

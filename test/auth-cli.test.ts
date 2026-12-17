@@ -4,7 +4,7 @@
  * suite imports the module and drives it the same way the shell invocation
  * does, via `process.argv`-shaped args passed straight through by hand).
  */
-import { TEST_PASSWORD } from "./helpers/passwords.js";
+import { TEST_PASSWORD, TEST_PASSWORD_2 } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach } from "bun:test";
 import { sql, initSchema } from "../src/engine/store.js";
 import { verifyLogin, DISPLAY_NAME_MAX_LENGTH } from "../src/auth/users.js";
@@ -19,13 +19,17 @@ beforeEach(async () => {
 });
 
 /** One CLI invocation, through the actual binary. Returns its exit code. */
-const runCli = async (...args: string[]): Promise<number> => {
+const runCli = async (...args: string[]): Promise<number> => (await runCliFull(...args)).code;
+
+/** As `runCli`, with the captured stderr. */
+const runCliFull = async (...args: string[]): Promise<{ code: number; stderr: string }> => {
   const proc = Bun.spawn(["bun", "run", "src/auth/cli.ts", ...args], {
     env: { ...process.env },
     stdout: "pipe",
     stderr: "pipe",
   });
-  return await proc.exited;
+  const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
+  return { code, stderr };
 };
 
 const storedDisplayName = async (email: string): Promise<string | null> => {
@@ -123,4 +127,44 @@ test.skipIf(!DB)(
     expect(await storedDisplayName("cli-bound@example.com")).toBe(atBound);
   },
   45_000,
+);
+
+// A deliberately refused value: 6 characters, under the default minimum of 15.
+test.skipIf(!DB)(
+  "set-password refuses a short password: prints the minimum-length rule, exits non-zero, keeps the hash",
+  async () => {
+    expect(await runCli("add-user", "cli-short@example.com", TEST_PASSWORD)).toBe(0);
+    const before = ((await sql`SELECT password_hash FROM auth_users WHERE email = 'cli-short@example.com'`) as { password_hash: string }[])[0]!.password_hash;
+    const { code, stderr } = await runCliFull("set-password", "cli-short@example.com", "abc123");
+    expect(code).not.toBe(0);
+    expect(stderr.trim().split("\n")).toHaveLength(1);
+    expect(stderr).toContain("at least 15 characters");
+    const after = ((await sql`SELECT password_hash FROM auth_users WHERE email = 'cli-short@example.com'`) as { password_hash: string }[])[0]!.password_hash;
+    expect(after).toBe(before);
+  },
+  30_000,
+);
+
+test.skipIf(!DB)(
+  "add-user prints one line per broken rule and writes no account",
+  async () => {
+    await sql`INSERT INTO password_policy (singleton, min_length, required_classes, history_count, block_common, block_name, expiry_days, updated_by)
+      VALUES (true, 15, 4, 0, true, true, NULL, 'user_admin')`;
+    const { code, stderr } = await runCliFull("add-user", "cli-many@example.com", "short");
+    expect(code).not.toBe(0);
+    expect(stderr.trim().split("\n")).toHaveLength(2);
+    const rows = (await sql`SELECT count(*)::int AS n FROM auth_users`) as { n: number }[];
+    expect(rows[0]!.n).toBe(0);
+  },
+  30_000,
+);
+
+test.skipIf(!DB)(
+  "set-password accepts a password the policy admits and the new password verifies",
+  async () => {
+    expect(await runCli("add-user", "cli-ok@example.com", TEST_PASSWORD)).toBe(0);
+    expect(await runCli("set-password", "cli-ok@example.com", TEST_PASSWORD_2)).toBe(0);
+    expect(await verifyLogin("cli-ok@example.com", TEST_PASSWORD_2)).toBeDefined();
+  },
+  30_000,
 );
