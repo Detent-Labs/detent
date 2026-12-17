@@ -189,6 +189,13 @@ describe("a password-policy refusal keeps its issues through the parser", () => 
     });
   });
 
+  it("drops an issue whose value is missing", async () => {
+    const parsed = await parseErrorBody(
+      new Response(JSON.stringify({ error: { type: "password-policy", issues: [{ rule: "min-length" }, { rule: "history", count: 3 }, { rule: "common" }] } }), { status: 422 }),
+    );
+    expect(parsed).toEqual({ type: "password-policy", issues: [{ rule: "history", count: 3 }, { rule: "common" }] });
+  });
+
   it("decodes a body with no issues to an empty list rather than internal", async () => {
     const parsed = await parseErrorBody(new Response(JSON.stringify({ error: { type: "password-policy" } }), { status: 422 }));
     expect(parsed).toEqual({ type: "password-policy", issues: [] });

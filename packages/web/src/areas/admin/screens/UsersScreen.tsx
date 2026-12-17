@@ -372,6 +372,7 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
   };
 
   const savePassword = async (user: UserSummary) => {
+    setRefusal(undefined);
     await busy(user.userId, async () => {
       try {
         await setUserPassword(user.userId, draftPassword, token);
@@ -391,6 +392,7 @@ export function UsersScreen({ token, locale, view, navigate, onUnauthorized }: U
   // A taken email reads through `describeError`'s `email-in-use` case. The
   // form stays open holding what was typed, so only the address changes.
   const saveNewUser = async () => {
+    setRefusal(undefined);
     await busy(NEW_USER_ROW, async () => {
       try {
         await createUser(newEmail, newPassword, parseRoles(newRoles), token);

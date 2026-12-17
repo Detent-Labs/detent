@@ -7781,6 +7781,7 @@ Restore stay reachable. Pass on the create row: the password input and its
 hint stay readable. The refusal list wraps inside the row.
 
 Change the minimum length and press Save. Pass: the status line takes focus,
-shows a visible focus ring, and a screen reader reads "Richtlinie gespeichert."
+is the active element, and a screen reader reads "Richtlinie gespeichert."
+Read `document.activeElement` in the dev tools. The status line is no control, so no ring shows.
 Press Tab. Pass: focus moves to the first control and does not jump to the page
 top.

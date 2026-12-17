@@ -7,6 +7,7 @@
 import { TEST_PASSWORD, TEST_PASSWORD_2 } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach } from "bun:test";
 import { sql, initSchema } from "../src/engine/store.js";
+import { describeIssue } from "../src/auth/cli.js";
 import { verifyLogin, DISPLAY_NAME_MAX_LENGTH } from "../src/auth/users.js";
 
 const DB = !!process.env.DATABASE_URL;
@@ -16,6 +17,16 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   if (DB) await sql`TRUNCATE auth_users, auth_password_history, password_policy`;
+});
+
+test("describeIssue names each rule with its value", () => {
+  expect(describeIssue({ rule: "min-length", min: 15 })).toContain("at least 15");
+  expect(describeIssue({ rule: "max-length", max: 128 })).toContain("at most 128");
+  expect(describeIssue({ rule: "classes", required: 3, found: 1 })).toContain("3 character classes");
+  expect(describeIssue({ rule: "common" })).toContain("common");
+  expect(describeIssue({ rule: "contains-name" })).toContain("email name");
+  expect(describeIssue({ rule: "same-as-current" })).toContain("same as the current");
+  expect(describeIssue({ rule: "history", count: 4 })).toContain("last 4");
 });
 
 /** One CLI invocation, through the actual binary. Returns its exit code. */

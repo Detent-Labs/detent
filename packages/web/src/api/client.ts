@@ -32,12 +32,25 @@ function toPublishIssues(raw: unknown): PublishIssue[] {
   });
 }
 
-const PASSWORD_RULES = new Set(["min-length", "max-length", "classes", "common", "contains-name", "same-as-current", "history"]);
+/** The numeric values each rule's sentence prints; an issue without them cannot be stated. */
+const PASSWORD_RULES: Record<string, readonly string[]> = {
+  "min-length": ["min"],
+  "max-length": ["max"],
+  classes: ["required", "found"],
+  common: [],
+  "contains-name": [],
+  "same-as-current": [],
+  history: ["count"],
+};
 
-/** Keeps the issues whose rule this client knows; a rule from a newer server drops rather than printing a machine key. */
+/** Keeps the issues this client can state; an unknown rule or a missing value drops rather than printing a machine key or "undefined". */
 function toPasswordIssues(raw: unknown): PasswordIssue[] {
   if (!Array.isArray(raw)) return [];
-  return raw.filter((i): i is PasswordIssue => typeof i === "object" && i !== null && PASSWORD_RULES.has((i as { rule?: string }).rule ?? ""));
+  return raw.filter((i): i is PasswordIssue => {
+    if (typeof i !== "object" || i === null) return false;
+    const values = PASSWORD_RULES[(i as { rule?: string }).rule ?? ""];
+    return values !== undefined && values.every((k) => typeof (i as Record<string, unknown>)[k] === "number");
+  });
 }
 
 /**

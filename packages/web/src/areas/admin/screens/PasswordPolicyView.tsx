@@ -11,6 +11,7 @@ import {
   rangeMessage,
   restoreDefaults,
   statusLine,
+  viewState,
   type NumberField,
   type PolicyDraft,
   type RangeError,
@@ -154,7 +155,8 @@ export function PasswordPolicyView({ locale, record, draft, loading, loadError, 
     if (justSaved) statusRef.current?.focus();
   }, [justSaved]);
 
-  if (loadError) return <ErrorBanner error={loadError} locale={locale} onRetry={onRetry} retryDisabled={loading} />;
+  const state = viewState(loadError, record !== undefined && draft !== undefined);
+  if (state === "failed" && loadError) return <ErrorBanner error={loadError} locale={locale} onRetry={onRetry} retryDisabled={loading} />;
   if (!record || !draft) return <p {...stylex.props(styles.note)}>{t(locale, "common.loading")}</p>;
 
   const set = (patch: Partial<PolicyDraft>) => onEdit({ ...draft, ...patch });
@@ -219,6 +221,7 @@ export function PasswordPolicyView({ locale, record, draft, loading, loadError, 
 
   return (
     <>
+      {state === "form-with-banner" && loadError && <ErrorBanner error={loadError} locale={locale} onRetry={onRetry} retryDisabled={loading} />}
       <div ref={statusRef} tabIndex={-1} {...stylex.props(styles.status)}>
         {justSaved && (
           <p role="status" {...stylex.props(styles.statusSaved)}>

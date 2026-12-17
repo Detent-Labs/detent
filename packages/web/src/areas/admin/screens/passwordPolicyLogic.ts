@@ -2,7 +2,7 @@ import type { PasswordIssue } from "../../../api/types.js";
 import type { PasswordPolicyRecord, PasswordPolicySettings } from "../api/types.js";
 import { AdminClientError } from "../api/client.js";
 import type { UiLocale } from "../../../i18n/locale.js";
-import { t, tFill, type CatalogKey } from "../catalog.js";
+import { t, tFill } from "../catalog.js";
 
 /** NIST SP 800-63B defaults. Mirrors `DEFAULT_PASSWORD_POLICY` in `src/auth/password-policy.ts`. */
 export const DEFAULT_POLICY: PasswordPolicySettings = {
@@ -79,6 +79,28 @@ export function shouldAskBeforeLeaving(draft: PolicyDraft | undefined, stored: P
 export function reconcileDraft(draft: PolicyDraft | undefined, previous: PasswordPolicySettings | undefined, next: PasswordPolicySettings): PolicyDraft {
   if (draft !== undefined && previous !== undefined && isDirty(draft, previous)) return draft;
   return draftFromSettings(next);
+}
+
+/** A fetch that began before a save resolves with the pre-save policy, so its result is dropped. */
+export function shouldApplyFetch(generationAtStart: number, generationNow: number): boolean {
+  return generationAtStart === generationNow;
+}
+
+/**
+ * The draft once a save resolved: input typed while the request was in flight
+ * stays; an untouched draft follows the record the server now holds.
+ */
+export function draftAfterSave(sent: PolicyDraft, current: PolicyDraft | undefined, saved: PasswordPolicySettings): PolicyDraft {
+  if (current !== undefined && (Object.keys(sent) as (keyof PolicyDraft)[]).some((k) => sent[k] !== current[k])) return current;
+  return draftFromSettings(saved);
+}
+
+export type ViewState = "failed" | "loading" | "form" | "form-with-banner";
+
+/** A failed load replaces the view only while no record exists; with a record, the form and its unsaved input stay under a banner. */
+export function viewState(loadError: string | undefined, hasRecord: boolean): ViewState {
+  if (!hasRecord) return loadError ? "failed" : "loading";
+  return loadError ? "form-with-banner" : "form";
 }
 
 export interface RangeError {
@@ -174,9 +196,8 @@ export function issueSentence(issue: PasswordIssue, locale: UiLocale): string {
   }
 }
 
-/** The issues of a password refusal, or undefined for any other failure. */
+/** The issues of a password refusal, or undefined for any other failure, including a refusal with no issue this client can state. */
 export function passwordIssuesOf(err: unknown): PasswordIssue[] | undefined {
-  return err instanceof AdminClientError && err.error.type === "password-policy" ? err.error.issues : undefined;
+  if (!(err instanceof AdminClientError) || err.error.type !== "password-policy") return undefined;
+  return err.error.issues.length > 0 ? err.error.issues : undefined;
 }
-
-export type { CatalogKey };

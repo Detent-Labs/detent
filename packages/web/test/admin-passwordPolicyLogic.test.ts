@@ -3,6 +3,7 @@ import {
   BOUNDS,
   DEFAULT_POLICY,
   checkDraft,
+  draftAfterSave,
   draftFromSettings,
   hintSentences,
   isDirty,
@@ -11,7 +12,9 @@ import {
   reconcileDraft,
   restoreDefaults,
   savePolicy,
+  shouldApplyFetch,
   shouldAskBeforeLeaving,
+  viewState,
   statusLine,
 } from "../src/areas/admin/screens/passwordPolicyLogic.js";
 import { AdminClientError } from "../src/areas/admin/api/client.js";
@@ -194,6 +197,46 @@ describe("each broken rule reads as one catalog sentence", () => {
     expect(passwordIssuesOf(new AdminClientError({ type: "password-policy", issues }, 422))).toEqual(issues);
     expect(passwordIssuesOf(new AdminClientError({ type: "email-in-use", message: "x" }, 409))).toBeUndefined();
     expect(passwordIssuesOf(new Error("x"))).toBeUndefined();
+  });
+
+  it("treats a refusal with no issue the client can state as a generic failure", () => {
+    expect(passwordIssuesOf(new AdminClientError({ type: "password-policy", issues: [] }, 422))).toBeUndefined();
+  });
+});
+
+describe("a fetch that began before a save", () => {
+  it("is dropped once a save landed after it started", () => {
+    expect(shouldApplyFetch(0, 1)).toBe(false);
+  });
+
+  it("is applied when no save landed in between", () => {
+    expect(shouldApplyFetch(2, 2)).toBe(true);
+  });
+});
+
+describe("the draft after a save resolves", () => {
+  const sent = draftFromSettings(DEFAULT_POLICY);
+  const saved = { ...DEFAULT_POLICY, minLength: 20 };
+
+  it("follows the saved record when nothing was typed meanwhile", () => {
+    expect(draftAfterSave(sent, { ...sent }, saved).minLength).toBe("20");
+  });
+
+  it("keeps input typed while the request was in flight", () => {
+    const typed = { ...sent, historyCount: "5" };
+    expect(draftAfterSave(sent, typed, saved)).toBe(typed);
+  });
+});
+
+describe("the view state around a failed load", () => {
+  it("replaces the view with the failure while no record exists", () => {
+    expect(viewState("boom", false)).toBe("failed");
+    expect(viewState(undefined, false)).toBe("loading");
+  });
+
+  it("keeps the form under a banner once a record exists", () => {
+    expect(viewState("boom", true)).toBe("form-with-banner");
+    expect(viewState(undefined, true)).toBe("form");
   });
 });
 
