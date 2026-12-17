@@ -56,7 +56,7 @@ function toPasswordIssues(raw: unknown): PasswordIssue[] {
 /**
  * Every one of these kinds returns the byte-identical `{type, message}`
  * shape below — the type itself IS the payload, so a membership check
- * replaces 20 `case` labels that would otherwise carry no per-type
+ * replaces one `case` label per kind that would otherwise carry no per-type
  * information over the `Set` lookup.
  */
 const PASSTHROUGH = new Set<ClientError["type"]>([

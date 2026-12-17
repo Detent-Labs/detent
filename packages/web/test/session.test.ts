@@ -5,7 +5,9 @@ import {
   clearSession,
   hydrateSession,
   needsHydration,
-  endedByStorageChange,
+  planSessionChange,
+  planReplacement,
+  planUnauthorized,
   storageChangeFor,
   replacedSession,
   withNewestToken,
@@ -181,31 +183,9 @@ describe("area gating", () => {
   });
 });
 
-describe("endedByStorageChange", () => {
-  it("ends the session when another tab logged out", () => {
-    expect(endedByStorageChange(session, undefined)).toBe(true);
-  });
-
-  it("ends the session when another tab logged in with a different token", () => {
-    expect(endedByStorageChange(session, { ...session, token: "tok_other", actorId: "user_2" })).toBe(true);
-  });
-
-  it("keeps the session when the same token comes back with other hydrated fields", () => {
-    expect(endedByStorageChange({ ...session, displayName: undefined, locale: undefined }, session)).toBe(false);
-    expect(endedByStorageChange(session, { ...session, displayName: "Ada L.", locale: "en" })).toBe(false);
-  });
-
-  it("ends nothing when this tab holds no session", () => {
-    expect(endedByStorageChange(undefined, undefined)).toBe(false);
-    expect(endedByStorageChange(undefined, session)).toBe(false);
-  });
-});
-
 describe("storageChangeFor", () => {
-  it("rotates when the same actor stored a new token, and ends nothing", () => {
-    const stored = { ...session, token: "tok_new" };
-    expect(storageChangeFor(session, stored)).toBe("rotate");
-    expect(endedByStorageChange(session, stored)).toBe(false);
+  it("rotates when the same actor stored a new token", () => {
+    expect(storageChangeFor(session, { ...session, token: "tok_new" })).toBe("rotate");
   });
 
   it("ends when the stored session is gone or names another actor", () => {
@@ -218,6 +198,40 @@ describe("storageChangeFor", () => {
     expect(storageChangeFor(session, { ...session, displayName: "Ada L." })).toBe("keep");
     expect(storageChangeFor(undefined, session)).toBe("keep");
     expect(storageChangeFor(undefined, undefined)).toBe("keep");
+  });
+});
+
+describe("the plan for a session change", () => {
+  const stored = { ...session, token: "tok_new" };
+
+  it("rotates a same-actor token and carries no new React session", () => {
+    const plan = planSessionChange(session, stored);
+    expect(plan).toEqual({ action: "rotate", held: stored, rotate: ["tok_abc", "tok_new"] });
+    expect(Object.keys(plan).sort()).toEqual(["action", "held", "rotate"]);
+  });
+
+  it("ends for a gone session or another actor, and keeps for the same token or no session held", () => {
+    expect(planSessionChange(session, undefined)).toEqual({ action: "end" });
+    expect(planSessionChange(session, { ...stored, actorId: "user_2" })).toEqual({ action: "end" });
+    expect(planSessionChange(session, session)).toEqual({ action: "keep" });
+    expect(planSessionChange(undefined, stored)).toEqual({ action: "keep" });
+  });
+
+  it("plans a same-tab replacement as a token pair and a held session", () => {
+    const plan = planReplacement(session, { token: "tok_new", actorId: "user_1", roles: ["system:admin"] });
+    expect(plan.rotate).toEqual(["tok_abc", "tok_new"]);
+    expect(plan.held).toEqual({ ...stored });
+    expect(Object.keys(plan).sort()).toEqual(["held", "rotate"]);
+  });
+
+  it("keeps the session on a late 401 while storage holds the same actor's new token", () => {
+    expect(planUnauthorized(session, stored)).toEqual({ action: "rotate", held: stored, rotate: ["tok_abc", "tok_new"] });
+  });
+
+  it("ends on a 401 when storage is empty, names another actor, or holds the same token", () => {
+    expect(planUnauthorized(session, undefined)).toEqual({ action: "end" });
+    expect(planUnauthorized(session, { ...stored, actorId: "user_2" })).toEqual({ action: "end" });
+    expect(planUnauthorized(session, session)).toEqual({ action: "end" });
   });
 });
 

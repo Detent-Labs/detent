@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 describe("token rotation", () => {
-  it("leaves the session a screen holds alone and resolves the newest token", () => {
+  it("resolves a rotated token to the newest and leaves the original session object as it was", () => {
     const session: Session = { token: "tok_a", actorId: "u1", roles: [] };
     rotateToken("tok_a", "tok_b");
     expect(session.token).toBe("tok_a");

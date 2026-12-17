@@ -5,7 +5,10 @@ import type { UiLocale } from "../../../i18n/locale.js";
 import { t, tFill, type CatalogKey } from "../catalog.js";
 import type { PasswordSentenceKey, Translate } from "../../../shell/passwordSentences.js";
 
-/** The admin catalog key behind each sentence the shared builders ask for. */
+/**
+ * The admin catalog key behind each sentence the shared builders ask for. These
+ * literals are also the admin-scope readers `test/i18n-catalog-readers.test.ts` needs.
+ */
 const SENTENCE_KEYS: Record<PasswordSentenceKey, CatalogKey> = {
   "hint.minLength": "hint.minLength",
   "hint.classes": "hint.classes",

@@ -100,9 +100,30 @@ export function storageChangeFor(held: Session | undefined, stored: Session | un
   return stored.token === held.token ? "keep" : "rotate";
 }
 
-/** Whether a `storage` event ends the session this tab holds. */
-export function endedByStorageChange(held: Session | undefined, stored: Session | undefined): boolean {
-  return storageChangeFor(held, stored) === "end";
+/** What a tab does on a session change it sees. Never carries a new React session: a rotation keeps the screen. */
+export type SessionChangePlan = { action: "keep" } | { action: "end" } | { action: "rotate"; held: Session; rotate: readonly [from: string, to: string] };
+
+/** `storageChangeFor` as an instruction: for `rotate`, the session to hold and the token pair to record. */
+export function planSessionChange(held: Session | undefined, stored: Session | undefined): SessionChangePlan {
+  const change = storageChangeFor(held, stored);
+  if (change !== "rotate" || !held || !stored) return { action: change === "end" ? "end" : "keep" };
+  return { action: "rotate", held: { ...held, token: stored.token }, rotate: [held.token, stored.token] };
+}
+
+/** A password change in this tab stored `next`: the session to hold and the token pair to record. */
+export function planReplacement(held: Session, next: Session): { held: Session; rotate: readonly [from: string, to: string] } {
+  const replaced = replacedSession(held, next);
+  return { held: replaced, rotate: [held.token, replaced.token] };
+}
+
+/**
+ * What a `401` reaching `logout` does. Storage already holding the same actor's
+ * newer token means the request raced a rotation: rotate and keep the session.
+ * Any other case ends it.
+ */
+export function planUnauthorized(held: Session, stored: Session | undefined): SessionChangePlan {
+  const plan = planSessionChange(held, stored);
+  return plan.action === "rotate" ? plan : { action: "end" };
 }
 
 /**
