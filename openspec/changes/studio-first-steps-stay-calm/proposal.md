@@ -29,8 +29,8 @@ The owner chose 1A, 2A and 3A from rendered mockups on 2026-12-17.
   A press there opens the Checks tab. The reason counts the blocking rows: "3
   checks block publishing". A caller without the permission still sees the
   unavailable control, now outlined.
-- The header bar's sentences stand on their own line under the name. The
-  controls keep their row at every width. The name input carries `aria-invalid`
+- The header bar's sentences stand on their own line under the name. They add
+  no row to the controls, which wrap only where they wrap today. The name input carries `aria-invalid`
   and points at its sentence through `aria-describedby`.
 - A name sentence names the base language: "The process needs a name in
   English." A step's name sentence does the same.

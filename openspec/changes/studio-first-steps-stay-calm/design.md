@@ -45,7 +45,10 @@ and 1024 px.
 
 ## The mockup choice
 
-The owner chose **1A, 2A and 3A** from drawn mockups on 2026-12-17.
+The owner chose **1A, 2A and 3A** from drawn mockups on 2026-12-17. A run of
+`/impeccable shape` drew three options for each of the three problems. They are
+the first step, Publish and the name sentence. The drawn page stays outside the
+repository. This section records what each chosen option shows.
 
 - **1A.** A step takes its name where the author creates it. The steps rail's foot holds a
   focused "New step" input under the hint "Enter adds the step · Esc cancels". On
@@ -70,7 +73,8 @@ Publish reason name the missing name.
 - No unnamed step reaches the draft through a creation gesture.
 - The structural banner stands only for a check that prints nowhere else.
 - Publish looks ready only when a press opens the publish dialog.
-- The header bar's controls hold their row at every width, with a name gap.
+- The header bar's sentences add no row to its controls. The controls wrap only
+  where the back control, the name and the state line already leave them no room.
 
 **Non-Goals:**
 
@@ -109,6 +113,8 @@ export type PendingReturn = { kind: "element"; id: string } | { kind: "canvas" }
 export function pendingName(text: string): string | undefined;
 /** The pending step's input label key, by kind. */
 export function pendingLabelKey(kind: StepKind): "pendingStep.task" | "pendingStep.subprocess" | "pendingStep.end";
+/** What a blur does (D3): commit a typed name, cancel an empty one, or wait while the window has no focus. */
+export function settleOnBlur(text: string, windowFocused: boolean): "commit" | "cancel" | "wait";
 ```
 
 One pending step stands at a time. `EditScreen.tsx` holds it in one state value.
@@ -148,7 +154,9 @@ and its host carries `panzoom-exclude`. It has no `canvas-node` class and no
 Before the input takes focus, the canvas pans by the least distance that shows
 the pending node whole. It reuses `CanvasView.tsx`'s `revealRect`. The input then
 takes focus with `preventScroll: true`, so the browser's own scroll leaves the
-pan library's transform alone. The way-out menu's spot can lie past the frame's
+pan library's transform alone. The reveal and the focus run in a layout effect, as
+the `pendingPath` effect does. A passive effect would lose a race with the way-out
+menu's own focus return, and the input would blur empty. The way-out menu's spot can lie past the frame's
 edge, so this pan matters most there.
 
 | Gesture | Spot | Esc returns focus to |
@@ -177,11 +185,18 @@ selects it. A blur often comes from a press on the step page. Selecting the new
 step there would remount the page before the click lands. The page would then drop
 the click.
 
-On the Map tab, a blur commit still selects the new step. A press on a
-node reselects that node after it.
+On the Map tab, a blur commit still selects the new step. The press behind the
+blur then acts as it always does. A node press selects that node, and a press on
+empty canvas clears the selection.
 
 A blur while `document.hasFocus()` reads false settles nothing. An author who
-switches windows to copy a name finds the pending step still waiting.
+switches windows to copy a name finds the pending step still waiting. Both inputs
+read one pure helper, `settleOnBlur`, so the two tabs cannot drift.
+
+The pan library calls `preventDefault()` on a canvas `pointerdown`, so a press on
+the canvas does not move focus. The canvas's own `pointerdown` handler therefore
+blurs a focused pending input first. That blur settles the pending step by the
+rule above.
 
 ### D4. Key and locale
 
@@ -200,6 +215,10 @@ requirement "Declaring a base locale moves the edited content locale" states tha
 rule. While the content locale differs from the base locale, the step-name check
 still stands. That is correct. Its sentence prints under Name, so the banner stays
 away.
+
+While the content locale differs from the base locale, `newNamedStep` leaves the
+key `""` and derives nothing. The name has no base-locale text to derive from.
+A dedupe of `""` would mint the junk key `_2` beside a sibling keyed `""`.
 
 ### D5. Way-out names follow the real name
 
@@ -281,9 +300,17 @@ which counts advisory rows too.
 answers first. A gate that opens Checks answers `"checks"` and opens no dialog.
 
 The header bar gains one prop, `onOpenChecks`. On `"checks"` it calls the prop,
-the way it moves focus to Reload on `"conflict"`. `EditScreen.tsx` wires the prop to two
-calls: `goToTab("checks")` and `setPendingFocus({ tab: "checks" })`. Focus then
-lands on the Checks tab.
+the way it moves focus to Reload on `"conflict"`. The screen `EditScreen.tsx` wires
+it to the tab row's own press handler. That handler becomes one named function,
+`pressTab(target)`, which the tab row's `onOpen` also takes.
+
+The function `pressTab` runs today's `onOpen` body. The JSON surface asks about
+text no Apply has taken, then closes, and the form editor leaves. It then calls
+`setPendingFocus({ tab: target })`, so focus lands on the Checks tab. A route
+through `goToTab` alone would leave the JSON surface over the body.
+
+The header bar's `canPublish` prop loses its last reader and goes. The checks
+rail keeps its own `canPublish`.
 
 The gate itself becomes one value:
 
@@ -317,8 +344,19 @@ key, the base language, the description and the fallback. Each prints as a warni
 callout, the form the missing-translation warning already takes.
 
 The block starts at the name's left edge, inside the header bar, above its bottom
-rule. The bar's controls stay on the first row at every width. A grid column for
-the back control gives that left edge with no measured offset. New styles go after
+rule. The sentences add no row to the controls. The controls wrap only where the
+back control, the name and the state line leave them no room. That holds today.
+The cluster then stays trailing-aligned. A grid column for the back control gives
+the block's left edge with no measured offset.
+
+Below the grid's minimum width, the action cluster drops to its own grid row,
+aligned right. The leading group's `minWidth` makes it do so today. The sentence
+block stays the bar's last row, under the cluster.
+
+The base requirement "The header bar prints no machine value" allowed a language
+name only in the "Editing" note. D13 prints the base language's English name in
+the name sentence, so a MODIFIED block names that second place. No locale code
+prints in the bar. New styles go after
 `warning` in `ProcessHeaderBar.tsx`'s `stylex.create`. The test
 `studio-processSurface.test.ts` slices the styles from `headerBarNameInput` to
 `warning`.
@@ -389,6 +427,11 @@ onPendingClear(): void;
 After an Enter commit of a `bar` origin, `CanvasView` focuses the node of the id
 `onPendingCommit` returns, once that node draws.
 
+The four new `CanvasView` props are optional: `pendingStep`, `onPendingStep`,
+`onPendingCommit` and `onPendingClear`. With no `pendingStep` the canvas draws as
+today. The connect and menu gestures call `onPendingStep?.(…)`. Four test files
+draw `CanvasView` with today's props, and they stay as they are.
+
 The commit re-reads its source step and its split path by id. When either has
 left the draft, the commit writes nothing and clears the pending step.
 
@@ -408,12 +451,16 @@ in the order the delta lists them. Every other requirement takes a MODIFIED bloc
 that keeps every scenario. The new rules that fit no existing requirement come as
 ADDED.
 
-Three MODIFIED blocks keep a live rule true beside the new ones.
+Five MODIFIED blocks keep a live rule true beside the new ones.
 
 - In `studio-canvas`, "A step's key auto-derives from its label on the step page"
   names the step page alone. A pending step's input now writes a label too.
 - `studio-canvas` "The menu places a new step beside its source" panned only for
   the new step. It now pans for the pending step too.
+- `studio-canvas` "The way-out menu answers the keyboard" said Enter adds the way
+  out at once. On "A new step" it now draws a pending step first.
+- `studio-canvas` "The header bar prints no machine value" named the "Editing"
+  note as the one place a language prints. The name sentence is a second one.
 - `studio-app` "A LocalizedText entry missing the current locale draws an inline
   warning" said the bar keeps one row. A process check now adds a second row
   inside the bar.
@@ -433,6 +480,11 @@ Three MODIFIED blocks keep a live rule true beside the new ones.
   the dashed pending node and the three looks of Publish.
 - `.claude/rules/ui-glossary.md` gains the term *pending step*.
 - `DESIGN.md`'s dashed-border list and its canvas section gain the pending node.
+- `DESIGN.md`'s Buttons entry and its Do's, and `design-language.md`'s Actions,
+  say "one filled primary action per screen". Under 2A they read "at most one".
+  The primary action takes the accent fill only while a press would run it.
+  Otherwise it draws as a secondary button at full strength, so a blocked screen
+  has no filled action. The owner chose this with 2A on purpose.
   `.claude/rules/design-language.md` repeats that list, so it changes with it.
 - `ROADMAP.md` stays. Stage 64 closed, and its row lists only the changes that
   built the stage. `password-change-at-login` added no row either.
@@ -447,8 +499,12 @@ A `<foreignObject>` inside the zoomed canvas draws its content at the zoom level
 The component `PendingStepNode.tsx` therefore scales the input's box by one over
 the canvas's current zoom. That zoom is the value the zoom announcement reads. The
 host grows by the same factor and keeps `overflow: visible`, so the input never
-clips. The
-node's dashed box stays at the canvas scale.
+clips. The node's dashed box stays at the canvas scale.
+
+`PendingStepNode` takes `zoom` as a prop. The pan library holds the scale outside
+React, so `CanvasView` keeps it in state while a pending step stands. It updates
+that state from the `panzoomchange` event the grid already reads. A wheel zoom
+during naming then keeps the text at 14px.
 
 *Alternative rejected:* let the input scale with the canvas. After a fit near
 40 %, its text reads at about 5 px.

@@ -1,7 +1,7 @@
 # Tasks
 
 Paths under `studio/` sit in `packages/web/src/areas/studio/`. Tests sit in `packages/web/test/`. Every
-decision named D1 to D17 lives in `design.md`. Each group ends green: typecheck, build and the full suite.
+decision named D1 to D18 lives in `design.md`. Each group ends green: typecheck, build and the full suite.
 
 ## 1. Setup
 
@@ -32,9 +32,12 @@ decision named D1 to D17 lives in `design.md`. Each group ends green: typecheck,
 - [ ] 2.20 Add a test: a step named under `de` alone, on an `en` base, raises no banner.
 - [ ] 2.21 In `docs/browser-checks.md` "The structurally-invalid banner's color" (`:4341`), open a draft with two fields sharing one id.
 - [ ] 2.22 In the same file's fresh-draft walk (`:6826`), step 4 adds a named task step. The banner stays away.
-- [ ] 2.23 In `docs/decisions.md`, close START-3. Move it word for word to `docs/decisions-archive.md`.
-- [ ] 2.24 Put it under a new section "Closed by `studio-first-steps-stay-calm`", with one closing line naming D13.
-- [ ] 2.25 Add one line to CHECKS-20 and to FIELDS-3: a placed check no longer raises the banner.
+- [ ] 2.23 In the same walk's step 2 (`:6841`), quote "The process needs a name in English. Type it in the name field at the top of the page."
+- [ ] 2.24 In "Checks by subject" step 1 (`:7528`), add two fields sharing one id, written on the JSON surface.
+- [ ] 2.25 In its step 2 (`:7542`), the banner stands on every tab but Checks only because of that duplicate id.
+- [ ] 2.26 In `docs/decisions.md`, close START-3. Move it word for word to `docs/decisions-archive.md`.
+- [ ] 2.27 Put it under a new section "Closed by `studio-first-steps-stay-calm`", with one closing line naming D13.
+- [ ] 2.28 Add one line to CHECKS-20 and to FIELDS-3: a placed check no longer raises the banner.
 
 ## 3. The header bar's sentences under the name (studio-canvas, studio-checks-rail)
 
@@ -46,12 +49,16 @@ decision named D1 to D17 lives in `design.md`. Each group ends green: typecheck,
 - [ ] 3.6 The block starts at the name's left edge, inside the bar, above its bottom rule. Use a grid column for the back control.
 - [ ] 3.7 Add the new styles after `warning` in the file's `stylex.create`. The test `studio-processSurface.test.ts` slices to `warning`.
 - [ ] 3.8 While the name gap stands, pass `ariaInvalid` and `ariaDescribedBy={PROCESS_HEADER_NAME_CHECK_ID}` to the name input.
-- [ ] 3.9 Add `studio-processHeaderBar-issues.test.tsx`. Render the bar for an unnamed draft holding one named end step.
+- [ ] 3.9 Add `studio-processHeaderBar-issues.test.tsx`. Draw the bar for an unnamed draft holding one named end step.
 - [ ] 3.10 In that test, assert the name sentence follows the leading row and the input's `aria-invalid` and `aria-describedby`.
 - [ ] 3.11 In the same file, assert a named draft's input has neither attribute. Assert a key issue prints in the second list.
-- [ ] 3.12 In `docs/browser-checks.md` fresh-draft step 2 (`:6840`), the sentence stands under the name, inside the bar.
-- [ ] 3.13 In the same step, add: at 1024 px the bar's controls keep the first row.
-- [ ] 3.14 Close START-1 in `docs/decisions.md`. Move it word for word to the archive section from 2.24, with a closing line naming D12.
+- [ ] 3.12 In the same file, draw a draft edited in `de` on an `en` base with no `en` name. The sentence names English.
+- [ ] 3.13 Assert that no locale code prints in that bar.
+- [ ] 3.14 In `docs/browser-checks.md` fresh-draft step 2 (`:6840`), the sentence stands under the name, inside the bar.
+- [ ] 3.15 In the same step, add: at 1024 px the bar's controls keep the first row.
+- [ ] 3.16 Add: at 375 px the cluster wraps and stays right-aligned. The sentence block stands under it, inside the bar.
+- [ ] 3.17 Close START-1 in `docs/decisions.md`. Move it word for word to the archive section from 2.27, with a closing line naming D12.
+- [ ] 3.18 In `.claude/rules/ui-glossary.md`'s header bar row, add: its check sentences stand under that row, inside the bar.
 
 ## 4. Publish's three looks (studio-publish)
 
@@ -63,39 +70,48 @@ decision named D1 to D17 lives in `design.md`. Each group ends green: typecheck,
 - [ ] 4.6 Add a test: no permission and no step answers `denied`. Add one: zero blocking rows answers `ready`.
 - [ ] 4.7 In `studio/panels/DraftToolbar.tsx`, give `useDraftToolbarActions` three options: `canPublish`, `blockingRows` and `noStepYet`.
 - [ ] 4.8 The hook computes `publishAvailability` itself and returns it as `publishGate` on `DraftToolbarActions` (D10).
-- [ ] 4.9 Make `publish()` return `"conflict" | "checks" | undefined`. A conflict answers first, as today.
-- [ ] 4.10 A gate whose `look` reads `opensChecks` answers `"checks"` and opens no dialog. A `denied` gate opens no dialog.
-- [ ] 4.11 In `studio/screens/EditScreen.tsx`, pass `canPublish`, `blockingRowCount(validation.issues)` and `validation.noStepYet` to the hook.
-- [ ] 4.12 In `ProcessHeaderBar`, read `actions.publishGate` for Publish and its reason. Drop the `checksDotState` read at `:773`.
-- [ ] 4.13 Give `PublishConfirmDialog`'s `blocked` prop `blockingRowCount(validation.issues) > 0`, as D8 states.
-- [ ] 4.14 Give `ProcessHeaderBar` the prop `onOpenChecks`. Wire it in `EditScreen.tsx` to `goToTab("checks")` and `setPendingFocus({ tab: "checks" })`.
-- [ ] 4.15 In `PublishNavControl`, take `btn btn-primary` for `ready` and `btn btn-secondary` for every other look.
-- [ ] 4.16 Set `aria-disabled` for `denied` alone. On `"checks"`, call `onOpenChecks`. Keep the Reload focus on `"conflict"`.
-- [ ] 4.17 In `PublishReasonLine`, take the refusal tone for the two blocked keys. Fill `{count}` from the gate.
-- [ ] 4.18 Rewrite the regex in `studio-autosave-wiring.test.ts:170` to the new `onPublish` body.
-- [ ] 4.19 Keep that regex checking the Reload focus on `"conflict"`, and add a check for the `onOpenChecks` call.
-- [ ] 4.20 In `studio-processHeaderBar-publishGate.test.tsx`, a stepless draft renders `btn-secondary` with no `aria-disabled`.
-- [ ] 4.21 In the same file, activating that control calls `onOpenChecks`, sends no request and opens no dialog.
-- [ ] 4.22 In the same file, a blocked draft renders `btn-secondary` and the reason "1 check blocks publishing".
-- [ ] 4.23 In the same file, a press there calls `onOpenChecks`. Two blocking rows read "2 checks block publishing".
-- [ ] 4.24 In the same file, a permission-denied draft renders `btn-secondary` with `aria-disabled="true"`. A ready draft renders `btn-primary`.
-- [ ] 4.25 Rewrite the dialog test at `:410`: the dialog's blocked warning stands when the gate read `ready` at the press.
-- [ ] 4.26 Add a test: a held-back draft with no row opens the dialog with no blocked warning.
-- [ ] 4.27 In `docs/browser-checks.md` "The header bar's two rows" step 9 (`:3287`), a press on the blocked Publish opens Checks.
-- [ ] 4.28 In "Publish's pre-click reason" (`:4308`), Publish draws outlined at full strength, and a click opens the Checks tab.
-- [ ] 4.29 In the fresh-draft walk (`:6836`), Publish draws outlined, and a press opens the Checks tab.
-- [ ] 4.30 Add a walk "Publish's three looks (`studio-first-steps-stay-calm`)": fresh, blocked, ready and permission-denied at 1440 px.
-- [ ] 4.31 In that walk, read each state's computed opacity and fill. Only the ready state takes the accent fill.
-- [ ] 4.32 In `docs/authoring-guide.md` (`:1059`), say that Publish opens Checks until the draft holds a step. Say the same for a blocking check.
-- [ ] 4.33 In the guide's § 10 "Publish" (`:1413`), say that Publish draws outlined and opens Checks while a check blocks publishing.
-- [ ] 4.34 In `docs/decisions.md`, narrow START-2 to the permission case. Close CHECKS-11 and move it word for word to the archive section.
-- [ ] 4.35 In `studio-processHeaderBar-findingFallback.test.tsx:65-74`, give the `actions` value a `publishGate` and pass `onOpenChecks`.
-- [ ] 4.36 In `studio-processHeaderBar-publishGate.test.tsx`, move every `PublishNavControl`, `PublishReasonLine` and `renderHeader` call to the gate.
-- [ ] 4.37 Keep the two placement tests at `:632-649` there, on the new reason text "1 check blocks publishing".
-- [ ] 4.38 In `docs/browser-checks.md` step 10 (`:7619`), a press on the blocked Publish opens the Checks tab.
-- [ ] 4.39 That step reaches the dialog's warning another way. The modal dialog holds the keyboard and the pointer, so the registry raises the blocker.
-- [ ] 4.40 On a draft with an unknown action type, hold the registry request with a playwright route. Open Publish.
-- [ ] 4.41 Release the request. Pass: the dialog's blocked warning appears while the dialog stands.
+- [ ] 4.9 Put `publishGate` after `discarding` in the returned object. The test `studio-discardDraftDialog.test.tsx:110` pins that order.
+- [ ] 4.10 Make `publish()` return `"conflict" | "checks" | undefined`. A conflict answers first, as today.
+- [ ] 4.11 A gate whose `look` reads `opensChecks` answers `"checks"` and opens no dialog. A `denied` gate opens no dialog.
+- [ ] 4.12 In `studio/screens/EditScreen.tsx`, pass `canPublish`, `blockingRowCount(validation.issues)` and `validation.noStepYet` to the hook.
+- [ ] 4.13 In `ProcessHeaderBar`, read `actions.publishGate` for Publish and its reason. Drop the `checksDotState` read at `:773`.
+- [ ] 4.14 Remove the `canPublish` prop from `ProcessHeaderBar`'s `Props` and from `EditScreen.tsx:1270`. The checks rail keeps its own.
+- [ ] 4.15 Remove the `canPublish` option from `renderHeader` in `studio-processHeaderBar-publishGate.test.tsx`.
+- [ ] 4.16 Give `PublishConfirmDialog`'s `blocked` prop `blockingRowCount(validation.issues) > 0`, as D8 states.
+- [ ] 4.17 Give `ProcessHeaderBar` the prop `onOpenChecks`. In `EditScreen.tsx`, move the tab row's `onOpen` body into one function, `pressTab(target)`.
+- [ ] 4.18 Make `pressTab` end with `setPendingFocus({ tab: target })`. Pass it to the tab row as `onOpen`.
+- [ ] 4.19 Wire `onOpenChecks={() => pressTab("checks")}`. The JSON surface then asks first and closes. The form editor leaves (D10).
+- [ ] 4.20 In `studio-processSurface.test.ts`, assert that `onOpenChecks` calls `pressTab`, the handler the tab row's `onOpen` takes.
+- [ ] 4.21 In `PublishNavControl`, take `btn btn-primary` for `ready` and `btn btn-secondary` for every other look.
+- [ ] 4.22 Set `aria-disabled` for `denied` alone. On `"checks"`, call `onOpenChecks`. Keep the Reload focus on `"conflict"`.
+- [ ] 4.23 In `PublishReasonLine`, take the refusal tone for the two blocked keys. Fill `{count}` from the gate.
+- [ ] 4.24 Rewrite the regex in `studio-autosave-wiring.test.ts:170` to the new `onPublish` body.
+- [ ] 4.25 Keep that regex checking the Reload focus on `"conflict"`, and add a check for the `onOpenChecks` call.
+- [ ] 4.26 In `studio-processHeaderBar-publishGate.test.tsx`, a stepless draft draws `btn-secondary` with no `aria-disabled`.
+- [ ] 4.27 In the same file, activating that control calls `onOpenChecks`, sends no request and opens no dialog.
+- [ ] 4.28 In the same file, a blocked draft draws `btn-secondary` and the reason "1 check blocks publishing".
+- [ ] 4.29 In the same file, a press there calls `onOpenChecks`. Two blocking rows read "2 checks block publishing".
+- [ ] 4.30 In the same file, a permission-denied draft draws `btn-secondary` with `aria-disabled="true"`. A ready draft draws `btn-primary`.
+- [ ] 4.31 Rewrite the dialog test at `:410`: the dialog's blocked warning stands when the gate read `ready` at the press.
+- [ ] 4.32 Add a test: a held-back draft with no row opens the dialog with no blocked warning.
+- [ ] 4.33 In `docs/browser-checks.md` "The header bar's two rows" step 9 (`:3287`), a press on the blocked Publish opens Checks.
+- [ ] 4.34 In that step (`:3290`) and in the publish-path walk (`:3208`), a denied actor's Publish reads outlined and dimmed.
+- [ ] 4.35 In "Publish's pre-click reason" (`:4308`), Publish draws outlined at full strength, and a click opens the Checks tab.
+- [ ] 4.36 In the fresh-draft walk (`:6836`), Publish draws outlined, and a press opens the Checks tab.
+- [ ] 4.37 Add a walk "Publish's three looks (`studio-first-steps-stay-calm`)": fresh, blocked, ready and permission-denied at 1440 px.
+- [ ] 4.38 In that walk, read each state's computed opacity and fill. Only the ready state takes the accent fill.
+- [ ] 4.39 In `docs/authoring-guide.md` (`:1059`), say that Publish opens Checks until the draft holds a step. Say the same for a blocking check.
+- [ ] 4.40 In the guide's § 10 "Publish" (`:1413`), say that Publish draws outlined and opens Checks while a check blocks publishing.
+- [ ] 4.41 In `docs/decisions.md`, narrow START-2 to the permission case. Close CHECKS-11 and move it word for word to the archive section.
+- [ ] 4.42 In `DESIGN.md` (`:481` and `:836`), change "one filled primary action per screen" to "at most one", with D17's reason.
+- [ ] 4.43 Make the same change in `.claude/rules/design-language.md`'s Actions paragraph.
+- [ ] 4.44 In `studio-processHeaderBar-findingFallback.test.tsx:65-74`, give the `actions` value a `publishGate` and pass `onOpenChecks`.
+- [ ] 4.45 In `studio-processHeaderBar-publishGate.test.tsx`, move every `PublishNavControl`, `PublishReasonLine` and `renderHeader` call to the gate.
+- [ ] 4.46 Keep the two placement tests at `:632-649` there, on the new reason text "1 check blocks publishing".
+- [ ] 4.47 In `docs/browser-checks.md` step 10 (`:7619`), a press on the blocked Publish opens the Checks tab.
+- [ ] 4.48 That step reaches the dialog's warning another way. The modal dialog holds the keyboard and the pointer, so the registry raises the blocker.
+- [ ] 4.49 On a draft with an unknown action type, hold the registry request with a playwright route. Open Publish.
+- [ ] 4.50 Release the request. Pass: the dialog's blocked warning appears while the dialog stands.
 
 ## 5. The pending step and the steps rail's foot (studio-step-page)
 
@@ -105,74 +121,86 @@ decision named D1 to D17 lives in `design.md`. Each group ends green: typecheck,
 - [ ] 5.4 Add `pendingStep.hint` "Enter adds the step · Esc cancels" to the catalog.
 - [ ] 5.5 Add `studio-pendingStep.test.ts`. Test `pendingName` on "  Review ", on "" and on spaces alone.
 - [ ] 5.6 In the same file, test that `pendingLabelKey` answers one key per kind.
-- [ ] 5.7 In `studio-createStep.test.ts`, test `newNamedStep`: label under the content locale, key `review`, and `review_2` beside a `review`.
-- [ ] 5.8 In `studio/screens/EditScreen.tsx`, hold one `PendingStep` value in state, as D15 states.
-- [ ] 5.9 Make `onAddStep` set a `rail` pending step. It writes nothing to the draft.
-- [ ] 5.10 Add the rail commit: `newNamedStep`, then `appendStep`. On Enter it adds `onSelectStep` and the focus of D2.
-- [ ] 5.11 On a blur it adds the step alone and changes no selection (D3). The step page keeps its step.
-- [ ] 5.12 That focus is `setPendingFocus({ tab: "steps", elementId: STEPS_RAIL_CURRENT_ID })`. A blur commit moves no focus (D3).
-- [ ] 5.13 In `studio/panels/StepsRail.tsx`, draw the foot's input while a `rail` pending step stands. Its label reads `pendingLabelKey`.
-- [ ] 5.14 Give the input the hint by `aria-describedby`. Enter commits, Esc cancels and refocuses the pressed control, blur follows D3.
-- [ ] 5.15 A blur while `document.hasFocus()` reads false settles nothing, on both tabs (D3).
-- [ ] 5.16 Give the three add controls stable ids in `studio/panels/stepRailRow.ts`, so Esc can return focus to each.
-- [ ] 5.17 In `studio-stepsRail.test.tsx` (`:338-353`), render a `rail` pending step. Assert one input labelled "New step", with its hint.
-- [ ] 5.18 In the same file, assert the end control's pending input reads "New end". The three controls keep their ids.
-- [ ] 5.19 In `studio-processSurface.test.ts` (`:295-300`), rewrite the test for `onAddStep`: it sets the pending step alone.
-- [ ] 5.20 Add a test there: the rail commit selects the step and asks for focus on `STEPS_RAIL_CURRENT_ID`.
-- [ ] 5.21 In `docs/browser-checks.md`, the walks that add a step in the steps rail type a name first: `:4730`, `:7062` and `:7201`.
-- [ ] 5.22 Add `pending step` to `.claude/rules/ui-glossary.md`'s tab table: a step waiting for its name, in the foot or as a dashed node.
-- [ ] 5.23 In `docs/browser-checks.md` step 12 (`:7631`), pressing Add a step focuses the foot's name input.
-- [ ] 5.24 In that step, Enter then puts focus on the new step's row in the steps rail.
-- [ ] 5.25 The walks at `:7263` and `:7268` type a name and press Enter before they read the step page.
+- [ ] 5.7 Add `settleOnBlur` of D1 to `studio/draft/pendingStep.ts`. Test it there: text commits, blank cancels, no window focus waits.
+- [ ] 5.8 In `studio-createStep.test.ts`, test `newNamedStep`: label under the content locale, key `review`, and `review_2` beside a `review`.
+- [ ] 5.9 In the same file, a `de` name on an `en` base keeps the key `""`. It stays `""` beside a sibling keyed `""` (D4).
+- [ ] 5.10 In `studio/screens/EditScreen.tsx`, hold one `PendingStep` value in state, as D15 states.
+- [ ] 5.11 Make `onAddStep` set a `rail` pending step. It writes nothing to the draft.
+- [ ] 5.12 Add the rail commit: `newNamedStep`, then `appendStep`. On Enter it adds `onSelectStep` and the focus of D2.
+- [ ] 5.13 On a blur it adds the step alone and changes no selection (D3). The step page keeps its step.
+- [ ] 5.14 That focus is `setPendingFocus({ tab: "steps", elementId: STEPS_RAIL_CURRENT_ID })`. A blur commit moves no focus (D3).
+- [ ] 5.15 In `studio/panels/StepsRail.tsx`, draw the foot's input while a `rail` pending step stands. Its label reads `pendingLabelKey`.
+- [ ] 5.16 Give the input the hint by `aria-describedby`. Enter commits, Esc cancels and refocuses the pressed control, blur follows D3.
+- [ ] 5.17 A blur while `document.hasFocus()` reads false settles nothing, on both tabs (D3). Both inputs call `settleOnBlur`.
+- [ ] 5.18 Give the three add controls stable ids in `studio/panels/stepRailRow.ts`, so Esc can return focus to each.
+- [ ] 5.19 In `studio-stepsRail.test.tsx` (`:338-353`), draw a `rail` pending step. Assert one input labelled "New step", with its hint.
+- [ ] 5.20 In the same file, assert the end control's pending input reads "New end". The three controls keep their ids.
+- [ ] 5.21 In `studio-processSurface.test.ts` (`:295-300`), rewrite the test for `onAddStep`: it sets the pending step alone.
+- [ ] 5.22 Add a test there: the rail commit selects the step and asks for focus on `STEPS_RAIL_CURRENT_ID`.
+- [ ] 5.23 In `docs/browser-checks.md`, the walks that add a step in the steps rail type a name first: `:4730`, `:7062` and `:7201`.
+- [ ] 5.24 Add `pending step` to `.claude/rules/ui-glossary.md`'s tab table: a step waiting for its name, in the foot or as a dashed node.
+- [ ] 5.25 In `docs/browser-checks.md` step 12 (`:7631`), pressing Add a step focuses the foot's name input.
+- [ ] 5.26 In that step, Enter then puts focus on the new step's row in the steps rail.
+- [ ] 5.27 The walks at `:7263` and `:7268` type a name and press Enter before they read the step page.
 
 ## 6. The pending step on the Map tab (studio-canvas)
 
 - [ ] 6.1 Add `studio/canvas/PendingStepNode.tsx`: a dashed node at the pending point, the node's size, with the input in a `<foreignObject>`.
 - [ ] 6.2 The node has no `canvas-node` class and no `data-step-id`, so no step count reads it.
 - [ ] 6.3 Its host carries `panzoom-exclude`. Its input reads `pendingLabelKey`, and its hint stands as a visually hidden description.
-- [ ] 6.4 Its border is a 1.5px dashed stroke in slate, with no accent (D2). Every color reads a role.
-- [ ] 6.5 Scale the input's box by one over the canvas zoom. Its text then reads at 14px at any zoom (D18).
-- [ ] 6.6 The host grows by the same factor and keeps `overflow: visible`. The dashed box keeps the canvas scale.
-- [ ] 6.7 In `studio-canvas-node-a11y.test.tsx`, render `PendingStepNode` with a zoom of 0.4. Assert the input's box scales by 2.5.
-- [ ] 6.8 Add the pending node to `DESIGN.md`'s dashed-border list (`:440-446`) and to its canvas section (`:762`).
-- [ ] 6.9 Add the same entry to the dashed-border paragraph of `.claude/rules/design-language.md`.
-- [ ] 6.10 Give the canvas bar's step button and caret stable ids in `studio/canvas/CanvasBar.tsx`, for the D2 return focus.
-- [ ] 6.11 Make `onCanvasBarAddStep` and `onCanvasBarDrop` in `EditScreen.tsx` set a `bar` pending step. They write nothing.
-- [ ] 6.12 A drop over a path keeps that path in `split` and keeps its drop-target mark while the pending step stands.
-- [ ] 6.13 Add the bar commit in `EditScreen.tsx`: today's code after `newStep`, with `newNamedStep` in its place.
-- [ ] 6.14 That code covers `appendStep` or `insertOnPath`, the layout write and `onSelectStep`. It re-reads the split path by id.
-- [ ] 6.15 Pass the Map pending step to `CanvasView` with four props: `pendingStep`, `onPendingStep`, `onPendingCommit` and `onPendingClear`.
-- [ ] 6.16 Give `onPendingCommit` and `onPendingClear` the D15 signatures, on `StepsRail` too. The commit returns the new step's id.
-- [ ] 6.17 In `CanvasView.tsx`, draw `PendingStepNode` for a `bar`, `connect` or `menu` pending step.
-- [ ] 6.18 Make the connect drop's `"connect-to-point"` branch set a `connect` pending step through `onPendingStep`. It writes nothing.
-- [ ] 6.19 Make `onWayOutPicked`'s new-step branch set a `menu` pending step at `menuNewStepSpot`. It writes nothing.
-- [ ] 6.20 Before any pending input takes focus, pan with `revealRect` until the node stands whole. Focus it with `preventScroll: true`.
-- [ ] 6.21 Make `addWayOut`'s point branch take the named step from `newNamedStep` in place of minting one.
-- [ ] 6.22 Commit `connect` and `menu` in `CanvasView.tsx` through `addWayOut`. The `menu` commit sets `pendingPath`, as today.
-- [ ] 6.23 Each commit re-reads its source step by id. A source the draft no longer holds writes nothing.
-- [ ] 6.24 After an Enter commit from `bar` or `connect`, move focus and the roving stop to the new node (D14).
-- [ ] 6.25 For a `bar` commit, focus the node of the id `onPendingCommit` returns, once that node draws.
-- [ ] 6.26 Esc moves focus to the D2 table's target: the pressed control, the caret, the canvas `<svg>` or the source step.
-- [ ] 6.27 Rewrite the comment in `CanvasView.tsx::onCanvasKeyDown`: the canvas draws a text input while a pending step stands.
-- [ ] 6.28 In `studio-canvas-node-a11y.test.tsx`, keep the test at `:343` as it is.
-- [ ] 6.29 Add a test there: a canvas drawn with one pending step holds one text input, labelled "New step".
-- [ ] 6.30 In `studio-canvasBar.test.tsx`, assert the step button's and the caret's ids.
-- [ ] 6.31 In `studio-processSurface.test.ts`, test that `onCanvasBarAddStep` and `onCanvasBarDrop` set a pending step and call no `appendStep`.
-- [ ] 6.32 Keep the test at `:502-508` green: no code in `CanvasView.tsx` reads `renaming` or `inlineRename`.
-- [ ] 6.33 In `e2e/canvas-keyboard.e2e.ts:135-166`, after Enter on "A new step", expect a focused textbox named "New step".
-- [ ] 6.34 At that point, expect the node count still to read `steps`.
-- [ ] 6.35 In that flow, type "Approve" and press Enter. Then expect one more node, one more edge and a focused edge.
-- [ ] 6.36 Expect the live region to read "Added a way out from" the source's name "to Approve."
-- [ ] 6.37 In `docs/browser-checks.md`, rewrite "Studio: path creation names" (`:2637-2644`) for a named new step: "Submit → Approve".
-- [ ] 6.38 In the same file, the canvas bar walk (`:376-385`) and the drop-on-path walk (`:1858`) name each pending step first.
-- [ ] 6.39 The walks at `:4271` and `:5240` name the step from the canvas bar. The e2e note at `:3511` names the typed name.
-- [ ] 6.40 Add a walk "Studio: a new step takes its name first (`studio-first-steps-stay-calm`)" for the dashed pending node.
-- [ ] 6.41 That walk covers the Map tab and the Steps tab at 1440 and 1024 px. It runs in both schemes.
-- [ ] 6.42 It also covers Esc's return focus, and the focus on the new node after Enter.
-- [ ] 6.43 It presses C, End and Enter on a step at the frame's right edge. The dashed node stands whole in the frame.
-- [ ] 6.44 It fits the canvas near 40 % zoom, then presses Add step. Pass: the input reads at 14px, and the zoom stays (D18).
-- [ ] 6.45 In `docs/authoring-guide.md` (`:1104-1109`), a drop on empty space and "A new step" each ask the name first.
-- [ ] 6.46 In `docs/browser-checks.md`, the drops at `:274`, `:1706` and `:7181` name each dropped step and press Enter.
+- [ ] 6.4 Its Enter commits through the origin's commit. A blank value cancels, as `pendingName` answers.
+- [ ] 6.5 A blur follows `settleOnBlur`: text commits and selects the new step, and no window focus waits (D3).
+- [ ] 6.6 In `CanvasView.tsx`, the canvas's `pointerdown` handler blurs a focused pending input first (D3).
+- [ ] 6.7 Its border is a 1.5px dashed stroke in slate, with no accent (D2). Every color reads a role.
+- [ ] 6.8 Scale the input's box by one over the canvas zoom. Its text then reads at 14px at any zoom (D18).
+- [ ] 6.9 Give `PendingStepNode` a `zoom` prop. `CanvasView` keeps the scale in state from `panzoomchange` while a pending step stands.
+- [ ] 6.10 The host grows by the same factor and keeps `overflow: visible`. The dashed box keeps the canvas scale.
+- [ ] 6.11 In `studio-canvas-node-a11y.test.tsx`, draw `PendingStepNode` with a zoom of 0.4. Assert the input's box scales by 2.5.
+- [ ] 6.12 Add the pending node to `DESIGN.md`'s dashed-border list (`:440-446`) and to its canvas section (`:762`).
+- [ ] 6.13 Add the same entry to the dashed-border paragraph of `.claude/rules/design-language.md`.
+- [ ] 6.14 Give the canvas bar's step button and caret stable ids in `studio/canvas/CanvasBar.tsx`, for the D2 return focus.
+- [ ] 6.15 Make `onCanvasBarAddStep` and `onCanvasBarDrop` in `EditScreen.tsx` set a `bar` pending step. They write nothing.
+- [ ] 6.16 A drop over a path keeps that path in `split` and keeps its drop-target mark while the pending step stands.
+- [ ] 6.17 Add the bar commit in `EditScreen.tsx`: today's code after `newStep`, with `newNamedStep` in its place.
+- [ ] 6.18 That code covers `appendStep` or `insertOnPath`, the layout write and `onSelectStep`. It re-reads the split path by id.
+- [ ] 6.19 Pass the Map pending step to `CanvasView` with four props: `pendingStep`, `onPendingStep`, `onPendingCommit` and `onPendingClear`.
+- [ ] 6.20 All four props are optional. With no `pendingStep` the canvas draws as today, and the gestures call `onPendingStep?.(…)`.
+- [ ] 6.21 Give `onPendingCommit` and `onPendingClear` the D15 signatures, on `StepsRail` too. The commit returns the new step's id.
+- [ ] 6.22 In `CanvasView.tsx`, draw `PendingStepNode` for a `bar`, `connect` or `menu` pending step.
+- [ ] 6.23 In `onHandlePointerUp`, the `"create-step-and-connect"` result reaches the bare `else` at `CanvasView.tsx:1640`.
+- [ ] 6.24 Make that branch set a `connect` pending step through `onPendingStep`. It writes nothing.
+- [ ] 6.25 That pending step carries `result.point` and `{ source: result.source }` as `ends`.
+- [ ] 6.26 Make `onWayOutPicked`'s new-step branch set a `menu` pending step at `menuNewStepSpot`. It writes nothing.
+- [ ] 6.27 Before any pending input takes focus, pan with `revealRect` until the node stands whole. Focus it with `preventScroll: true`.
+- [ ] 6.28 Run that reveal and focus in a layout effect, as the `pendingPath` effect at `CanvasView.tsx:1666` does.
+- [ ] 6.29 Make `addWayOut`'s point branch take the named step from `newNamedStep` in place of minting one.
+- [ ] 6.30 Commit `connect` and `menu` in `CanvasView.tsx` through `addWayOut`. The `menu` commit sets `pendingPath`, as today.
+- [ ] 6.31 Each commit re-reads its source step by id. A source the draft no longer holds writes nothing.
+- [ ] 6.32 After an Enter commit from `bar` or `connect`, move focus and the roving stop to the new node (D14).
+- [ ] 6.33 For a `bar` commit, focus the node of the id `onPendingCommit` returns, once that node draws.
+- [ ] 6.34 Esc moves focus to the D2 table's target: the pressed control, the caret, the canvas `<svg>` or the source step.
+- [ ] 6.35 Rewrite the comment in `CanvasView.tsx::onCanvasKeyDown`: the canvas draws a text input while a pending step stands.
+- [ ] 6.36 In `studio-canvas-node-a11y.test.tsx`, keep the test at `:343` as it is.
+- [ ] 6.37 Add a test there: a canvas drawn with one pending step holds one text input, labelled "New step".
+- [ ] 6.38 In `studio-canvasBar.test.tsx`, assert the step button's and the caret's ids.
+- [ ] 6.39 In `studio-processSurface.test.ts`, test that `onCanvasBarAddStep` and `onCanvasBarDrop` set a pending step and call no `appendStep`.
+- [ ] 6.40 Keep the test at `:502-508` green: no code in `CanvasView.tsx` reads `renaming` or `inlineRename`.
+- [ ] 6.41 In `e2e/canvas-keyboard.e2e.ts:135-166`, after Enter on "A new step", expect a focused textbox named "New step".
+- [ ] 6.42 At that point, expect the node count still to read `steps`.
+- [ ] 6.43 In that flow, type "Approve" and press Enter. Then expect one more node, one more edge and a focused edge.
+- [ ] 6.44 Expect the live region to read "Added a way out from" the source's name "to Approve."
+- [ ] 6.45 In `docs/browser-checks.md`, rewrite "Studio: path creation names" (`:2637-2644`) for a named new step: "Submit → Approve".
+- [ ] 6.46 In the same file, the canvas bar walk (`:376-385`) and the drop-on-path walk (`:1858`) name each pending step first.
+- [ ] 6.47 The walks at `:4271` and `:5240` name the step from the canvas bar. The e2e note at `:3511` names the typed name.
+- [ ] 6.48 Add a walk "Studio: a new step takes its name first (`studio-first-steps-stay-calm`)" for the dashed pending node.
+- [ ] 6.49 That walk covers the Map tab and the Steps tab at 1440 and 1024 px. It runs in both schemes.
+- [ ] 6.50 It also covers Esc's return focus, and the focus on the new node after Enter.
+- [ ] 6.51 It types "Review" in a pending node, then presses empty canvas. Pass: the step "Review" exists.
+- [ ] 6.52 It presses C, End and Enter on a step at the frame's right edge. The dashed node stands whole in the frame.
+- [ ] 6.53 It fits the canvas near 40 % zoom, then presses Add step. Pass: the input reads at 14px, and the zoom stays (D18).
+- [ ] 6.54 In `docs/authoring-guide.md` (`:1104-1109`), a drop on empty space and "A new step" each ask the name first.
+- [ ] 6.55 In `docs/browser-checks.md`, the drops at `:274`, `:1706` and `:7181` name each dropped step and press Enter.
+- [ ] 6.56 The walks at `:1065`, `:6520` and `:7757` name each new step and press Enter.
 
 ## 7. Verification
 
