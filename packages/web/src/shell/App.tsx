@@ -8,8 +8,9 @@ import {
   browserStorage,
   hydrateSession,
   needsHydration,
-  storageChangeFor,
-  replacedSession,
+  planSessionChange,
+  planReplacement,
+  planUnauthorized,
   withNewestToken,
   SESSION_STORAGE_KEY,
   type Session,
@@ -94,10 +95,10 @@ export function App() {
   const replaceSession = useCallback((next: Session) => {
     const held = heldSession.current;
     if (!held) return;
-    const replaced = replacedSession(held, next);
-    rotateToken(held.token, replaced.token);
-    heldSession.current = replaced;
-    persistSession(replaced);
+    const plan = planReplacement(held, next);
+    rotateToken(...plan.rotate);
+    heldSession.current = plan.held;
+    persistSession(plan.held);
   }, []);
 
   // Memoized: passed down as `onUnauthorized`/`onLogout` and, through EditScreen's
@@ -111,6 +112,14 @@ export function App() {
     // Already ended by a storage event: a late 401 must neither clear storage
     // nor hide the notice.
     if (!held) return;
+    // A request that raced another tab's password change answers 401 while
+    // storage already holds the same actor's new token: adopt it, keep the screen.
+    const plan = planUnauthorized(held, loadSession());
+    if (plan.action === "rotate") {
+      rotateToken(...plan.rotate);
+      heldSession.current = plan.held;
+      return;
+    }
     heldSession.current = undefined;
     // Never removes a newer session that another tab stored since.
     clearIfHeld(held);
@@ -127,13 +136,11 @@ export function App() {
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== SESSION_STORAGE_KEY && e.key !== null) return;
-      const held = heldSession.current;
-      const stored = loadSession();
-      const change = storageChangeFor(held, stored);
-      if (change === "keep") return;
-      if (change === "rotate" && held && stored) {
-        rotateToken(held.token, stored.token);
-        heldSession.current = { ...held, token: stored.token };
+      const plan = planSessionChange(heldSession.current, loadSession());
+      if (plan.action === "keep") return;
+      if (plan.action === "rotate") {
+        rotateToken(...plan.rotate);
+        heldSession.current = plan.held;
         return;
       }
       heldSession.current = undefined;
