@@ -21,6 +21,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
+import { e2ePassword } from "./e2e-password.js";
 import { SQL } from "bun";
 import { createUser } from "../src/auth/users.js";
 import { saveDraft } from "../src/engine/drafts.js";
@@ -327,7 +328,7 @@ async function main(): Promise<number> {
   await runSeed(e2eUrl);
 
   console.log("Adding the suite account and drafts...");
-  const password = crypto.randomUUID();
+  const password = e2ePassword();
   process.env.DATABASE_URL = e2eUrl;
   await addSuiteFixtures(password);
 
