@@ -429,8 +429,9 @@ After an Enter commit of a `bar` origin, `CanvasView` focuses the node of the id
 
 The four new `CanvasView` props are optional: `pendingStep`, `onPendingStep`,
 `onPendingCommit` and `onPendingClear`. With no `pendingStep` the canvas draws as
-today. The connect and menu gestures call `onPendingStep?.(…)`. Four test files
-draw `CanvasView` with today's props, and they stay as they are.
+today. The connect and menu gestures call `onPendingStep?.(…)`. Three test files
+draw `CanvasView` with today's props at four call sites, and they stay as they
+are. They are the docking-point, docking-route and node-label tests.
 
 The commit re-reads its source step and its split path by id. When either has
 left the draft, the commit writes nothing and clears the pending step.
@@ -480,12 +481,12 @@ Five MODIFIED blocks keep a live rule true beside the new ones.
   the dashed pending node and the three looks of Publish.
 - `.claude/rules/ui-glossary.md` gains the term *pending step*.
 - `DESIGN.md`'s dashed-border list and its canvas section gain the pending node.
+  `.claude/rules/design-language.md` repeats that list, so it changes with it.
 - `DESIGN.md`'s Buttons entry and its Do's, and `design-language.md`'s Actions,
   say "one filled primary action per screen". Under 2A they read "at most one".
   The primary action takes the accent fill only while a press would run it.
   Otherwise it draws as a secondary button at full strength, so a blocked screen
   has no filled action. The owner chose this with 2A on purpose.
-  `.claude/rules/design-language.md` repeats that list, so it changes with it.
 - `ROADMAP.md` stays. Stage 64 closed, and its row lists only the changes that
   built the stage. `password-change-at-login` added no row either.
 
