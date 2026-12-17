@@ -32,3 +32,30 @@ export function settleOnBlur(text: string, windowFocused: boolean): "commit" | "
   if (!windowFocused) return "wait";
   return pendingName(text) === undefined ? "cancel" : "commit";
 }
+
+/** What a pending input does with one event. `commit` carries the trimmed
+ * name; `cancel` carries whether focus returns to the opening control
+ * (`escape`). A settled input answers `none` to everything, so one gesture
+ * settles once even when unmounting fires a blur of its own. */
+export type PendingInputAction =
+  | { do: "none" }
+  | { do: "commit"; name: string; by: "enter" | "blur" }
+  | { do: "cancel"; escape: boolean };
+
+export type PendingInputEvent = { type: "key"; key: string } | { type: "blur"; windowFocused: boolean };
+
+/** The one rule both tabs' pending inputs share (D1, D3): Enter commits a
+ * typed name and cancels a blank one, Esc cancels, a blur follows
+ * `settleOnBlur`. */
+export function pendingInputAction(event: PendingInputEvent, text: string, settled: boolean): PendingInputAction {
+  if (settled) return { do: "none" };
+  const name = pendingName(text);
+  if (event.type === "key") {
+    if (event.key === "Escape") return { do: "cancel", escape: true };
+    if (event.key !== "Enter") return { do: "none" };
+    return name === undefined ? { do: "cancel", escape: true } : { do: "commit", name, by: "enter" };
+  }
+  const verdict = settleOnBlur(text, event.windowFocused);
+  if (verdict === "wait") return { do: "none" };
+  return verdict === "commit" && name !== undefined ? { do: "commit", name, by: "blur" } : { do: "cancel", escape: false };
+}

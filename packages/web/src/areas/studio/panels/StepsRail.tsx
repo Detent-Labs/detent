@@ -1,12 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { GripVertical } from "lucide-react";
 import { colors, focus, fonts, space } from "form-ui/tokens.stylex";
 import { t } from "../catalog.js";
 import { useDraft } from "../draft/store.js";
 import type { StepKind } from "../draft/createStep.js";
+import { usePendingInput } from "./shared/usePendingInput.js";
 import { stepText } from "./shared/optionText.js";
-import { pendingLabelKey, pendingName, settleOnBlur, type PendingStep } from "../draft/pendingStep.js";
+import { pendingLabelKey, type PendingStep } from "../draft/pendingStep.js";
 import { railRowIssues, scrollCurrentRowIntoView, STEPS_RAIL_ADD_IDS, STEPS_RAIL_CURRENT_ID } from "./stepRailRow.js";
 
 /** The width below which the Steps tab stands one column, so the rail gives
@@ -200,7 +201,7 @@ const styles = stylex.create({
     borderStyle: "solid",
     borderColor: colors.border,
     paddingBlock: space.s2,
-    paddingInline: space.s3,
+    paddingInline: space.s2,
   },
   pendingHint: {
     margin: 0,
@@ -240,10 +241,8 @@ interface Props {
   onPendingClear?: () => void;
 }
 
-/** The foot's name input for one pending step (`studio-step-page`). Enter
- * commits, Esc cancels and refocuses the pressed control, a blur follows
- * `settleOnBlur`. `settled` keeps one gesture from settling twice, since
- * unmounting a focused input can fire a blur of its own. */
+/** The foot's name input for one pending step (`studio-step-page`). The
+ * shared hook owns Enter, Esc and blur. Esc refocuses the pressed control. */
 function PendingStepInput({
   kind,
   onCommit,
@@ -253,57 +252,19 @@ function PendingStepInput({
   onCommit: (name: string, by: "enter" | "blur") => string | undefined;
   onClear: () => void;
 }) {
-  const [text, setText] = useState("");
-  const settled = useRef(false);
-  const ref = useRef<HTMLInputElement>(null);
+  const { ref, inputProps } = usePendingInput({
+    onCommit,
+    onClear,
+    onEscape: () => document.getElementById(STEPS_RAIL_ADD_IDS[kind])?.focus(),
+  });
   const inputId = "studio-steps-rail-pending";
   const hintId = `${inputId}-hint`;
-  useEffect(() => {
-    ref.current?.focus();
-  }, []);
-  const cancel = () => {
-    settled.current = true;
-    onClear();
-  };
   return (
     <div {...stylex.props(styles.pending)}>
       <label {...stylex.props(styles.pendingLabel)} htmlFor={inputId}>
         {t(pendingLabelKey(kind))}
       </label>
-      <input
-        ref={ref}
-        id={inputId}
-        type="text"
-        {...stylex.props(styles.pendingInput)}
-        value={text}
-        aria-describedby={hintId}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            if (settled.current) return;
-            const name = pendingName(text);
-            if (name === undefined) return;
-            settled.current = true;
-            onCommit(name, "enter");
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
-            if (settled.current) return;
-            cancel();
-            document.getElementById(STEPS_RAIL_ADD_IDS[kind])?.focus();
-          }
-        }}
-        onBlur={() => {
-          if (settled.current) return;
-          const verdict = settleOnBlur(text, document.hasFocus());
-          if (verdict === "wait") return;
-          settled.current = true;
-          const name = pendingName(text);
-          if (verdict === "commit" && name !== undefined) onCommit(name, "blur");
-          else onClear();
-        }}
-      />
+      <input ref={ref} id={inputId} type="text" {...stylex.props(styles.pendingInput)} {...inputProps} aria-describedby={hintId} />
       <p {...stylex.props(styles.pendingHint)} id={hintId}>
         {t("pendingStep.hint")}
       </p>
