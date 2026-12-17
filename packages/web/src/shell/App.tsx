@@ -11,6 +11,7 @@ import {
   planSessionChange,
   planReplacement,
   planUnauthorized,
+  planLogout,
   withNewestToken,
   SESSION_STORAGE_KEY,
   type Session,
@@ -112,14 +113,8 @@ export function App() {
     // Already ended by a storage event: a late 401 must neither clear storage
     // nor hide the notice.
     if (!held) return;
-    // A request that raced another tab's password change answers 401 while
-    // storage already holds the same actor's new token: adopt it, keep the screen.
-    const plan = planUnauthorized(held, loadSession());
-    if (plan.action === "rotate") {
-      rotateToken(...plan.rotate);
-      heldSession.current = plan.held;
-      return;
-    }
+    // The Log out action consults no storage: it always ends.
+    if (planLogout().action !== "end") return;
     heldSession.current = undefined;
     // Never removes a newer session that another tab stored since.
     clearIfHeld(held);
@@ -127,6 +122,22 @@ export function App() {
     setEndedElsewhere(false);
     go(LOGIN_PATH);
   }, [go]);
+
+  // A `401` from an API call. A request that raced another tab's password
+  // change answers 401 while storage already holds the same actor's new token:
+  // adopt it and keep the session. The screen that got the 401 keeps its state
+  // until its next refresh. Any other case ends the session.
+  const unauthorized = useCallback(() => {
+    const held = heldSession.current;
+    if (!held) return;
+    const plan = planUnauthorized(held, loadSession());
+    if (plan.action === "rotate") {
+      rotateToken(...plan.rotate);
+      heldSession.current = plan.held;
+      return;
+    }
+    logout();
+  }, [logout]);
 
   // Another tab removed or replaced the stored session. A gone session or
   // another actor ends this tab's own at once, client-side only, adopting
@@ -168,7 +179,7 @@ export function App() {
   // `loadSession()` restored a stored session that predates hydration. Neither
   // login nor the first render waits on it, so a failure costs the two fields and
   // nothing else. A dead token surfaces as the 401 an area's own call already
-  // routes to `logout`.
+  // routes to `unauthorized`.
   //
   // One attempt per token. A federated actor's response carries neither field, so
   // `needsHydration` stays true afterwards and the guard below is what stops a
@@ -253,7 +264,7 @@ export function App() {
               persistLocale(next.locale, browserStorage());
             }
           }}
-          onUnauthorized={logout}
+          onUnauthorized={unauthorized}
           onSessionReplaced={replaceSession}
         />
       </Chrome>
@@ -296,7 +307,7 @@ export function App() {
           locale={locale}
           localPath={here.path}
           go={go}
-          onUnauthorized={logout}
+          onUnauthorized={unauthorized}
           onLocaleChange={changeLocale}
           onLogout={logout}
         />
