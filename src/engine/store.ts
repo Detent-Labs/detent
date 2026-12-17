@@ -402,6 +402,29 @@ export async function initSchema(db: SQL = sql): Promise<void> {
     display_name    text,
     locale          text
   )`;
+  // The tenant's one password policy (src/auth/password-policy.ts). The fixed
+  // `singleton` key under a check admits one row; the other checks repeat the
+  // bounds so hand-written SQL cannot store an out-of-bounds value.
+  // expiry_days NULL means no expiry.
+  await db`CREATE TABLE IF NOT EXISTS password_policy (
+    singleton        boolean     PRIMARY KEY DEFAULT true CHECK (singleton),
+    min_length       integer     NOT NULL CHECK (min_length BETWEEN 8 AND 64),
+    required_classes integer     NOT NULL CHECK (required_classes BETWEEN 0 AND 4),
+    history_count    integer     NOT NULL CHECK (history_count BETWEEN 0 AND 24),
+    block_common     boolean     NOT NULL,
+    block_name       boolean     NOT NULL,
+    expiry_days      integer     CHECK (expiry_days BETWEEN 1 AND 3650),
+    updated_at       timestamptz NOT NULL DEFAULT now(),
+    updated_by       text        NOT NULL
+  )`;
+  // Replaced password hashes, newest 24 per account. set_at is the time the
+  // write replaced that hash. Deleting an account deletes its rows.
+  await db`CREATE TABLE IF NOT EXISTS auth_password_history (
+    user_id       text        NOT NULL REFERENCES auth_users(user_id) ON DELETE CASCADE,
+    password_hash text        NOT NULL,
+    set_at        timestamptz NOT NULL DEFAULT now()
+  )`;
+  await db`CREATE INDEX IF NOT EXISTS auth_password_history_user_idx ON auth_password_history (user_id, set_at DESC)`;
   // The login rate-limit windows (src/auth/login.ts): one row per window, scope
   // 'email' or 'address'. key = SHA-256 hex of the normalized email or the
   // caller address; the fixed length bounds the index row. No tenant column:

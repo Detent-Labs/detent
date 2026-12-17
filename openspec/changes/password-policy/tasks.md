@@ -7,11 +7,11 @@
 
 ## 2. Policy store and rules
 
-- [ ] 2.1 Add `password_policy` and `auth_password_history` to `initSchema`, per design.md D3 and D4, with the check constraints and the index. Verify: a test runs `initSchema` on an empty database and finds both tables. Another test shows the constraint refuses a second row and a `min_length` of 7.
-- [ ] 2.2 Add both new tables to every `TRUNCATE` under `test/` that names `auth_users`, per design.md D4. Run `rg 'TRUNCATE[^`]*auth_users' test` to find them. Verify: the full `bun test` run with `DATABASE_URL` set passes, with no foreign-key refusal on a truncate.
-- [ ] 2.3 Write `src/auth/password-policy.ts` with the defaults, the bounds, `readPasswordPolicy`, `writePasswordPolicy`, `normalizePassword` and the pure rule check, per design.md D2 and D7. Verify: unit tests cover each scenario of the `password-policy` spec's rule requirements. That includes the length, class, name, normalization and "refusal names every broken rule" scenarios.
-- [ ] 2.4 Pick the common-password list, per design.md D6. Commit it as a lowercase file with entries shorter than 8 code points removed, and add its source and licence to `THIRDPARTY.md`. Verify: the file is under 1 MB, and a test shows `Password123` refused and `password123` admitted with the blocklist off.
-- [ ] 2.5 Add the async part: same-as-current against the stored hash, and history against the newest N rows. It verifies the rows one at a time. Verify: tests cover the same-as-current and history scenarios, and a history row holds an argon2id hash.
+- [x] 2.1 Add `password_policy` and `auth_password_history` to `initSchema`, per design.md D3 and D4, with the check constraints and the index. Verify: a test runs `initSchema` on an empty database and finds both tables. Another test shows the constraint refuses a second row and a `min_length` of 7.
+- [x] 2.2 Add both new tables to every `TRUNCATE` under `test/` that names `auth_users`, per design.md D4. Run `rg 'TRUNCATE[^`]*auth_users' test` to find them. Verify: the full `bun test` run with `DATABASE_URL` set passes, with no foreign-key refusal on a truncate.
+- [x] 2.3 Write `src/auth/password-policy.ts` with the defaults, the bounds, `readPasswordPolicy`, `writePasswordPolicy`, `normalizePassword` and the pure rule check, per design.md D2 and D7. Verify: unit tests cover each scenario of the `password-policy` spec's rule requirements. That includes the length, class, name, normalization and "refusal names every broken rule" scenarios.
+- [x] 2.4 Pick the common-password list, per design.md D6. Commit it as a lowercase file with entries shorter than 8 code points removed, and add its source and licence to `THIRDPARTY.md`. Verify: the file is under 1 MB, and a test shows `Password123` refused and `password123` admitted with the blocklist off.
+- [x] 2.5 Add the async part: same-as-current against the stored hash, and history against the newest N rows. It verifies the rows one at a time. Verify: tests cover the same-as-current and history scenarios, and a history row holds an argon2id hash.
 
 ## 3. Write paths and login
 
