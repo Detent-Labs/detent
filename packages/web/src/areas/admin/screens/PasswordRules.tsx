@@ -31,6 +31,11 @@ export function passwordDescribedBy(id: string, hasHint: boolean, issues: readon
   return ids.length > 0 ? ids.join(" ") : undefined;
 }
 
+/** `aria-invalid` for a password input: true while a refusal list stands, absent otherwise. */
+export function passwordInvalid(issues: readonly PasswordIssue[]): true | undefined {
+  return issues.length > 0 ? true : undefined;
+}
+
 interface Props {
   /** A stable id stem, unique per password input on the screen. */
   id: string;
@@ -54,7 +59,7 @@ export function PasswordRules({ id, locale, policy, issues }: Props) {
         </p>
       )}
       {issues.length > 0 && (
-        <ul id={`${id}-issues`} {...stylex.props(styles.issues)}>
+        <ul id={`${id}-issues`} role="alert" {...stylex.props(styles.issues)}>
           {issues.map((issue) => (
             <li key={issue.rule}>{issueSentence(issue, locale)}</li>
           ))}
