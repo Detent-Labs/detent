@@ -98,9 +98,12 @@ Writers:
   `must_change` gets the caller's `mustChange`.
 - `replacePassword` upserts the row inside its existing transaction. It sets
   `changed_at` and `sessions_after` to the write time and `must_change` to the
-  caller's `mustChange`, `false` when absent. It leaves `exempt` alone.
+  caller's `mustChange`, `false` when absent. It leaves `exempt` alone. It
+  reads the write time after it holds the row lock. That keeps the
+  same-second window of D2 as narrow as the lock allows.
 - The login writes a missing row with `ON CONFLICT DO NOTHING`.
-- `setPasswordState` (D7) writes `must_change` and `exempt` alone.
+- `setPasswordState` (D7) writes `must_change` and `exempt` alone. A row it
+  creates gets the write time as `changed_at`.
 
 ### D2. The engine clock, truncated to the second
 
@@ -114,10 +117,18 @@ working.
 A stolen token issued in the same second as the write survives it. The brief
 accepts that window as negligible.
 
+A test that checks a session end must put the write a second or more after
+the login. It moves the clock with `setSystemTime` from `bun:test` and restores
+it in `afterEach`. The server runs in the test's own process, so `jose`'s
+`iat` and the engine's write time read the same mocked clock.
+
 ### D3. The login branch
 
-`verifyLogin` returns the account's email and stored display name as well, for
-the name rule. After it succeeds and the email window clears, `handleLogin`
+For the name rule, `verifyLogin` also returns the account's email and stored
+display name. The suite in `test/auth-users.test.ts` pins its return with
+`toEqual` and changes with it.
+
+After a correct password and the cleared email window, `handleLogin`
 reads the policy and the state row. It writes a missing state row (D1). An
 exempt account gets the session answer at once. Every other account needs a
 change when one of three reasons holds. The answer lists them in this order:
@@ -141,6 +152,12 @@ otherwise. The list `rules` holds the six effective settings. The step names
 them without a second request.
 The answer has no `token` and no `actor`.
 
+One helper signs every session token and builds the session body:
+`issueSession(userId, roles, displayName, secret, tenant)` in
+`src/auth/login.ts`. The login and both paths of D5 call it. The 8-hour
+lifetime therefore stays one constant
+and every session token carries the tenant claim.
+
 A correct password on an enabled account is the only way to this answer. It
 discloses nothing that the non-disclosure rule guards.
 
@@ -159,16 +176,25 @@ The change token is an HS256 JWT under the local key. Its claims:
 
 It has no `roles`. `jwtResolver`'s local branch refuses any token that
 carries a `purpose` claim, whatever its value. `src/auth/jwt.ts` exports
-`verifyChangeToken(token, secret)` for the change route. It verifies the
-signature, the issuer, the algorithm and `purpose === "password-change"`, and
-returns `{ userId, issuedAt }`.
+`verifyChangeToken(token, secret)` for the change route.
+
+The function verifies the
+signature, the issuer and the algorithm. It requires the claims `sub`, `iat`
+and `exp`. The `purpose` must equal `"password-change"`. The token's age must
+stay within 10 minutes (`maxTokenAge`). It returns `{ userId, issuedAt }`.
 
 The change route refuses a change token when `iat <= sessions_after`. The
 comparison is stricter than the session cutoff. Each successful write sets
-`sessions_after`, so a change token works for one successful change. If
-an operator writes the password in the same second as the login, the route
-refuses the token too. The step then asks the person to sign
-in again.
+`sessions_after`, so a change token works for one successful change.
+
+The route checks this twice. A first read refuses a spent token before any
+argon2 work. Then `replacePassword` receives the token's `iat`. It checks the
+cutoff again inside its locked transaction, on every retry. Two concurrent
+requests with one token therefore cannot both write. The losing request
+throws `ActorResolutionError` and answers `401`.
+
+If an operator writes the password in the same second as the login, the route
+refuses the token too. The step then asks the person to sign in again.
 
 The browser holds the change token in component state alone. It never reaches
 `localStorage`.
@@ -177,7 +203,9 @@ The browser holds the change token in component state alone. It never reaches
 
 The server registers the route only when the operator sets `AUTH_JWT_SECRET`,
 like `POST /auth/login`. It cannot create the session it answers with
-otherwise.
+otherwise. The route table hands it `tenantOf`, as it hands the login, so the
+session token names the tenant (D3's `issueSession`). In SaaS mode a token
+with no tenant claim gets `401` on its next request.
 
 The route reads the bearer token without verifying it. A local token with a
 `purpose` claim takes the change path. Every other token takes the session
@@ -185,10 +213,10 @@ path.
 
 The change path:
 
-- Verify with `verifyChangeToken`. A failure answers `401`.
+- Verify with `verifyChangeToken`. A token it refuses answers `401`.
 - The body is exactly `{ newPassword }`.
 - The account must be live, and the token must pass D4's cutoff. Either
-  failure answers `401`.
+  refusal answers `401`.
 - Write through `replacePassword` with `mustChange: false`.
 
 The session path:
@@ -199,8 +227,9 @@ The session path:
   does.
 - Count one try in the login's email window (`checkAndRecordAttempt`). A
   limited try answers `429` with type `rate-limited`, before any verify.
-- Verify `currentPassword` against the stored hash. A mismatch answers `422`
-  with type `current-password`.
+- Verify the NFKC-normalized `currentPassword` against the stored hash, as
+  `verifyLogin` does. A mismatch throws `CurrentPasswordError`, which
+  `src/http/errors.ts` answers with `422`, type `current-password`.
 - Clear the email window, then write as the change path does.
 
 A stolen session cannot guess the current password faster than the login
@@ -245,8 +274,18 @@ route but D5's. The login step reads the `rules` its answer carries instead.
   joins the state row with a `LEFT JOIN`. An `UPDATE ... RETURNING` becomes a
   CTE that joins. So `GET /admin/users` and every `/admin/users/:id/*` answer
   carry the state, and the screen updates the row from the answer.
-- The `23514` constraint violation maps to `password-state-conflict` in the
-  route that hit it.
+- A conflict throws `PasswordStateConflictError` from `src/auth/users.ts`,
+  which `src/http/errors.ts` answers with `400`, type
+  `password-state-conflict`. The write paths catch the `23514` violation of
+  `auth_password_state_mark_or_exempt` and rethrow it as that error.
+- `createUser` returns the new account's summary, state included. The `201`
+  body of `POST /admin/users` is that summary, so the screen updates the row
+  from it.
+- `AccountRecord` extends `Omit<UserSummary, "mustChangePassword" |
+  "passwordExempt" | "passwordChangedAt">`. The two self-service queries keep
+  their columns, and `GET /account/me` keeps its body.
+- Tests in `test/auth-users.test.ts` that pin a whole summary with `toEqual`
+  gain the three fields.
 
 ### D8. The resolver's cutoff
 
@@ -264,6 +303,15 @@ A local token without an `iat` passes `0`, which any set cutoff refuses. A
 disabled account, a deleted one and a token issued before the cutoff all raise
 the same `ActorResolutionError`. The wrapper answers `401`. The read stays
 one indexed lookup with no cache, as `jwt-authentication` requires.
+
+`isActiveUser` has no caller after the rewiring. The change deletes it and
+moves its tests to `isLiveSession`.
+
+`test/auth-server.test.ts` holds a test that logs in, sets the password, then
+expects the old token to answer `200`. It asserts the reversed rule. It would
+pass by chance whenever the login and the write land in one second. The test
+moves to the new rule: the write a second later through `setSystemTime`, and a
+`401`.
 
 ### D9. The CLI
 
@@ -313,6 +361,9 @@ typed a correct password and now has to pick a new one.
     a new password ran out. Sign in again."
   - Any other answer shows the generic message line.
   - A `200` calls `onLoggedIn` with the new session.
+- The web app decodes three new error types: `current-password`,
+  `password-state-conflict` and `rate-limited`. They join `PASSTHROUGH` in
+  `api/client.ts`.
 
 ### D11. Web: the profile page
 
@@ -335,14 +386,38 @@ section. The impeccable shape:
     way a login stores one. It empties the three fields, and the status line
     reads "Password changed. Your other sessions have ended."
 
-### D12. Web: a rotated token carries the other tabs along
+### D12. Web: a rotated token keeps every tab signed in
 
-`endedByStorageChange` ends this tab's session only when the stored session
-is gone or names another actor. A stored session with another token for the
-same `actorId` replaces the held one, and the tab keeps its screen. Without
-this, a password change in one tab signs out every other tab of the same
-person. The rotation makes their tokens invalid on the server, so they need
-the new one.
+A password change hands the account a new token and ends the old one. Every
+open tab of that person then needs the new token. Swapping `session.token` in
+React state does not work. Every area screen reloads when its `token` prop
+changes. The studio's `EditScreen` would unmount and refetch its draft, and
+lose work the autosave has not stored yet. The profile page would re-seed its
+edits.
+
+The shell therefore keeps the token a tab signed in with as its React
+`session.token`, for the life of the tab. A rotation never changes it.
+
+- `api/client.ts` keeps a rotation map, `rotateToken(from, to)`. Its
+  `request` resolves the token a caller passes to the newest one before it
+  sends. A `401` answered to a token the map has since rotated retries the
+  request once, with the newest token. A request in flight during the
+  rotation therefore never reaches `logout`.
+- `App.tsx`'s `heldSession` ref holds the newest session, as storage holds it.
+  `logout`'s `clearIfHeld` and the storage handler compare against that ref.
+- Same tab: the profile page's `onSessionReplaced(next)` calls `rotateToken`,
+  persists `next` and moves `heldSession` to it. React state stays as it was.
+- Other tabs: `endedByStorageChange` ends the session only when the stored
+  session is gone or names another actor. A new token for the same `actorId`
+  goes through `rotateToken`, and `heldSession` moves to it.
+- The hydration effect compares the newest token of each side through the
+  map.
+- A reload reads the newest token from storage and starts with an empty map.
+
+A unit test shows that a rotation leaves `session.token` alone and that
+`request` sends the newest token. A second shows the one retry after a `401`
+on a rotated token. A third shows that a `401` on the newest token still
+reaches `logout`. The browser check covers two tabs and a change in one.
 
 ### D13. Web: the Users screen's password editor
 
@@ -359,6 +434,8 @@ The owner chose the single editor over two more row buttons on 2026-12-17.
      under the exemption: "For integrations that sign in without a browser.
      Every new password still has to meet the policy." The action "Save" is
      secondary and enabled only after a change.
+- On an exempt account, the first group's must-change box starts unticked and
+  disabled, and a set password sends `mustChange: false`.
 - Ticking one of the two flags disables the other, in both groups. The
   disabled box carries a line saying why, for example "An exempt account
   cannot carry this mark." A screen reader reaches that line through
@@ -368,22 +445,36 @@ The owner chose the single editor over two more row buttons on 2026-12-17.
   in."
 - The new-account form gains the same must-change checkbox, ticked by default.
 - The status column keeps its one stamp. A plain line in muted text under the
-  stamp names the password state. The line reads "Must change password",
-  "Exempt from the password check" or "Password expired". "Password expired" shows when the
-  account is not exempt and the policy's expiry has passed since
-  `passwordChangedAt`. With no state to name, no line shows.
+  stamp names the password state. A marked account reads "Must change
+  password", whether or not its expiry has passed. An exempt account reads
+  "Exempt from the password check". Any other account whose expiry has passed
+  since `passwordChangedAt` reads "Password expired". With no state to name,
+  no line shows.
+- The disable confirmation and its catalog text `users.disableConfirm` still
+  say that a disable leaves the session running. That has been false since
+  the resolver began re-reading the account on every request. Both now say
+  that the account's open sessions end at their next request.
 - Each write updates the row from the route's answer. That covers a password
   set, a state save and a creation. The screen does not need a list reload and keeps
   no stale state.
 
-### D14. The rule list moves to the shell
+### D14. The rule list moves to the shell, its words stay per area
 
-`PasswordRules.tsx`, `hintSentences`, `issueSentence` and their `hint.*` and
-`refusal.*` catalog keys move from the admin area to `packages/web/src/shell/`
-and the shell catalog. The login step, the profile page and the admin area
-all read them there. An area may import from `shell/`. One area never reads
-another's. `PasswordPolicySettings` moves to `packages/web/src/api/types.ts`
-as `PasswordRulesView`, and the admin record type extends it.
+`admin-app` requires every admin string to come from the admin catalog. A
+stored UI-string override reaches a key in its own catalog alone. The
+sentences therefore stay in each catalog that prints them. The component and
+the sentence logic move.
+
+- `PasswordRules.tsx` moves to `packages/web/src/shell/`. It takes the hint
+  sentences and the refusal sentences as props and has no catalog.
+- `hintSentences` and `issueSentence` move to `shell/passwordSentences.ts`.
+  Each takes a translate function, so the admin area passes its own `tFill`
+  and the shell passes the shell's.
+- The admin catalog keeps its `hint.*` and `refusal.*` keys. The shell
+  catalog gains the same keys with the same EN and DE text. The login step and
+  the profile page read them there.
+- `PasswordPolicySettings` moves to `packages/web/src/api/types.ts` as
+  `PasswordRulesView`, and the admin record type extends it.
 
 ### D15. Specs: REMOVED plus ADDED where a scenario reverses
 
@@ -404,7 +495,17 @@ to its predecessor's position.
 
 Additive rules land as ADDED requirements instead of longer MODIFIED texts.
 The command `openspec validate --strict` warns on a MODIFIED text over 500
-characters that grows.
+characters that grows. The three MODIFIED blocks of `unified-shell` and
+`admin-app` keep their text no longer than the live one for that reason.
+
+`http-api-documentation` states that no documented route but the login lists
+`429`. Its route-list test reads one requirement's list. The delta changes
+that scenario. It adds the two account routes in a requirement of their own.
+`test/openapi-exclusions.test.ts` reads the new requirement's routes too.
+
+Two Purpose sections go stale: `local-user-accounts` names no self-service
+password change, and `account-self-service` names display name and locale
+alone. A delta cannot carry a Purpose, so the sync edits both by hand.
 
 ## Risks / Trade-offs
 
@@ -429,10 +530,15 @@ characters that grows.
 
 ## Migration Plan
 
-1. The schema step creates `auth_password_state` on every tenant database at
-   the next start. No backfill runs. Existing sessions keep working.
-2. The demo server picks the table up on its next deploy.
-3. Rollback: an older engine ignores the table. Dropping it loses the
+1. A single-tenant engine creates `auth_password_state` at its next start.
+   No backfill runs, and existing sessions keep working.
+2. In SaaS mode the engine runs no schema step at start. The operator runs it
+   by hand on every tenant database before the new engine serves that tenant.
+   `docs/runbooks/deployment.md` describes the command. Until then the
+   resolver's read fails there. Every local token answers `401`, and every
+   login answers `500`.
+3. The demo server picks the table up on its next deploy.
+4. Rollback: an older engine ignores the table. Dropping it loses the
    must-change marks and exemptions. No other data depends on it.
 
 ## Open Questions

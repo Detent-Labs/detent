@@ -42,10 +42,8 @@ convention below fires on window focus as well as on the explicit control. A
 reload therefore arrives unasked.
 
 The disable action SHALL carry a confirmation. That confirmation SHALL state
-that the action blocks the account's *next* login. It SHALL state that the
-action does not end an already-active session. That token stays valid until it
-expires, per `admin-user-management`. An operator then does not read this as
-immediate revocation.
+that the action blocks the account's next login. It SHALL state that the
+account's open sessions end at their next request, per `jwt-authentication`.
 
 A role assignment SHALL carry the same caveat, for the same reason. The
 affected account's active token keeps the roles it carried at login.
@@ -113,8 +111,8 @@ polling.
 #### Scenario: The disable confirmation names the session caveat
 
 - **WHEN** the operator triggers the disable action
-- **THEN** the confirmation states that the action leaves an already-active
-  session running
+- **THEN** the confirmation states that the account's open sessions end at
+  their next request
 
 #### Scenario: Editing an account's roles
 
@@ -224,7 +222,8 @@ polling.
 - **WHEN** a reader looks over the Users screen for write actions
 - **THEN** the screen offers the disable/enable toggle, the roles editor and the
   manager control
-- **AND** it offers the creation form and the password reset
+- **AND** it offers the creation form, the password reset and the password
+  state save
 - **AND** no control deletes an account, which no route supports
 
 ## ADDED Requirements
@@ -233,12 +232,13 @@ polling.
 
 The row control "Password" SHALL open one editor row with two groups. The
 first sets a new password and holds a must-change checkbox, ticked by
-default. The second, "Without a new password", holds a must-change checkbox
-and an exemption checkbox, seeded from the account. Its save control SHALL
-send `PATCH /admin/users/:id/password-state`.
+default. The second, "Without a new password", holds both flags as
+checkboxes, seeded from the account. It saves through `PATCH
+/admin/users/:id/password-state`.
 
-A ticked flag SHALL disable the other flag's checkbox, with a line that says
-why. The screen SHALL refresh the row from the route's answer after each write.
+A ticked flag SHALL disable the other flag's checkbox, and a line says why.
+A password set, a state save and a creation SHALL each refresh the row from
+the route's answer.
 
 #### Scenario: A reset sets the must-change mark by default
 
@@ -256,7 +256,9 @@ why. The screen SHALL refresh the row from the route's answer after each write.
 #### Scenario: An exempt account offers no mark
 
 - **WHEN** the operator opens the password editor of an exempt account
-- **THEN** the screen disables both must-change checkboxes, and a line says why
+- **THEN** both must-change checkboxes stand unticked and disabled, and a
+  line says why
+- **AND** a password set there sends `mustChange: false`
 
 #### Scenario: The operator's own row names the session end
 
@@ -279,10 +281,10 @@ form SHALL send its value as `mustChange`.
 <!-- antislop: allow synonym-rotation - the paragraph quotes the UI label verbatim -->
 
 Under the row's one stamp, the status column SHALL show one plain line for the
-password state. "Must change password" shows for a marked account. "Exempt from
-the password check" shows for an exempt one. "Password expired" shows for an
-account whose expiry has passed and that is not exempt. An account with none
-of these SHALL show no line.
+password state, or no line. A marked account shows "Must change password",
+even when its expiry has passed too. An exempt account shows "Exempt from the
+password check". Any other account whose expiry has passed shows "Password
+expired".
 
 #### Scenario: A marked account shows its line
 

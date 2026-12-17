@@ -81,7 +81,8 @@ password too.
 
 #### Scenario: An operator's own write ends the operator's session
 
-- **WHEN** an operator sets their own password through the route
+- **WHEN** an operator sets their own password through the route, a second or
+  more after their login
 - **THEN** that request answers `200`, and their next request with the same
   token answers `401`
 
