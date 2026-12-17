@@ -7785,3 +7785,40 @@ is the active element, and a screen reader reads "Richtlinie gespeichert."
 Read `document.activeElement` in the dev tools. The status line is no control, so no ring shows.
 Press Tab. Pass: focus moves to the first control and does not jump to the page
 top.
+
+### Password change at login: German wording, focus, 390px and two tabs (`password-change-at-login`)
+
+Source: `password-change-at-login` task 9.2.
+
+`e2e/password-change.e2e.ts` covers the step in English: sign-in, the new
+password, the area and a second sign-in. It cannot judge wording in German,
+focus, a narrow layout or a second tab. Open `/login` and sign in as an account
+an operator marked "Must change the password at next login".
+
+Switch the interface language to German. Pass: the step's heading, reason
+sentence and both field labels read as plain German. The button reads as one
+action.
+
+Pass on focus: the step's heading is the active element when the step opens.
+Read `document.activeElement` in the dev tools. Press Tab. Pass: focus moves to
+the first password field.
+
+Set the window to 390px wide. Pass: the step stays in one column with no
+sideways scroll. The rule hint wraps under its field, and both buttons stay
+reachable.
+
+Open the profile page as an account with a local password. Pass: the Password
+section stands below the form with three fields. A federated account shows no
+section. Change the password with a wrong current one. Pass: the first field
+names the error.
+
+Sign in as an operator and go to `/admin/users`. Press "Password" on an exempt account.
+Pass: the must-change box in the first group starts unticked and disabled. A
+line says why, and a screen reader reads that line with the box. Untick
+nothing. Pass: a set password sends no mark.
+
+Open the studio edit screen in tab A and type into a field without waiting for
+the autosave. Open the profile page in tab B and change the password. Pass in
+tab A: the screen stays open, the unsaved input stays in place, and the next
+save succeeds. Pass in tab B: the status line says the other sessions ended.
+Reload tab A. Pass: the page loads signed in.
