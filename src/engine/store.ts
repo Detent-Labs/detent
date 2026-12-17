@@ -425,6 +425,18 @@ export async function initSchema(db: SQL = sql): Promise<void> {
     set_at        timestamptz NOT NULL DEFAULT now()
   )`;
   await db`CREATE INDEX IF NOT EXISTS auth_password_history_user_idx ON auth_password_history (user_id, set_at DESC)`;
+  // Per-account password state (src/auth/users.ts). changed_at is the clock
+  // expiry counts from; sessions_after is the cutoff before which a local
+  // token is refused (NULL refuses none). A missing row reads as unmarked,
+  // not exempt and never changed. Deleting an account deletes its row.
+  await db`CREATE TABLE IF NOT EXISTS auth_password_state (
+    user_id        text        PRIMARY KEY REFERENCES auth_users(user_id) ON DELETE CASCADE,
+    changed_at     timestamptz NOT NULL,
+    sessions_after timestamptz,
+    must_change    boolean     NOT NULL DEFAULT false,
+    exempt         boolean     NOT NULL DEFAULT false,
+    CONSTRAINT auth_password_state_mark_or_exempt CHECK (NOT (must_change AND exempt))
+  )`;
   // The login rate-limit windows (src/auth/login.ts): one row per window, scope
   // 'email' or 'address'. key = SHA-256 hex of the normalized email or the
   // caller address; the fixed length bounds the index row. No tenant column:

@@ -24,7 +24,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE auth_users, auth_password_history, password_policy, login_attempts, outbox, instances, history_entries, instance_events, definitions`;
+  if (DB) await sql`TRUNCATE auth_users, auth_password_history, auth_password_state, password_policy, login_attempts, outbox, instances, history_entries, instance_events, definitions`;
   if (DB) await clearInstanceAudit();
 });
 

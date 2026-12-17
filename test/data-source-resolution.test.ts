@@ -128,7 +128,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE outbox, instances, history_entries, instance_events, definitions, auth_users, auth_password_history, password_policy, groups`;
+  if (DB) await sql`TRUNCATE outbox, instances, history_entries, instance_events, definitions, auth_users, auth_password_history, auth_password_state, password_policy, groups`;
   if (DB) await clearInstanceAudit();
 });
 

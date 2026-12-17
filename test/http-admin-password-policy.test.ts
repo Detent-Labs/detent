@@ -21,7 +21,7 @@ const fetch = createServer(createDataSourceRegistry(), createRegistry(), sql, de
 
 beforeAll(initDb);
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE auth_users, auth_password_history, password_policy`;
+  if (DB) await sql`TRUNCATE auth_users, auth_password_history, auth_password_state, password_policy`;
 });
 
 const admin: Actor = { id: "user_admin", roles: [ADMIN_ROLE] };
@@ -125,7 +125,7 @@ async function betaDatabase(): Promise<SQL> {
   const beta = new SQL(betaUrl.toString());
   try {
     await initSchema(beta);
-    await beta`TRUNCATE auth_users, auth_password_history, password_policy`;
+    await beta`TRUNCATE auth_users, auth_password_history, auth_password_state, password_policy`;
   } catch (e) {
     await beta.close();
     throw e;
