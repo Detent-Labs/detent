@@ -24,22 +24,22 @@ An externally issued token SHALL keep today's behavior. The resolver reads no
 
 ### Requirement: The resolver refuses a token issued before the account's session cutoff
 
-The per-request account read SHALL also compare the token's issue time with
+The per-request account read SHALL also compare the token's `iat` claim with
 the account's session cutoff from `password-lifecycle`. A token issued before
 the cutoff SHALL raise `ActorResolutionError`, as a disabled account does. A token with no
-issue time SHALL count as issued before any cutoff.
+`iat` claim SHALL count as issued before any cutoff.
 
 The comparison SHALL stay inside the one indexed read the resolver already
 makes, with no cache. An account with no cutoff SHALL keep today's behavior.
 
 #### Scenario: The resolver refuses a token from before a password write
 
-- **WHEN** an account's session cutoff lies after its token's issue time
+- **WHEN** an account's session cutoff lies after its token's `iat` claim
 - **THEN** the resolver raises `ActorResolutionError`
 
 #### Scenario: A token from the cutoff's own second resolves
 
-- **WHEN** a token's issue time equals the account's session cutoff
+- **WHEN** a token's `iat` claim equals the account's session cutoff
 - **THEN** the resolver returns the `Actor`
 
 #### Scenario: An account with no cutoff keeps its sessions

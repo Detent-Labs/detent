@@ -5,7 +5,9 @@ One browser package presents the whole installation at one address: one login,
 one session, one build, with each audience's screens under its own URL prefix
 and behind its own role gate. It owns what the four separate SPAs each used to
 own a copy of, and it owns nothing an area's screens are responsible for.
+
 ## Requirements
+
 ### Requirement: One workspace package produces the whole frontend
 
 `packages/web` SHALL be the only workspace package that produces a browser
@@ -129,8 +131,11 @@ The shell SHALL persist one session under one storage key. It SHALL hold
 the bearer token, the actor id, and the actor's roles. It SHALL also hold
 the actor's `displayName` and `locale` once hydrated.
 
-The token, actor id, and roles SHALL come from the `POST /auth/login`
-response, `{token, expiresAt, actor: {id, roles}}`. The shell SHALL NOT
+The token, actor id, and roles SHALL come from a session answer:
+`{token, expiresAt, actor: {id, roles}}`. Both `POST /auth/login` and
+`POST /account/password` send one.
+
+The shell SHALL NOT
 store the response's `expiresAt`. The shell SHALL hydrate `displayName` and
 `locale` separately, with a call to `GET /account/me` made once a session
 exists. Login SHALL NOT block on that call. The shell SHALL treat the
@@ -143,7 +148,7 @@ rather than discard the session as malformed.
 
 The shell SHALL NOT track the token's expiry client-side, in storage or
 otherwise. A `401` from any API call stays the sole signal that a session
-has ended. The `end-user-app` capability already requires this.
+has ended.
 
 The shell SHALL NOT read the four previous per-package storage keys. The
 shell SHALL provide no session migration.
@@ -183,7 +188,6 @@ shell SHALL provide no session migration.
 - **THEN** the shell treats the actor as signed in, not malformed, and
   hydrates the missing fields on next use
 
-<!-- antislop: allow passive-voice -->
 ### Requirement: Areas are gated by the same roles the HTTP layer enforces
 
 The shell SHALL declare, in one place, the roles that reveal each area. The app
@@ -518,17 +522,16 @@ A change that adds or edits a route SHALL extend that coverage.
 - **AND** an area with no such pair carries no contrived case for it
 
 <!-- antislop: allow synonym-rotation -->
+
 ### Requirement: The account menu links to a profile page
 
 The account menu SHALL carry an entry to a dedicated profile page. The
-page SHALL live under the shell, not under any of the four role-gated
-areas. Identity applies to every signed-in actor, regardless of role.
+page SHALL live under the shell, outside the four role-gated areas. Identity applies to every signed-in actor.
 
 The page's path SHALL be `/profile`. It SHALL differ from the path of any
-API route. The engine matches its route table before it falls through to
-static serving. A page whose path equals an API route's path therefore
-answers a browser navigation with JSON. The routes this page calls are `GET`
-and `PATCH /account/me`.
+API route. The engine matches its route table before static serving. A page on an API route's path would answer a
+browser navigation with JSON. The page calls `GET` and `PATCH /account/me`,
+`GET /account/password-policy` and `POST /account/password`.
 
 The shell SHALL present the page inside `Chrome`, so the account menu and
 the area switcher stay reachable from it.
@@ -836,7 +839,7 @@ roles deny the area or screen they reached.
 
 ### Requirement: A session change in another tab ends this tab's session
 
-The shell SHALL watch the stored session for changes made by another tab. A tab that holds a session SHALL end it at once when the stored session disappears. It SHALL end it too when the stored session carries another token. A stored session with the same token SHALL change nothing.
+The shell SHALL watch the stored session for changes another tab makes. A tab holding a session SHALL end it at once when the stored session disappears or names another actor. A new token for the same actor SHALL replace the held one, and the tab keeps its screen. The same token SHALL change nothing.
 
 The shell SHALL NOT write a session to storage that it held before such a change. Ending the session is client-side only and calls no API route.
 
@@ -864,6 +867,12 @@ The shell SHALL NOT write a session to storage that it held before such a change
 - **GIVEN** a tab that shows its login screen
 - **WHEN** another tab stores a session
 - **THEN** the login screen stays as it is
+
+#### Scenario: A password change in one tab carries the other tab along
+
+- **GIVEN** two tabs signed in with the same session of actor X
+- **WHEN** actor X changes the password in tab A, which stores a new token
+- **THEN** tab B keeps its screen and sends its next request with the new token
 
 ### Requirement: The login screen names a session that another tab ended
 
@@ -906,3 +915,64 @@ An address whose area path holds a malformed percent escape, such as `%E0%A4%A`,
 
 - **WHEN** an address holds a valid escape such as `%20`
 - **THEN** the router decodes it as before
+
+### Requirement: The login screen asks for a new password when the login requires one
+
+When the login answers with `passwordChangeRequired: true`, the login screen
+SHALL replace its form with a change step. The step SHALL name each reason in
+one sentence and list the rules the current password breaks. It SHALL also
+state the effective rules. It SHALL hold a new-password field and a repeat field.
+A success SHALL sign the actor in with the session the change route answers.
+
+The step SHALL keep the change token in memory alone, never in storage.
+
+#### Scenario: The step names the reason
+
+- **WHEN** an account carrying the must-change mark signs in
+- **THEN** the screen shows the change step with the sentence for that reason,
+  and focus sits on the step's heading
+
+#### Scenario: A mismatched repeat sends nothing
+
+- **WHEN** the two new-password fields differ, and the actor submits
+- **THEN** the step names the mismatch and sends no request
+
+#### Scenario: A refused password keeps the step open
+
+- **WHEN** the change route answers `422` with type `password-policy`
+- **THEN** the step lists each broken rule under the new-password field, and
+  both fields keep their values
+
+#### Scenario: An expired change token returns to the sign-in form
+
+- **WHEN** the change route answers `401`
+- **THEN** the screen shows the sign-in form with a line saying the time to
+  choose a new password ran out
+
+### Requirement: The profile page changes the account's own password
+
+The profile page SHALL hold a password section for a local account, and none
+for a federated one. It SHALL hold fields for the current password, the new
+one and its repeat, with the effective rules from
+`GET /account/password-policy`. Its submit control SHALL be secondary.
+
+A success SHALL store the route's session, empty the three fields and
+say the other sessions have ended. A wrong current password, a
+policy refusal and a rate limit SHALL each present their own line.
+
+#### Scenario: A holder changes the password on the profile page
+
+- **WHEN** a local account submits its current password and an admitted new one
+- **THEN** the page stores the new session, empties the fields, and says that
+  the other sessions have ended
+
+#### Scenario: A wrong current password keeps the session
+
+- **WHEN** the route answers `422` with type `current-password`
+- **THEN** the page names the wrong current password, and the actor stays
+  signed in
+
+#### Scenario: A federated account sees no password section
+
+- **WHEN** an account with `editable: false` opens the profile page
+- **THEN** the page shows no password section
