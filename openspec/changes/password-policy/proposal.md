@@ -65,20 +65,29 @@ the per-account exemption, expiry and the account holder's own change
   rejects.
 - `admin-app`: the Users screen gains the Accounts and Password policy views.
   The second view edits the policy.
+- `admin-operations-api`: a new error type may join the shared mapping. The
+  rule against a new envelope or CORS mechanism stays.
 
 ## Impact
 
 - Code: `src/auth/users.ts`, `src/auth/cli.ts`, a new
   `src/auth/password-policy.ts`, `src/http/admin-routes.ts`,
-  `src/http/server.ts`, `src/engine/store.ts` (`initSchema`), the blocklist
-  asset. In the web package: `packages/web/src/areas/admin/` (Users screen,
-  API module, catalog EN and DE), `packages/web/src/shell/` (the shared
-  sub-row), `packages/web/src/areas/studio/panels/` (the two sub-row callers).
-- Docs: `docs/openapi.yaml`, `THIRDPARTY.md` (the blocklist's source and
-  licence), `docs/runbooks/deployment.md` (two new tables for an existing
-  tenant database). Also `docs/decisions.md` (SEC-2 moves to the archive), and
-  `docs/browser-checks.md` if a manual check remains.
+  `src/http/server.ts`, `src/http/errors.ts`, `src/engine/store.ts`
+  (`initSchema`), the blocklist asset and `scripts/seed.ts`.
+- Web: the admin area (`packages/web/src/areas/admin/`, Users screen, routing
+  and API module) and its catalog (`packages/web/src/i18n/catalogs/admin.ts`,
+  EN and DE). The shared web module (`packages/web/src/api/client.ts`,
+  `packages/web/src/api/types.ts`) learns the new refusal. The shared sub-row
+  moves to `packages/web/src/shell/`, and its two studio callers re-point.
+- Docs: `THIRDPARTY.md` (the blocklist's source and licence) and
+  `docs/runbooks/deployment.md` (two new tables for an existing tenant
+  database). Also `docs/decisions.md` (SEC-2 moves to the archive, SEC-3 and
+  FIELDCARD-21 re-point), `docs/decisions-archive.md`,
+  `docs/current-state.md`, `.claude/rules/ui-glossary.md` and
+  `docs/browser-checks.md`. The two policy routes fall under the existing
+  `admin/*` exclusion of `docs/openapi.yaml`, as every `/admin/users` route
+  does.
 - Data: two new tables per tenant database. No column changes on an existing
   table, so the schema step upgrades an existing tenant database in place.
-- Tests: the suites that create users with short passwords need passwords that
-  pass the defaults.
+- Tests: about 200 calls write passwords the defaults refuse, and sixteen
+  files truncate `auth_users` alone. Both need a sweep.

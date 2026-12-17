@@ -5,8 +5,8 @@
 <!-- antislop: allow synonym-rotation - a MODIFIED heading must match the live spec's wording exactly -->
 ### Requirement: An operator can create a user account over HTTP
 
-`src/auth/users.ts` SHALL expose the existing `createUser(email, password,
-roles, displayName, db)`, unchanged. `POST /admin/users` SHALL expose it,
+`src/auth/users.ts` SHALL expose `createUser(email, password, roles,
+displayName, db)`, which checks the password first. `POST /admin/users` SHALL expose it,
 gated by `system:admin`. Every other `/admin/*` route except the data list
 routes enforces that role through the same `requireRole` check.
 
@@ -22,8 +22,8 @@ string of at most 64 characters after trimming. The array SHALL hold at most
 64 entries. The route SHALL deduplicate `roles` on first occurrence.
 `roles` SHALL default to an empty array when the request omits it.
 
-The route SHALL check `password` against the `password-policy` capability's
-rules. A refusal SHALL answer 422 and write no row.
+A password the `password-policy` rules refuse SHALL answer 422 and write no
+row.
 
 The request body SHALL have no display name. The route SHALL store none.
 `PATCH /admin/users/:id/name` is the one route that writes that column. A
@@ -92,17 +92,17 @@ ahead of the insert races that constraint.
 - **WHEN** a tenant has no stored policy
 - **AND** a `POST /admin/users` request carries the password `temp-pw-1`
 - **THEN** the response is 422 with type `password-policy` and a
-  `min-length` issue, and the route writes no row
+  `min-length` entry, and the route writes no row
 
 ### Requirement: An operator can reset a user's password over HTTP
 
 `src/auth/users.ts` SHALL expose `setPasswordById(userId, password, db)`,
 keyed by `userId` like `setDisabled`/`setRolesById`/`setManagerById`. It
-SHALL hash `password` with `Bun.password.hash` and set
+SHALL check, then hash, `password` with `Bun.password.hash` and set
 `auth_users.password_hash` for the row matching `user_id = $1`. It SHALL
 return the updated `{ userId, email, roles, disabled, managerUserId, displayName }`, or
 `undefined` when no such `userId` exists. The existing `setPassword(email,
-password, db)` SHALL keep its behavior and its email key, since
+password, db)` SHALL keep its email key, since
 `src/auth/cli.ts` calls it.
 
 `POST /admin/users/:id/password` SHALL expose `setPasswordById`, gated by
@@ -163,4 +163,58 @@ The route SHALL NOT write to `disabled`.
 - **AND** a `POST /admin/users/:id/password` request sends a lowercase-only
   password of 20 characters
 - **THEN** the response is 422 with type `password-policy` and a `classes`
-  issue, and the stored hash stays unchanged
+  entry, and the stored hash stays unchanged
+
+### Requirement: An actor cannot strip its own admin role
+
+`PATCH /admin/users/:id/roles` SHALL return 409 and SHALL write no row under
+one condition. The path's `:id` equals the resolved actor's own id, and the
+submitted role set does not contain `system:admin`. This keeps the admin area
+from locking out the acting holder. That actor's only recovery
+would be the server shell this capability exists to replace.
+
+The guard SHALL cover the calling actor alone. Stripping `system:admin` from
+any other user SHALL succeed, including when no other holder remains.
+
+The guard SHALL run before the route reads the row, so it decides ahead of the 404. An
+actor authenticated by an external issuer may hold `system:admin` from a `sub`
+that matches no `auth_users` row, which `jwt-authentication` allows. That actor
+SHALL receive the 409 over the 404: the rule governs the actor alone.
+
+The route SHALL return this 409 as an inline typed body of the existing
+envelope shape. The 404 above it takes the same form. `POST
+/admin/users/:id/disable` already returns its own 404 that way. The route SHALL
+add no error class and no mapping entry to `src/http/errors.ts` for this 409.
+
+<!-- antislop: allow passive-voice - a MODIFIED scenario heading must match the live spec's wording exactly -->
+#### Scenario: Self-stripping the admin role is refused
+
+- **WHEN** an actor holding `system:admin` sends `PATCH /admin/users/:id/roles`
+  for its own id, with a `roles` set that omits `system:admin`
+- **THEN** the response is 409 and that user's roles stay as they were
+
+#### Scenario: An actor may change its own other roles
+
+- **WHEN** an actor holding `["system:admin", "a"]` sends `{ "roles":
+  ["system:admin", "b"] }` for its own id
+- **THEN** the response is 200 and the stored set is `["system:admin", "b"]`
+
+<!-- antislop: allow passive-voice - a MODIFIED scenario heading must match the live spec's wording exactly -->
+#### Scenario: Another admin's role may be stripped
+
+- **WHEN** an actor holding `system:admin` sends a `roles` set omitting
+  `system:admin` for a different user who holds it
+- **THEN** the response is 200 and that user no longer holds `system:admin`
+
+#### Scenario: The guard decides ahead of the unknown-user 404
+
+- **WHEN** an actor whose own id matches no `auth_users` row sends a `roles`
+  set omitting `system:admin` for that same id
+- **THEN** the response is 409 over the 404, and the route writes no row
+
+#### Scenario: The refusal uses the existing error envelope
+
+- **WHEN** the route answers 409
+- **THEN** the body carries the same `{ error: { type, message } }` shape the
+  disable route's 404 carries, and `src/http/errors.ts` gained no error class
+  for it

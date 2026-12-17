@@ -107,7 +107,7 @@ says. No setting SHALL change that maximum.
 
 The class rule SHALL count how many of four classes a password holds. The
 classes are an uppercase letter, a lowercase letter, a digit, and any other
-character. A letter with no case SHALL count toward neither letter class. The
+character. A letter with no case SHALL count toward no class. The
 engine SHALL accept every character in a password. A password SHALL pass when
 it holds at least the required number of classes.
 
@@ -243,12 +243,14 @@ change `password-change-at-login` enforces expiry at login.
 - **AND** an account set its password 30 days ago
 - **THEN** that account's login still succeeds
 
-### Requirement: An operator reads and writes the policy over HTTP
+### Requirement: Two admin routes read and write the policy
 
 The route `GET /admin/password-policy` SHALL return the effective policy and
 whether it is the defaults. The route `PUT /admin/password-policy` SHALL
 replace the whole policy and return it. Both SHALL need `system:admin`. A
-successful write SHALL record the time and the acting account.
+successful write SHALL record the time and the acting account. The read SHALL
+name that account by its resolved display name. It SHALL fall back to the id
+when no local account holds it.
 
 #### Scenario: Reading a fresh tenant returns the defaults
 
@@ -260,7 +262,8 @@ successful write SHALL record the time and the acting account.
 
 - **WHEN** an actor holding `system:admin` stores a minimum length of 20
 - **THEN** a following `GET /admin/password-policy` returns a minimum length
-  of 20, `isDefault` false, and that actor's id as `updatedBy`
+  of 20, `isDefault` false, that actor's id as `updatedBy`, and its display
+  name as `updatedByName`
 
 #### Scenario: The route refuses a body missing a setting
 

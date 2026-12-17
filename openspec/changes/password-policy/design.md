@@ -22,8 +22,20 @@ Today:
 - The studio's sub-row (`areas/studio/panels/SubRow.tsx`) takes its types
   from the studio's own tab and view names. An area must not read another area's
   styles.
-- About 200 test calls create users with passwords like `"pw"` and
-  `"correct-horse"`. Both fail the NIST defaults.
+- About 200 test calls create users with passwords that fail the NIST
+  defaults. The literals include `"pw"`, `"pw1"`, `"pw2"`, `"old-pw"`,
+  `"new-pw"`, `"other-pw"`, `"temp-pw-1"`, `"correct-horse"`,
+  `"beta-password"` and `"acme-password"`. They sit in function arguments,
+  HTTP request bodies and CLI arguments.
+- Sixteen test files truncate `auth_users` in `beforeEach`. All suites share
+  one `_test` database.
+- The seed (`scripts/seed.ts`) calls `setPassword` with the demo password on
+  every account that already exists, and `scripts/dev-up.sh` runs the seed on
+  every run.
+- The shared web module (`packages/web/src/api/client.ts`, `parseErrorBody`)
+  decodes an unknown type to `internal` and drops its fields.
+- `docs/openapi.yaml` excludes every `/admin/*` route by design, and a test
+  enforces that.
 
 ## Goals / Non-Goals
 
@@ -57,10 +69,21 @@ Rejected. The seed, the tests and any later caller would write unchecked
 passwords. The proposal's "nothing bypasses the check" would then rest on each
 caller remembering.
 
-Consequence: every test that creates an account passes a password the defaults
-admit. One exported test constant replaces `"pw"` and `"correct-horse"` in a
-mechanical sweep. Tests that need a second distinct password get a second
-constant.
+Order inside each function: `setPasswordById` and `setPassword` look up the
+account first, so an unknown account answers 404 before any rule runs.
+The function `createUser` runs the check before its INSERT, so a refused
+password answers 422 even for a taken email.
+
+Consequence for the tests: every test that writes a password passes one the
+defaults admit. Two exported test constants replace the literals the Context
+lists, in function arguments, request bodies and CLI arguments. A test that
+checks a refusal keeps its own deliberate value, with a comment saying so.
+
+Consequence for the seed: it skips `setPassword` on an existing demo account
+whose stored hash already verifies the demo password. The
+same-as-current rule would refuse that write, and dev-up runs the seed on
+every start. A changed demo password still gets reset, since it does not
+verify.
 
 ### D2. One module owns the rules
 
@@ -78,12 +101,31 @@ A new `src/auth/password-policy.ts` holds:
 The pure part is unit-testable without a database. `PasswordPolicyError`
 carries `issues: PasswordIssue[]` and joins `errors.ts`'s issue-bearing list
 at 422 with type `password-policy`. 422 matches the other issue-bearing
-validation refusals, so the admin area reads one shape. The brainstorming brief said
-400; 422 replaces it for that reason.
+validation refusals, so the web package reads one shape. The brainstorming
+brief said 400; 422 replaces it for that reason. The change
+`password-change-at-login` reuses the same class at 422. This new type needs
+the `admin-operations-api` delta. That spec forbids a new type on an
+`/admin/*` route today.
 
-An issue is `{ rule, ...params }`. The rules are `min-length` (`min`),
+Each issue reads `{ rule, ...values }`. The rules are `min-length` (`min`),
 `max-length` (`max`), `classes` (`required`, `found`), `common`,
 `contains-name`, `same-as-current` and `history` (`count`).
+
+The PUT body and both responses carry six keys:
+`{ minLength, requiredClasses, historyCount, blockCommon, blockName, expiryDays }`. The key `expiryDays` holds a number or `null`, and `null` means
+no expiry. A PUT body carries every key. The GET adds `isDefault`,
+`updatedAt`, `updatedBy` and `updatedByName`. The last one is the saving
+account's resolved display name from `displayNamesForUserIds`. It falls back
+to the id when no local account holds it.
+
+The PUT route parses its body with the same Zod schema. It turns a rejected
+body into `RequestShapeError`, so a bound violation answers 400. The function
+`writePasswordPolicy` lets no Zod exception reach a route.
+
+The web package learns the new type. `ClientError` in
+`packages/web/src/api/types.ts` gains `{ type: "password-policy"; issues }`,
+and `parseErrorBody` in `packages/web/src/api/client.ts` decodes it. Without
+that branch the body falls through to `internal` and loses its issues.
 
 ### D3. One row, typed columns
 
@@ -100,12 +142,25 @@ for one, and typed columns let Postgres hold the bounds.
 ### D4. History in its own table
 
 The table is `auth_password_history (user_id REFERENCES auth_users ON DELETE CASCADE, password_hash, set_at)`,
-with an index on `(user_id, set_at DESC)`. A password write inserts the
-replaced hash and deletes the account's rows past the newest 24. Both run in
-the same transaction as the `auth_users` write.
+with an index on `(user_id, set_at DESC)`. The column `set_at` holds the time
+the write replaced that hash. A password write inserts the replaced hash and deletes
+the account's rows past the newest 24. Both run in the same transaction as
+the `auth_users` write.
 
 The history check verifies sequentially against the newest N hashes. Argon2id
 is memory-hard, and 24 parallel verifies would each claim its memory at once.
+
+Concurrency: the verifies run before the transaction opens. The transaction
+then locks the account row with `SELECT … FOR UPDATE` and re-reads the
+current hash. If the hash changed in between, the write runs the checks
+again. Two concurrent resets therefore cannot both pass on a stale read. No
+argon2 verify runs while the transaction holds the lock.
+
+The foreign key changes how the tests reset the database. Postgres refuses
+`TRUNCATE auth_users` alone once another table references it. Every test
+`TRUNCATE` that names `auth_users` therefore names `auth_password_history`
+and `password_policy` too. The second one keeps a stored policy from leaking
+into the next test file.
 
 ### D5. NFKC everywhere, no fallback
 
@@ -130,8 +185,8 @@ never admits them. The file stays under 1 MB.
 
 The rule compares the lowercased candidate against the lowercased whole email
 local part when it holds three or more characters. It also checks each word of
-the stored display name with three or more characters. Words split on any
-character that is neither a letter nor a digit (`\P{L}` and `\P{N}`). An
+the stored display name with three or more characters. The split pattern is
+`/[^\p{L}\p{N}]+/u`. An
 account with no stored display name checks the local part alone. The seed's
 `seed-demo-password` therefore passes for `demo-admin@example.test`.
 
@@ -149,13 +204,17 @@ This is the pattern's second appearance, which `CLAUDE.md` names as the point
 to extract. Copying it into the admin area was the alternative, rejected
 because two copies of one keyboard model drift.
 
+Three documents cite the old path, and each one moves with it. They are
+`.claude/rules/ui-glossary.md` (the sub-row row), `docs/decisions.md`
+(FIELDCARD-21) and the source-path lists in two studio tests.
+
 ### D9. Admin routing
 
-The admin route type gains a view on `users`:
-`{ name: "users", view: "accounts" | "passwordPolicy" }`. The path `/users`
-maps to accounts, and `/users/password-policy` to the policy view. Every
-existing `navigate({ name: "users" })` keeps working with `view` defaulting to
-accounts.
+The admin route type gains an optional view on `users`:
+`{ name: "users"; view?: "passwordPolicy" }`. An absent view means Accounts.
+The path `/users` maps to Accounts, and `/users/password-policy` to the
+policy view. Every existing `navigate({ name: "users" })` keeps working
+unchanged.
 
 ### D10. The Password policy view (impeccable shape)
 
@@ -178,12 +237,20 @@ accounts.
   the form. The Accounts view keeps its own primary, the `users.new` button. The two views
   never appear together, so each screen still has one primary.
 - **Status line.** Above the form, one line in slate states "Defaults apply
-  (NIST SP 800-63B)". Otherwise it states "Saved by <email> on <date>", in the
-  locale's own format.
+  (NIST SP 800-63B)". Otherwise it states "Saved by <name> on <date>", with
+  `updatedByName` and the locale's own date format.
 - **States.** Loading prints one waiting line. A failed read puts the
-  failed-request banner where the form would stand. A refused save lists each
-  issue under the control it names, in the refusal tone. That list stands as a
-  sibling of the label. Success prints in ink and moves focus to the status line.
+  failed-request banner where the form would stand.
+- **Bounds.** Each number input carries
+  its range as `min` and `max`. The view checks the bounds before it sends.
+  An out-of-range value's message prints under its control, in the refusal
+  tone, as a sibling of the label. A save the server still refuses prints the
+  failed-request banner above the actions and keeps the input. Success prints
+  in ink and moves focus to the status line.
+- **Refresh.** The Users screen holds one policy state for both views. A
+  successful save replaces it, so the Accounts view's hint follows at once.
+  The policy read follows the screen's Refresh control and its 30-second
+  focus rule. A refetch never replaces unsaved input on the policy view.
 - **Password inputs on the Accounts view.** The create and reset rows carry a
   hint under the password input. The effective policy supplies the hint's
   text, for example "At least 15 characters." A refusal lists each issue under the
@@ -197,8 +264,9 @@ accounts.
 ## Risks / Trade-offs
 
 - [The test sweep touches about 200 call sites in some 15 files] → A shared
-  constant replaces them mechanically. Its own task does it, and a full suite
-  run checks it before any rule logic lands.
+  constant replaces them mechanically, in its own task. A suite run before the
+  rules land cannot catch a missed literal. An `rg` over the listed literals
+  catches it instead, and the first suite run after group 3 catches the rest.
 - [A history check with N = 24 costs up to 25 argon2id verifies, about one to
   two seconds] → Accepted for a rare action. Sequential verifies bound the
   memory.
@@ -209,6 +277,9 @@ accounts.
   Nothing deployed. The runbook does not need a step.
 - [Restore defaults overwrites typed input] → It changes only the controls,
   and the unsaved-input question protects a view switch.
+- [The brief for `password-change-at-login` still says the refusal is 400] →
+  That change reuses `PasswordPolicyError` at 422. The brief's 400 predates
+  D2.
 
 ## Migration Plan
 
