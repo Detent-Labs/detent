@@ -6838,10 +6838,13 @@ The reason line beside Publish states "Publish needs a first step". The Checks
 tab body shows "No step yet. Add the first
 step on the Map tab or the Steps tab."
 
-**2. A name sentence stands beside the name.** Add an end step and give it a
+**2. A name sentence stands under the name.** Add an end step and give it a
 name. Leave the process unnamed. Pass: "The process needs a name in English.
-Type it in the name field at the top of the page." stands beside the name
-field. No banner appears.
+Type it in the name field at the top of the page." stands under the name,
+inside the bar. No banner appears.
+
+At 1024 px the bar's controls keep the first row. At 375 px the cluster wraps
+and stays right-aligned. The sentence block stands under it, inside the bar.
 
 **3. The sentence leaves with the name.** Type a process name. Pass: the
 sentence leaves.

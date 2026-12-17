@@ -1633,10 +1633,6 @@ to this section.
 The change's final review parked three findings. The START tag is local to
 this section.
 
-- **START-1: the name input is not tied to the name sentence.** The input has
-  no `aria-describedby` and no `aria-invalid`. Its accessible name is its
-  placeholder. Change 12 maps each message to its subject, so it should bind
-  each message to its input.
 - **START-2: an unavailable Publish shows a dim focus ring.** The shared
   `.btn` rule sets 0.45 opacity on `aria-disabled`, so the ring drops to about
   2:1 contrast. Every fresh draft now shows it. The fix belongs in the shared

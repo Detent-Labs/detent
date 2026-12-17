@@ -5,6 +5,8 @@ import type { EditorIssue } from "../src/areas/studio/draft/issues.js";
 import type { ValidationResult } from "../src/areas/studio/draft/validation.js";
 import type { PublishResult } from "../src/areas/studio/api/types.js";
 import type { DraftToolbarActions } from "../src/areas/studio/panels/DraftToolbar.js";
+import { runValidation } from "../src/areas/studio/draft/validation.js";
+import type { Draft } from "../src/areas/studio/draft/types.js";
 import { ProcessHeaderBar, PublishNavControl, PublishReasonLine } from "../src/areas/studio/panels/ProcessHeaderBar.js";
 
 /**
@@ -1111,5 +1113,47 @@ describe("The process name", () => {
     const html = renderHeader({ draft: { baseLocale: "en", key: "k" }, contentLocale: "de" });
 
     expect(html).toContain('placeholder="(untitled process)"');
+  });
+
+  const STEP_ID = "step_00000000-0000-4000-8000-000000000001";
+  const endStep = { id: STEP_ID, key: "s", label: { en: "Start" }, type: "task", terminal: true, paths: [] };
+  const bodyOf = (over: Record<string, unknown>) =>
+    ({ key: "invoice", label: {}, baseLocale: "en", fields: [], workflow: { initialStep: STEP_ID, steps: [endStep] }, ...over }) as unknown as Draft;
+  const barFor = (body: Draft, contentLocale = "en") =>
+    renderHeader({ draft: body as DraftContextValue["draft"], issues: runValidation(body, undefined, {}, {}).issues, contentLocale });
+
+  it("stands the name sentence under the leading row and ties the input to it", () => {
+    const html = barFor(bodyOf({}));
+    const sentence = html.indexOf("The process needs a name in English.");
+
+    expect(sentence).toBeGreaterThan(html.indexOf("studio-header-bar-menu-trigger"));
+    expect(sentence).toBeLessThan(html.indexOf("</header>"));
+    expect(html).toContain('id="process-header-name-check"');
+    const input = html.match(/<input[^>]*aria-label="Process name"[^>]*>/)![0];
+    expect(input).toContain('aria-invalid="true"');
+    expect(input).toContain('aria-describedby="process-header-name-check"');
+  });
+
+  it("gives a named draft's input neither attribute and prints a key issue in the second list", () => {
+    const named = barFor(bodyOf({ label: { en: "Invoice" } }));
+    const namedInput = named.match(/<input[^>]*aria-label="Process name"[^>]*>/)![0];
+    expect(namedInput).not.toContain("aria-invalid");
+    expect(namedInput).not.toContain("aria-describedby");
+
+    const body = bodyOf({ label: { en: "Invoice" }, key: undefined });
+    const keyIssue = runValidation(body, undefined, {}, {}).issues.find((i) => i.entityId === "process" && i.loc !== "label");
+    expect(keyIssue).toBeDefined();
+    const html = barFor(body);
+    expect(html).toContain(keyIssue!.sentence!.replace(/'/g, "&#x27;"));
+    expect(html).not.toContain('id="process-header-name-check"');
+  });
+
+  it("names English for a draft edited in de on an en base, and prints no locale code", () => {
+    const html = barFor(bodyOf({ label: { de: "Rechnung" } }), "de");
+    const bar = html.slice(0, html.indexOf("</header>"));
+
+    expect(bar).toContain("needs a name in English.");
+    expect(bar).not.toMatch(/>\s*(en|de)\s*</);
+    expect(bar).not.toContain("en-");
   });
 });

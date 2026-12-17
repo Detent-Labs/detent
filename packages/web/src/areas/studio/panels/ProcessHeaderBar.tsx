@@ -7,8 +7,8 @@ import { useDraft } from "../draft/store.js";
 import { collectUsedLocales, missingTranslationWarning, nameInputPlaceholder, resolveDraftLocalizedText } from "../draft/localized-text";
 import { deriveKey, shouldAutoDeriveKey } from "../draft/deriveKey.js";
 import { LocalizedTextInput } from "./shared/LocalizedTextInput.js";
-import { PROCESS_HEADER_NAME_ID } from "../draft/process-tabs.js";
-import { IssueList } from "./shared/IssueList.js";
+import { PROCESS_HEADER_NAME_CHECK_ID, PROCESS_HEADER_NAME_ID } from "../draft/process-tabs.js";
+import { IssueItems } from "./shared/IssueList.js";
 import {
   DialogDeveloperView,
   DialogFact,
@@ -43,19 +43,20 @@ import type { Draft } from "../draft/types.js";
 
 /** Every class this file's own markup renders, from `app.css`. */
 const styles = stylex.create({
+  // A grid of the back control's column and the rest, so the sentence block
+  // under the rest starts at the name's left edge with no measured offset.
   headerBar: {
-    display: "flex",
-    flexWrap: "wrap",
+    display: "grid",
+    gridTemplateColumns: "auto minmax(0, 1fr)",
     alignItems: "baseline",
-    gap: space.s3,
+    columnGap: space.s3,
     paddingBottom: space.s3,
     borderBottomWidth: 2,
     borderBottomStyle: "solid",
     borderBottomColor: colors.divider,
     marginBottom: space.s3,
   },
-  // Back, name, issue sentence, state, the note and the Versions
-  // offer. It takes the row's free space from a zero basis and wraps inside
+  // The name, state, the note and the Versions offer. It takes the row's free space from a zero basis and wraps inside
   // itself, so a control appearing here moves nothing in the trailing cluster.
   // The minimum basis keeps the name readable: where the row cannot give the
   // group that much beside the cluster, the cluster wraps under it.
@@ -116,6 +117,26 @@ const styles = stylex.create({
     borderLeftStyle: "solid",
     borderLeftColor: colors.advisory,
     paddingLeft: space.s2,
+  },
+  // The leading group and the trailing cluster, wrapping as one flex row beside
+  // the back control's column.
+  firstRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    gap: space.s3,
+    minWidth: 0,
+  },
+  // The bar's last row: the process sentences, under the name's left edge.
+  sentences: {
+    gridColumn: 2,
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s1,
+    marginTop: space.s2,
+  },
+  sentenceList: {
+    margin: 0,
   },
   // The state line's own ground is the muted tone. Unsaved words and a fresh
   // version each pick their own (`studio-canvas`, `studio-publish`).
@@ -816,6 +837,8 @@ export function ProcessHeaderBar({
 
   const dialogOpen = actions.pendingDialog !== null;
 
+  const processIssues = validation.issues.filter((i) => i.entityId === "process");
+  const nameGapStands = processIssues.some((i) => i.loc === "label");
   const headerBarNameInputProps = stylex.props(styles.headerBarNameInput);
   const headerBarMenuLinkProps = stylex.props(styles.headerBarMenuLink);
   const backControlProps = stylex.props(styles.backControl);
@@ -825,16 +848,15 @@ export function ProcessHeaderBar({
   return (
     <>
     <header {...stylex.props(styles.headerBar)}>
+      <button
+        type="button"
+        className={`btn btn-ghost ${backControlProps.className}`}
+        style={backControlProps.style}
+        aria-label={t("headerBar.backLabel")}
+        onClick={onBack}
+      >{t("headerBar.back")}</button>
+      <div {...stylex.props(styles.firstRow)}>
       <div {...stylex.props(styles.leading)}>
-        <button
-          type="button"
-          className={`btn btn-ghost ${backControlProps.className}`}
-          style={backControlProps.style}
-          aria-label={t("headerBar.backLabel")}
-          onClick={onBack}
-        >
-          {t("headerBar.back")}
-        </button>
         {/* The one h1 this route renders. Every other studio screen's own h1
             names that screen's content the same way (Player, Versions, Tools),
             and this names the loaded process.
@@ -856,6 +878,8 @@ export function ProcessHeaderBar({
             ariaLabel={t("headerBar.nameLabel")}
             placeholder={nameInputPlaceholder(draft.label, draft.baseLocale, t("headerBar.unnamedProcess"))}
             disabled={!structureActive}
+            ariaInvalid={nameGapStands ? true : undefined}
+            ariaDescribedBy={nameGapStands ? PROCESS_HEADER_NAME_CHECK_ID : undefined}
             className={headerBarNameInputProps.className}
             style={headerBarNameInputProps.style}
             onChange={(next) => {
@@ -871,7 +895,6 @@ export function ProcessHeaderBar({
             }}
           />
         </h1>
-        <IssueList entityId="process" />
         <DraftStateLine
           ref={stateLineRef}
           dirty={isDirty}
@@ -999,6 +1022,18 @@ export function ProcessHeaderBar({
             </div>
           )}
         </div>
+      </div>
+      </div>
+
+      {/* The process's own check sentences, the bar's last row. The name gap
+          prints as its own list so the name input can name it. */}
+      <div {...stylex.props(styles.sentences)}>
+        <IssueItems
+          issues={processIssues.filter((i) => i.loc === "label")}
+          anchorId={PROCESS_HEADER_NAME_CHECK_ID}
+          style={styles.sentenceList}
+        />
+        <IssueItems issues={processIssues.filter((i) => i.loc !== "label")} style={styles.sentenceList} />
       </div>
 
       {actions.pendingDialog === "publish" && (

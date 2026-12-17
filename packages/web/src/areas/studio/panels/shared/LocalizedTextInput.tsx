@@ -26,13 +26,17 @@ interface Props {
    * "off", since a browser's saved entries name no field. Every other caller
    * omits it. */
   autoComplete?: string;
+  /** Passed through to the `<input>` while a check stands against it. */
+  ariaInvalid?: boolean;
+  /** Passed through to the `<input>`: the id of the element holding that check's sentence. */
+  ariaDescribedBy?: string;
 }
 
 /** Edits one locale entry of a LocalizedText value at a time, bound to the
  * Draft's current content locale — independent of the app's own
  * UI-chrome locale. Writes only the
  * current locale's key, leaving every other locale entry untouched. */
-export function LocalizedTextInput({ value, onChange, placeholder, disabled, className, style, id, ariaLabel, autoComplete }: Props) {
+export function LocalizedTextInput({ value, onChange, placeholder, disabled, className, style, id, ariaLabel, autoComplete, ariaInvalid, ariaDescribedBy }: Props) {
   const { contentLocale } = useDraft();
 
   return (
@@ -40,6 +44,8 @@ export function LocalizedTextInput({ value, onChange, placeholder, disabled, cla
       type="text"
       id={id}
       aria-label={ariaLabel}
+      aria-invalid={ariaInvalid}
+      aria-describedby={ariaDescribedBy}
       autoComplete={autoComplete}
       placeholder={placeholder}
       disabled={disabled}

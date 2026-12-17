@@ -1509,3 +1509,10 @@ system that resulted; this file explains why it took that shape.
   "The process needs a name". Change 12's message map should carry the locale.
 
   Closed by `studio-first-steps-stay-calm`: D13 names the base language in both name sentences.
+
+- **START-1: the name input is not tied to the name sentence.** The input has
+  no `aria-describedby` and no `aria-invalid`. Its accessible name is its
+  placeholder. Change 12 maps each message to its subject, so it should bind
+  each message to its input.
+
+  Closed by `studio-first-steps-stay-calm`: D12 ties the name input to its sentence.
