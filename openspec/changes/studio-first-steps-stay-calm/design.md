@@ -185,8 +185,10 @@ selects it. A blur often comes from a press on the step page. Selecting the new
 step there would remount the page before the click lands. The page would then drop
 the click.
 
-On the Map tab, a blur commit still selects the new step. The press behind the
-blur then acts as it always does. A node press selects that node, and a press on
+On the Map tab, a blur commit still selects the new step. The owner ruled on
+2026-12-18 that every Map commit selects the new step. That holds after Enter
+and after a blur, for all four gestures. The press behind the blur then acts as
+it always does. A node press selects that node, and a press on
 empty canvas clears the selection.
 
 A blur while `document.hasFocus()` reads false settles nothing. An author who
