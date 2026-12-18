@@ -46,6 +46,7 @@ export {
   MAX_RECORD_LIMIT,
   resolveCollaboration,
   CollaborationDisabledError,
+  readWriteResult,
 } from "./internal.js";
 export type { Page, InstanceWriteResult } from "./internal.js";
 export {

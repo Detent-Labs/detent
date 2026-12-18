@@ -19,7 +19,9 @@ claimant-only check against `instance.assignment` (populated by the
 `assignment-claim-enforcement` capability); `claimStep`/`releaseClaim`
 delegate to that capability's engine implementation. List/history endpoints
 are explicitly out of scope for this capability.
+
 ## Requirements
+
 ### Requirement: Create a process instance through the runtime API
 
 `createProcessInstance(processId, actor, registry, opts?, db?)` SHALL
@@ -348,8 +350,8 @@ relationship rule, throwing `AuthorizationError` otherwise. That rule
 admits `ADMIN_ROLE`, the current claimant, and an eligible candidate
 on the current step. It also admits a participant who holds no
 revocation. That is the starter, or an actor the instance's principal
-set names by id, role or group. A claim or a candidacy on the current
-step outranks a revocation.
+set names by id, role or group. A claim or a candidacy outranks a
+revocation while the instance runs.
 
 The `actor` is load-bearing twice: as the authorization subject, and as
 the CEL guard context `resolveFields`/`resolveAvailablePaths` evaluate
@@ -724,7 +726,10 @@ FOR UPDATE`), resolve and hash-verify its pinned `ProcessBody`, and — if the
 current step has a declared (non-unset) `instance.assignment` — require
 `actor.id === instance.assignment.claimedBy`, throwing `NotClaimedError`
 when `claimedBy` is unset and `NotClaimantError` when it is set to a
-different actor, before any submission validation runs.
+different actor, before any submission validation runs. A caller who may not
+read the instance meets `AuthorizationError` in place of either.
+The `instance-visibility-set` requirement "A typed write refusal reaches
+readers only" states that rule.
 
 A step with **no** declared `assignment` SHALL NOT thereby be open to every
 authenticated actor: the caller must be the instance's starter
@@ -742,7 +747,8 @@ fields' options, per the `data-source-resolution` capability) and against
 `FieldValidation`, and — on success — commit the data write and the manual
 transition on `pathId` atomically via `commitManualTransition`. The row lock
 is held for exactly this one commit, not for any subsequent automatic-path
-cascade.
+cascade. The call SHALL return the write result, never the instance. "Submit
+answers the state its cascade leaves" states that result.
 
 The row lock exists because a wholesale `data` patch is not protected by the
 `transitionSeq` optimistic-concurrency predicate: a concurrent `Action.output`
@@ -820,7 +826,8 @@ left `faulted`.
   carries fields not included in this submission
 - **THEN** the submitted data is written, every other previously stored field
   remains present, and the manual transition on `pathId` commits in the same
-  atomic operation, and the returned `Instance` reflects both
+  atomic operation. A read through `getInstanceView` reflects both, and the
+  call returns the write result with the new `transitionSeq`
 
 #### Scenario: A submission whose merged guard fails is rejected without commit
 - **WHEN** `data` passes every validation rule but the target path's guard
@@ -862,13 +869,14 @@ left `faulted`.
 
 #### Scenario: A submission to an unclaimed assigned step is rejected before validation
 - **WHEN** the current step has a declared `assignment` with `claimedBy`
-  unset, and any actor calls `submitAndTransition`
+  unset, and an actor who may read the instance calls `submitAndTransition`
 - **THEN** it throws `NotClaimedError` before any field validation runs, and
   the instance is uncommitted
 
 #### Scenario: A submission by a non-claimant to a claimed step is rejected
 - **WHEN** the current step has a declared `assignment` with `claimedBy`
   set to a different actor's id, and the calling actor's id does not match
+- **AND** the calling actor may read the instance
 - **THEN** it throws `NotClaimantError` before any field validation runs,
   and the instance is uncommitted
 
@@ -905,12 +913,16 @@ candidate: `actor.id` or any of `actor.roles` appears in
 
 On success it SHALL set `claimedBy = actor.id` and `claimedAt` to the current
 time. It SHALL append an `assignment.claimed` `InstanceEvent`. It SHALL return
-the write result that "A write call answers a write result, never the
+the write result that "Every write call answers a write result, never the
 instance" states.
 
 It SHALL throw `NotAssignedError` when the current step has no declared
 `assignment`. It SHALL throw `NotACandidateError` when the actor is not
 eligible. It SHALL throw `AlreadyClaimedError` when `claimedBy` is already set.
+At the runtime boundary, a caller who may not read the instance meets
+`AuthorizationError` in place of each typed error.
+The `instance-visibility-set` requirement "A typed write refusal reaches
+readers only" states that rule.
 
 At the runtime boundary, a non-running instance throws
 `InstanceNotRunningError`, as "An operation targeting a non-running instance is
@@ -918,11 +930,12 @@ rejected at the boundary" states. Only the engine function of the same name
 returns the instance unchanged, a silent no-op (see
 `assignment-claim-release-consolidation`).
 
-The candidate requirement above widens on an instance whose `kind` is
-`"test"`. There, `claimStep` SHALL also admit the instance's `startedBy` actor
-and any `system:admin` holder. The `draft-test-instances` capability states
-that rule. `NotACandidateError` there means the actor is neither an eligible
-candidate nor one of those two.
+The candidate requirement above does not apply to an instance whose `kind` is
+`"test"`. There, `claimStep` SHALL admit the instance's `startedBy` actor and
+any `system:admin` holder, and nobody else. The `draft-test-instances`
+capability states that rule. `NotACandidateError` there means the actor is
+neither of those two. A plain candidate who meets it may not read the
+instance, so the boundary answers `AuthorizationError` in its place.
 
 #### Scenario: An eligible candidate claims successfully
 - **WHEN** an eligible candidate calls `claimStep` on a running instance's
@@ -938,13 +951,14 @@ candidate nor one of those two.
 
 <!-- antislop: allow passive-voice - the scenario title must match the live spec verbatim, or archive drops it -->
 #### Scenario: A step with no declared assignment cannot be claimed
-- **WHEN** `claimStep` targets a running instance whose current step has no
-  declared `assignment`
+- **WHEN** a caller who may read the instance calls `claimStep` on it, and its
+  current step has no declared `assignment`
 - **THEN** it throws `NotAssignedError`
 
 <!-- antislop: allow passive-voice - the scenario title must match the live spec verbatim, or archive drops it -->
 #### Scenario: A non-candidate is rejected
-- **WHEN** a non-candidate actor calls `claimStep` on a published instance
+- **WHEN** a non-candidate actor who may read a published instance, such as
+  its starter or a past participant, calls `claimStep` on it
 - **THEN** it throws `NotACandidateError` and leaves the instance as it was
 
 #### Scenario: A test instance's starter claims without candidacy
@@ -953,10 +967,15 @@ candidate nor one of those two.
 - **THEN** it returns the write result with `assignment.claimedBy`
   set to that actor's id
 
+#### Scenario: A plain candidate on a test instance gets the opaque refusal
+- **WHEN** an eligible candidate who neither started a test instance nor
+  holds `system:admin` calls `claimStep` on its current step
+- **THEN** it throws `AuthorizationError`, and the assignment stays as it was
+
 <!-- antislop: allow passive-voice - the scenario title must match the live spec verbatim, or archive drops it -->
 #### Scenario: An already-claimed step is rejected
-- **WHEN** `claimStep` targets a step whose `assignment.claimedBy` is already
-  set
+- **WHEN** a caller who may read the instance calls `claimStep` on a step
+  whose `assignment.claimedBy` is already set
 - **THEN** it throws `AlreadyClaimedError` and leaves the existing claim as it
   was
 
@@ -965,11 +984,13 @@ candidate nor one of those two.
 `releaseClaim(instanceId, actor, db?)` SHALL row-lock the instance. When
 `status === "running"`, it SHALL require `assignment.claimedBy === actor.id`.
 On success it SHALL clear `claimedBy` and `claimedAt`, append an
-`assignment.released` `InstanceEvent`, and return the write result that "A write
-call answers a write result, never the instance" states.
+`assignment.released` `InstanceEvent`, and return the write result that "Every
+write call answers a write result, never the instance" states.
 
 It SHALL throw `NotClaimantError` when the calling actor does not hold the
-claim. At the runtime boundary, a non-running instance throws
+claim. A caller who may not read the instance meets `AuthorizationError` in
+its place. The `instance-visibility-set` requirement "A typed write refusal reaches
+readers only" states that rule. At the runtime boundary, a non-running instance throws
 `InstanceNotRunningError`, as "An operation targeting a non-running instance is
 rejected at the boundary" states. Only the engine function of the same name
 returns the instance unchanged, a silent no-op (see
@@ -982,7 +1003,8 @@ returns the instance unchanged, a silent no-op (see
 
 <!-- antislop: allow passive-voice - the scenario title must match the live spec verbatim, or archive drops it -->
 #### Scenario: A non-claimant is rejected
-- **WHEN** an actor who does not hold the current claim calls `releaseClaim`
+- **WHEN** an actor who may read the instance and does not hold the current
+  claim calls `releaseClaim`
 - **THEN** it throws `NotClaimantError` and leaves the existing claim as it was
 
 ### Requirement: Delegate the claim on the current step of a running instance
@@ -990,12 +1012,15 @@ returns the instance unchanged, a silent no-op (see
 `delegateClaim(instanceId, actor, toActorId, db?)` SHALL row-lock the instance
 and check that `assignment.claimedBy === actor.id`. On success it SHALL set
 `claimedBy = toActorId` and refresh `claimedAt`. It SHALL append an
-`assignment.delegated` `InstanceEvent` and return the write result that "A
+`assignment.delegated` `InstanceEvent` and return the write result that "Every
 write call answers a write result, never the instance" states.
 
 It SHALL throw `NotClaimantError` when the calling actor does not hold the
-claim, the same error `releaseClaim` throws for the same reason. No check
-validates `toActorId` against `assignment.candidates`.
+claim, the same error `releaseClaim` throws for the same reason. A caller who
+may not read the instance meets `AuthorizationError` in place of
+`NotClaimantError` or `UnknownDelegateError`. The `instance-visibility-set` requirement "A typed write refusal reaches
+readers only" states that rule. No check validates `toActorId` against
+`assignment.candidates`.
 
 `delegateClaim` SHALL check `toActorId` against the local account directory,
 but only when the calling actor's own id resolves there. A target the directory
@@ -1005,8 +1030,14 @@ directory entry for its own actors. The check finds no delegator there and runs
 no target check. That condition keeps this rule from rejecting every delegation
 in such a deployment.
 
-The target check SHALL run under the same row lock as the claimant check, and
-only after it. A caller who does not hold the claim SHALL therefore meet
+On an instance whose `kind` is `"test"`, a second check SHALL follow. The
+target passes when it is the instance's `startedBy` actor. It also passes when
+the local account directory holds it with `system:admin`. Any other target
+SHALL raise `AuthorizationError`, and the claim SHALL stay where it is. The
+`draft-test-instances` capability states the reason.
+
+Both target checks SHALL run under the same row lock as the claimant check,
+and only after it. A caller who does not hold the claim SHALL therefore meet
 `NotClaimantError`, whatever target it names. The other order would make this
 route answer whether an arbitrary `user_id` exists. Any actor holding a claim
 on any instance could ask, one try at a time.
@@ -1020,13 +1051,14 @@ on any instance could ask, one try at a time.
 
 #### Scenario: A non-claimant cannot delegate
 
-- **WHEN** an actor who does not hold the current claim calls `delegateClaim`
+- **WHEN** an actor who may read the instance and does not hold the current
+  claim calls `delegateClaim`
 - **THEN** it throws `NotClaimantError` and leaves the existing claim as it was
 
 #### Scenario: A delegate target need not be an eligible candidate
 
 - **WHEN** `delegateClaim` names a target actor id absent from
-  `assignment.candidates`
+  `assignment.candidates` on an ordinary instance
 - **THEN** the call still succeeds, and that actor becomes the claimant
 
 <!-- antislop: allow passive-voice - the scenario title must match the live spec verbatim, or archive drops it -->
@@ -1039,16 +1071,32 @@ on any instance could ask, one try at a time.
 
 #### Scenario: A non-claimant learns nothing about the target
 
-- **WHEN** an actor who does not hold the current claim calls
-  `delegateClaim` with a target id absent from the directory
+- **WHEN** an actor who may read the instance and does not hold the current
+  claim calls `delegateClaim` with a target id absent from the directory
 - **THEN** it throws `NotClaimantError`, the same error it throws for a
   target the directory does hold
 
 #### Scenario: A deployment with no local accounts delegates as before
 
 - **WHEN** the calling actor's id does not resolve in the local account
-  directory, and `delegateClaim` names any target id
+  directory
+- **AND** `delegateClaim` names any target id on an ordinary instance
 - **THEN** the call succeeds, exactly as it does today
+
+#### Scenario: A test instance's claim goes only to its starter or an administrator
+
+- **WHEN** the claimant of a test instance's step calls `delegateClaim`
+- **AND** the target is neither the instance's starter nor a directory account
+  holding `system:admin`
+- **THEN** it throws `AuthorizationError`, the claim stays with the calling
+  actor, and the engine appends no `assignment.delegated` event
+
+#### Scenario: A test instance's claim goes back to its starter
+
+- **WHEN** an administrator holds the claim on a test instance's step
+- **AND** calls `delegateClaim` naming the instance's starter
+- **THEN** it returns the write result with `assignment.claimedBy` set to the
+  starter's id
 
 ### Requirement: Save an instance form draft through the runtime API
 
@@ -1058,6 +1106,9 @@ the per-instance draft of the `instance-form-drafts` capability. It SHALL
 authorize the actor by the same relationship rule `submitAndTransition`
 enforces. On a step with an assignment, the current claimant alone may save. On
 a step without one, the instance starter or an `ADMIN_ROLE` holder may save.
+A caller who may not read the instance meets `AuthorizationError` in place of
+`NotClaimedError` or `NotClaimantError`. The `instance-visibility-set` requirement "A typed write refusal reaches
+readers only" states that rule.
 
 It SHALL reject a non-running instance with `InstanceNotRunningError`, but only
 for a caller who may read the instance. Any other caller gets
@@ -1075,8 +1126,8 @@ and record the instance's current step as the draft's step.
 <!-- antislop: allow passive-voice - the scenario title must match the live spec verbatim, or archive drops it -->
 #### Scenario: A non-claimant is refused
 
-- **WHEN** an actor who does not hold the claim calls `saveInstanceDraft` on a
-  running, assignment-bearing instance
+- **WHEN** an actor who may read the instance and does not hold the claim
+  calls `saveInstanceDraft` on a running, assignment-bearing instance
 - **THEN** it throws `NotClaimedError` or `NotClaimantError` and stores
   nothing
 
@@ -1363,6 +1414,7 @@ submission time is therefore no longer an expected condition.
   submission
 
 <!-- antislop: allow passive-voice - the requirement title must match the live spec verbatim, or archive drops it -->
+
 ### Requirement: An operation targeting a non-running instance is rejected at the boundary
 
 `submitAndTransition`, `claimStep`, `releaseClaim`, and `delegateClaim` SHALL
@@ -1372,11 +1424,11 @@ SHALL run after the call loads the instance under its row lock and before the
 engine commits any work. The rejection is therefore exact, and no optimistic
 check races it.
 
-`submitAndTransition` SHALL report that error to a caller who may read the
+Each of the four SHALL report that error to a caller who may read the
 instance. Any other caller gets `AuthorizationError`, as "A write call reveals
-a finished instance only to a reader" states. `claimStep`, `releaseClaim` and
-`delegateClaim` keep the order above. Their status check comes before any
-claimant guard.
+a finished instance only to a reader" states. The order stays as above. The
+status check comes before any claimant guard, and the reader check runs on
+the refusal alone.
 
 The engine-level no-op SHALL remain. `commitManualTransition` and
 `updateAssignment` keep returning the instance unchanged for a non-running
@@ -1420,14 +1472,16 @@ has left the step the data belonged to.
 <!-- antislop: allow passive-voice - the scenario title must match the live spec verbatim, or archive drops it -->
 #### Scenario: Claim and release are rejected the same way
 
-- **WHEN** `claimStep` or `releaseClaim` targets a non-running instance
+- **WHEN** a caller who may read a non-running instance calls `claimStep` or
+  `releaseClaim` on it
 - **THEN** it throws `InstanceNotRunningError`, rather than returning the
   instance unchanged
 
 <!-- antislop: allow passive-voice - the scenario title must match the live spec verbatim, or archive drops it -->
 #### Scenario: Delegate is rejected the same way claim and release are
 
-- **WHEN** `delegateClaim` targets a non-running instance
+- **WHEN** a caller who may read a non-running instance calls `delegateClaim`
+  on it
 - **THEN** it throws `InstanceNotRunningError`. The call runs no claimant
   guard, writes nothing and appends no event
 
@@ -1451,6 +1505,13 @@ has left the step the data belonged to.
 - **WHEN** an actor who may not read a cancelled instance calls
   `submitAndTransition` on it
 - **THEN** it throws `AuthorizationError` and never `InstanceNotRunningError`
+
+#### Scenario: A non-reader claiming a finished instance learns no status
+
+- **WHEN** an actor who may not read a completed instance calls `claimStep`,
+  `releaseClaim` or `delegateClaim` on it
+- **THEN** each call throws `AuthorizationError` and never
+  `InstanceNotRunningError`
 
 ### Requirement: Post a free-text comment on an instance through the runtime API
 
@@ -1970,22 +2031,15 @@ re-derives the process/step fallback itself.
 - **THEN** the returned view still carries a fully resolved
   `collaboration`
 
-### Requirement: A write call answers a write result, never the instance
+### Requirement: Every write call answers a write result, never the instance
 
-`cancelInstance`, `claimStep`, `releaseClaim` and `delegateClaim` SHALL
-return a write result. The result SHALL carry `instanceId`, `status` and
-`transitionSeq`. It SHALL carry `assignment` only while the instance is
-running and has one. It SHALL NOT carry `data`, `startedBy`, `version` or any
-other member of the instance. A stored `null` assignment SHALL NOT reach the
-result.
+`submitAndTransition`, `cancelInstance`, `claimStep`, `releaseClaim` and
+`delegateClaim` SHALL return a write result. It SHALL carry `instanceId`,
+`status` and `transitionSeq`, plus `assignment` while the instance runs and has
+one. It SHALL have no other member of the instance, and no stored `null`
+assignment.
 
-These calls authorize the actor to change an instance. They do not authorize
-the actor to read it. Four callers write without a read right: a holder of
-`system:cancel-any`, a holder of a stored `cancel` grant, a candidate on a
-test instance, and a starter whom a revocation names. The write result gives each of them what the call changed
-and nothing else.
-
-A caller who needs the instance reads it through `getInstanceView`. That call
+A caller who needs the instance reads it through `getInstanceView`, which
 applies the read rule.
 
 #### Scenario: Cancel returns no instance data
@@ -1995,6 +2049,19 @@ applies the read rule.
   `transitionSeq`
 - **AND** the result has no `data` member and no `startedBy` member
 
+#### Scenario: Release and delegate answer the same shape
+
+- **WHEN** the claimant releases the claim, or delegates it
+- **THEN** each call returns the write result with the new `assignment`
+- **AND** neither result has a `data` member
+
+### Requirement: A write call authorizes no read
+
+A write call SHALL authorize the actor to change an instance, never to read it.
+Three callers write without a read right: a `system:cancel-any` holder, a
+stored `cancel` grant's holder, and a revoked starter. The
+write result gives each of them what the call changed and nothing else.
+
 #### Scenario: Cancelling a completed instance returns no data
 
 - **WHEN** a holder of `system:cancel-any`, who may not read the instance,
@@ -2003,17 +2070,26 @@ applies the read rule.
 - **AND** the result has no `assignment` member
 - **AND** the engine changes nothing on the instance
 
-#### Scenario: A candidate on a test instance claims and reads no data
+### Requirement: Submit answers the state its cascade leaves
 
-- **WHEN** a candidate who did not start a test instance claims its step
-- **THEN** the result carries the new `assignment`
-- **AND** the result has no `data` member
+`submitAndTransition` SHALL return the write result for the state its
+automatic cascade leaves. When that cascade raises `AutomaticCascadeLoop`, the
+call SHALL still throw it, and the transition SHALL stay committed.
 
-#### Scenario: Release and delegate answer the same shape
+#### Scenario: Submit answers the write result
 
-- **WHEN** the claimant releases the claim, or delegates it
-- **THEN** each call returns the write result with the new `assignment`
-- **AND** neither result has a `data` member
+- **WHEN** the claimant submits data that moves the instance to its next step
+- **THEN** the call returns `instanceId`, `status` and the new
+  `transitionSeq`
+- **AND** the result carries the next step's `assignment` when that step
+  declares one
+- **AND** the result has no `data` member and no `currentStepId` member
+
+#### Scenario: A submission that completes the instance answers no assignment
+
+- **WHEN** a submission moves the instance onto a terminal step that declares
+  an assignment
+- **THEN** the result carries `status` `completed` and no `assignment` member
 
 ### Requirement: A null value in a submission clears the field
 

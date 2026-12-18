@@ -12,13 +12,14 @@ import { Chrome } from "../src/shell/Chrome.js";
  * `<header>` landmark, and the area name is the register tab's own text —
  * neither depends on a class name the compiler may hash.
  */
-function renderChrome(): string {
+function renderChrome(contentLang?: string, locale: "en" | "de" = "en"): string {
   return renderToStaticMarkup(
     <Chrome
       area="app"
       roles={["system:author"]}
       session={{ displayName: "Ada Lovelace", actorId: "user_1" }}
-      locale="en"
+      locale={locale}
+      contentLang={contentLang}
       onLocaleChange={() => {}}
       onLogout={() => {}}
       onGoToArea={() => {}}
@@ -49,5 +50,16 @@ describe("Chrome's header", () => {
     // the name alone.
     expect(headerHtml).toMatch(/<span\b[^>]*><span\b[^>]*\btitle="Ada Lovelace"[^>]*>Ada Lovelace<\/span><\/span>/);
     expect(headerHtml.match(/\btitle="/g)?.length ?? 0).toBe(1);
+  });
+
+  it("marks the shell with contentLang and the header with the interface language", () => {
+    const html = renderChrome("en", "de");
+    expect(html).toMatch(/^<div class="shell" lang="en">/);
+    expect(html).toMatch(/<header lang="de"/);
+  });
+
+  it("adds no lang attribute to the shell or the header without contentLang", () => {
+    const html = renderChrome();
+    expect(html.slice(0, html.indexOf("</header>"))).not.toContain("lang=");
   });
 });

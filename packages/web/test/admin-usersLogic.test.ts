@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
 import { parseRoles, appendRole, managerChoices, managerLabel, managerValueOf } from "../src/areas/admin/screens/usersLogic.js";
 
@@ -116,4 +117,19 @@ describe("managerValueOf", () => {
   it("passes any other value through as the target id", () => {
     expect(managerValueOf("user_b")).toBe("user_b");
   });
+});
+
+describe("the Users screen's password submits", () => {
+  // ponytail: source-level check. The screen's submit handlers hold state setters, so a
+  // render test is the upgrade; until then this pins that a submit clears the old refusal list first.
+  const source = readFileSync(new URL("../src/areas/admin/screens/UsersScreen.tsx", import.meta.url), "utf8");
+
+  for (const name of ["savePassword", "saveNewUser"]) {
+    it(`${name} clears the refusal list before it sends`, () => {
+      const body = source.slice(source.indexOf(`const ${name} = async`));
+      const clear = body.indexOf("setRefusal(undefined)");
+      expect(clear).toBeGreaterThan(-1);
+      expect(clear).toBeLessThan(body.indexOf("await busy("));
+    });
+  }
 });

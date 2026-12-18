@@ -1,34 +1,4 @@
 import type { Collaboration } from "workflow-engine/schema";
-import { deriveKey, dedupeKey, shouldAutoDeriveKey } from "../draft/deriveKey.js";
-import { resolveDraftLocalizedText, type DraftLocalizedText } from "../draft/localized-text.js";
-
-/**
- * A step's label edit's whole key decision (design.md: "Extract the step-key
- * decision"), read by the step page's name line, the one route that writes a
- * step's label.
- *
- * Derivation reads only the base-locale entry of both the prior and the new
- * label (design.md Decisions: "Derivation reads only the base-locale
- * entry"), so an edit to a non-base content locale's entry resolves to the
- * same base-locale text on both sides and the lock check sees no change.
- *
- * Returns the derived-and-deduped key when the lock check says auto-fill is
- * still live, or `undefined` when it says to leave `key` untouched — the
- * caller applies the return value only when it's defined.
- */
-export function nextStepKey(
-  currentKey: string,
-  priorLabel: DraftLocalizedText,
-  newLabel: DraftLocalizedText,
-  baseLocale: string,
-  siblingKeys: ReadonlySet<string>,
-): string | undefined {
-  const priorDerived = deriveKey(resolveDraftLocalizedText(priorLabel, baseLocale, baseLocale) ?? "");
-  if (!shouldAutoDeriveKey(currentKey, priorDerived)) return undefined;
-
-  const newDerived = deriveKey(resolveDraftLocalizedText(newLabel, baseLocale, baseLocale) ?? "");
-  return dedupeKey(newDerived, siblingKeys);
-}
 
 /**
  * A step's own `collaboration` override after the Collaboration section's

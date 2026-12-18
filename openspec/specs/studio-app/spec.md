@@ -1466,6 +1466,7 @@ the new version number. The Settings tab's Developer view SHALL hold its
 <!-- antislop: allow synonym-rotation -->
 
 <!-- Why: the heading repeats the live spec's wording, which a MODIFIED block must match. -->
+
 ### Requirement: The panels screen is a routed sub-state of the edit screen
 
 <!-- antislop: allow trailing-negation synonym-rotation -->
@@ -3803,8 +3804,8 @@ value already flags that entry.
 Take the studio's currently selected `contentLocale`. Take an entry that
 carries the draft's `baseLocale` value but lacks that locale's own value.
 That entry SHALL draw a warning next to its `LocalizedTextInput`. The process
-label is the one exception: its warning SHALL stand directly below the header bar,
-so the bar keeps one row. The
+label is the one exception: its warning SHALL stand directly below the header bar.
+The
 warning SHALL NOT be an `EditorIssue`, and SHALL NOT block or delay
 publishing.
 
@@ -3885,8 +3886,7 @@ rule rejects a tree it exists to admit.
 <!-- Base wording stays verbatim in a MODIFIED block. -->
 - **WHEN** the edited language holds no process name
 - **THEN** the warning stands directly below the header bar
-- **AND** the bar keeps one row
-<!-- antislop: allow synonym-rotation -->
+- **AND** the bar's controls keep its first row
 
 ### Requirement: The panels screen and its process-wide views render from compiled styles
 
@@ -6118,3 +6118,29 @@ A create with a key the list does not hold SHALL NOT ask.
 
 - **WHEN** a curator types a key the list does not hold and presses Create
 - **THEN** the screen creates the template and asks nothing
+
+### Requirement: The studio's own text states that it reads in English
+
+The studio catalog reads in English whatever the interface language. The
+studio area SHALL therefore state that its text reads in English. Its screens
+and its area nav SHALL sit inside regions that carry `lang="en"`. The shell's
+header parts around them SHALL keep the interface language: the register tab
+and the account menu.
+
+#### Scenario: A studio screen reads as English under a German interface
+
+- **WHEN** the interface language is `de` and any studio screen shows
+- **THEN** the screen's nearest ancestor with a `lang` attribute carries
+  `lang="en"`
+- **AND** the account menu's nearest such ancestor carries `lang="de"`
+
+#### Scenario: The studio's area nav reads as English
+
+- **WHEN** the interface language is `de` and the studio area shows
+- **THEN** the area nav carries `lang="en"`
+
+#### Scenario: A studio dialog reads as English
+
+- **WHEN** the interface language is `de` and a studio dialog opens
+- **THEN** the dialog's nearest ancestor with a `lang` attribute carries
+  `lang="en"`

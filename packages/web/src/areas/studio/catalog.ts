@@ -3,7 +3,10 @@ import { resolveOverride } from "../../i18n/overrides.js";
 
 export type { CatalogKey };
 
-/** Fixed English catalog lookup — no locale state, so the override lookup passes the fixed "en". */
+/** The language of every studio string: the catalog carries English only. */
+export const STUDIO_LOCALE = "en" as const;
+
+/** Fixed English catalog lookup — no locale state, so the override lookup passes `STUDIO_LOCALE`. */
 export function t(key: CatalogKey): string {
-  return resolveOverride("studio", "en", key) ?? studioCatalog.en[key];
+  return resolveOverride("studio", STUDIO_LOCALE, key) ?? studioCatalog[STUDIO_LOCALE][key];
 }

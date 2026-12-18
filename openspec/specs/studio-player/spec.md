@@ -37,7 +37,7 @@ newest published version. A filled "Test this draft" action creates a real, runn
 draft body instead of a published version, via the studio-only creation
 route. This action needs no published version to exist. The resulting
 instance behaves like any other from that point on, except that its claim
-also admits its starter and a `system:admin` holder (see
+admits only its starter and a `system:admin` holder (see
 `draft-test-instances`). The screen
 renders its current step as a form, accepts submissions through the same
 path-submission flow, and re-fetches the view the same way after every

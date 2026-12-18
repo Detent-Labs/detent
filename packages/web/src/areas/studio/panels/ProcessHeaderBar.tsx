@@ -7,8 +7,8 @@ import { useDraft } from "../draft/store.js";
 import { collectUsedLocales, missingTranslationWarning, nameInputPlaceholder, resolveDraftLocalizedText } from "../draft/localized-text";
 import { deriveKey, shouldAutoDeriveKey } from "../draft/deriveKey.js";
 import { LocalizedTextInput } from "./shared/LocalizedTextInput.js";
-import { PROCESS_HEADER_NAME_ID } from "../draft/process-tabs.js";
-import { IssueList } from "./shared/IssueList.js";
+import { PROCESS_HEADER_NAME_CHECK_ID, PROCESS_HEADER_NAME_ID } from "../draft/process-tabs.js";
+import { IssueItems } from "./shared/IssueList.js";
 import {
   DialogDeveloperView,
   DialogFact,
@@ -25,13 +25,13 @@ import {
 import { DiscardDraftDialog } from "./DiscardDraftDialog.js";
 import { localeOptionLabel } from "./shared/ContentLocaleSwitcher.js";
 import { PublishChanges } from "./PublishChanges.js";
-import { checksDotState, groupChecksBySource } from "../draft/checksRail.js";
+import { blockingRowCount } from "../draft/checksRail.js";
 import {
   editingLocaleNote,
   headerStateLine,
   nextVersionLabel,
-  publishAvailability,
   publishConfirmWord,
+  type PublishGate,
   saveFocusTarget,
   savedJustNowLeft,
   stateAnnouncement,
@@ -43,20 +43,22 @@ import type { Draft } from "../draft/types.js";
 
 /** Every class this file's own markup renders, from `app.css`. */
 const styles = stylex.create({
+  // A grid of the back control's column and the rest, so the sentence block
+  // under the rest starts at the name's left edge with no measured offset.
   headerBar: {
-    display: "flex",
-    flexWrap: "wrap",
+    display: "grid",
+    gridTemplateColumns: "auto minmax(0, 1fr)",
     alignItems: "baseline",
-    gap: space.s3,
+    columnGap: space.s3,
     paddingBottom: space.s3,
     borderBottomWidth: 2,
     borderBottomStyle: "solid",
     borderBottomColor: colors.divider,
     marginBottom: space.s3,
   },
-  // Back, name, issue sentence, state, the note and the Versions
-  // offer. It takes the row's free space from a zero basis and wraps inside
-  // itself, so a control appearing here moves nothing in the trailing cluster.
+  // The name, state, the note and the Versions offer. It takes the row's free
+  // space from a zero basis and wraps inside itself, so a control appearing
+  // here moves nothing in the trailing cluster.
   // The minimum basis keeps the name readable: where the row cannot give the
   // group that much beside the cluster, the cluster wraps under it.
   leading: {
@@ -117,6 +119,28 @@ const styles = stylex.create({
     borderLeftColor: colors.advisory,
     paddingLeft: space.s2,
   },
+  // The leading group and the trailing cluster, wrapping as one flex row beside
+  // the back control's column.
+  firstRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    gap: space.s3,
+    minWidth: 0,
+  },
+  // The bar's last row: the process sentences, under the name's left edge.
+  // Below 30rem the back control's column would squeeze the sentences into
+  // what it leaves, so they span the bar's whole width there.
+  sentences: {
+    gridColumn: { default: 2, "@media (max-width: 30rem)": "1 / -1" },
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s1,
+    marginTop: space.s2,
+  },
+  sentenceList: {
+    margin: 0,
+  },
   // The state line's own ground is the muted tone. Unsaved words and a fresh
   // version each pick their own (`studio-canvas`, `studio-publish`).
   stateLine: {
@@ -161,7 +185,7 @@ const styles = stylex.create({
     fontFamily: fonts.mono,
   },
   // Wraps the button group and the `⋮` menu as one flex item within
-  // `headerBar`, so `headerBar`'s own wrap never splits them onto separate
+  // `firstRow`, so `firstRow`'s own wrap never splits them onto separate
   // lines with the menu stranded at the row's left edge. Only this outer
   // wrapper carries `marginLeft: "auto"` — an auto-margin on each of its two
   // children as well would split the row's free space between them and open
@@ -177,9 +201,13 @@ const styles = stylex.create({
     flex: "0 1 auto",
     marginLeft: "auto",
   },
+  // The cluster's one baseline item, so the cluster takes the buttons'
+  // baseline in every state. With none, the cluster takes its first item's,
+  // and the Publish reason, when it stands, would shift Publish on the row.
   draftActions: {
     display: "flex",
     alignItems: "center",
+    alignSelf: "baseline",
     gap: space.s2,
   },
   // In flow, as the cluster's own leading item. The cluster is right-aligned
@@ -304,21 +332,20 @@ const styles = stylex.create({
 });
 
 /** The Publish control points `aria-describedby` here whenever it carries a
- * reason. Two reach it: the permission is absent, or a blocking issue stands
- * in the draft. One header bar renders per screen, so one constant id
+ * reason: the permission is absent, the draft has no step, or a blocking
+ * row stands. One header bar renders per screen, so one constant id
  * suffices. */
 const PUBLISH_REASON_ID = "studio-publish-reason";
 
 /**
- * The header bar's Publish control (studio-publish: "The studio offers
- * Publish only where the engine would admit it, and names the reason
- * otherwise"). `PublishReasonLine` below renders the reason itself, from its
- * own place on the header row.
+ * The header bar's Publish control (studio-publish: "Publish takes the
+ * accent fill only when a press opens the dialog"). `PublishReasonLine` below
+ * renders the reason itself, from its own place on the header row.
  *
- * Two reasons exist. An absent permission makes the control unavailable. A
- * blocking issue in the draft leaves it available and operable: the click
- * still opens the confirmation dialog, which states the same warning. The
- * reason says so before the click rather than only after.
+ * Three looks exist (`PublishGate`). Only `ready` takes the accent fill. A
+ * draft with no step, or with a blocking row, draws outlined at full strength
+ * and a press opens the Checks tab. An absent permission draws outlined with
+ * `aria-disabled` and a press does nothing.
  *
  * The control and its reason stand in two places in the row, so
  * `aria-describedby` carries the binding alone. An id reference needs no DOM
@@ -332,38 +359,29 @@ const PUBLISH_REASON_ID = "studio-publish-reason";
  * never a `title`: a tooltip reaches neither the keyboard nor a screen reader.
  */
 export function PublishNavControl({
-  canPublish,
-  blocked,
-  noStepYet = false,
+  gate,
   publishing,
   onPublish,
   triggerRef,
 }: {
-  canPublish: boolean;
-  /** True when the draft's worst open issue is a blocker. Adds a hidden
-   * reason; it leaves the control available and operable. */
-  blocked: boolean;
-  /** True when the draft has no step yet. Makes the control unavailable. */
-  noStepYet?: boolean;
+  gate: PublishGate;
   publishing: boolean;
+  /** Fires for every look but `denied`. The caller decides where the press goes. */
   onPublish: () => void;
   triggerRef?: RefObject<HTMLButtonElement | null>;
 }) {
-  const gate = publishAvailability(canPublish, blocked, noStepYet);
   return (
     <button
       ref={triggerRef}
       type="button"
-      className="btn btn-primary"
+      className={gate.look === "ready" ? "btn btn-primary" : "btn btn-secondary"}
       disabled={publishing}
-      // `aria-disabled` and the click guard read availability, so the
-      // blocked-but-permitted control stays operable. `aria-describedby`
-      // reads the reason instead, so the blocked case's text reaches the
-      // button the same way the permission case's does.
-      aria-disabled={gate.available ? undefined : true}
-      aria-describedby={gate.reasonKey ? PUBLISH_REASON_ID : undefined}
+      // `aria-disabled` marks the permission case alone. The no-step and
+      // blocked looks stay operable and at full strength: a press opens Checks.
+      aria-disabled={gate.look === "denied" ? true : undefined}
+      aria-describedby={gate.look === "ready" ? undefined : PUBLISH_REASON_ID}
       onClick={() => {
-        if (!gate.available) return;
+        if (gate.look === "denied") return;
         onPublish();
       }}
     >
@@ -378,34 +396,19 @@ export function PublishNavControl({
  * `marginLeft: auto` pins its trailing edge, so the cluster grows leftward
  * and no control moves (see `publishReason` above).
  *
- * The blocked reason takes the refusal tone. It names an issue the draft
- * carries, the same fact the Checks count colors. The permission-denied
- * reason keeps the muted tone: it names a fact about the actor instead.
- *
- * `publishAvailability` runs here a second time rather than taking a prop.
- * The function is pure over three booleans the header bar already holds, and a
- * threaded prop would let the button's reason and this line's reason drift.
+ * The blocked reasons take the refusal tone. They name an issue the draft
+ * carries, the same fact the Checks count colors. The permission and no-step
+ * reasons keep the muted tone. The gate comes from the hook, so the button's
+ * reason and this line's reason cannot drift.
  */
-export function PublishReasonLine({
-  canPublish,
-  blocked,
-  noStepYet = false,
-}: {
-  canPublish: boolean;
-  blocked: boolean;
-  noStepYet?: boolean;
-}) {
-  const gate = publishAvailability(canPublish, blocked, noStepYet);
-  if (!gate.reasonKey) return null;
+export function PublishReasonLine({ gate }: { gate: PublishGate }) {
+  if (gate.look === "ready") return null;
+  const blocked = gate.reasonKey === "draftToolbar.publishBlockedOne" || gate.reasonKey === "draftToolbar.publishBlockedMany";
+  const text =
+    "count" in gate ? t(gate.reasonKey).replace("{count}", () => String(gate.count)) : t(gate.reasonKey);
   return (
-    <span
-      id={PUBLISH_REASON_ID}
-      {...stylex.props(
-        styles.publishReason,
-        gate.reasonKey === "draftToolbar.publishBlockedReason" && styles.publishBlockedReason,
-      )}
-    >
-      {t(gate.reasonKey)}
+    <span id={PUBLISH_REASON_ID} {...stylex.props(styles.publishReason, blocked && styles.publishBlockedReason)}>
+      {text}
     </span>
   );
 }
@@ -638,16 +641,16 @@ interface Props {
    * failure state for the banners below, and `retry`/`discard`/`publish`/
    * `pendingDialog`/`resolveDialog` for the controls and the two dialogs. */
   actions: DraftToolbarActions;
-  /** Gates the Publish control and names the reason when unavailable
-   * (`studio-publish`). */
-  canPublish: boolean;
+  /** Opens the Checks tab and moves focus there. Publish calls it when its
+   * gate opens Checks (`studio-publish`). */
+  onOpenChecks: () => void;
   /** The published version the draft sits on. The state line prints it. The
    * publish dialog names the version a publish would mint from it, and compares
    * the draft with it. */
   baseVersion: number | null;
-  /** Feeds the publish dialog's open-issue count and its blocked state — the
-   * same groups the area nav's Checks control reads, so the two can never
-   * disagree. */
+  /** Feeds the publish dialog's open-issue count and its blocked state. The
+   * blocked state counts blocking rows, so a check held back with no row
+   * raises no warning. */
   validation: ValidationResult;
   /** The draft's resolved display label, named in both confirmation
    * dialogs. */
@@ -738,7 +741,7 @@ export function ProcessHeaderBar({
   noticeStands,
   jsonUnapplied,
   actions,
-  canPublish,
+  onOpenChecks,
   baseVersion,
   validation,
   processLabel,
@@ -767,10 +770,10 @@ export function ProcessHeaderBar({
   const [tryAgainPressed, setTryAgainPressed] = useState(false);
   if (tryAgainPressed && !actions.saving) setTryAgainPressed(false);
 
-  // The blocking verdict the publish dialog states, from the same groups the
-  // area nav's Checks control reads. The `view` group holds the studio's own
-  // findings and refuses no publish, so an advisory draft names no refusal.
-  const blocked = checksDotState(groupChecksBySource(validation), validation.noStepYet) === "blocker";
+  // The blocking verdict the publish dialog states: blocking rows alone. The
+  // `view` group holds the studio's own findings and refuses no publish, and a
+  // held-back check has no row, so neither names a refusal.
+  const blocked = blockingRowCount(validation.issues) > 0;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -816,6 +819,8 @@ export function ProcessHeaderBar({
 
   const dialogOpen = actions.pendingDialog !== null;
 
+  const processIssues = validation.issues.filter((i) => i.entityId === "process");
+  const nameGapStands = processIssues.some((i) => i.loc === "label");
   const headerBarNameInputProps = stylex.props(styles.headerBarNameInput);
   const headerBarMenuLinkProps = stylex.props(styles.headerBarMenuLink);
   const backControlProps = stylex.props(styles.backControl);
@@ -825,181 +830,196 @@ export function ProcessHeaderBar({
   return (
     <>
     <header {...stylex.props(styles.headerBar)}>
-      <div {...stylex.props(styles.leading)}>
-        <button
-          type="button"
-          className={`btn btn-ghost ${backControlProps.className}`}
-          style={backControlProps.style}
-          aria-label={t("headerBar.backLabel")}
-          onClick={onBack}
-        >
-          {t("headerBar.back")}
-        </button>
-        {/* The one h1 this route renders. Every other studio screen's own h1
-            names that screen's content the same way (Player, Versions, Tools),
-            and this names the loaded process.
+      <button
+        type="button"
+        className={`btn btn-ghost ${backControlProps.className}`}
+        style={backControlProps.style}
+        aria-label={t("headerBar.backLabel")}
+        onClick={onBack}
+      >{t("headerBar.back")}</button>
+      <div {...stylex.props(styles.firstRow)}>
+        <div {...stylex.props(styles.leading)}>
+          {/* The one h1 this route renders. Every other studio screen's own h1
+              names that screen's content the same way (Player, Versions, Tools),
+              and this names the loaded process.
 
-            Editable: studio-app's "canvas-primary surface" requirement lists the
-            process label as one of six LocalizedTextInput sites and requires it
-            "stays on the screen".
+              Editable: studio-app's "canvas-primary surface" requirement lists the
+              process label as one of six LocalizedTextInput sites and requires it
+              "stays on the screen".
 
-            `disabled` while the JSON surface is active, not conditionally
-            rendered: this header renders on both surfaces, but `studio-json-view`
-            names the process header among the draft-body-mutating components
-            that SHALL NOT stay reachable there, and this field calls `mutate()`.
-            A disabled input drops out of the tab order and fires no onChange, so
-            it satisfies "not reachable" while still showing the current value. */}
-        <h1 {...stylex.props(styles.headerBarName)}>
-          <LocalizedTextInput
-            id={PROCESS_HEADER_NAME_ID}
-            value={draft.label}
-            ariaLabel={t("headerBar.nameLabel")}
-            placeholder={nameInputPlaceholder(draft.label, draft.baseLocale, t("headerBar.unnamedProcess"))}
-            disabled={!structureActive}
-            className={headerBarNameInputProps.className}
-            style={headerBarNameInputProps.style}
-            onChange={(next) => {
-              const baseLocale = draft.baseLocale ?? "en";
-              const priorDerivedKey = deriveKey(resolveDraftLocalizedText(draft.label, baseLocale, baseLocale) ?? "");
-              const deriveNextKey = shouldAutoDeriveKey(draft.key ?? "", priorDerivedKey);
-              mutate((d) => {
-                d.label = next;
-                if (deriveNextKey) {
-                  d.key = deriveKey(resolveDraftLocalizedText(next, baseLocale, baseLocale) ?? "");
-                }
-              });
-            }}
+              `disabled` while the JSON surface is active, not conditionally
+              rendered: this header renders on both surfaces, but `studio-json-view`
+              names the process header among the draft-body-mutating components
+              that SHALL NOT stay reachable there, and this field calls `mutate()`.
+              A disabled input drops out of the tab order and fires no onChange, so
+              it satisfies "not reachable" while still showing the current value. */}
+          <h1 {...stylex.props(styles.headerBarName)}>
+            <LocalizedTextInput
+              id={PROCESS_HEADER_NAME_ID}
+              value={draft.label}
+              ariaLabel={t("headerBar.nameLabel")}
+              placeholder={nameInputPlaceholder(draft.label, draft.baseLocale, t("headerBar.unnamedProcess"))}
+              disabled={!structureActive}
+              ariaInvalid={nameGapStands ? true : undefined}
+              ariaDescribedBy={nameGapStands ? PROCESS_HEADER_NAME_CHECK_ID : undefined}
+              className={headerBarNameInputProps.className}
+              style={headerBarNameInputProps.style}
+              onChange={(next) => {
+                const baseLocale = draft.baseLocale ?? "en";
+                const priorDerivedKey = deriveKey(resolveDraftLocalizedText(draft.label, baseLocale, baseLocale) ?? "");
+                const deriveNextKey = shouldAutoDeriveKey(draft.key ?? "", priorDerivedKey);
+                mutate((d) => {
+                  d.label = next;
+                  if (deriveNextKey) {
+                    d.key = deriveKey(resolveDraftLocalizedText(next, baseLocale, baseLocale) ?? "");
+                  }
+                });
+              }}
+            />
+          </h1>
+          <DraftStateLine
+            ref={stateLineRef}
+            dirty={isDirty}
+            failed={actions.saveFailed !== null}
+            conflict={conflict}
+            noticeStands={noticeStands}
+            jsonUnapplied={jsonUnapplied}
+            lastSavedAt={lastSavedAt}
+            baseVersion={baseVersion}
+            justPublished={justPublished}
           />
-        </h1>
-        <IssueList entityId="process" />
-        <DraftStateLine
-          ref={stateLineRef}
-          dirty={isDirty}
-          failed={actions.saveFailed !== null}
-          conflict={conflict}
-          noticeStands={noticeStands}
-          jsonUnapplied={jsonUnapplied}
-          lastSavedAt={lastSavedAt}
-          baseVersion={baseVersion}
-          justPublished={justPublished}
-        />
-        {editingLanguage !== undefined && (
-          <button type="button" className="btn btn-ghost" onClick={onOpenSettings}>
-            {t("headerBar.editingNote").replace("{language}", () => editingLanguage)}
-          </button>
-        )}
-        {justPublished && (
-          <button type="button" className="btn btn-ghost" onClick={onVersions}>
-            {t("headerBar.versions")}
-          </button>
-        )}
-      </div>
-
-      {/* Test and Publish, right-aligned ahead of the `⋮` trigger
-          (`studio-process-tabs`): always visible, never inside the menu, on
-          every tab and while the JSON surface is active — this row renders
-          unconditionally above the tab row regardless of `jsonOpen`. Wrapped
-          together with the `⋮` menu below in one `trailingCluster` so a narrow
-          viewport wraps them as a unit instead of stranding the menu alone at
-          the row's left edge. */}
-      <div {...stylex.props(styles.trailingCluster)}>
-        {/* The cluster's leading item, so the reason reads on the row's own
-            baseline beside the state it explains, wraps with the controls it
-            belongs to, and leaves the row's 2px bottom border whole. */}
-        <PublishReasonLine canPublish={canPublish} blocked={blocked} noStepYet={validation.noStepYet} />
-
-        <div {...stylex.props(styles.draftActions)}>
-          <button type="button" className="btn btn-secondary" onClick={onPlayer}>
-            {t("headerBar.test")}
-          </button>
-          <PublishNavControl
-            canPublish={canPublish}
-            blocked={blocked}
-            noStepYet={validation.noStepYet}
-            publishing={actions.publishing}
-            onPublish={() => {
-              if (actions.publish() === "conflict") reloadRef.current?.focus();
-            }}
-            triggerRef={publishTriggerRef}
-          />
-        </div>
-
-        <div {...stylex.props(styles.headerBarMenu)} ref={menuRef}>
-          <button
-            type="button"
-            className="btn btn-secondary studio-header-bar-menu-trigger"
-            aria-haspopup="true"
-            aria-expanded={menuOpen}
-            aria-label={t("headerBar.menuTrigger")}
-            ref={triggerRef}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <MoreVertical size={18} strokeWidth={1.75} aria-hidden="true" />
-          </button>
-          {menuOpen && (
-            <div {...stylex.props(styles.headerBarMenuPanel)}>
-              {/* Views: navigation to other views of this process, never a
-                  draft-body mutation, so it stays reachable whichever surface is
-                  active. Draft holds Save points and Discard draft. Publish stands in
-                  this row instead, and the process settings on the Settings tab
-                  (`studio-process-tabs`). The panel holds command buttons alone
-                  but implements no arrow-key navigation, so it carries no
-                  `role="menu"`/`menuitem` pair. */}
-              <div {...stylex.props(styles.headerBarMenuGroup)}>
-                <span {...stylex.props(styles.headerBarMenuLabel)}>{t("headerBar.menuGroupViews")}</span>
-                <button
-                  type="button"
-                  className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
-                  style={headerBarMenuLinkProps.style}
-                  onClick={() => runMenuAction(onToggleJson)}
-                >
-                  <FileJson size={18} strokeWidth={1.75} aria-hidden="true" />
-                  {t(structureActive ? "headerBar.jsonOpen" : "headerBar.jsonLeave")}
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
-                  style={headerBarMenuLinkProps.style}
-                  onClick={() => runMenuAction(onVersions)}
-                >
-                  <History size={18} strokeWidth={1.75} aria-hidden="true" />
-                  {t("headerBar.versions")}
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
-                  style={headerBarMenuLinkProps.style}
-                  onClick={() => runMenuAction(onPlayer)}
-                >
-                  <Play size={18} strokeWidth={1.75} aria-hidden="true" />
-                  {t("headerBar.player")}
-                </button>
-              </div>
-              <div {...stylex.props(styles.headerBarMenuGroup)}>
-                <span {...stylex.props(styles.headerBarMenuLabel)}>{t("headerBar.menuGroupDraft")}</span>
-                <button
-                  type="button"
-                  className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
-                  style={headerBarMenuLinkProps.style}
-                  onClick={() => runMenuAction(onSavePoints)}
-                >
-                  <Bookmark size={18} strokeWidth={1.75} aria-hidden="true" />
-                  {t("headerBar.savePoints")}
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-secondary btn-destructive ${headerBarMenuLinkProps.className}`}
-                  style={headerBarMenuLinkProps.style}
-                  onClick={() => runMenuAction(actions.discard)}
-                >
-                  <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
-                  {t("draftToolbar.discard")}
-                </button>
-              </div>
-            </div>
+          {editingLanguage !== undefined && (
+            <button type="button" className="btn btn-ghost" onClick={onOpenSettings}>
+              {t("headerBar.editingNote").replace("{language}", () => editingLanguage)}
+            </button>
+          )}
+          {justPublished && (
+            <button type="button" className="btn btn-ghost" onClick={onVersions}>
+              {t("headerBar.versions")}
+            </button>
           )}
         </div>
+
+        {/* Test and Publish, right-aligned ahead of the `⋮` trigger
+            (`studio-process-tabs`): always visible, never inside the menu, on
+            every tab and while the JSON surface is active — this row renders
+            unconditionally above the tab row regardless of `jsonOpen`. Wrapped
+            together with the `⋮` menu below in one `trailingCluster` so a narrow
+            viewport wraps them as a unit instead of stranding the menu alone at
+            the row's left edge. */}
+        <div {...stylex.props(styles.trailingCluster)}>
+          {/* The cluster's leading item, centred on the cluster's line beside
+              the controls it explains. It wraps with them and leaves the row's
+              2px bottom border whole. The buttons, not the reason, set the
+              cluster's baseline (`draftActions`). */}
+          <PublishReasonLine gate={actions.publishGate} />
+
+          <div {...stylex.props(styles.draftActions)}>
+            <button type="button" className="btn btn-secondary" onClick={onPlayer}>
+              {t("headerBar.test")}
+            </button>
+            <PublishNavControl
+              gate={actions.publishGate}
+              publishing={actions.publishing}
+              onPublish={() => {
+                const answer = actions.publish();
+                if (answer === "conflict") reloadRef.current?.focus();
+                else if (answer === "checks") onOpenChecks();
+              }}
+              triggerRef={publishTriggerRef}
+            />
+          </div>
+
+          <div {...stylex.props(styles.headerBarMenu)} ref={menuRef}>
+            <button
+              type="button"
+              className="btn btn-secondary studio-header-bar-menu-trigger"
+              aria-haspopup="true"
+              aria-expanded={menuOpen}
+              aria-label={t("headerBar.menuTrigger")}
+              ref={triggerRef}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <MoreVertical size={18} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            {menuOpen && (
+              <div {...stylex.props(styles.headerBarMenuPanel)}>
+                {/* Views: navigation to other views of this process, never a
+                    draft-body mutation, so it stays reachable whichever surface is
+                    active. Draft holds Save points and Discard draft. Publish stands in
+                    this row instead, and the process settings on the Settings tab
+                    (`studio-process-tabs`). The panel holds command buttons alone
+                    but implements no arrow-key navigation, so it carries no
+                    `role="menu"`/`menuitem` pair. */}
+                <div {...stylex.props(styles.headerBarMenuGroup)}>
+                  <span {...stylex.props(styles.headerBarMenuLabel)}>{t("headerBar.menuGroupViews")}</span>
+                  <button
+                    type="button"
+                    className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
+                    style={headerBarMenuLinkProps.style}
+                    onClick={() => runMenuAction(onToggleJson)}
+                  >
+                    <FileJson size={18} strokeWidth={1.75} aria-hidden="true" />
+                    {t(structureActive ? "headerBar.jsonOpen" : "headerBar.jsonLeave")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
+                    style={headerBarMenuLinkProps.style}
+                    onClick={() => runMenuAction(onVersions)}
+                  >
+                    <History size={18} strokeWidth={1.75} aria-hidden="true" />
+                    {t("headerBar.versions")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
+                    style={headerBarMenuLinkProps.style}
+                    onClick={() => runMenuAction(onPlayer)}
+                  >
+                    <Play size={18} strokeWidth={1.75} aria-hidden="true" />
+                    {t("headerBar.player")}
+                  </button>
+                </div>
+                <div {...stylex.props(styles.headerBarMenuGroup)}>
+                  <span {...stylex.props(styles.headerBarMenuLabel)}>{t("headerBar.menuGroupDraft")}</span>
+                  <button
+                    type="button"
+                    className={`btn btn-secondary ${headerBarMenuLinkProps.className}`}
+                    style={headerBarMenuLinkProps.style}
+                    onClick={() => runMenuAction(onSavePoints)}
+                  >
+                    <Bookmark size={18} strokeWidth={1.75} aria-hidden="true" />
+                    {t("headerBar.savePoints")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-secondary btn-destructive ${headerBarMenuLinkProps.className}`}
+                    style={headerBarMenuLinkProps.style}
+                    onClick={() => runMenuAction(actions.discard)}
+                  >
+                    <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
+                    {t("draftToolbar.discard")}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
+
+      {/* The process's own check sentences, the bar's last row. The name gap
+          prints as its own list so the name input can name it. */}
+      {processIssues.length > 0 && (
+        <div {...stylex.props(styles.sentences)}>
+          <IssueItems
+            issues={processIssues.filter((i) => i.loc === "label")}
+            anchorId={PROCESS_HEADER_NAME_CHECK_ID}
+            style={styles.sentenceList}
+          />
+          <IssueItems issues={processIssues.filter((i) => i.loc !== "label")} style={styles.sentenceList} />
+        </div>
+      )}
 
       {actions.pendingDialog === "publish" && (
         <PublishConfirmDialog
@@ -1058,9 +1078,9 @@ export function ProcessHeaderBar({
         </ul>
       )}
 
-      {/* Siblings of the header, not items inside it. The header is a wrapping
-          flex row, so a bordered banner placed in it stays one more item on a
-          wrapped line — the exact rendering that let a 403 reach the DOM and
+      {/* Siblings of the header, not items inside it. The header is a grid, so
+          a bordered banner placed in it stays one more grid item beside the
+          bar's controls — the exact rendering that let a 403 reach the DOM and
           reach nobody. `.studio-edit-screen` is a flex column, so a block
           sibling needs no rule of its own; the `.draft-incomplete` paragraph
           is already one.

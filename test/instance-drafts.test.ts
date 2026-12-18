@@ -174,11 +174,14 @@ test.skipIf(!DB)("saveInstanceDraft: a non-claimant on an assignment-bearing ste
   const created = await createProcessInstance(PID, actor, dataSourceReg);
   const outsider: Actor = { id: "user_outsider", roles: [] };
 
-  await expectRejects(saveInstanceDraft(created.instanceId, {}, outsider, sql), NotClaimedError);
+  // The starter reads the instance, so it learns the typed refusal; the outsider reads nothing.
+  await expectRejects(saveInstanceDraft(created.instanceId, {}, actor, sql), NotClaimedError);
+  await expectRejects(saveInstanceDraft(created.instanceId, {}, outsider, sql), AuthorizationError);
 
   const claimant: Actor = { id: "approver", roles: [] };
   await claimStep(created.instanceId, claimant);
-  await expectRejects(saveInstanceDraft(created.instanceId, {}, outsider, sql), NotClaimantError);
+  await expectRejects(saveInstanceDraft(created.instanceId, {}, actor, sql), NotClaimantError);
+  await expectRejects(saveInstanceDraft(created.instanceId, {}, outsider, sql), AuthorizationError);
 });
 
 test.skipIf(!DB)("saveInstanceDraft: the starter saves on an assignment-less step", async () => {

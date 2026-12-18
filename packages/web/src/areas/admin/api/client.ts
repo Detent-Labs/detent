@@ -12,6 +12,7 @@ import type {
   MigrationResult,
   OutboxPage,
   OutboxRow,
+  PasswordPolicyRecord,
   PendingTimerPage,
   ProcessSummary,
   UiStringOverrideMap,
@@ -19,6 +20,7 @@ import type {
   UserSummary,
   VersionSummary,
 } from "./types.js";
+import type { PasswordRulesView } from "../../../api/types.js";
 import { AppClientError, getInstanceRecord, getJson, request } from "../../../api/client.js";
 
 /** The admin area threw its own error class before the consolidation; this keeps the name its screens use. */
@@ -124,23 +126,47 @@ export async function listUsers(token: string, opts: { limit?: number; cursor?: 
 }
 
 /** Creates a local account. A 409 means an account already holds that email. The password travels to its holder out of band: the engine sends no mail. */
-export async function createUser(email: string, password: string, roles: string[], token: string): Promise<UserSummary> {
+export async function createUser(email: string, password: string, roles: string[], token: string, mustChange?: boolean): Promise<UserSummary> {
   const res = await request("/admin/users", token, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, password, roles }),
+    body: JSON.stringify({ email, password, roles, ...(mustChange === undefined ? {} : { mustChange }) }),
   });
   return (await res.json()) as UserSummary;
 }
 
-/** Sets an account's password on its holder's behalf. Does not revoke a token already issued to them: no JWT claim derives from the password. */
-export async function setUserPassword(userId: string, password: string, token: string): Promise<UserSummary> {
+/** Sets an account's password on its holder's behalf. Every session the account holds ends. `mustChange` marks the account for a change at its next login. */
+export async function setUserPassword(userId: string, password: string, token: string, mustChange?: boolean): Promise<UserSummary> {
   const res = await request(`/admin/users/${encodeURIComponent(userId)}/password`, token, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify({ password, ...(mustChange === undefined ? {} : { mustChange }) }),
   });
   return (await res.json()) as UserSummary;
+}
+
+/** Sets the must-change mark, the exemption or both, with no new password. A 400 `password-state-conflict` means the result would carry both flags. */
+export async function setPasswordState(token: string, userId: string, state: { mustChange?: boolean; exempt?: boolean }): Promise<UserSummary> {
+  const res = await request(`/admin/users/${encodeURIComponent(userId)}/password-state`, token, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(state),
+  });
+  return (await res.json()) as UserSummary;
+}
+
+export function getPasswordPolicy(token: string): Promise<PasswordPolicyRecord> {
+  return getJson<PasswordPolicyRecord>("/admin/password-policy", token);
+}
+
+/** The body carries exactly the six settings; the server answers 400 for a bound violation. */
+export async function putPasswordPolicy(policy: PasswordRulesView, token: string): Promise<PasswordPolicyRecord> {
+  const res = await request("/admin/password-policy", token, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(policy),
+  });
+  return (await res.json()) as PasswordPolicyRecord;
 }
 
 export async function disableUser(userId: string, token: string): Promise<UserSummary> {

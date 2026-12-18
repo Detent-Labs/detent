@@ -59,7 +59,7 @@ Declared directly in a `package.json` (root or a `packages/*` workspace).
 | `@playwright/test` | 1.64.1 | Apache-2.0 |
 | `@stylexjs/stylex` | 0.19.1 | MIT |
 | `@stylexjs/unplugin` | 0.19.1 | MIT |
-| `@types/bun` | 1.4.4 | MIT |
+| `@types/bun` | 1.4.5 | MIT |
 | `@types/react` | 19.3.0 | MIT |
 | `@types/react-dom` | 19.3.0 | MIT |
 | `@vitejs/plugin-react` | 6.3.0 | MIT |
@@ -76,6 +76,18 @@ Declared directly in a `package.json` (root or a `packages/*` workspace).
 `^19`, and `packages/form-ui` declares `^19` as a peer range. The two type
 packages resolve once too. Both workspaces declare `@types/react` and
 `@types/react-dom` at `^19`.
+
+## Bundled data
+
+### Common-password list
+
+`src/auth/common-passwords.txt` derives from SecLists, file
+`Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt`
+(the top 100,000 entries of the Xato 10-million password list), licensed
+MIT. Source: <https://github.com/danielmiessler/SecLists>, commit
+`86cceb3007e1e45351dcc2c60233dc0d3734f8ff`, retrieved 2026-12-17. The file
+lowercases, NFKC-normalizes and trims each entry, drops entries shorter than
+8 code points, removes duplicates and sorts the rest.
 
 ## Transitive dependencies
 

@@ -45,11 +45,11 @@ describe("t() consults the override before the builtin catalog", () => {
       shell: { en: { "login.title": "Sign in" } },
       app: { de: { "tasks.title": "Meine Arbeit" } },
       // Studio carries `en` alone, and its `t(key)` passes that fixed locale.
-      studio: { en: { "app.title": "Acme Designer" } },
+      studio: { en: { "stepSections.paths": "Acme Designer" } },
     });
     expect(shellT("en", "login.title")).toBe("Sign in");
     expect(appT("de", "tasks.title")).toBe("Meine Arbeit");
-    expect(studioT("app.title")).toBe("Acme Designer");
+    expect(studioT("stepSections.paths")).toBe("Acme Designer");
   });
 
   it("a key with no override keeps its builtin value", () => {
