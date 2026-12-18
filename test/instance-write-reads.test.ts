@@ -29,6 +29,7 @@ import {
   restoreVisibility,
   listInstances,
   getInstanceRecord,
+  previewReportDraft,
   InstanceNotRunningError,
 } from "../src/runtime/api.js";
 import { toWriteResult, refuseToNonReader, WRITE_REFUSALS, loadInstanceForActor } from "../src/runtime/internal.js";
@@ -37,6 +38,7 @@ import { NotFoundError } from "../src/errors.js";
 import { CANCEL_ANY_ROLE, ADMIN_ROLE, AUTHOR_ROLE, DEVELOPER_ROLE, AuthorizationError } from "../src/auth/authorize.js";
 import type { Instance, InstanceId, ProcessBody, ProcessId, PathId } from "../src/schema/definition.js";
 import type { Actor } from "../src/cel/eval.js";
+import { writeGrant } from "../src/auth/grants.js";
 import { clearInstanceAudit } from "./audit-cleanup.js";
 
 const DB = !!process.env.DATABASE_URL;
@@ -61,7 +63,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE outbox, instances, history_entries, instance_events, instance_drafts, instance_principals, instance_principals_denied, definitions`;
+  if (DB) await sql`TRUNCATE outbox, instances, history_entries, instance_events, instance_drafts, instance_principals, instance_principals_denied, definitions, permission_grants`;
   if (DB) await clearInstanceAudit();
 });
 
@@ -797,5 +799,105 @@ describe("the record read honors a revocation on its starter branch", () => {
     // The test-instance rule precedes the denial test, so a revocation does not close the Player.
     const after = await getInstanceRecord(testInstance.instanceId, writer, {}, sql);
     expect(revocationsOf(after, writer)).toHaveLength(1);
+  });
+});
+
+// ============================================================
+// An assignment is live only while the instance runs
+// ============================================================
+
+const TERMINAL_PID = "proc_write_terminal_assignment" as ProcessId;
+const REPORT_ROLE = "terminal_report_readers";
+
+// step_a (no assignment) --(path_ab, manual)--> step_b (terminal, assigned to user_1).
+// A finished instance keeps the terminal step's assignment.
+const terminalAssignedBody = (): ProcessBody =>
+  ({
+    key: "terminal_assigned",
+    label: { en: "Terminal assigned" },
+    baseLocale: "en",
+    fields: [],
+    workflow: {
+      initialStep: "step_a",
+      steps: [
+        { id: "step_a", key: "a", label: { en: "A" }, type: "task", paths: [{ id: "path_ab", key: "ab", label: "Ab", to: "step_b", trigger: "manual" }] },
+        {
+          id: "step_b", key: "b", label: { en: "B" }, type: "task", terminal: true,
+          assignment: { strategy: { type: "static", config: { candidates: ["user_1"] } } },
+        },
+      ],
+    },
+  }) as unknown as ProcessBody;
+
+/** A completed instance started by `startedBy` whose leftover assignment names user_1. */
+async function completedWithAssignment(startedBy: Actor): Promise<InstanceId> {
+  await publishBody(TERMINAL_PID, terminalAssignedBody(), reg, dataSourceReg);
+  await writeGrant({ role: REPORT_ROLE, permission: "read", scope: { type: "process", config: { processId: TERMINAL_PID } } }, sql);
+  const id = (await createProcessInstance(TERMINAL_PID, startedBy, dataSourceReg)).instanceId;
+  const done = await submitAndTransition(id, "path_ab" as PathId, {}, startedBy, dataSourceReg);
+  expect(done.status).toBe("completed");
+  expect(done.assignment?.candidates).toContain(candidate.id);
+  return id;
+}
+
+const principalsOf = (a: Actor) => [a.id, ...a.roles];
+const idsOf = (page: Awaited<ReturnType<typeof listInstances>>) => page.items.map((i) => i.instanceId as string);
+const mineIds = async (a: Actor) =>
+  idsOf(
+    await listInstances(
+      { assignedTo: a.id, assignedToRoles: a.roles, notRevokedFor: { actorId: a.id, principals: principalsOf(a) } },
+      { limit: 50 },
+      sql,
+    ),
+  );
+const visibleIds = async (a: Actor) => idsOf(await listInstances({ visibleTo: { actorId: a.id, principals: principalsOf(a) } }, { limit: 50 }, sql));
+const reportIds = async (a: Actor) =>
+  (await previewReportDraft({ processId: TERMINAL_PID, query: {}, columns: [] }, a, sql)).rows.map((r) => r.instanceId as string);
+
+describe("an assignment is live only while the instance runs", () => {
+  const reader: Actor = { id: candidate.id, roles: [REPORT_ROLE] };
+
+  test.skipIf(!DB)("a revoked candidate of a completed instance loses the direct read, the visible scope, the mine scope and the report row", async () => {
+    const id = await completedWithAssignment(starter);
+
+    // Baseline: unrevoked, the candidate keeps every read through participation.
+    expect((await loadInstanceForActor(id, reader, sql)).instance.instanceId).toBe(id);
+    expect(await visibleIds(reader)).toEqual([id]);
+    expect(await mineIds(reader)).toEqual([id]);
+    expect(await reportIds(reader)).toEqual([id]);
+
+    await revokeVisibility(id, reader.id, operator, sql);
+
+    expect(await rejection(loadInstanceForActor(id, reader, sql))).toBeInstanceOf(AuthorizationError);
+    expect(await visibleIds(reader)).toEqual([]);
+    expect(await mineIds(reader)).toEqual([]);
+    expect(await reportIds(reader)).toEqual([]);
+
+    await restoreVisibility(id, reader.id, operator, sql);
+    expect((await loadInstanceForActor(id, reader, sql)).instance.instanceId).toBe(id);
+    expect(await mineIds(reader)).toEqual([id]);
+  });
+
+  test.skipIf(!DB)("a revoked candidate of a running instance keeps every read through the live assignment", async () => {
+    const id = await startAssignedBy(starter);
+    await revokeVisibility(id, candidate.id, operator, sql);
+
+    expect((await loadInstanceForActor(id, candidate, sql)).instance.instanceId).toBe(id);
+    expect(await visibleIds(candidate)).toEqual([id]);
+    expect(await mineIds(candidate)).toEqual([id]);
+  });
+
+  test.skipIf(!DB)("the revoked actor who also started the completed instance loses the started scope and the record read", async () => {
+    const author: Actor = { id: candidate.id, roles: [AUTHOR_ROLE, REPORT_ROLE] };
+    const id = await completedWithAssignment(author);
+
+    expect((await startedScope(author)).ids).toEqual([id]);
+    expect((await getInstanceRecord(id, author, {}, sql)).items.length).toBeGreaterThan(0);
+
+    await revokeVisibility(id, author.id, operator, sql);
+
+    expect((await startedScope(author)).ids).toEqual([]);
+    expect(await rejection(getInstanceRecord(id, author, {}, sql))).toBeInstanceOf(AuthorizationError);
+    expect(await mineIds(author)).toEqual([]);
   });
 });

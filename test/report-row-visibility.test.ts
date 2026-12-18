@@ -114,16 +114,30 @@ test.skipIf(!DB)("a revoked viewer loses one row and keeps the rest", async () =
   expect(await rowIds(reportId, viewer)).toEqual([ids[1]!]);
 });
 
-test.skipIf(!DB)("a revoked viewer holding the current claim keeps that row", async () => {
+test.skipIf(!DB)("a revoked viewer holding the current claim keeps that row while the instance runs", async () => {
+  const { reportId, processId, ids } = await fixture(1);
+  await see(ids[0]!, viewer.id);
+  // A running instance: the fixture's own rows are terminal, so this one starts at a task step.
+  const runningBody = { ...body(), workflow: { initialStep: "step_run", steps: [{ id: "step_run", key: "run", label: { en: "Run" }, type: "task", paths: [{ id: "path_rd", key: "rd", label: "Rd", to: "step_done", trigger: "manual" }] }, { id: "step_done", key: "done", label: { en: "Done" }, type: "task", terminal: true }] } } as unknown as ProcessBody;
+  const v = await publishBody(processId, runningBody, reg, dataSourceReg);
+  const running = await createInstance(v.definition, { processId, version: v.version, startedBy: owner.id, data: { field_x: "run" } as Instance["data"] }, sql);
+  await see(running.instanceId, viewer.id);
+  await revokeVisibility(running.instanceId, viewer.id, admin, sql);
+  // A live claim outranks the revocation, the rule the list and the direct
+  // read already carry. Written onto the row directly: nothing else claims it.
+  await sql`UPDATE instances SET body = jsonb_set(body, '{assignment}', ${{ candidates: [], claimedBy: viewer.id }}) WHERE instance_id = ${running.instanceId}`;
+
+  expect(await rowIds(reportId, viewer)).toContain(running.instanceId);
+});
+
+test.skipIf(!DB)("a revoked viewer's leftover claim on a completed instance does not keep the row", async () => {
   const { reportId, ids } = await fixture(2);
   await see(ids[0]!, viewer.id);
+  await see(ids[1]!, viewer.id);
   await revokeVisibility(ids[0]!, viewer.id, admin, sql);
-  // A live claim outranks the revocation, the rule the list and the direct
-  // read already carry. Written onto the row directly: this fixture's one
-  // step is terminal, so no transition can claim it.
   await sql`UPDATE instances SET body = jsonb_set(body, '{assignment}', ${{ candidates: [], claimedBy: viewer.id }}) WHERE instance_id = ${ids[0]!}`;
 
-  expect(await rowIds(reportId, viewer)).toEqual([ids[0]!]);
+  expect(await rowIds(reportId, viewer)).toEqual([ids[1]!]);
 });
 
 test.skipIf(!DB)("the CSV export holds exactly the rows the table holds", async () => {
