@@ -272,11 +272,11 @@ describe("DraftToolbar.tsx wires the saved layout", () => {
 describe("EditScreen.tsx opens the repair screen for a malformed fetch", () => {
   const screen = stripComments(readFileSync(new URL("../src/areas/studio/screens/EditScreen.tsx", import.meta.url).pathname, "utf8"));
 
-  it("merges the last loaded record under the fetched one, so the permission flags survive a save point restore", () => {
-    expect(screen).toMatch(/onMalformedDraft=\{\(record, issues\) => openRepair\(\{ \.\.\.state\.record, \.\.\.record \}, issues\)\}/);
+  it("builds the record with malformedRecord from the last load and the surface's permission report", () => {
+    expect(screen).toMatch(/onMalformedDraft=\{\(record, surfaceCanPublish, issues\) => openRepair\(malformedRecord\(state\.record, surfaceCanPublish, record\), issues\)\}/);
   });
 
-  it("hands the surface's own permission report to a restore that carries none", () => {
-    expect(screen).toMatch(/onMalformedDraft: \(record, issues\) => onMalformedDraft\(\{ canPublish, \.\.\.record \}, issues\)/);
+  it("hands the surface's own permission report along with the fetched record", () => {
+    expect(screen).toMatch(/onMalformedDraft: \(record, issues\) => onMalformedDraft\(record, canPublish, issues\)/);
   });
 });

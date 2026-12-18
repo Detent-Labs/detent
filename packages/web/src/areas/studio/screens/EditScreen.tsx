@@ -60,7 +60,7 @@ import { describeCaughtError } from "../errors.js";
 import { useFail } from "../../../shell/useFail.js";
 import type { DraftShapeIssue } from "workflow-engine/schema/draft-shape";
 import { DraftRepairScreen } from "./DraftRepairScreen.js";
-import { storedBodyIssues } from "./draftRepairLogic.js";
+import { malformedRecord, storedBodyIssues } from "./draftRepairLogic.js";
 import { focusAtTop, scrollKeyboardFocusIntoView } from "../focusScroll.js";
 import { resolveDraftLocalizedText } from "../draft/localized-text";
 import type { SectionRequest } from "../panels/stepSummaries.js";
@@ -366,7 +366,7 @@ interface ProcessSurfaceProps {
   /** A reload or a save point restore fetched a body that fails the shape check. The
    * caller opens the repair screen over it, with the permission flags of the last load
    * under the record. */
-  onMalformedDraft: (record: MalformedDraftRecord, issues: DraftShapeIssue[]) => void;
+  onMalformedDraft: (record: MalformedDraftRecord, surfaceCanPublish: boolean, issues: DraftShapeIssue[]) => void;
 }
 
 /**
@@ -1092,7 +1092,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
     },
     // The surface's own permission report stands under the record. A reload's record
     // carries a fresh one and wins.
-    onMalformedDraft: (record, issues) => onMalformedDraft({ canPublish, ...record }, issues),
+    onMalformedDraft: (record, issues) => onMalformedDraft(record, canPublish, issues),
     // The draft changed, so the Versions offer goes. The selection drops what went,
     // or the canvas bar would count a step the draft no longer holds.
     onRestored: (record) => {
@@ -1697,7 +1697,7 @@ export function EditScreen({ processId, formStepId, tab, view, stepId, token, ro
         onUnappliedJsonChange={onUnappliedJsonChange}
         onFlushChange={onFlushChange}
         holdSaves={holdSaves}
-        onMalformedDraft={(record, issues) => openRepair({ ...state.record, ...record }, issues)}
+        onMalformedDraft={(record, surfaceCanPublish, issues) => openRepair(malformedRecord(state.record, surfaceCanPublish, record), issues)}
       />
     </DraftProvider>
   );
