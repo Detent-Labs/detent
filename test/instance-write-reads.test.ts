@@ -1,7 +1,7 @@
 /**
- * Write calls answer a write result, never the instance (runtime-api spec "A
- * write call answers a write result, never the instance"). The unit block
- * pins `toWriteResult`'s key set. The DB block drives `cancelInstance`,
+ * Write calls answer a write result, never the instance (runtime-api spec
+ * "Every write call answers a write result, never the instance"). The unit
+ * block pins `toWriteResult`'s key set. The DB block drives `cancelInstance`,
  * `claimStep`, `releaseClaim` and `delegateClaim` end to end and checks that
  * no instance member beyond the allowed four comes back. The reader blocks
  * pin the other half of the rule: a write call reports a non-running
@@ -29,14 +29,25 @@ import {
   restoreVisibility,
   listInstances,
   getInstanceRecord,
+  previewReportDraft,
   InstanceNotRunningError,
 } from "../src/runtime/api.js";
-import { toWriteResult, throwToReader, loadInstanceForActor } from "../src/runtime/internal.js";
+import { submitAndLoad } from "./helpers/submit-and-load.js";
+import { toWriteResult, refuseToNonReader, WRITE_REFUSALS, loadInstanceForActor } from "../src/runtime/internal.js";
 import { getInstanceDraft } from "../src/engine/instance-drafts.js";
 import { NotFoundError } from "../src/errors.js";
+import {
+  NotAssignedError,
+  NotACandidateError,
+  AlreadyClaimedError,
+  NotClaimedError,
+  NotClaimantError,
+  UnknownDelegateError,
+} from "../src/engine/transition.js";
 import { CANCEL_ANY_ROLE, ADMIN_ROLE, AUTHOR_ROLE, DEVELOPER_ROLE, AuthorizationError } from "../src/auth/authorize.js";
 import type { Instance, InstanceId, ProcessBody, ProcessId, PathId } from "../src/schema/definition.js";
 import type { Actor } from "../src/cel/eval.js";
+import { writeGrant } from "../src/auth/grants.js";
 import { clearInstanceAudit } from "./audit-cleanup.js";
 
 const DB = !!process.env.DATABASE_URL;
@@ -61,7 +72,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE outbox, instances, history_entries, instance_events, instance_drafts, instance_principals, instance_principals_denied, definitions`;
+  if (DB) await sql`TRUNCATE outbox, instances, history_entries, instance_events, instance_drafts, instance_principals, instance_principals_denied, definitions, permission_grants`;
   if (DB) await clearInstanceAudit();
 });
 
@@ -81,6 +92,27 @@ const assignedBody = (): ProcessBody =>
           paths: [{ id: "path_ab", key: "ab", label: "Ab", to: "step_b", trigger: "manual" }],
         },
         { id: "step_b", key: "b", label: { en: "B" }, type: "task", terminal: true },
+      ],
+    },
+  }) as unknown as ProcessBody;
+
+// step_a (unassigned) --(path_ab, manual)--> step_b (assigned to user_1 and role approver, non-terminal) --(path_bc, manual)--> step_c (terminal).
+const chainedAssignedBody = (): ProcessBody =>
+  ({
+    key: "chained_write_result",
+    label: { en: "Chained write result" },
+    baseLocale: "en",
+    fields: [],
+    workflow: {
+      initialStep: "step_a",
+      steps: [
+        { id: "step_a", key: "a", label: { en: "A" }, type: "task", paths: [{ id: "path_ab", key: "ab", label: "Ab", to: "step_b", trigger: "manual" }] },
+        {
+          id: "step_b", key: "b", label: { en: "B" }, type: "task",
+          assignment: { strategy: { type: "static", config: { candidates: ["approver", "user_1"] } } },
+          paths: [{ id: "path_bc", key: "bc", label: "Bc", to: "step_c", trigger: "manual" }],
+        },
+        { id: "step_c", key: "c", label: { en: "C" }, type: "task", terminal: true },
       ],
     },
   }) as unknown as ProcessBody;
@@ -186,6 +218,31 @@ describe("write results over the Runtime API Layer", () => {
     expectOnlyWriteResultMembers(result);
   });
 
+  test.skipIf(!DB)("submitAndTransition into an assigned running step answers its candidates, without data or a current step", async () => {
+    await publishBody(PID, chainedAssignedBody(), reg, dataSourceReg);
+    const inst = await createProcessInstance(PID, candidate, dataSourceReg);
+
+    const result = await submitAndTransition(inst.instanceId, "path_ab" as PathId, {}, candidate, dataSourceReg);
+    expect(result.status).toBe("running");
+    expect(result.assignment?.candidates).toEqual(["approver", "user_1"]);
+    expect(result).not.toHaveProperty("data");
+    expect(result).not.toHaveProperty("currentStepId");
+    expectOnlyWriteResultMembers(result);
+  });
+
+  test.skipIf(!DB)("submitAndTransition answers the write result of a completed instance, without data or an assignment", async () => {
+    await publishBody(PID, assignedBody(), reg, dataSourceReg);
+    const inst = await createProcessInstance(PID, candidate, dataSourceReg);
+    await claimStep(inst.instanceId, candidate);
+
+    const result = await submitAndTransition(inst.instanceId, "path_ab" as PathId, {}, candidate, dataSourceReg);
+    expect(result.instanceId).toBe(inst.instanceId);
+    expect(result.status).toBe("completed");
+    expect(result.transitionSeq).toBeGreaterThan(0);
+    expect(result).not.toHaveProperty("assignment");
+    expectOnlyWriteResultMembers(result);
+  });
+
   test.skipIf(!DB)("claimStep returns the write result with the new claim and no instance data", async () => {
     await publishBody(PID, assignedBody(), reg, dataSourceReg);
     const inst = await createProcessInstance(PID, candidate, dataSourceReg);
@@ -282,12 +339,12 @@ describe("submit and draft save report a non-running instance to readers only", 
       const id = await startPlain();
       await finish(id);
 
-      // Without throwToReader the stranger would get InstanceNotRunningError here.
+      // Without the reader check the stranger would get InstanceNotRunningError here.
       const refused = await rejection(submitPlain(id, stranger));
       expect(refused).toBeInstanceOf(AuthorizationError);
       expect(refused).not.toBeInstanceOf(InstanceNotRunningError);
 
-      // A throwToReader that always refused would turn these into AuthorizationError.
+      // A reader check that always refused would turn these into AuthorizationError.
       for (const reader of [starter, operator]) {
         const told = await rejection(submitPlain(id, reader));
         expect(told).toBeInstanceOf(InstanceNotRunningError);
@@ -333,41 +390,26 @@ describe("submit and draft save report a non-running instance to readers only", 
     expect(draft).toBeInstanceOf(InstanceNotRunningError);
   });
 
-  // docs/decisions.md CLAIM-1: a candidate can claim a test instance, but only its starter can open it.
-  test.skipIf(!DB)("a candidate who claimed a test instance it cannot open loses a double submit with AuthorizationError, not InstanceNotRunningError", async () => {
+  test.skipIf(!DB)("the starter who claimed a test instance learns the status when it loses a double submit", async () => {
     const published = await publishBody(PID, assignedBody(), reg, dataSourceReg);
-    const submit = (id: InstanceId) => submitAndTransition(id, "path_ab" as PathId, {}, candidate, dataSourceReg);
-    /** Two concurrent submits by the claimant: one wins and completes the instance, the other is the loser this returns. */
-    const loserOfDoubleSubmit = async (id: InstanceId): Promise<unknown> => {
-      const outcomes = await Promise.allSettled([submit(id), submit(id)]);
-      expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
-      const rejected = outcomes.filter((o): o is PromiseRejectedResult => o.status === "rejected");
-      expect(rejected).toHaveLength(1);
-      return rejected[0]!.reason;
-    };
-
-    // Control: on an ordinary instance the claimant is a reader, so the loser learns the status.
-    const ordinary = await startAssignedBy(starter);
-    await claimStep(ordinary, candidate);
-    const ordinaryLoser = await loserOfDoubleSubmit(ordinary);
-    expect(ordinaryLoser).toBeInstanceOf(InstanceNotRunningError);
-    expect((ordinaryLoser as InstanceNotRunningError).status).toBe("completed");
-
     const testInstance = await createInstance(published.definition, {
       processId: PID,
       version: published.version,
       kind: "test",
       startedBy: starter.id,
-      assignment: { candidates: ["approver", candidate.id] },
+      assignment: { candidates: ["approver", starter.id] },
     });
-    // Pins the fixture: the candidate is not the test instance's starter, so the read rule refuses it.
-    expect(await rejection(loadInstanceForActor(testInstance.instanceId, candidate, sql))).toBeInstanceOf(AuthorizationError);
-    await claimStep(testInstance.instanceId, candidate);
+    // The read rule admits the starter of a test instance, so the starter may claim and read it.
+    await loadInstanceForActor(testInstance.instanceId, starter, sql);
+    await claimStep(testInstance.instanceId, starter);
 
-    const loser = await loserOfDoubleSubmit(testInstance.instanceId);
-    expect(loser).toBeInstanceOf(AuthorizationError);
-    expect(loser).not.toBeInstanceOf(InstanceNotRunningError);
-    expect((loser as AuthorizationError).message).toBe(`actor '${candidate.id}' may not submit instance '${testInstance.instanceId}'`);
+    const submit = () => submitAndTransition(testInstance.instanceId, "path_ab" as PathId, {}, starter, dataSourceReg);
+    const outcomes = await Promise.allSettled([submit(), submit()]);
+    expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
+    const rejected = outcomes.filter((o): o is PromiseRejectedResult => o.status === "rejected");
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]!.reason).toBeInstanceOf(InstanceNotRunningError);
+    expect((rejected[0]!.reason as InstanceNotRunningError).status).toBe("completed");
   });
 });
 
@@ -401,7 +443,7 @@ describe("a starter whom a revocation names", () => {
   });
 
   for (const [status, finish] of FINISHERS) {
-    test.skipIf(!DB)(`is refused on cancel once the instance is ${status}, with the read text`, async () => {
+    test.skipIf(!DB)(`is refused on cancel once the instance is ${status}, with the cancel text`, async () => {
       const id = await startPlain();
       await finish(id);
 
@@ -413,9 +455,26 @@ describe("a starter whom a revocation names", () => {
 
       const refused = await rejection(cancelInstance(id, starter));
       expect(refused).toBeInstanceOf(AuthorizationError);
-      expect((refused as AuthorizationError).message).toMatch(/may not read instance/);
+      expect((refused as AuthorizationError).message).toBe(`actor '${starter.id}' may not cancel instance '${id}'`);
     });
   }
+
+  test.skipIf(!DB)("is refused on a running, non-cancellable step with the same text as on a finished instance", async () => {
+    const pid = "proc_write_reader_fixed" as ProcessId;
+    const body = { ...plainBody(), cancellable: false } as ProcessBody;
+    await publishBody(pid, body, reg, dataSourceReg);
+    const fixed = (await createProcessInstance(pid, starter, dataSourceReg)).instanceId;
+    const finished = await startPlain();
+    await cancelInstance(finished, starter);
+    await revokeVisibility(fixed, starter.id, operator, sql);
+    await revokeVisibility(finished, starter.id, operator, sql);
+
+    const onFixed = await rejection(cancelInstance(fixed, starter));
+    const onFinished = await rejection(cancelInstance(finished, starter));
+    expect(onFixed).toBeInstanceOf(AuthorizationError);
+    expect((onFixed as AuthorizationError).message).toBe(`actor '${starter.id}' may not cancel instance '${fixed}'`);
+    expect((onFinished as AuthorizationError).message).toBe(`actor '${starter.id}' may not cancel instance '${finished}'`);
+  });
 
   test.skipIf(!DB)("still cancels a running instance", async () => {
     const id = await startPlain();
@@ -447,7 +506,7 @@ describe("a starter whom a revocation names", () => {
     await revokeVisibility(ordinary, starter.id, operator, sql);
     const refused = await rejection(cancelInstance(ordinary, starter));
     expect(refused).toBeInstanceOf(AuthorizationError);
-    expect((refused as AuthorizationError).message).toMatch(/may not read instance/);
+    expect((refused as AuthorizationError).message).toBe(`actor '${starter.id}' may not cancel instance '${ordinary}'`);
   });
 });
 
@@ -490,22 +549,154 @@ describe("the refusal does not separate a finished, a running and an unknown ins
   });
 });
 
-describe("throwToReader", () => {
-  test.skipIf(!DB)("rethrows the status error for a reader, the refusal for a stranger, and any other load error unchanged", async () => {
+describe("refuseToNonReader", () => {
+  const refusal = () => new AuthorizationError("refusal");
+
+  test.skipIf(!DB)("rethrows each typed refusal for a reader, throws the refusal for a stranger, and passes any other load error through", async () => {
     const id = await startPlain();
     await cancelInstance(id, starter);
     const err = new InstanceNotRunningError(id, "cancelled");
-    const refusal = new AuthorizationError("refusal");
+    const fail = (e: Error) => async () => {
+      throw e;
+    };
 
-    expect(await rejection(throwToReader(err, starter, refusal, sql))).toBe(err);
-    expect(await rejection(throwToReader(err, stranger, refusal, sql))).toBe(refusal);
+    expect(await rejection(refuseToNonReader(id, starter, refusal(), sql, fail(err)))).toBe(err);
+    const denied = refusal();
+    expect(await rejection(refuseToNonReader(id, stranger, denied, sql, fail(err)))).toBe(denied);
 
     // An administrator's load of a missing instance raises NotFoundError, which is neither.
-    const missing = new InstanceNotRunningError("inst_does_not_exist", "cancelled");
-    const loadErr = await rejection(throwToReader(missing, operator, refusal, sql));
+    const missing = "inst_does_not_exist" as InstanceId;
+    const loadErr = await rejection(refuseToNonReader(missing, operator, denied, sql, fail(new InstanceNotRunningError(missing, "cancelled"))));
     expect(loadErr).toBeInstanceOf(NotFoundError);
-    expect(loadErr).not.toBe(missing);
-    expect(loadErr).not.toBe(refusal);
+    expect(loadErr).not.toBe(denied);
+  });
+
+  test.skipIf(!DB)("walks every exported write refusal: a stranger gets the refusal, a reader and an administrator keep the typed error", async () => {
+    const id = await startPlain();
+    expect([...WRITE_REFUSALS]).toEqual([
+      InstanceNotRunningError,
+      NotAssignedError,
+      NotACandidateError,
+      AlreadyClaimedError,
+      NotClaimedError,
+      NotClaimantError,
+      UnknownDelegateError,
+    ]);
+    for (const Refused of WRITE_REFUSALS) {
+      const make = (): Error => {
+        // Each class takes its own constructor arguments; every one accepts strings.
+        const ctor = Refused as unknown as new (...args: string[]) => Error;
+        return new ctor(id, "cancelled");
+      };
+      const typed = make();
+      const call = async () => {
+        throw typed;
+      };
+      const denied = refusal();
+      expect(await rejection(refuseToNonReader(id, stranger, denied, sql, call))).toBe(denied);
+      expect(await rejection(refuseToNonReader(id, starter, refusal(), sql, call))).toBe(typed);
+      expect(await rejection(refuseToNonReader(id, operator, refusal(), sql, call))).toBe(typed);
+    }
+  });
+
+  test.skipIf(!DB)("an error outside the list passes through unchanged, and an unknown id is a refusal only under unknownAsRefusal", async () => {
+    const id = await startPlain();
+    const other = new Error("boom");
+    expect(await rejection(refuseToNonReader(id, stranger, refusal(), sql, async () => Promise.reject(other)))).toBe(other);
+
+    const unknown = "inst_does_not_exist" as InstanceId;
+    const missing = new NotFoundError("instance not found");
+    const throwMissing = async () => Promise.reject(missing);
+    const denied = refusal();
+    expect(await rejection(refuseToNonReader(unknown, stranger, denied, sql, throwMissing, { unknownAsRefusal: true }))).toBe(denied);
+    expect(await rejection(refuseToNonReader(unknown, stranger, denied, sql, throwMissing))).toBe(missing);
+    expect(await rejection(refuseToNonReader(unknown, operator, denied, sql, throwMissing, { unknownAsRefusal: true }))).toBe(missing);
+  });
+});
+
+describe("a non-reader reaches no typed refusal through claim, release, delegate, submit or draft save", () => {
+  const actText = (actor: Actor, id: string) => `actor '${actor.id}' may not act on instance '${id}'`;
+  const unknownId = "inst_does_not_exist" as InstanceId;
+
+  test.skipIf(!DB)("claim, release and delegate by a stranger read as an unknown id, on a running and on a finished instance", async () => {
+    await publishBody(PID, assignedBody(), reg, dataSourceReg);
+    const running = (await createProcessInstance(PID, starter, dataSourceReg)).instanceId;
+    const finished = (await createProcessInstance(PID, starter, dataSourceReg)).instanceId;
+    await cancelInstance(finished, starter);
+
+    const calls: [string, (id: InstanceId) => Promise<unknown>][] = [
+      ["claim", (id) => claimStep(id, stranger)],
+      ["release", (id) => releaseClaim(id, stranger)],
+      ["delegate", (id) => delegateClaim(id, stranger, outsider.id)],
+    ];
+    for (const [name, run] of calls) {
+      for (const id of [running, finished, unknownId]) {
+        const err = await rejection(run(id));
+        expect(err, `${name} ${id}`).toBeInstanceOf(AuthorizationError);
+        expect((err as AuthorizationError).message, `${name} ${id}`).toBe(actText(stranger, id));
+      }
+    }
+  });
+
+  test.skipIf(!DB)("a stranger claiming an already-claimed step or a step with no assignment reads as an unknown id", async () => {
+    await publishBody(PID, assignedBody(), reg, dataSourceReg);
+    const claimed = (await createProcessInstance(PID, starter, dataSourceReg)).instanceId;
+    await claimStep(claimed, candidate);
+    const unassigned = await startPlain();
+
+    for (const id of [claimed, unassigned]) {
+      const err = await rejection(claimStep(id, stranger));
+      expect(err, id).toBeInstanceOf(AuthorizationError);
+      expect((err as AuthorizationError).message, id).toBe(actText(stranger, id));
+    }
+  });
+
+  test.skipIf(!DB)("a reader keeps each typed refusal on claim, release and delegate", async () => {
+    await publishBody(PID, assignedBody(), reg, dataSourceReg);
+    const id = (await createProcessInstance(PID, starter, dataSourceReg)).instanceId;
+
+    // The starter reads the instance through participation and is not the claimant.
+    expect(await rejection(releaseClaim(id, starter))).toMatchObject({ name: "NotClaimantError" });
+    expect(await rejection(delegateClaim(id, starter, outsider.id))).toMatchObject({ name: "NotClaimantError" });
+    await claimStep(id, candidate);
+    expect(await rejection(claimStep(id, starter))).toMatchObject({ name: "AlreadyClaimedError" });
+    expect(await rejection(releaseClaim(id, starter))).toMatchObject({ name: "NotClaimantError" });
+    expect(await rejection(delegateClaim(id, operator, outsider.id))).toMatchObject({ name: "NotClaimantError" });
+
+    await cancelInstance(id, starter);
+    for (const reader of [starter, candidate, operator]) {
+      expect(await rejection(claimStep(id, reader))).toBeInstanceOf(InstanceNotRunningError);
+    }
+    expect(await rejection(releaseClaim(id, operator))).toBeInstanceOf(InstanceNotRunningError);
+    expect(await rejection(delegateClaim(id, operator, outsider.id))).toBeInstanceOf(InstanceNotRunningError);
+  });
+
+  test.skipIf(!DB)("submit and draft save by a stranger read as an unknown id on a running and on a finished instance", async () => {
+    const running = await startPlain();
+    const finished = await startPlain();
+    await cancelInstance(finished, starter);
+    const submitText = (id: string) => `actor '${stranger.id}' may not submit instance '${id}'`;
+
+    for (const id of [running, finished, unknownId]) {
+      const sub = await rejection(submitPlain(id, stranger));
+      const save = await rejection(saveInstanceDraft(id, {}, stranger, sql));
+      expect((sub as AuthorizationError).message).toBe(submitText(id));
+      expect((save as AuthorizationError).message).toBe(submitText(id));
+    }
+  });
+
+  test.skipIf(!DB)("a claimant, an unrevoked starter and an administrator keep the typed refusal on submit", async () => {
+    await publishBody(PID, assignedBody(), reg, dataSourceReg);
+    const id = (await createProcessInstance(PID, starter, dataSourceReg)).instanceId;
+    // Unclaimed: the starter and an administrator read it and learn NotClaimedError.
+    for (const reader of [starter, operator, candidate]) {
+      expect(await rejection(submitAndTransition(id, "path_ab" as PathId, {}, reader, dataSourceReg))).toMatchObject({ name: "NotClaimedError" });
+    }
+    await claimStep(id, candidate);
+    expect(await rejection(submitAndTransition(id, "path_ab" as PathId, {}, starter, dataSourceReg))).toMatchObject({ name: "NotClaimantError" });
+    expect(await rejection(saveInstanceDraft(id, {}, operator, sql))).toMatchObject({ name: "NotClaimantError" });
+    // A stranger sees none of it.
+    expect(await rejection(submitAndTransition(id, "path_ab" as PathId, {}, stranger, dataSourceReg))).toBeInstanceOf(AuthorizationError);
   });
 });
 
@@ -684,5 +875,105 @@ describe("the record read honors a revocation on its starter branch", () => {
     // The test-instance rule precedes the denial test, so a revocation does not close the Player.
     const after = await getInstanceRecord(testInstance.instanceId, writer, {}, sql);
     expect(revocationsOf(after, writer)).toHaveLength(1);
+  });
+});
+
+// ============================================================
+// An assignment is live only while the instance runs
+// ============================================================
+
+const TERMINAL_PID = "proc_write_terminal_assignment" as ProcessId;
+const REPORT_ROLE = "terminal_report_readers";
+
+// step_a (no assignment) --(path_ab, manual)--> step_b (terminal, assigned to user_1).
+// A finished instance keeps the terminal step's assignment.
+const terminalAssignedBody = (): ProcessBody =>
+  ({
+    key: "terminal_assigned",
+    label: { en: "Terminal assigned" },
+    baseLocale: "en",
+    fields: [],
+    workflow: {
+      initialStep: "step_a",
+      steps: [
+        { id: "step_a", key: "a", label: { en: "A" }, type: "task", paths: [{ id: "path_ab", key: "ab", label: "Ab", to: "step_b", trigger: "manual" }] },
+        {
+          id: "step_b", key: "b", label: { en: "B" }, type: "task", terminal: true,
+          assignment: { strategy: { type: "static", config: { candidates: ["user_1"] } } },
+        },
+      ],
+    },
+  }) as unknown as ProcessBody;
+
+/** A completed instance started by `startedBy` whose leftover assignment names user_1. */
+async function completedWithAssignment(startedBy: Actor): Promise<InstanceId> {
+  await publishBody(TERMINAL_PID, terminalAssignedBody(), reg, dataSourceReg);
+  await writeGrant({ role: REPORT_ROLE, permission: "read", scope: { type: "process", config: { processId: TERMINAL_PID } } }, sql);
+  const id = (await createProcessInstance(TERMINAL_PID, startedBy, dataSourceReg)).instanceId;
+  const done = await submitAndLoad(id, "path_ab" as PathId, {}, startedBy, dataSourceReg);
+  expect(done.status).toBe("completed");
+  expect(done.assignment?.candidates).toContain(candidate.id);
+  return id;
+}
+
+const principalsOf = (a: Actor) => [a.id, ...a.roles];
+const idsOf = (page: Awaited<ReturnType<typeof listInstances>>) => page.items.map((i) => i.instanceId as string);
+const mineIds = async (a: Actor) =>
+  idsOf(
+    await listInstances(
+      { assignedTo: a.id, assignedToRoles: a.roles, notRevokedFor: { actorId: a.id, principals: principalsOf(a) } },
+      { limit: 50 },
+      sql,
+    ),
+  );
+const visibleIds = async (a: Actor) => idsOf(await listInstances({ visibleTo: { actorId: a.id, principals: principalsOf(a) } }, { limit: 50 }, sql));
+const reportIds = async (a: Actor) =>
+  (await previewReportDraft({ processId: TERMINAL_PID, query: {}, columns: [] }, a, sql)).rows.map((r) => r.instanceId as string);
+
+describe("an assignment is live only while the instance runs", () => {
+  const reader: Actor = { id: candidate.id, roles: [REPORT_ROLE] };
+
+  test.skipIf(!DB)("a revoked candidate of a completed instance loses the direct read, the visible scope, the mine scope and the report row", async () => {
+    const id = await completedWithAssignment(starter);
+
+    // Baseline: unrevoked, the candidate keeps every read through participation.
+    expect((await loadInstanceForActor(id, reader, sql)).instance.instanceId).toBe(id);
+    expect(await visibleIds(reader)).toEqual([id]);
+    expect(await mineIds(reader)).toEqual([id]);
+    expect(await reportIds(reader)).toEqual([id]);
+
+    await revokeVisibility(id, reader.id, operator, sql);
+
+    expect(await rejection(loadInstanceForActor(id, reader, sql))).toBeInstanceOf(AuthorizationError);
+    expect(await visibleIds(reader)).toEqual([]);
+    expect(await mineIds(reader)).toEqual([]);
+    expect(await reportIds(reader)).toEqual([]);
+
+    await restoreVisibility(id, reader.id, operator, sql);
+    expect((await loadInstanceForActor(id, reader, sql)).instance.instanceId).toBe(id);
+    expect(await mineIds(reader)).toEqual([id]);
+  });
+
+  test.skipIf(!DB)("a revoked candidate of a running instance keeps every read through the live assignment", async () => {
+    const id = await startAssignedBy(starter);
+    await revokeVisibility(id, candidate.id, operator, sql);
+
+    expect((await loadInstanceForActor(id, candidate, sql)).instance.instanceId).toBe(id);
+    expect(await visibleIds(candidate)).toEqual([id]);
+    expect(await mineIds(candidate)).toEqual([id]);
+  });
+
+  test.skipIf(!DB)("the revoked actor who also started the completed instance loses the started scope and the record read", async () => {
+    const author: Actor = { id: candidate.id, roles: [AUTHOR_ROLE, REPORT_ROLE] };
+    const id = await completedWithAssignment(author);
+
+    expect((await startedScope(author)).ids).toEqual([id]);
+    expect((await getInstanceRecord(id, author, {}, sql)).items.length).toBeGreaterThan(0);
+
+    await revokeVisibility(id, author.id, operator, sql);
+
+    expect((await startedScope(author)).ids).toEqual([]);
+    expect(await rejection(getInstanceRecord(id, author, {}, sql))).toBeInstanceOf(AuthorizationError);
+    expect(await mineIds(author)).toEqual([]);
   });
 });

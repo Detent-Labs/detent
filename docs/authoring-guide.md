@@ -1374,6 +1374,7 @@ see it, the same stall any empty resolution leaves.
 Whoever holds the claim delegates it. The target need not be a candidate.
 Delegation is the escape hatch from a frozen list. A rule tying it to that
 same list would defeat it.
+On a test case, the target must be its starter or an administrator.
 
 The target must name an account the deployment knows. On a deployment
 running local accounts, the engine refuses a target its directory does not
@@ -1411,6 +1412,9 @@ case on the version you published last.
 Fill in the forms as a participant would, and walk the process to an end step.
 Walk it again down a different path. A test case is a real case, and its
 actions run.
+
+A test case belongs to the author who started it. Only that author and an
+administrator can claim its steps.
 
 Find the mistakes here, where a fix costs one change. After you publish, a fix
 costs a new version and a migration.

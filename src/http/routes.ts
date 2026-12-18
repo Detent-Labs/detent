@@ -10,6 +10,7 @@ import {
   AutomaticCascadeLoop,
   createProcessInstance,
   getInstanceView,
+  readWriteResult,
   submitAndTransition,
   saveInstanceDraft,
   claimStep,
@@ -284,23 +285,21 @@ export async function handleSubmit(
   db: SQL,
   assignmentRegistry: AssignmentRegistry = createDefaultAssignmentRegistry(),
 ): Promise<HttpResult> {
-  let actor: Actor | undefined;
   try {
-    actor = await resolveActor(req, resolver, db);
+    const actor = await resolveActor(req, resolver, db);
     const body = await parseJsonBody(req, submitBodySchema);
-    const updated = await submitAndTransition(instanceId as InstanceId, body.pathId as PathId, body.data as Instance["data"], actor, dataSourceRegistry, db, assignmentRegistry);
-    return { status: 200, body: updated };
+    const result = await submitAndTransition(instanceId as InstanceId, body.pathId as PathId, body.data as Instance["data"], actor, dataSourceRegistry, db, assignmentRegistry);
+    return { status: 200, body: result };
   } catch (err) {
     // The write already committed before this raised; report the resulting
-    // (now-faulted) view instead of an error response — see design.md.
-    if (err instanceof AutomaticCascadeLoop && actor) {
-      // A failed read maps like any other read. It is a different throw than
+    // (now-faulted) write result instead of an error response.
+    if (err instanceof AutomaticCascadeLoop) {
+      // A failed load maps like any other failure. It is a different throw than
       // `err`, raised inside this catch, so the outer try cannot see it.
       try {
-        const view = await getInstanceView(instanceId as InstanceId, actor, dataSourceRegistry, db);
-        return { status: 200, body: view };
-      } catch (viewErr) {
-        return mapError(viewErr, errorContext(req));
+        return { status: 200, body: await readWriteResult(instanceId as InstanceId, db) };
+      } catch (loadErr) {
+        return mapError(loadErr, errorContext(req));
       }
     }
     return mapError(err, errorContext(req));
@@ -536,14 +535,15 @@ export async function handleListInstances(req: Request, resolver: ActorResolver,
         // scope=mine's assignedTo already follows. `actorPrincipals` is the
         // one resolver the direct read and report sharing use too.
         visibleTo: scope === "visible" ? { actorId: actor.id, principals: await actorPrincipals(actor, db) } : undefined,
-        // instance-visibility-set: scope=started withholds an instance from a
-        // starter a revocation names, unless a live assignment overrides it.
+        // instance-visibility-set: scope=started and scope=mine withhold an
+        // instance from a caller a revocation names, unless a live assignment
+        // overrides it.
         // An administrator skips the term, because the direct read never
         // refuses that role. The principals are the actor id and roles, the
         // set `isEligibleCandidate` tests on the direct read, so this scope
         // pays no group lookup.
         notRevokedFor:
-          scope === "started" && !actor.roles.includes(ADMIN_ROLE)
+          (scope === "started" || scope === "mine") && !actor.roles.includes(ADMIN_ROLE)
             ? { actorId: actor.id, principals: [actor.id, ...actor.roles] }
             : undefined,
       };

@@ -16,6 +16,7 @@ import { createGroup, setGroupMembers } from "../src/auth/groups.js";
 import { drainOutbox, deliver, type ClaimedRow } from "../src/engine/outbox.js";
 import { idempotencyKey } from "../src/engine/idempotency.js";
 import { createProcessInstance, submitAndTransition, SubmissionValidationError } from "../src/runtime/api.js";
+import { submitAndLoad } from "./helpers/submit-and-load.js";
 import { definitionHash } from "../src/schema/hash.js";
 import { INSTANCE_TRANSITION_ACTION_TYPE } from "../src/handlers/instance-transition.js";
 import type { ProcessBody, Instance, Action, InstanceEvent, PathId } from "../src/schema/definition.js";
@@ -339,7 +340,7 @@ test.skipIf(!DB)("a submitted id the bound source does not offer fails the optio
   expect((await loadInstance(sql, acting.instanceId))!.currentStepId as string).toBe("step_a_entry"); // the acting instance did not commit
   expect((await loadInstance(sql, other.instanceId))!.currentStepId as string).toBe("step_shelf");
 
-  const done = await submitAndTransition(acting.instanceId, "path_a_done" as PathId, { field_target_id: target.instanceId } as unknown as Instance["data"], actor, dataSourceReg);
+  const done = await submitAndLoad(acting.instanceId, "path_a_done" as PathId, { field_target_id: target.instanceId } as unknown as Instance["data"], actor, dataSourceReg);
   expect(done.currentStepId as string).toBe("step_a_done");
   await drainOutbox(sql, registry);
   expect((await outboxRowFor(acting.instanceId))!.status).toBe("delivered");
