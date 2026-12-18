@@ -99,7 +99,8 @@ test.skipIf(!DB)("claimStep rejects a step with no declared assignment", async (
 test.skipIf(!DB)("claimStep rejects a non-candidate", async () => {
   await publishBody(PID, assignedBody(), reg, dataSourceReg);
   const inst = await createProcessInstance(PID, candidate, dataSourceReg);
-  await rejectsWith(claimStep(inst.instanceId, outsider), NotACandidateError);
+  // The outsider may not read the instance, so the refusal is the opaque one.
+  await rejectsWith(claimStep(inst.instanceId, outsider), AuthorizationError);
 });
 
 test.skipIf(!DB)("claimStep rejects claiming an already-claimed step", async () => {

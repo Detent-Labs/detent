@@ -1023,7 +1023,7 @@ test.skipIf(!DB)("POST /instances/:instanceId/claim succeeds for an eligible can
   expect(body.assignment.claimedBy).toBe("user_1");
 });
 
-test.skipIf(!DB)("POST /instances/:instanceId/claim by a non-candidate maps to 403 not-a-candidate", async () => {
+test.skipIf(!DB)("POST /instances/:instanceId/claim by a non-candidate who may not read it maps to the opaque 403 authorization", async () => {
   const PID = pid("proc_http_claim_403a");
   await publishBody(PID, assignedBody(), reg, dataSourceReg);
   const created = (await (await fetch(jsonReq(`http://x/processes/${PID}/instances`, "POST", user1))).json()) as { instanceId: string };
@@ -1031,7 +1031,7 @@ test.skipIf(!DB)("POST /instances/:instanceId/claim by a non-candidate maps to 4
   const res = await fetch(authedReq(`http://x/instances/${created.instanceId}/claim`, "POST", { id: "outsider", roles: [] }));
   expect(res.status).toBe(403);
   const body = (await res.json()) as { error: { type: string } };
-  expect(body.error.type).toBe("not-a-candidate");
+  expect(body.error.type).toBe("authorization");
 });
 
 test.skipIf(!DB)("POST /instances/:instanceId/claim on an already-claimed step maps to 403 already-claimed", async () => {
