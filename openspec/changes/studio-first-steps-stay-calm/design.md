@@ -51,9 +51,9 @@ the first step, Publish and the name sentence. The drawn page stays outside the
 repository. This section records what each chosen option shows.
 
 - **1A.** A step takes its name where the author creates it. The steps rail's foot holds a
-  focused "New step" input under the hint "Enter adds the step · Esc cancels". On
-  the Map tab, the same input stands inside the new node. The banner stands only
-  for a check with no place of its own.
+  focused "New step" input with a hint under it. The hint reads "Enter or leaving
+  the box adds the step, and Esc cancels." On the Map tab, the same input stands
+  inside the new node. The banner stands only for a check with no place of its own.
 - **2A.** Publish takes the accent fill only when a press would publish. Every
   other state draws it outlined.
 - **3A.** The header bar's sentences stand in a warning callout under the name. The
@@ -160,8 +160,8 @@ the `pendingPath` effect does. A passive effect would lose a race with the way-o
 menu's own focus return, and the input would blur empty. The way-out menu's spot can lie past the frame's
 edge, so this pan matters most there.
 
-On a phone the frame runs past the page's fold. The page then scrolls the least
-distance that shows the node.
+On a phone the frame runs past the Map tab's own scroll box. That box then
+scrolls the least distance that shows the node.
 
 | Gesture | Spot | Esc returns focus to |
 |---|---|---|
@@ -357,6 +357,9 @@ rule. The sentences add no row to the controls. The controls wrap only where the
 back control, the name and the state line leave them no room. That holds today.
 The cluster then stays trailing-aligned. A grid column for the back control gives
 the block's left edge with no measured offset.
+
+Below 30rem the block spans both columns and starts at the bar's left edge, under
+the back control.
 
 Below the grid's minimum width, the action cluster drops to its own grid row,
 aligned right. The leading group's `minWidth` makes it do so today. The sentence

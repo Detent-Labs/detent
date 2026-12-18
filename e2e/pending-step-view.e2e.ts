@@ -133,6 +133,37 @@ test("Remove step stays unavailable while a step waits for its name, and a press
   await expect(remove).not.toHaveAttribute("aria-disabled", "true");
 });
 
+test("a press on the Group name label keeps the pending name focused", async ({ page }) => {
+  await openDraft(page);
+  await page.getByRole("tab", { name: "Map" }).click();
+  const nodes = page.locator(".canvas-node");
+  await expect(nodes.nth(1)).toBeVisible();
+  const steps = await nodes.count();
+  await nodes.nth(0).click();
+  await nodes.nth(1).click({ modifiers: ["Shift"] });
+  await page.getByRole("button", { name: "Group these steps", exact: true }).click();
+  const groupName = page.getByRole("textbox", { name: "Group name" });
+  await expect(groupName).toBeVisible();
+
+  await page.locator("#studio-canvas-bar-add-step").click();
+  const input = page.getByRole("textbox", { name: "New step" });
+  await expect(input).toBeFocused();
+  await page.keyboard.type("Held");
+  await expect(groupName).toHaveAttribute("readonly", "");
+
+  // A real press on the label's own text, not on its input.
+  const label = page.locator("label", { has: groupName }).locator("span").first();
+  const box = await label.boundingBox();
+  if (!box) throw new Error("the Group name label has no box");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("Held");
+  await expect(nodes).toHaveCount(steps);
+
+  await page.keyboard.press("Escape");
+  await expect(input).toHaveCount(0);
+});
+
 test("Publish keeps its place when its reason appears, and a narrow bar's name sentence spans the bar", async ({ page }) => {
   const name = await openDraft(page);
   const publish = page.getByRole("button", { name: "Publish", exact: true });

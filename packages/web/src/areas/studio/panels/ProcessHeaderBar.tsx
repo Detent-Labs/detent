@@ -908,9 +908,10 @@ export function ProcessHeaderBar({
             viewport wraps them as a unit instead of stranding the menu alone at
             the row's left edge. */}
         <div {...stylex.props(styles.trailingCluster)}>
-          {/* The cluster's leading item, so the reason reads on the row's own
-              baseline beside the state it explains, wraps with the controls it
-              belongs to, and leaves the row's 2px bottom border whole. */}
+          {/* The cluster's leading item, centred on the cluster's line beside
+              the controls it explains. It wraps with them and leaves the row's
+              2px bottom border whole. The buttons, not the reason, set the
+              cluster's baseline (`draftActions`). */}
           <PublishReasonLine gate={actions.publishGate} />
 
           <div {...stylex.props(styles.draftActions)}>

@@ -447,7 +447,10 @@ export function CanvasBar({
               neither. The canvas keeps no group selection of its own. */}
           {matched ? (
             <>
-              <label {...stylex.props(styles.groupNameField)} onMouseDown={holdPress}>
+              {/* A press on the label would focus its input twice over: the
+                  mousedown moves focus, and the click activates the label. Both
+                  wait while a pending step stands. */}
+              <label {...stylex.props(styles.groupNameField)} onMouseDown={holdPress} onClick={holdPress}>
                 <span {...stylex.props(styles.groupNameLabelText)}>{t("canvas.groupName")}</span>
                 <input
                   {...stylex.props(styles.groupNameInput)}

@@ -58,5 +58,5 @@ Before publishing.
 
 #### Scenario: Typing a name clears the sentence
 
-- **WHEN** an author types a name into the header bar's name field
+- **WHEN** an author types a name into the header bar's name box
 - **THEN** the sentence leaves the header bar and the rail
