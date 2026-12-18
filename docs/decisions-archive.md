@@ -1676,3 +1676,17 @@ system that resulted; this file explains why it took that shape.
   (Low): the ring still meets WCAG 2.4.7.
 
   Moved 2026-12-18: `panels/ProcessTabRow.tsx` pads the row by `focus.reach`.
+
+## Closed by `page-language-follows-locale`
+
+- **UISTR-4: the page language never follows the interface language.**
+  `packages/web/index.html` fixes `<html lang="en">`, so a screen reader voices
+  a German interface as English (WCAG 3.1.1, Level A). It reaches every
+  screen. Risk (High): German users of assistive technology hear the wrong
+  voice.
+
+  Upgrade entry: the shell sets `document.documentElement.lang` on boot and on
+  each language change. The fix belongs to `unified-shell`.
+
+  Moved 2026-12-18: the shell writes the interface language to the root
+  element's `lang` on every change, and the studio marks its English text.

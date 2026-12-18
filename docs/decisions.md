@@ -2403,7 +2403,7 @@ The change repaired the Who acts section and left four points to a later change.
 
 ## Open from ui-strings-screen-fixes (needs its own OpenSpec change)
 
-The change repaired the UI-strings screen and left seven points to a later change.
+The change repaired the UI-strings screen and left six points to a later change.
 
 - **UISTR-1: the admin area nav overflows a narrow window.** It holds eight
   buttons in a flex row that does not wrap. It measured 906px at a 390px window
@@ -2431,14 +2431,6 @@ The change repaired the UI-strings screen and left seven points to a later chang
 
   Upgrade entry: wrap the table and footer in a `<form onSubmit>` in
   `UiStringsScreen.tsx`.
-- **UISTR-4: the page language never follows the interface language.**
-  `packages/web/index.html` fixes `<html lang="en">`, so a screen reader voices
-  a German interface as English (WCAG 3.1.1, Level A). It reaches every
-  screen. Risk (High): German users of assistive technology hear the wrong
-  voice.
-
-  Upgrade entry: the shell sets `document.documentElement.lang` on boot and on
-  each language change. The fix belongs to `unified-shell`.
 - **UISTR-5: focus falls to the document after a save.** The Save button
   disables itself while it saves. A keyboard operator loses their place, after
   a failed save too. Risk (Medium): the operator tabs from the top again.
@@ -2546,6 +2538,53 @@ section.
 
   Upgrade entry: let the reason wrap below a width, with the fix for
   FIRSTSTEP-3.
+
+## Open from page-language-follows-locale (needs its own OpenSpec change)
+
+The change set `<html lang>` from the interface language. It left authored
+text unmarked everywhere. Its audit found two older gaps beside it. The
+PAGELANG tag is local to this section.
+
+- **PAGELANG-1: authored text has no `lang` of its own.** Every site that
+  prints authored text can print a language other than its region's.
+  Under `.shell lang="en"`, the process surface prints text in the content
+  locale. Sites: `canvas/CanvasView.tsx`, `screens/FormEditorScreen.tsx`,
+  `panels/StepPage.tsx`, `panels/PathsPanel.tsx`, `panels/TimersPanel.tsx`
+  and `panels/FormTabStrip.tsx`, plus the label inputs.
+
+  `TemplatesScreen.tsx` resolves template labels in the interface locale
+  through `templateDisplayName` and `localizedText`. The process list in
+  `ProcessesScreen.tsx` prints base-locale labels. `panels/FormPreview.tsx`
+  and `panels/FieldCatalogPanel.tsx` pass the content locale to `FieldForm`.
+  Both previews are inert.
+
+  The participant's `areas/app/screens/TaskScreen.tsx` and `StartScreen.tsx`
+  print authored text through `resolveText` under the root language. They
+  are not inert, so a follow-up starts there. `localizedText` returns the
+  first non-empty entry when the wanted locale has none. `resolveText` falls
+  back to the base locale. Neither tells the caller which language it printed.
+  Risk (Medium): a screen reader voices a German label in the interface voice,
+  or the reverse.
+
+  Upgrade entry: `localizedText` and `resolveText` return the locale they used.
+  Each site sets `lang` on the label's element. The fix belongs to
+  `authored-content-localization`.
+- **PAGELANG-2: the admin instance filters have a placeholder and no label.**
+  The four text inputs in `areas/admin/screens/InstancesScreen.tsx:177-200`
+  carry only `placeholder`. The browser names each input from it, and the
+  visible hint goes once a value stands. Found by the audit on 2026-12-18.
+  Risk (Medium): a filled filter no longer shows what it filters (WCAG 3.3.2).
+
+  Upgrade entry: a visible `<label>` per input, or an `aria-label` from the
+  same catalog key. The fix belongs to `admin-app`.
+- **PAGELANG-3: no skip link leads past the header.** The shell renders no
+  link to the main region (`shell/Chrome.tsx`). A keyboard user tabs through
+  the register tab, the area nav and the account group on every screen.
+  Found by the audit on 2026-12-18. Risk (Low): eight to ten extra Tab
+  presses per screen in the admin area (WCAG 2.4.1).
+
+  Upgrade entry: a first focusable "Skip to content" link in `Chrome.tsx`
+  that targets each area's `<main>`. The fix belongs to `unified-shell`.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 
