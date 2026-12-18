@@ -86,8 +86,8 @@ Alternative: a wrapper `div` with the area's `lang` around the children. Rejecte
 it needs a flex-column style and a new `global.css` rule to keep the slot's
 layout. That rule would contradict `web-styling`'s count of four global survivors.
 
-Alternative: `lang="en"` on each studio screen's root element. Rejected: there are
-nine roots today, seven screens plus the missing-role note and the loading
+Alternative: `lang="en"` on each studio screen's root element. Rejected: the area
+has several roots, the screens plus the missing-role note and the loading
 fallback. A new screen would forget it.
 
 ### D3. No visual change, so no `/impeccable shape`
