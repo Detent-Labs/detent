@@ -7970,9 +7970,10 @@ Open a task as a candidate on a published process. Claim it. Release it. Claim
 it again. Fill the form and submit. Pass: the screen shows the new state after
 each press, and the submit moves the task on.
 
-Open the same step in a second tab and claim it there first. Press Claim in
-the first tab. Pass: the first tab shows the refusal "already claimed". A
-reader still sees the typed refusal.
+Open the same step as a second candidate in another browser and claim it
+there first. Press Claim in the first browser. Pass: the claim request answers
+403 with type `already-claimed`, and the screen returns to the task list. A
+reader keeps the typed refusal. A caller who may not read gets `authorization`.
 
 Open the studio Player on a draft. Start a test case as its author. Claim
 the first step. Submit it. Pass: the Player shows the next step, and no
