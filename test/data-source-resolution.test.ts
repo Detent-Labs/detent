@@ -12,6 +12,7 @@ import { createRegistry } from "../src/engine/registry.js";
 import { createDataSourceRegistry, type DataSourceHandlerDef } from "../src/engine/registry.js";
 import { createDefaultDataSourceRegistry } from "../src/engine/host.js";
 import { createProcessInstance, getInstanceView, submitAndTransition, SubmissionValidationError, isResolvedViewField } from "../src/runtime/api.js";
+import { submitAndLoad } from "./helpers/submit-and-load.js";
 import { createUser, setDisplayName } from "../src/auth/users.js";
 import { createGroup, setGroupMembers } from "../src/auth/groups.js";
 import type { ProcessBody, ProcessId, PathId, Instance, FieldId } from "../src/schema/definition.js";
@@ -162,7 +163,7 @@ test.skipIf(!DB)("submitAndTransition accepts a value within the resolved option
   dsReg.set("static", { resolve: async (ctx) => (ctx.config as { options: typeof COUNTRY_OPTIONS }).options });
   await publishBody(PID, dsBody(), reg, dsReg);
   const created = await createProcessInstance(PID, actor, dsReg);
-  const updated = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_country: "us" } as unknown as Instance["data"], actor, dsReg);
+  const updated = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_country: "us" } as unknown as Instance["data"], actor, dsReg);
   expect(updated.currentStepId as string).toBe("step_b");
 });
 
@@ -255,7 +256,7 @@ test.skipIf(!DB)("a retired value the instance holds stays visible and stays sub
 
   // Resubmitting the unchanged value passes membership validation, which reads
   // the resolved options — optionValuesValid needs no change of its own.
-  const updated = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_country: "cc_old" } as unknown as Instance["data"], actor, dsReg);
+  const updated = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_country: "cc_old" } as unknown as Instance["data"], actor, dsReg);
   expect(updated.currentStepId as string).toBe("step_b");
 });
 
@@ -350,7 +351,7 @@ test.skipIf(!DB)("an instance.query-bound field resolves through resolveFields/g
   const deviceField = view.fields.filter(isResolvedViewField).find((f) => f.field.key === "device")!;
   expect(deviceField.options).toEqual([{ value: device.instanceId, label: { en: "Widget" } }]);
 
-  const updated = await submitAndTransition(created.instanceId, "path_r_done" as PathId, { field_device: device.instanceId } as unknown as Instance["data"], actor, dsReg);
+  const updated = await submitAndLoad(created.instanceId, "path_r_done" as PathId, { field_device: device.instanceId } as unknown as Instance["data"], actor, dsReg);
   expect(updated.currentStepId as string).toBe("step_done");
 });
 
@@ -487,7 +488,7 @@ test.skipIf(!DB)("a submitted person option is stored as the bare id string, wit
   const dsReg = createDefaultDataSourceRegistry();
   await publishBody(PERSON_PID, personBody([groupId]), reg, dsReg);
   const created = await createProcessInstance(PERSON_PID, actor, dsReg);
-  const updated = await submitAndTransition(
+  const updated = await submitAndLoad(
     created.instanceId,
     "path_ab" as PathId,
     { field_approver: userIds[0], field_reviewers: [groupId] } as unknown as Instance["data"],
@@ -504,7 +505,7 @@ test.skipIf(!DB)("a group_ value from allowedGroups submits, since the group ent
   const dsReg = createDefaultDataSourceRegistry();
   await publishBody(PERSON_PID, personBody([groupId]), reg, dsReg);
   const created = await createProcessInstance(PERSON_PID, actor, dsReg);
-  const updated = await submitAndTransition(
+  const updated = await submitAndLoad(
     created.instanceId,
     "path_ab" as PathId,
     { field_approver: groupId } as unknown as Instance["data"],
@@ -570,7 +571,7 @@ test.skipIf(!DB)("an empty resolved list places no membership bound, leaving the
   const dsReg = createDefaultDataSourceRegistry();
   await publishBody(PERSON_PID, personBody([]), reg, dsReg);
   const created = await createProcessInstance(PERSON_PID, actor, dsReg);
-  const updated = await submitAndTransition(
+  const updated = await submitAndLoad(
     created.instanceId,
     "path_ab" as PathId,
     { field_approver: "user_a" } as unknown as Instance["data"],

@@ -129,10 +129,10 @@ export type InstanceListFilter = {
   // what switches listInstances onto the visibility read; absent leaves every
   // existing scope byte-for-byte unchanged.
   visibleTo?: { actorId: string; principals: string[] };
-  // A revoked starter's instance leaves the started scope (instance-visibility-set,
-  // "A revocation holds on the started scope"): the row passes when no denial
-  // names `actorId`, or when `liveAssignmentFragment` matches. Set by the HTTP
-  // layer for scope=started and never for an administrator, whom a revocation
+  // A revoked actor's instance leaves the started and mine scopes
+  // (instance-visibility-set): the row passes when no denial names `actorId`,
+  // or when `liveAssignmentFragment` matches. Set by the HTTP layer for
+  // scope=started and scope=mine, and never for an administrator, whom a revocation
   // never reaches; `principals` is `[actor.id, ...actor.roles]`, the set
   // `isEligibleCandidate` tests on the direct read. Absent compiles to `TRUE`.
   // Deliberately not a member of `InstanceQueryFilter`: reports narrow
