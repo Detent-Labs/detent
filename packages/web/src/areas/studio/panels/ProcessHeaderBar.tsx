@@ -129,8 +129,10 @@ const styles = stylex.create({
     minWidth: 0,
   },
   // The bar's last row: the process sentences, under the name's left edge.
+  // Below 30rem the back control's column would squeeze the sentences into
+  // what it leaves, so they span the bar's whole width there.
   sentences: {
-    gridColumn: 2,
+    gridColumn: { default: 2, "@media (max-width: 30rem)": "1 / -1" },
     display: "flex",
     flexDirection: "column",
     gap: space.s1,
@@ -199,9 +201,13 @@ const styles = stylex.create({
     flex: "0 1 auto",
     marginLeft: "auto",
   },
+  // The cluster's one baseline item, so the cluster takes the buttons'
+  // baseline in every state. With none, the cluster takes its first item's,
+  // and the Publish reason, when it stands, would shift Publish on the row.
   draftActions: {
     display: "flex",
     alignItems: "center",
+    alignSelf: "baseline",
     gap: space.s2,
   },
   // In flow, as the cluster's own leading item. The cluster is right-aligned

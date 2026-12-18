@@ -43,6 +43,9 @@ const styles = stylex.create({
     letterSpacing: "0.1em",
     color: colors.textMuted,
   },
+  // The global field rule draws the border and the ground, and turns the
+  // border accent on focus (`DESIGN.md`, Inputs / Fields). A compiled border
+  // color here would beat that focus rule.
   input: {
     boxSizing: "border-box",
     width: "100%",
@@ -50,10 +53,6 @@ const styles = stylex.create({
     fontFamily: "inherit",
     fontSize: 14,
     color: colors.text,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.border,
     paddingBlock: space.s1,
     paddingInline: space.s1,
   },

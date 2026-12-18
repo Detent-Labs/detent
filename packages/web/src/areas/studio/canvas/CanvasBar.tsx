@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ToggleEvent } from "react";
+import { useId, useRef, useState, type MouseEvent, type ToggleEvent } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { colors, focus, fonts, space } from "form-ui/tokens.stylex";
 import { ChevronDown } from "lucide-react";
@@ -215,6 +215,9 @@ interface Props {
   onDeleteSelection: () => void;
   groups: StepGroup[];
   onGroupsChange: (groups: StepGroup[]) => void;
+  /** True while a pending step waits for its name on the canvas. The
+   * selection's commands then stand unavailable. */
+  pendingStands?: boolean;
 }
 
 /** A live drag out of one of the three add controls. */
@@ -249,6 +252,7 @@ export function CanvasBar({
   onDeleteSelection,
   groups,
   onGroupsChange,
+  pendingStands = false,
 }: Props) {
   const menuId = useId();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -257,6 +261,16 @@ export function CanvasBar({
   // hand-set here, driven by the same toggle that opens and closes the panel.
   const [expanded, setExpanded] = useState(false);
   const [drag, setDrag] = useState<BarDrag | null>(null);
+  // While a step waits for its name, the selection's commands stand
+  // unavailable under the shared `aria-disabled` rule. A press would settle the
+  // pending step first, and the commit selects the new step, so the command
+  // would act on a selection the author never pressed it for. The press keeps
+  // the focus in the name input, so the pending step keeps waiting.
+  const holdPress = pendingStands ? (e: MouseEvent) => e.preventDefault() : undefined;
+  const held = pendingStands ? { "aria-disabled": true as const, onMouseDown: holdPress } : {};
+  const whenFree = (act: () => void) => () => {
+    if (!pendingStands) act();
+  };
   // A pointer-captured release fires a click on the control it started from,
   // wherever the pointer landed. That click must not add a second step.
   const suppressClick = useRef(false);
@@ -406,7 +420,8 @@ export function CanvasBar({
         <button
           type="button"
           className={`btn btn-secondary btn-destructive ${stylex.props(styles.control).className ?? ""}`.trim()}
-          onClick={onDeleteSelection}
+          {...held}
+          onClick={whenFree(onDeleteSelection)}
         >
           {t("canvas.selectionRemoveOne")}
         </button>
@@ -421,7 +436,8 @@ export function CanvasBar({
           <button
             type="button"
             className={`btn btn-secondary btn-destructive ${stylex.props(styles.control).className ?? ""}`.trim()}
-            onClick={onDeleteSelection}
+            {...held}
+            onClick={whenFree(onDeleteSelection)}
           >
             {t("canvas.selectionRemove")}
           </button>
@@ -431,11 +447,12 @@ export function CanvasBar({
               neither. The canvas keeps no group selection of its own. */}
           {matched ? (
             <>
-              <label {...stylex.props(styles.groupNameField)}>
+              <label {...stylex.props(styles.groupNameField)} onMouseDown={holdPress}>
                 <span {...stylex.props(styles.groupNameLabelText)}>{t("canvas.groupName")}</span>
                 <input
                   {...stylex.props(styles.groupNameInput)}
                   value={matched.name}
+                  readOnly={pendingStands || undefined}
                   onChange={(e) => onGroupsChange(groups.map((g) => (g.id === matched.id ? { ...g, name: e.target.value } : g)))}
                 />
               </label>
@@ -450,14 +467,16 @@ export function CanvasBar({
                 // name. A step delete can leave a group at one member.
                 aria-expanded={matched.collapsed !== true}
                 aria-controls={matched.stepIds.length > 1 ? groupMembersDomId(matched.id) : undefined}
-                onClick={() => onGroupsChange(groups.map((g) => (g.id === matched.id ? { ...g, collapsed: !g.collapsed } : g)))}
+                {...held}
+                onClick={whenFree(() => onGroupsChange(groups.map((g) => (g.id === matched.id ? { ...g, collapsed: !g.collapsed } : g))))}
               >
                 {matched.collapsed ? t("canvas.groupExpand") : t("canvas.groupCollapse")}
               </button>
               <button
                 type="button"
                 className={`btn btn-secondary ${stylex.props(styles.control).className ?? ""}`.trim()}
-                onClick={() => onGroupsChange(groups.filter((g) => g.id !== matched.id))}
+                {...held}
+                onClick={whenFree(() => onGroupsChange(groups.filter((g) => g.id !== matched.id)))}
               >
                 {t("canvas.groupUngroup")}
               </button>
@@ -467,12 +486,13 @@ export function CanvasBar({
               <button
                 type="button"
                 className={`btn btn-secondary ${stylex.props(styles.control).className ?? ""}`.trim()}
-                onClick={() =>
+                {...held}
+                onClick={whenFree(() =>
                   onGroupsChange([
                     ...groups,
                     { id: `grp_${crypto.randomUUID()}`, stepIds: [...selectedStepIds], name: t("canvas.groupDefaultName") },
-                  ])
-                }
+                  ]),
+                )}
               >
                 {t("canvas.groupCreate")}
               </button>

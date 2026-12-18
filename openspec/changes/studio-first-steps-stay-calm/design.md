@@ -130,8 +130,9 @@ that name, and a way out takes it into its own label for good.
 
 **Steps tab.** Each of the foot's three add controls opens one name input in the
 foot, focused. Its visible label reads the kind: "New step", "New call to another
-process" or "New end". The hint "Enter adds the step · Esc cancels" stands under
-it, tied through `aria-describedby`. The input is a plain `<input type="text">`.
+process" or "New end". The input is a plain `<input type="text">`. Under it
+stands the hint, tied through `aria-describedby`. The label, the input and the hint
+scroll into view together, even in a capped rail. The hint reads "Enter or leaving the box adds the step, and Esc cancels."
 
 Enter creates the step of that kind at the end of the list, through `appendStep`.
 On Enter, the step becomes the selection, and the step page opens on it. Focus then lands on
@@ -159,6 +160,9 @@ the `pendingPath` effect does. A passive effect would lose a race with the way-o
 menu's own focus return, and the input would blur empty. The way-out menu's spot can lie past the frame's
 edge, so this pan matters most there.
 
+On a phone the frame runs past the page's fold. The page then scrolls the least
+distance that shows the node.
+
 | Gesture | Spot | Esc returns focus to |
 |---|---|---|
 | Canvas bar press | the free lattice point at the canvas centre, as today | the pressed control |
@@ -170,6 +174,9 @@ edge, so this pan matters most there.
 Enter commits the whole gesture: the step, its layout position, the path split or
 the way out, and `initialStep ??=`. Each commit runs the code today's handler runs
 after `newStep`, with the named step in its place.
+
+While a pending step stands, the canvas bar's selection commands are unavailable.
+They follow the shared `aria-disabled` rule, and a press on one keeps the input focused.
 
 The input is transient. At rest the canvas keeps its one tab stop and draws no
 focusable HTML beyond the group disclosures. The canvas key handler already skips
@@ -380,8 +387,8 @@ sentences follow in a second list. `LocalizedTextInput` gains `ariaInvalid` and
 
 | Key | Text |
 |---|---|
-| `issues.processNeedsName` | The process needs a name in {language}. Type it in the name field at the top of the page. |
-| `checks.step.name` | “{step}” needs a name in {language}. Type it in the Name box at the top of its page. |
+| `issues.processNeedsName` | The process needs a name in {language}. Type it in the name box at the top of the page. |
+| `checks.step.name` | “{step}” needs a name in {language}. Type it under Name at the top of its page. |
 
 `{language}` reads the base locale's English name through
 `screens/draftToolbarState.ts::languageName`. The function `settle` in

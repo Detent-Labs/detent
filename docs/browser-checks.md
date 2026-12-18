@@ -6854,7 +6854,7 @@ yet. Add the first step on the Map tab or the Steps tab."
 
 **2. A name sentence stands under the name.** Add an end step and give it a
 name. Leave the process unnamed. Pass: "The process needs a name in English.
-Type it in the name field at the top of the page." stands under the name,
+Type it in the name box at the top of the page." stands under the name,
 inside the bar. No banner appears.
 
 At 1024 px the bar's controls keep the first row. At 375 px the cluster wraps

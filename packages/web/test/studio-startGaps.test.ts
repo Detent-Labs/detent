@@ -37,13 +37,13 @@ describe("the start gaps of a fresh draft", () => {
     expect(v.issues).toHaveLength(1);
     expect(v.issues[0].placed).toBe(true);
     expect(v.issues[0].message).toContain("missing baseLocale");
-    expect(v.issues[0].sentence).toBe("The process needs a name in English. Type it in the name field at the top of the page.");
+    expect(v.issues[0].sentence).toBe("The process needs a name in English. Type it in the name box at the top of the page.");
     expect(showsStructuralBanner(v)).toBe(false);
   });
 
   it("clears the name sentence once the process has a name", () => {
     const unnamed = run(withEndStep({ key: "invoice", label: { en: "" } }));
-    expect(unnamed.issues.map((i) => i.sentence)).toEqual(["The process needs a name in English. Type it in the name field at the top of the page."]);
+    expect(unnamed.issues.map((i) => i.sentence)).toEqual(["The process needs a name in English. Type it in the name box at the top of the page."]);
     expect(run(withEndStep({ key: "invoice", label: { en: "Invoice" } })).issues).toEqual([]);
   });
 

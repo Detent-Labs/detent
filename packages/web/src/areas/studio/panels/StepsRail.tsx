@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GripVertical } from "lucide-react";
 import { colors, focus, fonts, space } from "form-ui/tokens.stylex";
 import { t } from "../catalog.js";
@@ -193,15 +193,13 @@ const styles = stylex.create({
     letterSpacing: "0.1em",
     color: colors.textMuted,
   },
+  // The global field rule draws the border, the ground and the padding, and
+  // turns the border accent on focus (`DESIGN.md`, Inputs / Fields). A
+  // compiled border color here would beat that focus rule.
   pendingInput: {
-    font: "inherit",
+    fontFamily: "inherit",
+    fontSize: 14,
     color: "inherit",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.border,
-    paddingBlock: space.s2,
-    paddingInline: space.s2,
   },
   pendingHint: {
     margin: 0,
@@ -259,8 +257,16 @@ function PendingStepInput({
   });
   const inputId = "studio-steps-rail-pending";
   const hintId = `${inputId}-hint`;
+  // The input takes focus with `preventScroll`, and the block sits under the
+  // add controls, where a capped rail can hold it out of sight. The label, the
+  // input and the hint scroll into view together, inside the rail's own
+  // scroll box and the page alike.
+  const groupRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    groupRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
   return (
-    <div {...stylex.props(styles.pending)}>
+    <div ref={groupRef} {...stylex.props(styles.pending)}>
       <label {...stylex.props(styles.pendingLabel)} htmlFor={inputId}>
         {t(pendingLabelKey(kind))}
       </label>
