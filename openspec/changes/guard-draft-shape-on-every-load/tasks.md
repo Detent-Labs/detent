@@ -72,13 +72,13 @@
 
 ## 6. Verification
 
-- [ ] 6.1 Run `bun run typecheck`, `bun run build` and `bun run lint` in the devcontainer. Each exits 0.
-- [ ] 6.2 Run the full suite with `DATABASE_URL` set through `scripts/test-gated.sh`. Read the verdict off named tests:
+- [x] 6.1 Run `bun run typecheck`, `bun run build` and `bun run lint` in the devcontainer. Each exits 0.
+- [x] 6.2 Run the full suite with `DATABASE_URL` set through `scripts/test-gated.sh`. Read the verdict off named tests:
   `rtk test sh scripts/dev-exec.sh sh scripts/test-gated.sh bun test`
-- [ ] 6.3 Run the prose and whitespace gates over the branch range on the host. Each reports no rise.
-- [ ] 6.4 Run `openspec validate guard-draft-shape-on-every-load --strict` on the host with `OPENSPEC_TELEMETRY=0`.
+- [x] 6.3 Run the prose and whitespace gates over the branch range on the host. Each reports no rise.
+- [x] 6.4 Run `openspec validate guard-draft-shape-on-every-load --strict` on the host with `OPENSPEC_TELEMETRY=0`.
   The one accepted warning is the inherited length of the save conflict requirement.
-- [ ] 6.5 Run the e2e suite. Then run the browser check against the worktree's pod on the production build.
+- [x] 6.5 Run the e2e suite. Then run the browser check against the worktree's pod on the production build.
   Run `/impeccable critique` and `/impeccable audit` on the repair screen.
 - [ ] 6.6 At sync, place each ADDED `process-drafts` requirement where the removed one stood.
   Re-point the `studio-json-view` Purpose to `src/schema/draft-shape.ts`.
