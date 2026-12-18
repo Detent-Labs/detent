@@ -205,19 +205,19 @@ decision named D1 to D19 lives in `design.md`. Each group ends green: typecheck,
 
 ## 7. Verification
 
-- [ ] 7.1 Run `bun run typecheck` in the devcontainer. Expect exit code 0.
-- [ ] 7.2 Run `bun run build` in the devcontainer. Expect exit code 0.
-- [ ] 7.3 Run the full `bun test` with `DATABASE_URL` set: `rtk test sh scripts/dev-exec.sh sh scripts/test-gated.sh bun test`.
-- [ ] 7.4 Read the pass, skip and fail counts off that run. Name any failing test.
-- [ ] 7.5 Run `bun run lint` in the devcontainer. Expect exit code 0.
-- [ ] 7.6 Run `bun run e2e` in the devcontainer, with no dev server and no `dev-up` running beside it. Expect every flow to pass.
-- [ ] 7.7 Re-point the `docs/decisions.md` citations this change moved, after you merge main in.
-- [ ] 7.8 Run `sh scripts/gates/range.sh < /dev/null | sh scripts/gates/prose.sh` on the host. Read its exit code.
-- [ ] 7.9 Run `sh scripts/gates/range.sh < /dev/null | sh scripts/gates/whitespace.sh` on the host. Read its exit code.
-- [ ] 7.10 On the production bundle at 1440 and 1024 px, walk the Steps tab: add, name, Esc and blur.
-- [ ] 7.11 At both widths, walk the Map tab: each of the five gestures, Enter and Esc.
-- [ ] 7.12 At both widths, walk the header bar. Use an unnamed draft, a blocked draft, a ready draft and a stepless draft.
-- [ ] 7.13 Run `/impeccable critique` and `/impeccable audit` on the Steps tab, the Map tab and the header bar.
+- [x] 7.1 Run `bun run typecheck` in the devcontainer. Expect exit code 0.
+- [x] 7.2 Run `bun run build` in the devcontainer. Expect exit code 0.
+- [x] 7.3 Run the full `bun test` with `DATABASE_URL` set: `rtk test sh scripts/dev-exec.sh sh scripts/test-gated.sh bun test`.
+- [x] 7.4 Read the pass, skip and fail counts off that run. Name any failing test.
+- [x] 7.5 Run `bun run lint` in the devcontainer. Expect exit code 0.
+- [x] 7.6 Run `bun run e2e` in the devcontainer, with no dev server and no `dev-up` running beside it. Expect every flow to pass.
+- [x] 7.7 Re-point the `docs/decisions.md` citations this change moved, after you merge main in.
+- [x] 7.8 Run `sh scripts/gates/range.sh < /dev/null | sh scripts/gates/prose.sh` on the host. Read its exit code.
+- [x] 7.9 Run `sh scripts/gates/range.sh < /dev/null | sh scripts/gates/whitespace.sh` on the host. Read its exit code.
+- [x] 7.10 On the production bundle at 1440 and 1024 px, walk the Steps tab: add, name, Esc and blur.
+- [x] 7.11 At both widths, walk the Map tab: each of the five gestures, Enter and Esc.
+- [x] 7.12 At both widths, walk the header bar. Use an unnamed draft, a blocked draft, a ready draft and a stepless draft.
+- [x] 7.13 Run `/impeccable critique` and `/impeccable audit` on the Steps tab, the Map tab and the header bar.
 
 ## Workflow follow-up
 
