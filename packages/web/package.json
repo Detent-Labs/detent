@@ -12,7 +12,7 @@
   "dependencies": {
     "@dagrejs/dagre": "^3.1.2",
     "@panzoom/panzoom": "^4.6.0",
-    "@stylexjs/stylex": "0.19.1",
+    "@stylexjs/stylex": "0.19.2",
     "form-ui": "file:../form-ui",
     "lucide-react": "1.70.0",
     "react": "^19",
@@ -21,7 +21,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@stylexjs/unplugin": "0.19.1",
+    "@stylexjs/unplugin": "0.19.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6",
