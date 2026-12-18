@@ -1690,3 +1690,83 @@ system that resulted; this file explains why it took that shape.
 
   Moved 2026-12-18: the shell writes the interface language to the root
   element's `lang` on every change, and the studio marks its English text.
+
+## Closed by `close-write-path-authorization-gaps`
+
+- **CLAIM-1: a candidate can claim a test instance it cannot open.** The
+  function `loadInstanceForActor` (`src/runtime/internal.ts`) refuses a
+  non-administrative candidate who did not start a test instance. The
+  function `claimStep` (`src/engine/transition.ts`) admits any eligible
+  candidate regardless. Both `authorization` and `instance-visibility-set`
+  state that the engine never hands an actor a task it cannot open. This gap
+  predates `test-instance-claim-bypass`, which neither widens nor closes it.
+  One direction refuses such a claim; the other admits such a read.
+  A delegate carries the same gap. `delegateClaim` never checks the
+  target's candidacy. `loadInstanceForActor` admits that target only as the
+  test instance's own starter or a `system:admin` holder.
+
+  Since `close-instance-reads-on-write-paths`, a candidate who claimed such an
+  instance and lost a double submission gets the opaque 403. A participant in
+  the same race gets 409 `instance-not-running`. The reader rule asks
+  `loadInstanceForActor`, which refuses that candidate.
+
+  Moved 2026-12-18: a test instance admits only its starter and a `system:admin` holder to claim it or take its claim by delegation.
+
+- **WRITE-1: the write routes still answer a caller who may not read with the
+  instance's existence.** Claim, release and delegate answer 409
+  `instance-not-running` for a finished instance. They answer 403
+  `authorization` for an unknown instance id to a caller without `system:admin`,
+  as the next paragraphs state. On a
+  running instance, claim answers the typed 403
+  `not-assigned`, `not-a-candidate` or `already-claimed`. Release and delegate
+  answer `not-claimant`. Submit and form-draft save answer `not-claimed` or
+  `not-claimant`.
+
+  Each of those 403 types separates a running instance from a finished one.
+  Claim, release and delegate check status before authority. The `runtime-api`
+  requirement "An operation targeting a non-running instance is rejected at
+  the boundary" sets that order. The owner ruled on 2026-10-11 to keep it.
+
+  The task screen and the studio Player both read `not-claimed` and
+  `not-claimant`. Closing those two types needs a web change in the app area
+  and the studio area.
+
+  The change `harden-http-error-surface` (audit finding C-17) shipped the
+  answer for an unknown id. A caller without `system:admin` gets the opaque 403
+  `authorization`, never a 404. That matches the answer submit, form-draft save
+  and the visibility routes give an unknown id. A `system:admin` holder gets
+  the `NotFoundError` answer. The typed refusals above still tell a caller that
+  an instance exists, and WRITE-1 keeps that gap open.
+
+  One difference stays by design. On a running instance, a revoked starter's
+  cancel or assignment-less submit succeeds. The same call on a finished
+  instance answers 403. The pair of answers tells the caller whether the
+  instance runs. It never tells the caller the status.
+
+  A revoked starter's refused cancel carries one of two texts. The text says
+  "may not read" when the instance has finished. It says "may not cancel" when
+  the running step is not cancellable. The refusal text therefore separates
+  those two cases.
+
+  Moved 2026-12-18: a caller who may not read the instance gets the opaque 403 `authorization` on every write refusal.
+
+- **WRITE-2: a terminal step's leftover assignment still counts as live.** The
+  function `liveAssignmentFragment` (`src/runtime/queries.ts`) and the function
+  `loadInstanceForActor` (`src/runtime/internal.ts`) do not check the instance
+  status. The function `toWriteResult` filters on a running instance, because a
+  completed instance can keep an assignment. A revoked starter who is a
+  candidate in a completed instance's leftover assignment therefore keeps the
+  started-scope row and the record read.
+
+  This predates `close-instance-reads-on-write-paths`. The direct read and
+  `scope=visible` behave the same. That change spreads the behavior to the
+  started scope and the record read. It makes no fix.
+
+  Moved 2026-12-18: an assignment counts as live only while the instance runs, and `scope=mine` honors a revocation.
+
+- **SUBMIT-1: the submit route's body goes to a writer who may not read.** The
+  route `POST /instances/:id/submit` answers the full `Instance`. On
+  2026-10-11 the owner ruled that body out of scope for
+  `close-instance-reads-on-write-paths`. No follow-up change is planned yet.
+
+  Moved 2026-12-18: submit answers the write result and no longer returns the instance.
