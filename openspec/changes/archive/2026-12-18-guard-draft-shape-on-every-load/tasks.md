@@ -80,5 +80,5 @@
   The one accepted warning is the inherited length of the save conflict requirement.
 - [x] 6.5 Run the e2e suite. Then run the browser check against the worktree's pod on the production build.
   Run `/impeccable critique` and `/impeccable audit` on the repair screen.
-- [ ] 6.6 At sync, place each ADDED `process-drafts` requirement where the removed one stood.
+- [x] 6.6 At sync, place each ADDED `process-drafts` requirement where the removed one stood.
   Re-point the `studio-json-view` Purpose to `src/schema/draft-shape.ts`.
