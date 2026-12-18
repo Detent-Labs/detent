@@ -189,3 +189,9 @@ export function groupChecksBySubject(validation: Pick<ValidationResult, "issues"
 export function issueSeverity(issue: Pick<EditorIssue, "source">): "blocker" | "advisory" {
   return issue.source === "view" ? "advisory" : "blocker";
 }
+
+/** How many issues block a publish: the rows whose `issueSeverity` reads
+ * `"blocker"`. A held-back check has no row, so it adds none. */
+export function blockingRowCount(issues: readonly Pick<EditorIssue, "source">[]): number {
+  return issues.filter((issue) => issueSeverity(issue) === "blocker").length;
+}

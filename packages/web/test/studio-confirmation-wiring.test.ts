@@ -162,7 +162,7 @@ describe("the canvas bar's two remove controls", () => {
   const screen = code("screens/EditScreen.tsx");
 
   it("ask first: the bar's press reads the opener and removes nothing", () => {
-    expect(between(code("canvas/CanvasBar.tsx"), "selectedStepIds.length === 1 && ( <button", "</button>")).toContain("onClick={onDeleteSelection}");
+    expect(between(code("canvas/CanvasBar.tsx"), "selectedStepIds.length === 1 && ( <button", "</button>")).toContain("onClick={whenFree(onDeleteSelection)}");
     expect(screen).toContain("onDeleteSelection={askRemoveSelection}");
     expect(between(screen, "const askRemoveSelection =", "};")).toBe(
       "const askRemoveSelection = () => { selectionRemovalTrigger.current = activeControl(); setSelectionRemovalAsked(true); ",

@@ -13,7 +13,7 @@ import {
 } from "../api/client.js";
 import { t } from "../catalog.js";
 import { applySaveResult, applyReload, type DraftSaveState } from "../screens/draftSaveLogic.js";
-import { isDraftDirty } from "../screens/draftToolbarState.js";
+import { isDraftDirty, publishAvailability, publishPress, type PublishGate } from "../screens/draftToolbarState.js";
 import {
   afterRunningSave,
   autosaveWait,
@@ -88,6 +88,12 @@ export interface DraftToolbarProps {
   keepCopy: (copy: DraftStash) => void;
   /** A save point restore landed, and the draft holds its answer. */
   onRestored?: (record: RestoredDraft) => void;
+  /** The loaded draft's permission report, `undefined` until one arrives. */
+  canPublish: boolean | undefined;
+  /** `blockingRowCount(validation.issues)`. */
+  blockingRows: number;
+  /** The draft holds no step yet. */
+  noStepYet: boolean;
 }
 
 /** Which confirmation dialog the header bar has open, if any. Publish and
@@ -108,6 +114,9 @@ export interface DraftToolbarActions {
   publishing: boolean;
   /** True while the discard request runs. The discard dialog disables its controls. */
   discarding: boolean;
+  /** What Publish draws and where a press goes, resolved here so the header
+   * bar computes nothing. */
+  publishGate: PublishGate;
   error: string | null;
   /** The server's own text for a refused publish, for a closed Developer view
    * beside `error`. It clears wherever `error` clears. */
@@ -135,8 +144,9 @@ export interface DraftToolbarActions {
   removeSavePoint: (savePointId: string) => Promise<SavePointOutcome<undefined>>;
   discard: () => void;
   /** Opens the publish dialog. Under a standing conflict it opens none and answers
-   * `"conflict"`, and the caller moves the focus to the banner's Reload. */
-  publish: () => "conflict" | undefined;
+   * `"conflict"`, and the caller moves the focus to the banner's Reload. A gate
+   * that opens Checks answers `"checks"` and opens no dialog. */
+  publish: () => "conflict" | "checks" | undefined;
   reload: () => void;
   /** Routes an error the screen caught elsewhere through the same 401 rule
    * and the same `error` banner. The Arrange command reports a layout library
@@ -175,8 +185,12 @@ export function useDraftToolbarActions({
   holdSaves = false,
   keepCopy,
   onRestored,
+  canPublish,
+  blockingRows,
+  noStepYet,
 }: DraftToolbarProps): DraftToolbarActions {
   const { draft, replace } = useDraft();
+  const publishGate = publishAvailability(canPublish, blockingRows, noStepYet);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -398,8 +412,11 @@ export function useDraftToolbarActions({
    * raises closes it, and the banner reports that. A standing conflict opens none:
    * the author would publish a stored draft that differs from the one on screen.
    */
-  const publish = (): "conflict" | undefined => {
-    if (saveState.conflict) return "conflict";
+  const publish = (): "conflict" | "checks" | undefined => {
+    const press = publishPress(saveState.conflict, publishGate);
+    if (press === "conflict") return "conflict";
+    if (press === "checks") return "checks";
+    if (press === "none") return;
     // A dialog reports its own refusal alone. Without this, a failure from an
     // earlier action renders inside a dialog that has sent nothing yet, and
     // reads as a refusal of the act the developer is about to confirm.
@@ -588,6 +605,7 @@ export function useDraftToolbarActions({
     saving,
     publishing,
     discarding,
+    publishGate,
     error,
     errorDetail,
     pendingDialog,

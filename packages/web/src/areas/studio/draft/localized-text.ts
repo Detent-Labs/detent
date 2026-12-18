@@ -169,3 +169,16 @@ export function fieldLocaleGaps(field: DraftField, locale: string, baseLocale: s
 export function seedLocalizedText(contentLocale: string): DraftField["label"] {
   return { [contentLocale]: "" };
 }
+
+/**
+ * The English name of a language code, or the code itself when no name
+ * exists. `Intl.DisplayNames#of` throws on a malformed tag and echoes a
+ * well-formed code it cannot name, so a throw prints the code too.
+ */
+export function languageName(code: string): string {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}

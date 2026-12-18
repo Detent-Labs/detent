@@ -5,10 +5,9 @@ import { PROCESS_START_ACTION_TYPE, type RegistryDescription } from "workflow-en
 import type { RegistryInfo } from "../api/types.js";
 import type { Draft } from "./types";
 import { resolveLoc, type EditorIssue, type IssueSource } from "./issues";
-import { t } from "../catalog.js";
-import { hasNoSteps, isProcessNameGap, isStartGap } from "./startGaps";
+import { hasNoSteps, isStartGap } from "./startGaps";
 import { checkViewFlags, checkUnwrittenTechnicalFields } from "./view-flags";
-import { checkSentence } from "./checkSentence";
+import { checkAnswer, checkSentence } from "./checkSentence";
 import { assignmentConfigGaps } from "./assignmentConfig";
 
 function pushIssues(
@@ -107,14 +106,16 @@ export function runValidation(
     // no symbol key, so a symbol segment addresses nothing here.
     const path = issue.path.filter((seg): seg is string | number => typeof seg !== "symbol");
     if (isStartGap(draft, issue)) continue;
-    const nameGap = isProcessNameGap(issue);
-    issues.push({
+    const entry: EditorIssue = {
       ...resolveLoc(draft, path),
-      message: nameGap ? t("issues.processNeedsName") : issue.message,
+      message: issue.message,
       source: "zod",
       loc: joinLoc(path),
-      ...(nameGap ? { plain: true as const } : {}),
-    });
+    };
+    const answer = checkAnswer(draft, entry);
+    entry.sentence = answer.sentence;
+    if (answer.place !== undefined && answer.place !== "json") entry.placed = true;
+    issues.push(entry);
   }
 
   if (structure.issues.length > 0) {
@@ -196,7 +197,7 @@ export function runValidation(
     });
   }
 
-  for (const issue of issues) issue.sentence = checkSentence(draft, issue);
+  for (const issue of issues) issue.sentence ??= checkSentence(draft, issue);
 
   return {
     zodValid,

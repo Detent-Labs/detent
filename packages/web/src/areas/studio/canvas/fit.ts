@@ -105,6 +105,17 @@ export function fitInsets(toolbarBottom: number): Insets {
   return { top: toolbarBottom + FIT_GUTTER, right: FIT_GUTTER, bottom: FIT_GUTTER, left: FIT_GUTTER };
 }
 
+/**
+ * What the automatic fit does on one render (`studio-canvas`). A hidden canvas
+ * cannot measure, so it waits. The first show latches the fit: a draft that
+ * shows with steps fits, and a draft that shows empty counts as fitted. A step
+ * the author then adds stays where it was named.
+ */
+export function autoFitOnShow(latched: boolean, visible: boolean, stepCount: number): "wait" | "latch" | "fit" {
+  if (latched || !visible) return "wait";
+  return stepCount === 0 ? "latch" : "fit";
+}
+
 /** The shift, in screen pixels, that brings one axis of a target into the room. */
 function revealShift(start: number, length: number, low: number, high: number): number {
   if (length > high - low) return low - start;

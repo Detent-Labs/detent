@@ -1501,3 +1501,25 @@ system that resulted; this file explains why it took that shape.
   Closed by `studio-draft-autosave-and-save-points`: the e2e settle flow is
   green. A label, a drag, an Arrange and a JSON apply save exactly 4 times, and
   5 idle seconds add none. No write re-dirties the draft after an answer.
+
+## Closed by `studio-first-steps-stay-calm`
+
+- **START-3: the name sentence names no locale.** It misleads when
+  `baseLocale` is not `en`. An author who typed an English name still reads
+  "The process needs a name". Change 12's message map should carry the locale.
+
+  Closed by `studio-first-steps-stay-calm`: D13 names the base language in both name sentences.
+
+- **START-1: the name input is not tied to the name sentence.** The input has
+  no `aria-describedby` and no `aria-invalid`. Its accessible name is its
+  placeholder. Change 12 maps each message to its subject, so it should bind
+  each message to its input.
+
+  Closed by `studio-first-steps-stay-calm`: D12 ties the name input to its sentence.
+
+- **CHECKS-11: the blocked Publish stays filled, and one label covers several
+  issues.** Publish keeps its accent fill on a blocked draft. Its reason reads
+  "Blocked by an open issue" over several. Risk (Medium): the primary action
+  invites a press that cannot succeed.
+
+  Closed by `studio-first-steps-stay-calm`: D7 draws a blocked Publish outlined, and a press opens Checks.

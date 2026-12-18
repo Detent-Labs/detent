@@ -41,7 +41,7 @@ bar, the tab row, then one tab body.
 | Term | Names | Lives in |
 |---|---|---|
 | process surface | the one screen a draft opens on: the tab row and the body under it | `screens/EditScreen.tsx` |
-| header bar | the process-identity row: back control, name, state line, Test, Publish and the `⋮` menu. It has no Save control, since the draft saves itself | `panels/ProcessHeaderBar.tsx` |
+| header bar | the process-identity row: back control, name, state line, Test, Publish and the `⋮` menu. It has no Save control, since the draft saves itself. Its check sentences stand under that row, inside the bar | `panels/ProcessHeaderBar.tsx` |
 | state line | the header bar's one status text, the whole autosave interface. It reads Unsaved changes, Saving…, Saved just now, Saved at a time or Saved, then the published version. Only Unsaved changes prints in the refusal tone | `panels/ProcessHeaderBar.tsx` (`DraftStateLine`) |
 | save point | a named copy of the draft that an author makes by hand and can come back to. A restore keeps the work it replaces as a second save point. A save point is no version. A publish leaves the points alone, and they go with a discarded draft. Never *snapshot*, *checkpoint* or *backup* | `panels/SavePointsPanel.tsx`, `src/engine/draft-save-points.ts` |
 | restore notice | the notice under the header bar that offers a stored copy of unsaved work. A session end or a browser Back kept it in the tab. It stands over the form editor too | `panels/RestoreNotice.tsx` |
@@ -102,6 +102,7 @@ Every other term below belongs to one tab.
 | end handle | the control at each end of a selected path. A drag hangs that end on another docking point | `canvas/EndHandle.tsx` |
 | steps rail | the Steps tab's left column: one numbered row per step, in the draft's own order | `panels/StepsRail.tsx` |
 | grip | the steps rail's own drag control, trailing each row | `panels/StepsRail.tsx` (`GripVertical`) |
+| pending step | a step waiting for its name, in the foot or as a dashed node. It stays outside the draft until then | `draft/pendingStep.ts`, `panels/StepsRail.tsx`, `canvas/PendingStepNode.tsx` |
 | step page | the Steps tab's wide right column, open on the one selected step | `panels/StepPage.tsx` |
 | masthead | the step page's top zone. It holds the step number, the kind phrase, the name and the description. It also holds a name check under Name and any issue no section claims | `panels/StepPage.tsx` |
 | section | one subject group on the step page, one of six, open one at a time | `panels/sectionsFor.ts` |
