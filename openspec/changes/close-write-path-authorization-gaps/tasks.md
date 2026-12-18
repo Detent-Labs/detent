@@ -29,7 +29,7 @@
   Show that a reader keeps each typed refusal, and that an administrator does.
 - [x] 2.8 Add tests for the delegate target on a test instance. The starter and a directory administrator pass, and a plain candidate fails.
   Also show that an external-provider delegator reaches only the starter.
-- [x] 2.9 Add a test that a revoked starter's refused cancel reads one text, for a finished instance and a non-cancellable step.
+- [x] 2.9 Test that a revoked starter's refused cancel reads one text. Cover a finished instance and a non-cancellable step.
   Move the two `/may not read instance/` cancel assertions in `test/instance-write-reads.test.ts` to the cancel text.
 
 ## 3. Runtime: a live assignment needs a running instance
