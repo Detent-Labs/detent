@@ -16,6 +16,7 @@
 - [ ] 1.6 Add check tests: an object among `contract.outcomes`, a number in `fields[0].key`, `label` as `{ "en": {} }`, a `null` string leaf.
   Add one test that an absent leaf passes, and one that a plugin `config` stays unread.
   Add tests for a note's `text` as `{ "en": {} }` and for an undeclared top-level key.
+  Add `parseDraftText` tests: steps as an object print `workflow.steps: must be an array if present` once, with one issue.
 - [ ] 1.7 Update the `KNOWN_KEYS` mirror sentence in `CLAUDE.md` to the new path. Run `git grep -n load-guard` and re-point every hit outside `openspec/changes/archive/`.
 
 ## 2. The server refuses a malformed body
@@ -50,11 +51,12 @@
 - [ ] 4.1 Check the fetched body in `adoptDraft` (`panels/DraftToolbar.tsx`) before `replace`, per design.md decision 6.
   On a failing body, call `drop()`, then the new `onMalformedDraft(record, issues)`, and return `false`.
   Make `reload` and the save point restore stop on `false`. `EditScreen` switches to the `malformed` state.
+  Its handler merges the permission flags of the last loaded state over the record, per design.md decision 5.
 - [ ] 4.2 Check the kept copy's body in `readRestorable` (`draft/draftStash.ts`). Its answer gains the `malformed` flag.
   Give `RestoreNotice` the sentence of design.md decision 7, with only "Discard them".
   Update `studio-draftStash.test.ts` and `studio-stash-wiring.test.ts`.
 - [ ] 4.3 Add unit tests: a reload of a malformed body leaves the store as it was and calls the callback.
-  A malformed reload over dirty work writes no kept copy.
+  A malformed reload over dirty work writes no kept copy. A malformed save point restore keeps the permission flags.
   A malformed kept copy offers no restore control.
 
 ## 5. End-to-end and documentation
