@@ -150,6 +150,11 @@ export function usePendingNode({
     if (!host) return;
     revealRect(host.getBoundingClientRect());
     host.querySelector("input")?.focus({ preventScroll: true });
+    // The pan shows the node inside the frame. On a phone the frame runs past
+    // the Map tab's own scroll box, which can still hold the node out of
+    // sight, so that box scrolls the least distance after the pan. The frame
+    // clips and never scrolls, so the canvas transform stays as the pan left it.
+    host.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [pending, zoom]);
 
   return { pending, zoom, noteScale, commit, escape };

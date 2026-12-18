@@ -14,15 +14,15 @@ standing. The language's name SHALL come from the draft's base locale, with
 
 - **WHEN** a step on a draft whose base locale is `en` has no name, as the
   JSON surface can leave it
-- **THEN** its sentence reads "“Step 1” needs a name in English. Type it in the
-  Name box at the top of its page."
+- **THEN** its sentence reads "“Step 1” needs a name in English. Type it under
+  Name at the top of its page."
 
 #### Scenario: A German base names German
 
 - **WHEN** a stepped draft's base locale is `de` and the process has no `de`
   name
 - **THEN** the name sentence reads "The process needs a name in German. Type it
-  in the name field at the top of the page."
+  in the name box at the top of the page."
 
 #### Scenario: A name in another language leaves the check standing
 
@@ -35,8 +35,8 @@ standing. The language's name SHALL come from the draft's base locale, with
 
 A draft that holds a step but no base-locale name SHALL report that gap as
 one open issue. The issue SHALL read as one sentence: the process needs a
-name in the base language. The sentence SHALL name the field at the top of the
-page. It SHALL stand in the header bar, under the name. There it SHALL print no
+name in the base language. The sentence SHALL name the name box at the top of
+the page. It SHALL stand in the header bar, under the name. There it SHALL print no
 source label. It SHALL count as a blocker, and the rail SHALL list it under
 Before publishing.
 
@@ -45,7 +45,7 @@ Before publishing.
 - **WHEN** a draft holds one named end step, and its own name is empty in
   the base locale
 - **THEN** the header bar shows, under the name, the sentence "The process
-  needs a name in English. Type it in the name field at the top of the page."
+  needs a name in English. Type it in the name box at the top of the page."
 - **AND** no source label stands beside it there
 - **AND** no text in the header bar reads "missing baseLocale"
 

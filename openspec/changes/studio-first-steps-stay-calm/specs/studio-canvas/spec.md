@@ -93,7 +93,8 @@ past the node.
 - **THEN** the pending step's input reads the accessible name "New end"
 <!-- antislop: allow synonym-rotation -->
 <!-- Why: "Esc cancels" quotes the hint the UI prints; "tab stop" names a focus position. -->
-- **AND** its description reads "Enter adds the step · Esc cancels"
+- **AND** its description reads "Enter or leaving the box adds the step, and Esc
+  cancels."
 
 ### Requirement: A pending step's Esc and Enter place focus
 
@@ -128,6 +129,21 @@ bar drag and a connect drag.
 - **WHEN** an author drags the bar's step control onto the canvas, then presses
   Esc in the pending step's input
 - **THEN** focus stands on the canvas itself
+
+### Requirement: The selection's commands wait while a step waits for its name
+
+While a pending step stands on the canvas, the canvas bar's selection commands
+SHALL be unavailable. Each SHALL carry `aria-disabled`. A press on one SHALL
+write nothing to the draft, and the name input SHALL keep the focus.
+
+#### Scenario: Remove step waits for the name
+
+- **WHEN** the canvas selects "Submit", and an author presses the canvas bar's
+  step button and types "Review"
+- **THEN** the canvas bar's "Remove step" carries `aria-disabled`
+- **WHEN** the author presses "Remove step"
+- **THEN** no dialog opens, and "Submit" stays in the draft
+- **AND** the pending step's input keeps the focus and the text "Review"
 
 ## MODIFIED Requirements
 

@@ -12,7 +12,9 @@ interface Options {
 
 /** The state and handlers of a pending step's name input, for the steps rail's
  * foot and the canvas's pending node alike. The host keeps its markup and
- * spreads `inputProps` on its `<input>`. The input takes focus on mount.
+ * spreads `inputProps` on its `<input>`. The input takes focus on mount, with
+ * `preventScroll`: each host reveals it its own way. The canvas pans first,
+ * and the steps rail scrolls the label, input and hint into view together.
  * `settled` keeps one gesture from settling twice. */
 export function usePendingInput({ onCommit, onClear, onEscape }: Options) {
   const [text, setText] = useState("");

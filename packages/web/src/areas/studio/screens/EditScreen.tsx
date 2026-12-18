@@ -1419,6 +1419,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
                 onDeleteSelection={askRemoveSelection}
                 groups={groups}
                 onGroupsChange={onGroupsChange}
+                pendingStands={pendingStep !== undefined && pendingStep.origin !== "rail"}
               />
               <div id={CANVAS_BODY_ID} {...stylex.props(styles.canvasRegion)}>
                 <CanvasView

@@ -249,8 +249,8 @@ describe("one sentence per key", () => {
   }
 
   it("copies the design's texts through the catalog", () => {
-    expect(t("checks.step.name")).toBe("“{step}” needs a name in {language}. Type it in the Name box at the top of its page.");
-    expect(t("issues.processNeedsName")).toBe("The process needs a name in {language}. Type it in the name field at the top of the page.");
+    expect(t("checks.step.name")).toBe("“{step}” needs a name in {language}. Type it under Name at the top of its page.");
+    expect(t("issues.processNeedsName")).toBe("The process needs a name in {language}. Type it in the name box at the top of the page.");
     expect(t("checks.way.name")).toBe("A way out of “{step}” has no name. Under {section}, type one.");
     expect(t("checks.severity.blocker")).toBe("Must fix");
     expect(t("checks.severity.advisory")).toBe("Worth a look");
@@ -672,13 +672,13 @@ describe("the slots", () => {
 describe("the process's name", () => {
   it("answers the raw message with the sentence naming the language", () => {
     const raw = answerFor(makeDraft({ label: {} }), "label", MISSING);
-    expect(raw.sentence).toBe("The process needs a name in English. Type it in the name field at the top of the page.");
+    expect(raw.sentence).toBe("The process needs a name in English. Type it in the name box at the top of the page.");
     expect(raw.place).toBe("name");
   });
 
   it("names the base language, English when the draft names none", () => {
     const de = makeDraft({ label: {}, baseLocale: "de", workflow: { initialStep: "step_0", steps: [{ id: "step_0", label: {} }] } });
-    expect(answerFor(de, "label", MISSING).sentence).toBe("The process needs a name in German. Type it in the name field at the top of the page.");
+    expect(answerFor(de, "label", MISSING).sentence).toBe("The process needs a name in German. Type it in the name box at the top of the page.");
     expect(answerFor(de, "workflow.steps[0].label", MISSING).sentence).toContain("needs a name in German.");
     const none = makeDraft({ label: {}, baseLocale: undefined });
     expect(answerFor(none, "label", MISSING).sentence).toContain("needs a name in English.");
@@ -713,7 +713,7 @@ describe("runValidation fills the sentence", () => {
     const { issues } = run(draft([{ ...review, label: {} }, end]));
     const issue = issues.find((i) => i.loc === "workflow.steps[0].label")!;
     expect(issue.message).toContain("missing baseLocale");
-    expect(issue.sentence).toBe("“Step 1” needs a name in English. Type it in the Name box at the top of its page.");
+    expect(issue.sentence).toBe("“Step 1” needs a name in English. Type it under Name at the top of its page.");
   });
 
   it("reads a guard the parser rejects", () => {
@@ -740,7 +740,7 @@ describe("runValidation fills the sentence", () => {
     const issue = issues.find((i) => i.loc === "label")!;
     expect(issue.placed).toBe(true);
     expect(issue.message).toContain("missing baseLocale");
-    expect(issue.sentence).toBe("The process needs a name in English. Type it in the name field at the top of the page.");
+    expect(issue.sentence).toBe("The process needs a name in English. Type it in the name box at the top of the page.");
   });
 
   it("reads a real message from each of the studio's own findings", () => {
