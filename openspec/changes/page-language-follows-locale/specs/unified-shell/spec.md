@@ -19,6 +19,12 @@ picker, the profile page and an account locale adopted at hydration.
   account menu
 - **THEN** the document's root element carries `lang="en"` with no reload
 
+#### Scenario: The profile page changes the page language at once
+
+- **WHEN** the interface language is `en` and the user saves German as the
+  language on the profile page
+- **THEN** the document's root element carries `lang="de"` with no reload
+
 #### Scenario: The login screen states the browser's language
 
 - **WHEN** a browser whose language is German opens the login screen, and the
@@ -31,15 +37,20 @@ picker, the profile page and an account locale adopted at hydration.
   is `de`
 - **THEN** after hydration the document's root element carries `lang="de"`
 
-### Requirement: An area marks the region whose text reads in another language
+### Requirement: The header keeps the interface language inside an area in another language
 
-An area's own text can read in a language other than the interface language.
-Such an area SHALL mark the region that holds that text with its language. The
-shell's own header parts SHALL keep the interface language.
+An area can state that its own text reads in a language other than the
+interface language. The shell SHALL then mark the area with that language, and
+mark its own header with the interface language.
 
-#### Scenario: The header keeps the interface language around such a region
+#### Scenario: The header keeps the interface language
 
-- **WHEN** the interface language is `de` and an area marks its screen region
-  with `lang="en"`
-- **THEN** the register tab and the account menu sit outside that region, and
-  their nearest ancestor with a `lang` attribute carries `lang="de"`
+- **WHEN** the interface language is `de` and the open area states that its
+  text reads in English
+- **THEN** the register tab's and the account menu's nearest ancestor with a
+  `lang` attribute is the header, and it carries `lang="de"`
+
+#### Scenario: An area that states nothing keeps today's markup
+
+- **WHEN** an area of the app, admin or reporting kind shows
+- **THEN** neither the shell's frame nor its header carries a `lang` attribute
