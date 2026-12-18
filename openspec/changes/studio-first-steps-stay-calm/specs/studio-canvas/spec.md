@@ -693,15 +693,14 @@ Focus SHALL then move to the new way out, and the live region SHALL announce it.
 <!-- antislop: allow synonym-rotation -->
 ### Requirement: The canvas centers the graph automatically the first time a draft's steps render
 
-The canvas SHALL run "fit to view" once, automatically, the first time it
-shows a draft that holds steps. The pass SHALL frame the graph as
-an explicit "fit to view" does.
+The canvas SHALL settle the automatic fit once, the first time it is visible.
+A draft holding steps then SHALL frame as an explicit "fit to view" frames it.
+A draft holding none SHALL count as fitted, and no later step in that mount
+SHALL trigger the pass. A step added while the canvas is hidden fits then.
 
-A draft that shows with no steps SHALL count as fitted. Its pan and zoom stay
-at the default, and no step added later in that mount SHALL trigger the pass.
-
-After the pass, an edit SHALL NOT trigger it again. The author's own pan and
-zoom survive.
+After that first time, an edit SHALL NOT trigger the pass, and the author's own
+pan and zoom survive. An author SHALL be able to pan or zoom from the first
+frame.
 
 #### Scenario: A draft with steps centers on open, with no author action
 
@@ -718,18 +717,23 @@ zoom survive.
 
 #### Scenario: An empty draft renders with no automatic fit
 
-- **WHEN** the author opens a draft with no steps yet
+- **WHEN** the author opens a draft with no steps yet on the Map tab
 - **THEN** the canvas renders at its default pan and zoom
-- **AND** no automatic fit runs during that mount
+- **AND** no step the author adds later in that mount triggers an automatic fit
 
-<!-- Why: the owner's ruling names this scenario; the author is the namer. -->
-<!-- antislop: allow passive-voice -->
-#### Scenario: The first step of an empty draft stays where it was named
+#### Scenario: The first step of an empty draft stays where the author named it
 
 - **WHEN** the author opens a draft with no steps on the Map tab
 - **AND** presses Add step, types "First" and presses Enter
-- **THEN** the step "First" stands where its pending step stood
+- **THEN** the step "First" stands in the canvas where its pending step stood
 - **AND** the canvas keeps its pan and zoom
+
+#### Scenario: A step added on another tab fits when the Map tab first opens
+
+- **WHEN** the author opens a draft with no steps on the Steps tab
+- **AND** adds a step there, then opens the Map tab
+- **THEN** the canvas renders framed, matching an explicit "fit to view"
+  activation
 
 #### Scenario: The canvas is fully interactive right after the automatic fit
 
