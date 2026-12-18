@@ -137,6 +137,17 @@ export const en = {
   // The notice under the header bar that offers the work a 401 or a browser
   // Back kept in the tab (`panels/RestoreNotice.tsx`). `t` takes no values, so
   // the message names no time and no cause.
+  "draftRepair.back": "← Back to processes",
+  "draftRepair.banner": "This draft cannot open. Its stored definition has a shape the studio cannot read.",
+  "draftRepair.issuesLabel": "Problems in the stored definition",
+  "draftRepair.inputLabel": "Stored definition (JSON)",
+  "draftRepair.apply": "Apply",
+  "draftRepair.saving": "Saving…",
+  "draftRepair.emptyText": "Enter the definition to save.",
+  "draftRepair.countOne": "1 issue remains",
+  "draftRepair.countMany": "{count} issues remain",
+  "draftRepair.conflict": "This draft was changed elsewhere.",
+  "draftRepair.reload": "Reload",
   "restoreNotice.message": "Detent kept unsaved changes to this draft in this browser tab.",
   "restoreNotice.restore": "Restore unsaved changes",
   "restoreNotice.discard": "Discard them",

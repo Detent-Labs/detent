@@ -58,6 +58,9 @@ import { moveTo } from "../draft/list-ops.js";
 import { JsonView } from "../panels/JsonView.js";
 import { describeCaughtError } from "../errors.js";
 import { useFail } from "../../../shell/useFail.js";
+import type { DraftShapeIssue } from "workflow-engine/schema/draft-shape";
+import { DraftRepairScreen } from "./DraftRepairScreen.js";
+import { storedBodyIssues } from "./draftRepairLogic.js";
 import { focusAtTop, scrollKeyboardFocusIntoView } from "../focusScroll.js";
 import { resolveDraftLocalizedText } from "../draft/localized-text";
 import type { SectionRequest } from "../panels/stepSummaries.js";
@@ -1580,11 +1583,15 @@ type EditLoadState =
   | { kind: "loading" }
   | { kind: "not-found" }
   | { kind: "error"; message: string }
+  | { kind: "malformed"; record: DraftRecord; issues: DraftShapeIssue[] }
   | { kind: "loaded"; record: DraftRecord };
 
 export function EditScreen({ processId, formStepId, tab, view, stepId, token, roles, go, navigate, actorId, onUnauthorized, onDirtyChange, onUnappliedJsonChange, onFlushChange, holdSaves }: EditScreenProps) {
   const [state, setState] = useState<EditLoadState>({ kind: "loading" });
   const fail = useFail(onUnauthorized, (e) => setState({ kind: "error", message: describeCaughtError(e) }));
+
+  /** Enters the repair screen over `record`. `load` calls it; a reload or a save point restore that fetches a malformed body calls it with the record and issues it holds. */
+  const openRepair = useCallback((record: DraftRecord, issues: DraftShapeIssue[]) => setState({ kind: "malformed", record, issues }), []);
 
   const load = useCallback(() => {
     let cancelled = false;
@@ -1592,7 +1599,13 @@ export function EditScreen({ processId, formStepId, tab, view, stepId, token, ro
     getDraft(processId, token)
       .then((r) => {
         if (cancelled) return;
-        setState(r ? { kind: "loaded", record: r } : { kind: "not-found" });
+        if (!r) {
+          setState({ kind: "not-found" });
+          return;
+        }
+        const issues = storedBodyIssues(r.body);
+        if (issues.length > 0) openRepair(r, issues);
+        else setState({ kind: "loaded", record: r });
       })
       .catch((e: unknown) => {
         if (cancelled) return;
@@ -1601,7 +1614,7 @@ export function EditScreen({ processId, formStepId, tab, view, stepId, token, ro
     return () => {
       cancelled = true;
     };
-  }, [processId, token, fail]);
+  }, [processId, token, fail, openRepair]);
 
   useEffect(() => load(), [load]);
 
@@ -1634,6 +1647,23 @@ export function EditScreen({ processId, formStepId, tab, view, stepId, token, ro
           <span {...stylex.props(styles.errorBannerStamp)}>{t("error.failed")}</span>
           <span {...stylex.props(styles.errorBannerMessage)}>No draft exists for this process.</span>
         </div>
+      </main>
+    );
+  }
+  if (state.kind === "malformed") {
+    return (
+      <main {...stylex.props(styles.studioScreen)}>
+        <DraftRepairScreen
+          record={state.record}
+          issues={state.issues}
+          token={token}
+          actorId={actorId}
+          onBack={() => navigate({ name: "processes" })}
+          onRepaired={(record) => setState({ kind: "loaded", record })}
+          onReload={() => load()}
+          onDiscarded={() => navigate({ name: "processes" })}
+          onUnauthorized={onUnauthorized}
+        />
       </main>
     );
   }

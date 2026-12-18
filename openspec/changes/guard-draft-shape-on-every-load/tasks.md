@@ -34,15 +34,15 @@
 
 ## 3. The repair screen
 
-- [ ] 3.1 Add `screens/DraftRepairScreen.tsx` and `screens/draftRepairLogic.ts` per design.md decision 5.
+- [x] 3.1 Add `screens/DraftRepairScreen.tsx` and `screens/draftRepairLogic.ts` per design.md decision 5.
   Put each string in `packages/web/src/i18n/catalogs/studio.ts`.
   Fix each finding of the design detector hook, which runs after every write.
-- [ ] 3.2 Add the `malformed` load state to `EditScreen`. Its `load` checks the body before it sets `loaded`.
-- [ ] 3.3 Wire Apply: `parseDraftText`, then `saveDraft` with the stored revision and layout, then the `loaded` state with the answer.
+- [x] 3.2 Add the `malformed` load state to `EditScreen`. Its `load` checks the body before it sets `loaded`.
+- [x] 3.3 Wire Apply: `parseDraftText`, then `saveDraft` with the stored revision and layout, then the `loaded` state with the answer.
   Merge the answer over the record, per design.md decision 5. Handle each answer that decision lists, the empty text included.
-- [ ] 3.4 Wire Discard draft through `DiscardDraftDialog` and `deleteDraft`. Use the safe process label of design.md decision 5.
+- [x] 3.4 Wire Discard draft through `DiscardDraftDialog` and `deleteDraft`. Use the safe process label of design.md decision 5.
   A confirmed discard calls `clearStash`, then opens the process list. Every close returns the focus to Discard draft.
-- [ ] 3.5 Add unit tests for the screen's logic. Cover the check on load and a failing Apply that sends nothing.
+- [x] 3.5 Add unit tests for the screen's logic. Cover the check on load and a failing Apply that sends nothing.
   Cover a passing Apply's save input, the 409 path and an empty text.
   Cover a declined discard that sends no request, and a confirmed one that clears the kept copy.
 
