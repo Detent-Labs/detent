@@ -34,12 +34,25 @@ function isStringLeaf(schema: any): boolean {
   return false;
 }
 
-/** What a node is to the draft shape check, or `undefined` for a node it does not read. */
+/** Whether a `nullable` wrapper stands between `schema` and its core: the value may be `null`, so the check must not demand a string. */
+function underNullable(schema: any): boolean {
+  let current = schema;
+  for (;;) {
+    const def = current._zod.def;
+    if (def.type === "nullable") return true;
+    if (WRAPPERS.has(def.type)) current = def.innerType;
+    else if (def.type === "pipe") current = def.in;
+    else return false;
+  }
+}
+
+/** What a node is to the draft shape check, or `undefined` for a node it does not read. A string under `nullable` is not read. */
 function classify(schema: any): ShapeKind | undefined {
   const node = unwrap(schema).schema;
   const type = node._zod.def.type;
-  if (node === localizedText) return "localized";
-  if (isStringLeaf(node)) return "string";
+  const nullable = underNullable(schema);
+  if (node === localizedText) return nullable ? undefined : "localized";
+  if (isStringLeaf(node)) return nullable ? undefined : "string";
   if (type === "array" || type === "object" || type === "record") return type;
   return isObjectUnion(node) ? "object" : undefined;
 }
@@ -85,10 +98,8 @@ function collect(root: any, merge: boolean): ContainerNode[] {
     }
     const node = resolved.schema;
     const type = node._zod.def.type;
-    if (merge && node === localizedText) {
-      nodes.push({ path, kind: "localized", schema: node });
-    } else if (merge && isStringLeaf(node)) {
-      nodes.push({ path, kind: "string", schema: node });
+    if (merge && (node === localizedText || isStringLeaf(node))) {
+      if (!underNullable(schema)) nodes.push({ path, kind: node === localizedText ? "localized" : "string", schema: node });
     } else if (type === "array") {
       nodes.push({ path, kind: "array", schema: node });
       walk(node._zod.def.element, path + "[]", ancestry, true);

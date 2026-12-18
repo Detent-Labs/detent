@@ -1377,9 +1377,30 @@ this section.
   `role="alert"` and the textarea has no `aria-invalid` or `aria-describedby`,
   so a screen reader hears nothing. `MigrationSpecEditor` sets both attributes,
   and `MigrationPlanScreen` uses `role="alert"`. A path longer than the box
-  does not wrap at 320 pixels. `DESIGN.md` asks for a mono list at 12 pixels,
-  which needs `parseDraftText` to return an array. A stale error also stays after an edit. One change per screen should
-  take these together. The owner ruled that this change makes no layout change.
+  does not wrap at 320 pixels. `DESIGN.md` asks for a mono list at 12 pixels.
+  `parseDraftText` now returns `issues`, so the list can be built. A stale error
+  also stays after an edit. One change per screen should take these together.
+  The owner ruled that this change makes no layout change.
+
+## Open from guard-draft-shape-on-every-load (small fixes, no spec change)
+
+The final review of `guard-draft-shape-on-every-load` left three small gaps.
+The tags are local to this section.
+
+- **KEPT-1: a refused save point restore leaves a kept copy's revision behind.**
+  A refused adoption skips `onRestored`, so `followStash` never moves the copy's
+  revision. The repair Apply then bumps the revision again. A later restore of
+  that copy ends in a false "changed elsewhere" conflict. It needs a standing
+  notice and a malformed save point together, so it is rare. Entry point:
+  `onRepaired` in `EditScreen.tsx` can write the copy's revision.
+- **WALK-1: the schema walk stays silent on a zod node type it does not
+  handle.** `packages/web/test/zodContainerPaths.ts` skips such a node, so a new
+  kind in `processBody` gets no row in the comparison. Every kind in use today
+  is handled. A throw on an unknown type closes the gap.
+- **WALK-2: an object union merges one child per shared key.** For a key that
+  several members share as a container, the walk follows the first member only.
+  The one union today, `viewEntry`, has correct rows. A second union with
+  differing children would pass unchecked.
 
 ## Open from fix-condition-and-path-builders (needs its own OpenSpec change)
 

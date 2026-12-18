@@ -10,7 +10,7 @@ import { StepsRail } from "../panels/StepsRail.js";
 import { focusAfterStepRemove, STEPS_RAIL_CURRENT_ID } from "../panels/stepRailRow.js";
 import type { PendingStep } from "../draft/pendingStep.js";
 import { StepPage, type WalkNeighbour } from "../panels/StepPage.js";
-import { useDraftToolbarActions, type DraftExit, type MalformedDraftRecord } from "../panels/DraftToolbar.js";
+import { useDraftToolbarActions, type DraftExit, type FetchedDraftRecord } from "../panels/DraftToolbar.js";
 import { ProcessHeaderBar } from "../panels/ProcessHeaderBar.js";
 import { ProcessTabRow, scrollTabIntoRow, tabDomId, tabPanelDomId } from "../panels/ProcessTabRow.js";
 import { ChecksRail } from "../panels/ChecksRail.js";
@@ -366,7 +366,7 @@ interface ProcessSurfaceProps {
   /** A reload or a save point restore fetched a body that fails the shape check. The
    * caller opens the repair screen over it, with the permission flags of the last load
    * under the record. */
-  onMalformedDraft: (record: MalformedDraftRecord, surfaceCanPublish: boolean, issues: DraftShapeIssue[]) => void;
+  onMalformedDraft: (record: FetchedDraftRecord, surfaceCanPublish: boolean, issues: DraftShapeIssue[]) => void;
 }
 
 /**
@@ -556,7 +556,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
   const [restoreAsked, setRestoreAsked] = useState(false);
   const restoreTrigger = useRef<HTMLElement | null>(null);
   const askRestore = () => {
-    if (stash === undefined || requestRunning) return;
+    if (stash === undefined || stash.malformed || requestRunning) return;
     if (dirtyNow || savedUnderNotice) {
       restoreTrigger.current = activeControl();
       setRestoreAsked(true);
@@ -571,7 +571,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
   // effect that runs after the commit: an open dialog keeps the page inert until
   // that commit unmounts it.
   const runRestore = () => {
-    if (stash === undefined) return;
+    if (stash === undefined || stash.malformed) return;
     replace(stash.body);
     setSaveState((s) => ({ ...s, revision: stash.revision, layout: stash.layout }));
     dropStash();

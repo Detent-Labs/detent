@@ -327,6 +327,7 @@ describe("unmountPlan", () => {
     expect(unmountPlan({ ...state, dirty: false, conflict: true })).toBe("nothing");
     expect(unmountPlan({ ...state, dropped: true })).toBe("nothing");
     expect(unmountPlan({ ...state, dropped: true, running: true })).toBe("nothing");
+    expect(unmountPlan({ ...state, dropped: true, conflict: true })).toBe("nothing");
     expect(unmountPlan({ ...state, noticeStands: true })).toBe("nothing");
     expect(unmountPlan({ ...state, noticeStands: true, failed: true })).toBe("nothing");
   });

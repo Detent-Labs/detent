@@ -41,9 +41,9 @@ import type { DraftStash } from "../draft/draftStash.js";
 import type { Draft } from "../draft/types.js";
 import type { DraftRecord, PublishResult, RestoredDraft, SavePointSummary } from "../api/types.js";
 
-/** A fetched draft whose body failed the shape check. A save point restore's answer
- * carries no permission flags, so each is optional here. */
-export type MalformedDraftRecord = RestoredDraft & Partial<Pick<DraftRecord, "canPublish" | "canPlanMigration">>;
+/** A draft the studio fetched: a reload's record or a save point restore's answer. The
+ * restore's answer carries no permission flags, so each is optional here. */
+export type FetchedDraftRecord = RestoredDraft & Partial<Pick<DraftRecord, "canPublish" | "canPlanMigration">>;
 
 export interface DraftToolbarProps {
   processId: string;
@@ -94,7 +94,7 @@ export interface DraftToolbarProps {
   /** A reload or a save point restore fetched a body that fails the shape check. The
    * store keeps the work it held, the hook has dropped it, and the caller opens the
    * repair screen over the record. */
-  onMalformedDraft: (record: MalformedDraftRecord, issues: DraftShapeIssue[]) => void;
+  onMalformedDraft: (record: FetchedDraftRecord, issues: DraftShapeIssue[]) => void;
   /** A save point restore landed, and the draft holds its answer. */
   onRestored?: (record: RestoredDraft) => void;
   /** The loaded draft's permission report, `undefined` until one arrives. */
@@ -462,7 +462,7 @@ export function useDraftToolbarActions({
    * the unmount that follows writes no kept copy, and `onMalformedDraft` opens the repair
    * screen. The answer says whether the draft was adopted.
    */
-  const adoptDraft = (record: MalformedDraftRecord): boolean => {
+  const adoptDraft = (record: FetchedDraftRecord): boolean => {
     const issues = checkDraftShape(record.body);
     if (issues.length > 0) {
       drop();

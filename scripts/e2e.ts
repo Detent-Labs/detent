@@ -26,7 +26,7 @@ import { SQL } from "bun";
 import { createUser } from "../src/auth/users.js";
 import { appendCreatorAsDeveloper, saveDraft } from "../src/engine/drafts.js";
 import { sql } from "../src/engine/store.js";
-import { E2E_REPAIR_DRAFT_LABEL, E2E_REPAIR_PROCESS_ID } from "../e2e/fixture-ids.js";
+import { E2E_REPAIR_DISCARD_DRAFT_LABEL, E2E_REPAIR_DISCARD_PROCESS_ID, E2E_REPAIR_DRAFT_LABEL, E2E_REPAIR_PROCESS_ID } from "../e2e/fixture-ids.js";
 import type { ProcessId } from "../src/schema/definition.js";
 import {
   ADMIN_ROLE,
@@ -167,14 +167,20 @@ async function addSuiteFixtures(password: string): Promise<void> {
 
   // `saveDraft` refuses a malformed body, so this row goes in with SQL, the way an
   // older server left one. Only its `workflow.steps` is wrong.
-  const malformed = { ...body, key: "e2e_repair", label: { [body.baseLocale]: E2E_REPAIR_DRAFT_LABEL }, workflow: { ...body.workflow, steps: {} } };
-  await sql.begin(async (tx) => {
-    await tx`
-      INSERT INTO drafts (process_id, body, layout, revision, updated_by, updated_at)
-      VALUES (${E2E_REPAIR_PROCESS_ID}, ${malformed}, ${{}}, 0, ${userId}, now())
-    `;
-    await appendCreatorAsDeveloper(tx, E2E_REPAIR_PROCESS_ID as ProcessId, userId);
-  });
+  const malformedRows = [
+    { processId: E2E_REPAIR_PROCESS_ID, key: "e2e_repair", label: E2E_REPAIR_DRAFT_LABEL },
+    { processId: E2E_REPAIR_DISCARD_PROCESS_ID, key: "e2e_repair_discard", label: E2E_REPAIR_DISCARD_DRAFT_LABEL },
+  ];
+  for (const row of malformedRows) {
+    const malformed = { ...body, key: row.key, label: { [body.baseLocale]: row.label }, workflow: { ...body.workflow, steps: {} } };
+    await sql.begin(async (tx) => {
+      await tx`
+        INSERT INTO drafts (process_id, body, layout, revision, updated_by, updated_at)
+        VALUES (${row.processId}, ${malformed}, ${{}}, 0, ${userId}, now())
+      `;
+      await appendCreatorAsDeveloper(tx, row.processId as ProcessId, userId);
+    });
+  }
 }
 
 interface EngineHandle {
