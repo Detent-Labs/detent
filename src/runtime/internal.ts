@@ -12,7 +12,15 @@ import { isEligibleCandidate } from "../engine/transition.js";
 import type { Actor } from "../cel/eval.js";
 import { ADMIN_ROLE, AuthorizationError } from "../auth/authorize.js";
 import { actorPrincipals } from "../auth/groups.js";
-import { NotFoundError, type InstanceNotRunningError } from "../errors.js";
+import { NotFoundError, InstanceNotRunningError } from "../errors.js";
+import {
+  NotAssignedError,
+  NotACandidateError,
+  AlreadyClaimedError,
+  NotClaimedError,
+  NotClaimantError,
+  UnknownDelegateError,
+} from "../engine/transition.js";
 import { encodeCursor, decodeCursor } from "../pagination.js";
 import { instance as instanceSchema } from "../schema/definition.js";
 import type { Instance, ProcessBody, Step, InstanceId, AssignmentState } from "../schema/definition.js";
@@ -21,8 +29,9 @@ export type Page<T> = { items: T[]; cursor?: string };
 
 /**
  * What a write call answers: the facts the call changed, never the instance.
- * `cancelInstance`, `claimStep`, `releaseClaim` and `delegateClaim` authorize
- * an actor to change an instance, not to read it, so none of them may hand
+ * `cancelInstance`, `claimStep`, `releaseClaim`, `delegateClaim` and
+ * `submitAndTransition` authorize an actor to change an instance, not to read
+ * it, so none of them may hand
  * back `data`, `startedBy` or any other member a read would refuse.
  * `assignment` is present only while the instance runs and holds one.
  */
@@ -48,6 +57,16 @@ export function toWriteResult(instance: Instance): InstanceWriteResult {
   };
   if (instance.status === "running" && instance.assignment) result.assignment = instance.assignment;
   return result;
+}
+
+/**
+ * Loads an instance and answers its write result. For a caller that holds no
+ * actor-scoped read, such as the HTTP answer to a cascade loop whose submission
+ * already committed. A failed load throws as `loadInstanceForRead` does.
+ */
+export async function readWriteResult(instanceId: InstanceId, db: SQL): Promise<InstanceWriteResult> {
+  const { instance } = await loadInstanceForRead(instanceId, db);
+  return toWriteResult(instance);
 }
 
 export const DEFAULT_LIST_LIMIT = 50;
@@ -175,7 +194,7 @@ export function resolveCollaboration(body: ProcessBody, step: Step, key: "commen
  *
  * 1. `ADMIN_ROLE` loads directly; a missing instance surfaces as not-found.
  * 2. A test instance admits only its own `startedBy` (draft-test-instances).
- * 3. A live assignment on the current step — the claimant, or an eligible
+ * 3. A live assignment on the current step of a running instance — the claimant, or an eligible
  *    candidate by `isEligibleCandidate` (shared with `claimStep` so the two
  *    predicates cannot drift) — admits without consulting a revocation.
  *    That is how "a live assignment outranks a revocation" holds with no
@@ -219,7 +238,10 @@ export async function loadInstanceForActor(instanceId: InstanceId, actor: Actor,
     }
     return { instance, body };
   }
-  if (instance.assignment?.claimedBy === actor.id || isEligibleCandidate(actor, instance.assignment?.candidates ?? [])) {
+  if (
+    instance.status === "running" &&
+    (instance.assignment?.claimedBy === actor.id || isEligibleCandidate(actor, instance.assignment?.candidates ?? []))
+  ) {
     return { instance, body };
   }
   const isStarter = instance.startedBy === actor.id;
@@ -237,28 +259,65 @@ export async function loadInstanceForActor(instanceId: InstanceId, actor: Actor,
 }
 
 /**
- * Report a non-running instance to a caller who may read it, and refuse
- * everyone else. A write call has authority over an instance without a right
- * to read it, so `err.status` reaches only a caller that `loadInstanceForActor`
- * admits (instance-visibility-set, "A write call reveals a finished instance
- * only to a reader"). A refused load throws `refusal` in its place, which the
- * caller builds to match the text a running instance gives that same caller.
- * Any other load failure propagates unchanged. For an administrator,
- * `loadInstanceForActor` lets every instance through, so the call can still
- * surface `NotFoundError` or a pin mismatch when the store is corrupt; that
- * original error is thrown.
- *
- * Call it outside any transaction: the extra read must not wait on a row lock
- * the failed write still holds.
+ * The typed refusals a write call raises for a caller who has no standing on
+ * the instance's current state. `refuseToNonReader` reads this list, and a
+ * test walks it.
  */
-export async function throwToReader(err: InstanceNotRunningError, actor: Actor, refusal: AuthorizationError, db: SQL): Promise<never> {
+export const WRITE_REFUSALS = [
+  InstanceNotRunningError,
+  NotAssignedError,
+  NotACandidateError,
+  AlreadyClaimedError,
+  NotClaimedError,
+  NotClaimantError,
+  UnknownDelegateError,
+] as const;
+
+/**
+ * Run a write call and answer a typed refusal only to a caller who may read
+ * the instance. A write call has authority over an instance without a right
+ * to read it, so a refusal such as `InstanceNotRunningError` or
+ * `NotACandidateError` would tell a stranger that the instance exists and what
+ * state it is in (instance-visibility-set, "A typed write refusal reaches
+ * readers only"). The cases:
+ *
+ * - A `WRITE_REFUSALS` error: `loadInstanceForActor` decides. A load that
+ *   throws `AuthorizationError` makes this throw `refusal` in its place. A load
+ *   that passes rethrows the original error. Any other load failure propagates
+ *   unchanged: for an administrator `loadInstanceForActor` admits every id, so
+ *   it can still surface `NotFoundError` or a pin mismatch.
+ * - `NotFoundError` from a non-administrator, when `options.unknownAsRefusal`
+ *   is set: `refusal`, so an unknown id reads as an unreadable instance.
+ * - Anything else: rethrown unchanged.
+ *
+ * For a non-administrator, a load failure of a degraded instance (missing
+ * body, pin mismatch) reads as "not a reader", so that caller gets `refusal`.
+ *
+ * The reader check runs after `call` settles, so the transaction of the
+ * engine write has ended and the extra read waits on no row lock. A call that
+ * succeeds pays nothing.
+ */
+export async function refuseToNonReader<T>(
+  instanceId: InstanceId,
+  actor: Actor,
+  refusal: AuthorizationError,
+  db: SQL,
+  call: () => Promise<T>,
+  options: { unknownAsRefusal?: boolean } = {},
+): Promise<T> {
   try {
-    await loadInstanceForActor(err.instanceId as InstanceId, actor, db);
-  } catch (loadErr) {
-    if (loadErr instanceof AuthorizationError) throw refusal;
-    throw loadErr;
+    return await call();
+  } catch (err) {
+    if (err instanceof NotFoundError && options.unknownAsRefusal && !actor.roles.includes(ADMIN_ROLE)) throw refusal;
+    if (!WRITE_REFUSALS.some((refused) => err instanceof refused)) throw err;
+    try {
+      await loadInstanceForActor(instanceId, actor, db);
+    } catch (loadErr) {
+      if (loadErr instanceof AuthorizationError) throw refusal;
+      throw loadErr;
+    }
+    throw err;
   }
-  throw err;
 }
 
 /**

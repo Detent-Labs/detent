@@ -12,30 +12,15 @@ import {
   UnknownDelegateError,
 } from "../engine/transition.js";
 import type { Actor } from "../cel/eval.js";
-import { knownUserIds } from "../auth/users.js";
+import { knownUserIds, getUserSummary } from "../auth/users.js";
 import { ADMIN_ROLE, AuthorizationError } from "../auth/authorize.js";
-import { InstanceNotRunningError, NotFoundError } from "../errors.js";
-import type { InstanceId } from "../schema/definition.js";
-import { toWriteResult, type InstanceWriteResult } from "./internal.js";
+import { InstanceNotRunningError } from "../errors.js";
+import type { Instance, InstanceId } from "../schema/definition.js";
+import { toWriteResult, refuseToNonReader, type InstanceWriteResult } from "./internal.js";
 
-/**
- * Runs an engine claim call and converts its `NotFoundError` (an id that
- * resolves to no instance) into what the actor may see. An `ADMIN_ROLE`
- * holder may read any instance, so the not-found answer tells that caller
- * nothing new. Everyone else gets one authorization refusal that names the
- * actor and the id and nothing else, so it does not reveal whether the id
- * exists. Claim keeps its status-before-authority order for an instance that
- * exists: only the engine's load of the row raises `NotFoundError` here.
- */
-async function refuseUnknownInstance<T>(instanceId: InstanceId, actor: Actor, call: () => Promise<T>): Promise<T> {
-  try {
-    return await call();
-  } catch (err) {
-    if (err instanceof NotFoundError && !actor.roles.includes(ADMIN_ROLE)) {
-      throw new AuthorizationError(`actor '${actor.id}' may not act on instance '${instanceId}'`);
-    }
-    throw err;
-  }
+/** The text a claim, release or delegate gives a caller who may not read the instance, and for an unknown id. */
+function claimRefusal(actor: Actor, instanceId: InstanceId): AuthorizationError {
+  return new AuthorizationError(`actor '${actor.id}' may not act on instance '${instanceId}'`);
 }
 
 /**
@@ -53,9 +38,18 @@ async function refuseUnknownInstance<T>(instanceId: InstanceId, actor: Actor, ca
  * read — exact, not a separate unlocked check racing it.
  */
 export async function claimStep(instanceId: InstanceId, actor: Actor, db: SQL = sql): Promise<InstanceWriteResult> {
-  const updated = await refuseUnknownInstance(instanceId, actor, () => engineClaimStep(instanceId, actor, db));
-  if (updated.status !== "running") throw new InstanceNotRunningError(updated.instanceId, updated.status);
-  return toWriteResult(updated);
+  return refuseToNonReader(
+    instanceId,
+    actor,
+    claimRefusal(actor, instanceId),
+    db,
+    async () => {
+      const updated = await engineClaimStep(instanceId, actor, db);
+      if (updated.status !== "running") throw new InstanceNotRunningError(updated.instanceId, updated.status);
+      return toWriteResult(updated);
+    },
+    { unknownAsRefusal: true },
+  );
 }
 
 /**
@@ -65,9 +59,18 @@ export async function claimStep(instanceId: InstanceId, actor: Actor, db: SQL = 
  * write result.
  */
 export async function releaseClaim(instanceId: InstanceId, actor: Actor, db: SQL = sql): Promise<InstanceWriteResult> {
-  const updated = await refuseUnknownInstance(instanceId, actor, () => engineReleaseClaim(instanceId, actor, db));
-  if (updated.status !== "running") throw new InstanceNotRunningError(updated.instanceId, updated.status);
-  return toWriteResult(updated);
+  return refuseToNonReader(
+    instanceId,
+    actor,
+    claimRefusal(actor, instanceId),
+    db,
+    async () => {
+      const updated = await engineReleaseClaim(instanceId, actor, db);
+      if (updated.status !== "running") throw new InstanceNotRunningError(updated.instanceId, updated.status);
+      return toWriteResult(updated);
+    },
+    { unknownAsRefusal: true },
+  );
 }
 
 /**
@@ -93,11 +96,27 @@ export async function releaseClaim(instanceId: InstanceId, actor: Actor, db: SQL
  * turning this call into a directory-enumeration oracle.
  */
 export async function delegateClaim(instanceId: InstanceId, actor: Actor, toActorId: string, db: SQL = sql): Promise<InstanceWriteResult> {
-  const validateTarget = async (target: string): Promise<void> => {
+  const validateTarget = async (target: string, inst: Instance): Promise<void> => {
     const known = await knownUserIds([actor.id, target], db);
     if (known.has(actor.id) && !known.has(target)) throw new UnknownDelegateError(target);
+    if (inst.kind !== "test" || target === inst.startedBy) return;
+    // A test instance opens only for its starter and an administrator. An
+    // external-provider delegator has no directory to read the target's roles
+    // from, so only the starter is a valid target there.
+    const summary = known.has(actor.id) ? await getUserSummary(target, db) : undefined;
+    if (summary?.roles.includes(ADMIN_ROLE)) return;
+    throw new AuthorizationError(`test instance '${instanceId}' admits only its starter or an administrator, not '${target}'`);
   };
-  const updated = await refuseUnknownInstance(instanceId, actor, () => engineDelegateClaim(instanceId, actor, toActorId, db, validateTarget));
-  if (updated.status !== "running") throw new InstanceNotRunningError(updated.instanceId, updated.status);
-  return toWriteResult(updated);
+  return refuseToNonReader(
+    instanceId,
+    actor,
+    claimRefusal(actor, instanceId),
+    db,
+    async () => {
+      const updated = await engineDelegateClaim(instanceId, actor, toActorId, db, validateTarget);
+      if (updated.status !== "running") throw new InstanceNotRunningError(updated.instanceId, updated.status);
+      return toWriteResult(updated);
+    },
+    { unknownAsRefusal: true },
+  );
 }

@@ -8,6 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { test, expect, beforeAll, beforeEach } from "bun:test";
+import { submitAndLoad } from "./helpers/submit-and-load.js";
 import { sql, initSchema, withTransaction, appendInstanceEvent, newInstanceEventId, createInstance } from "../src/engine/store.js";
 import { publishBody } from "../src/engine/definitions.js";
 import { createRegistry, createDataSourceRegistry, createAssignmentRegistry } from "../src/engine/registry.js";
@@ -523,7 +524,7 @@ test.skipIf(!DB)("a note leaves the accepted submission keys unchanged", async (
     data: { field_amount: 100, field_name: "Bob" } as unknown as Instance["data"],
   });
 
-  const result = await submitAndTransition(
+  const result = await submitAndLoad(
     created.instanceId,
     "path_ab" as PathId,
     { field_amount: 200, field_name: "Alice" } as unknown as Instance["data"],
@@ -1243,7 +1244,7 @@ test.skipIf(!DB)(
     );
 
     await claimStep(afterCapture.instanceId, demoActor);
-    const afterReview = await submitAndTransition(
+    const afterReview = await submitAndLoad(
       afterCapture.instanceId,
       approvePath,
       { [reviewNoteField]: "Looks fine" } as unknown as Instance["data"],
@@ -1259,7 +1260,7 @@ test.skipIf(!DB)("getInstanceView on a completed instance still resolves, with n
   const PID = pid("proc_view_completed");
   await publishBody(PID, cascadeBody(), reg, dataSourceReg);
   const created = await createProcessInstance(PID, actor, dataSourceReg);
-  const result = await submitAndTransition(
+  const result = await submitAndLoad(
     created.instanceId,
     "path_ab" as PathId,
     { field_decision: "approve" } as unknown as Instance["data"],
@@ -1418,7 +1419,7 @@ test.skipIf(!DB)("getInstanceView on a running subprocess wait-state has no avai
   await publishBody(PID, subprocessParentBody("proc_sub_child_1", childVersion), reg, dataSourceReg);
 
   const created = await createProcessInstance(PID, actor, dataSourceReg);
-  const result = await submitAndTransition(created.instanceId, "path_p1_sub" as PathId, {} as Instance["data"], actor, dataSourceReg);
+  const result = await submitAndLoad(created.instanceId, "path_p1_sub" as PathId, {} as Instance["data"], actor, dataSourceReg);
   expect(result.currentStepId as string).toBe("step_p_sub");
   expect(result.status).toBe("running"); // parked: the spawn is enqueued but never delivered here
 
@@ -1653,7 +1654,7 @@ test.skipIf(!DB)("type-mismatch: a date the calendar does not hold is rejected",
 
 test.skipIf(!DB)("a value inside the format's domain submits", async () => {
   const instanceId = await freshInstance();
-  const after = await submitAndTransition(
+  const after = await submitAndLoad(
     instanceId,
     "path_ab" as PathId,
     { field_due_on: "2026-02-28" } as unknown as Instance["data"],
@@ -1802,7 +1803,7 @@ test.skipIf(!DB)("step override: a widened max accepts a value the catalog rejec
   await publishBody(PID, overrideBody({ validation: { max: 2000 } }), reg, dataSourceReg);
   const created = await createProcessInstance(PID, actor, dataSourceReg, { data: { field_amount: 100 } as unknown as Instance["data"] });
 
-  const result = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_amount: 1500 } as unknown as Instance["data"], actor, dataSourceReg);
+  const result = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_amount: 1500 } as unknown as Instance["data"], actor, dataSourceReg);
   expect(result.data).toMatchObject({ field_amount: 1500 });
 });
 
@@ -1828,7 +1829,7 @@ test.skipIf(!DB)("step override: replace drops the catalog keys the step omits",
   const created = await createProcessInstance(PID, actor, dataSourceReg, { data: { field_amount: 100 } as unknown as Instance["data"] });
 
   // Replace drops the catalog's min: 0, so a negative value now passes.
-  const result = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_amount: -5 } as unknown as Instance["data"], actor, dataSourceReg);
+  const result = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_amount: -5 } as unknown as Instance["data"], actor, dataSourceReg);
   expect(result.data).toMatchObject({ field_amount: -5 });
 });
 
@@ -1838,7 +1839,7 @@ test.skipIf(!DB)("step override: replace drops the catalog rule when the step de
   const created = await createProcessInstance(PID, actor, dataSourceReg, { data: { field_amount: 100 } as unknown as Instance["data"] });
 
   // The catalog rule (rejects "forbidden") does not apply: replace dropped it.
-  const result = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_note: "forbidden" } as unknown as Instance["data"], actor, dataSourceReg);
+  const result = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_note: "forbidden" } as unknown as Instance["data"], actor, dataSourceReg);
   expect(result.data).toMatchObject({ field_note: "forbidden" });
 });
 
@@ -1848,7 +1849,7 @@ test.skipIf(!DB)("step override: a step rule supersedes the catalog rule, and is
   const created = await createProcessInstance(PID, actor, dataSourceReg, { data: { field_amount: 100 } as unknown as Instance["data"] });
 
   // The catalog rule (rejects "forbidden") no longer applies: only the step's does.
-  const result = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_note: "forbidden" } as unknown as Instance["data"], actor, dataSourceReg);
+  const result = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_note: "forbidden" } as unknown as Instance["data"], actor, dataSourceReg);
   expect(result.data).toMatchObject({ field_note: "forbidden" });
 });
 
@@ -1936,11 +1937,11 @@ test.skipIf(!DB)("step override: two steps judge the same value by their own ove
   expect((raised as SubmissionValidationError).issues).toContainEqual({ kind: "constraint", fieldId: "field_amount" as FieldId, constraint: "max" });
 
   // Leave step_a with a value both overrides accept.
-  const afterA = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_amount: 300 } as unknown as Instance["data"], actor, dataSourceReg);
+  const afterA = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_amount: 300 } as unknown as Instance["data"], actor, dataSourceReg);
   expect(afterA.currentStepId as string).toBe("step_b");
 
   // The same 800 that step_a rejected, step_b's own override (max 2000) accepts.
-  const afterB = await submitAndTransition(created.instanceId, "path_bc" as PathId, { field_amount: 800 } as unknown as Instance["data"], actor, dataSourceReg);
+  const afterB = await submitAndLoad(created.instanceId, "path_bc" as PathId, { field_amount: 800 } as unknown as Instance["data"], actor, dataSourceReg);
   expect(afterB.data).toMatchObject({ field_amount: 800 });
 });
 
@@ -1950,7 +1951,7 @@ test.skipIf(!DB)("step override: two steps judge the same value by their own ove
 
 test.skipIf(!DB)("a submission covering only some fields preserves every other previously stored field", async () => {
   const instanceId = await freshInstance(); // seeded with amount/name/category
-  const result = await submitAndTransition(
+  const result = await submitAndLoad(
     instanceId,
     "path_ab" as PathId,
     { field_note: "hello" } as unknown as Instance["data"],
@@ -1973,7 +1974,7 @@ test.skipIf(!DB)("a guard on the step a submission transitions into sees the jus
   await publishBody(PID, cascadeBody(), reg, dataSourceReg);
   const created = await createProcessInstance(PID, actor, dataSourceReg);
 
-  const result = await submitAndTransition(
+  const result = await submitAndLoad(
     created.instanceId,
     "path_ab" as PathId,
     { field_decision: "approve" } as unknown as Instance["data"],
@@ -1994,12 +1995,12 @@ test.skipIf(!DB)("availablePaths reflects guard state as data changes across rep
   const view1 = await getInstanceView(created.instanceId, actor, dataSourceReg);
   expect(view1.availablePaths.map((p) => p.id as string)).toEqual(["path_self"]);
 
-  const afterFirst = await submitAndTransition(created.instanceId, "path_self" as PathId, {} as Instance["data"], actor, dataSourceReg);
+  const afterFirst = await submitAndLoad(created.instanceId, "path_self" as PathId, {} as Instance["data"], actor, dataSourceReg);
   expect(afterFirst.currentStepId as string).toBe("step_x"); // re-entered itself
   const view2 = await getInstanceView(afterFirst.instanceId, actor, dataSourceReg);
   expect(view2.availablePaths.map((p) => p.id as string)).toEqual(["path_self"]);
 
-  const afterSecond = await submitAndTransition(
+  const afterSecond = await submitAndLoad(
     afterFirst.instanceId,
     "path_self" as PathId,
     { field_approved: true } as unknown as Instance["data"],
@@ -2275,7 +2276,7 @@ test.skipIf(!DB)("happy path: create -> view -> submit -> view against expense-a
   expect(captureView.availablePaths.map((p) => p.id)).toEqual([submitPath]);
 
   await claimStep(created.instanceId, demoActor);
-  const afterCapture = await submitAndTransition(
+  const afterCapture = await submitAndLoad(
     created.instanceId,
     submitPath,
     { [amountField]: 42, [reasonField]: "Taxi" } as unknown as Instance["data"],
@@ -2291,7 +2292,7 @@ test.skipIf(!DB)("happy path: create -> view -> submit -> view against expense-a
   expect(byId.get(reviewNoteField)!.required).toBe(true);
 
   await claimStep(afterCapture.instanceId, demoActor);
-  const afterReview = await submitAndTransition(
+  const afterReview = await submitAndLoad(
     afterCapture.instanceId,
     approvePath,
     { [reviewNoteField]: "Looks fine" } as unknown as Instance["data"],
@@ -2335,7 +2336,7 @@ test.skipIf(!DB)("escalation: an unactioned review escalates to a manager after 
 
   const created = await createProcessInstance(PID, demoActor, dataSourceReg);
   await claimStep(created.instanceId, demoActor);
-  const afterCapture = await submitAndTransition(
+  const afterCapture = await submitAndLoad(
     created.instanceId,
     submitPath,
     { [amountField]: 42, [reasonField]: "Taxi" } as unknown as Instance["data"],
@@ -3411,7 +3412,7 @@ test.skipIf(!DB)("getInstanceRecord pages, and the second page continues in the 
   // Three self-loop transitions -> three HistoryEntry rows, no events (no timers/assignment on this body).
   let cur = created;
   for (let i = 0; i < 3; i++) {
-    cur = await submitAndTransition(cur.instanceId, "path_self" as PathId, { field_approved: false } as unknown as Instance["data"], actor, dataSourceReg);
+    cur = await submitAndLoad(cur.instanceId, "path_self" as PathId, { field_approved: false } as unknown as Instance["data"], actor, dataSourceReg);
   }
 
   const full = await getInstanceRecord(created.instanceId, recordAdmin, { limit: 100 });
@@ -3624,7 +3625,7 @@ test.skipIf(!DB)("a cleared optional number leaves the data", async () => {
   const instanceId = await clearInstance();
   expect((await storedData(instanceId)).field_amount).toBe(120);
 
-  const after = await submitAndTransition(instanceId, "path_ab" as PathId, { field_amount: null } as unknown as Instance["data"], actor, dataSourceReg);
+  const after = await submitAndLoad(instanceId, "path_ab" as PathId, { field_amount: null } as unknown as Instance["data"], actor, dataSourceReg);
 
   expect("field_amount" in after.data).toBe(false);
   expect("field_amount" in (await storedData(instanceId))).toBe(false);
@@ -3665,7 +3666,7 @@ test.skipIf(!DB)("the audit log records a cleared field as a set entry with a JS
 test.skipIf(!DB)("a cleared optional date skips the format check and leaves the data", async () => {
   const instanceId = await clearInstance(clearSeed({ field_due_on: "2026-02-28" }));
 
-  const after = await submitAndTransition(instanceId, "path_ab" as PathId, { field_due_on: null } as unknown as Instance["data"], actor, dataSourceReg);
+  const after = await submitAndLoad(instanceId, "path_ab" as PathId, { field_due_on: null } as unknown as Instance["data"], actor, dataSourceReg);
 
   expect("field_due_on" in after.data).toBe(false);
   expect("field_due_on" in (await storedData(instanceId))).toBe(false);
@@ -3674,7 +3675,7 @@ test.skipIf(!DB)("a cleared optional date skips the format check and leaves the 
 test.skipIf(!DB)("a cleared select skips the option check", async () => {
   const instanceId = await clearInstance(clearSeed({ field_category: "a" }));
 
-  const after = await submitAndTransition(instanceId, "path_ab" as PathId, { field_category: null } as unknown as Instance["data"], actor, dataSourceReg);
+  const after = await submitAndLoad(instanceId, "path_ab" as PathId, { field_category: null } as unknown as Instance["data"], actor, dataSourceReg);
 
   expect("field_category" in after.data).toBe(false);
 });
@@ -3694,7 +3695,7 @@ test.skipIf(!DB)("a guard that reads a cleared field raises, and the engine refu
   expect((await storedData(created.instanceId)).field_x).toBe(5);
 
   // Control: the same guard passes while the field holds a value.
-  const after = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_x: 7 } as unknown as Instance["data"], actor, dataSourceReg);
+  const after = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_x: 7 } as unknown as Instance["data"], actor, dataSourceReg);
   expect(after.currentStepId as string).toBe("step_b");
 });
 
@@ -3750,7 +3751,7 @@ test.skipIf(!DB)("a cleared required field fails with required-missing", async (
 
 test.skipIf(!DB)("zero and false satisfy the required check", async () => {
   const instanceId = await clearInstance(clearSeed({ field_zero: 0, field_flag: false }));
-  const after = await submitAndTransition(instanceId, "path_ab" as PathId, {} as Instance["data"], actor, dataSourceReg);
+  const after = await submitAndLoad(instanceId, "path_ab" as PathId, {} as Instance["data"], actor, dataSourceReg);
   expect(after.currentStepId as string).toBe("step_b");
   expect(after.data).toMatchObject({ field_zero: 0, field_flag: false });
 });
@@ -3762,7 +3763,7 @@ test.skipIf(!DB)("an empty list satisfies the required check", async () => {
   const PID = pid(`proc_clear_list_${crypto.randomUUID()}`);
   await publishBody(PID, body as unknown as ProcessBody, reg, dataSourceReg);
   const created = await createProcessInstance(PID, actor, dataSourceReg, { data: clearSeed({ field_tags: [] }) });
-  const after = await submitAndTransition(created.instanceId, "path_ab" as PathId, {} as Instance["data"], actor, dataSourceReg);
+  const after = await submitAndLoad(created.instanceId, "path_ab" as PathId, {} as Instance["data"], actor, dataSourceReg);
   expect(after.currentStepId as string).toBe("step_b");
   expect(after.data).toMatchObject({ field_tags: [] });
 });

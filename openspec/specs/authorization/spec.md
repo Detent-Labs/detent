@@ -144,6 +144,7 @@ capability states that rule. Neither role reaches any other gated operation.
   is exactly `["system:admin"]`, exactly `["system:developer"]` or exactly
   `["system:author"]`
 - **THEN** it throws `AuthorizationError` in each case
+
 ### Requirement: requireRole throws a distinct error when the actor lacks the role
 
 The engine SHALL expose `requireRole(actor: Actor, role: string): void` in
@@ -538,6 +539,7 @@ role anybody already holds.
 <!-- Why: the header below has to match the requirement heading in the live
      spec, byte for byte. Its wording predates the permission seam. -->
 <!-- antislop: allow passive-voice trailing-negation -->
+
 ### Requirement: Authorization is checked directly at each gated operation, not through an extension point
 
 This capability gates six kinds of operation:
@@ -614,7 +616,7 @@ Where a step declares an `assignment`, `submitAndTransition`, `claimStep`, and
 `releaseClaim` SHALL remain gated exclusively by the existing assignment/claim
 mechanism (`NotAssignedError`, `NotACandidateError`, `AlreadyClaimedError`,
 `NotClaimedError`, `NotClaimantError`), unrelated to `system:publish` /
-`system:cancel-any`, save for the two exceptions this requirement names. An
+`system:cancel-any`, save for the three exceptions this requirement names. An
 actor may hold neither reserved role and still fully
 participate in process instances it is assigned to. (The first exception is the
 starter-or-operator floor `submitAndTransition` applies to a step that declares
@@ -622,10 +624,15 @@ starter-or-operator floor `submitAndTransition` applies to a step that declares
 to enforce — see the `runtime-api` capability.)
 
 A second exception covers `claimStep` on a test instance. There, the claim
-also admits the instance's starter and any `system:admin` holder, per the
-`draft-test-instances` capability. On an instance whose `kind` is
+admits the instance's starter and any `system:admin` holder, and no candidate,
+per the `draft-test-instances` capability. On an instance whose `kind` is
 `"published"`, holding a reserved role admits no claim beyond the candidate
 check.
+
+A third exception covers what a refused caller learns. A caller who may not
+read the instance gets `AuthorizationError` in place of the typed refusal. The
+`instance-visibility-set` requirement "A typed write refusal reaches readers
+only" states it. The mechanism still decides who may write.
 
 #### Scenario: An actor with no reserved roles can still submit an assigned step
 
@@ -640,6 +647,13 @@ check.
 - **WHEN** an actor holding `system:admin`, and no candidacy, claims the
   current step of an instance whose `kind` is `"published"`
 - **THEN** the claim fails with `NotACandidateError`
+
+#### Scenario: A refused stranger learns no assignment state
+
+- **WHEN** an actor with no relationship to a running instance claims its
+  assignment-bearing current step
+- **THEN** the claim fails with `AuthorizationError`
+- **AND** the response names no assignment state
 
 ### Requirement: An instance's starter may cancel it without the reserved role
 
@@ -891,11 +905,11 @@ committed state. The fourth evaluates against its principal set and its
 revocations:
 
 - the actor carries `ADMIN_ROLE`;
-- the actor holds the current step's claim
+- the instance runs, and the actor holds the current step's claim
   (`instance.assignment.claimedBy === actor.id`);
-- the actor is an eligible candidate on the current step's assignment. The
-  same `isEligibleCandidate` predicate `claimStep` uses decides this, an id or
-  role match against one flat candidate namespace;
+- the instance runs, and the actor is an eligible candidate on the current
+  step's assignment. The same `isEligibleCandidate` predicate `claimStep` uses
+  decides this, an id or role match against one flat candidate namespace;
 - the actor took part, and holds no revocation on the instance. Taking part
   means one of two things. `instance.startedBy` equals the actor's id. Or the
   instance's principal set holds the actor's id, a role of theirs, or a group
@@ -906,6 +920,9 @@ remove them, and it never reaches `ADMIN_ROLE`. The engine never hands an actor 
 revocation stays stored, so it applies again once the assignment ends. The
 `scope=visible` list already follows that rule. The direct read SHALL agree
 with the list on every instance.
+
+A finished instance can keep its last step's assignment. That assignment
+assigns no task, so neither live ground holds there.
 
 An actor satisfying none of them SHALL be rejected with `AuthorizationError`
 (403, `type: "authorization"`). The instance SHALL NOT be read out to them in
@@ -1014,6 +1031,13 @@ granted via `src/auth/cli.ts set-roles`.
   view for an instance id that does not exist
 - **THEN** the response is the same 403 `authorization` an existing but
   unrelated instance produces. The caller cannot tell the two cases apart
+
+#### Scenario: A finished instance turns its revoked candidate away
+
+- **WHEN** an instance completed on a terminal step whose assignment names
+  an actor as a candidate
+- **AND** an administrator has revoked that actor from the instance
+- **THEN** the response is 403 with `type: "authorization"`
 
 ### Requirement: The developer role gates the authoring surface
 
