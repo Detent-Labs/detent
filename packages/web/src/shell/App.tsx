@@ -208,6 +208,12 @@ export function App() {
     };
   }, [session]);
 
+  // The root element states the interface language. Every path that changes the
+  // locale calls `setLocale`, and a layout effect writes before the first paint.
+  useLayoutEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
   const here = matchShell(pathname);
 
   if (!session || here.kind === "login") {
