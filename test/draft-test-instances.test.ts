@@ -688,6 +688,7 @@ test.skipIf(!DB)("a local delegator cannot delegate a test instance's claim to a
       expect(caught).toBeInstanceOf(AuthorizationError);
       expect((caught as AuthorizationError).message).toBe(refusedText(testInst.instanceId, DELEGATE_PLAIN_ID));
       expect((await reloadInstance(testInst.instanceId)).assignment?.claimedBy).toBe(starter.id);
+      expect((await eventsOf(testInst.instanceId)).some((e) => e.kind === "assignment.delegated")).toBe(false);
     },
   );
 });

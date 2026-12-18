@@ -276,9 +276,9 @@ paths:
       summary: List instances
       description: >-
         `scope=mine` is open to any authenticated actor and is derived
-        from that actor's id/roles. It lists a running instance whose
-        current step assigns the actor. It hides a finished instance's
-        leftover assignment from an actor a visibility revocation names.
+        from that actor's id/roles. It lists the instances whose
+        current step assigns the actor. An actor a visibility revocation
+        names keeps only those whose assignment is live, that is, running.
         `scope=started` is open to any
         authenticated actor too, and is derived from that actor's id. It
         lists the instances that actor started, except one that a
@@ -625,10 +625,10 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: >-
-            A reader gets the typed refusal: the actor is not an eligible
-            candidate and, on a test instance, is neither its starter nor a
-            `system:admin` holder, or the step is already claimed by someone
-            else. An actor who may not read the instance gets type
+            A reader gets the typed refusal (`not-assigned`,
+            `not-a-candidate` or `already-claimed`). On a test instance only
+            its starter or a `system:admin` holder may claim. An actor who
+            may not read the instance gets type
             `authorization` for every refusal. The same answer covers an
             instance id that exists nowhere, when the actor lacks `system:admin`.
           content:
@@ -743,10 +743,10 @@ paths:
           description: >-
             A reader who is not the step's current claimant gets the typed
             refusal. On a test instance, a target other than its starter or
-            a `system:admin` holder also gets type `authorization`. An actor who may not read the instance gets type
-            `authorization` for every refusal. The same answer covers an
-            instance id that exists nowhere, when the actor lacks
-            `system:admin`.
+            a `system:admin` holder also gets type `authorization`. An actor
+            who may not read the instance gets type `authorization` for every
+            refusal. The same answer covers an instance id that exists
+            nowhere, when the actor lacks `system:admin`.
           content:
             application/json:
               schema:

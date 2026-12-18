@@ -734,6 +734,24 @@ test.skipIf(!DB)("a post-commit cascade loop surfaces as 200 with a faulted writ
   expect(body).not.toHaveProperty("assignment");
 });
 
+// http-wrapper: the cascade-loop load applies no read rule, so a revoked starter still gets the faulted write result.
+test.skipIf(!DB)("a caller who may not read the instance still gets 200 with the faulted write result when the cascade loops", async () => {
+  const PID = pid("proc_http_cascade_loop_revoked");
+  await publishBody(PID, cascadeLoopBody(), reg, dataSourceReg);
+  const created = (await (await fetch(jsonReq(`http://x/processes/${PID}/instances`, "POST", user1))).json()) as { instanceId: string };
+  await revokeVisibility(created.instanceId as InstanceId, user1.id, admin, sql);
+  expect((await fetch(authedReq(`http://x/instances/${created.instanceId}`, "GET", user1))).status).toBe(403);
+
+  const res = await fetch(
+    jsonReq(`http://x/instances/${created.instanceId}/submit`, "POST", user1, { pathId: "path_ag", data: { field_marker: "x" } }),
+  );
+  expect(res.status).toBe(200);
+  const body = (await res.json()) as { status: string; instanceId: string; transitionSeq: number };
+  expect(body.status).toBe("faulted");
+  expect(body.instanceId).toBe(created.instanceId);
+  expectWriteResultBody(body);
+});
+
 // Calls `handleSubmit` directly, never through `createServer`: the dispatcher
 // catch would map the same throw and hide a missing local try.
 test.skipIf(!DB)("a failed load after a cascade-loop submission is the mapped 500, from handleSubmit itself", async () => {
@@ -1212,6 +1230,7 @@ test.skipIf(!DB)("POST /instances/:instanceId/claim by a candidate who did not s
 
   const res = await fetch(authedReq(`http://x/instances/${testInst.instanceId}/claim`, "POST", user1));
   expect(res.status).toBe(403);
+  expect(((await res.json()) as { error: { type: string } }).error.type).toBe("authorization");
   const reloaded = await loadInstance(sql, testInst.instanceId);
   expect(reloaded?.assignment?.claimedBy).toBeUndefined();
 });
@@ -1558,7 +1577,7 @@ test.skipIf(!DB)("submitting to a faulted instance maps to 409 instance-not-runn
   const first = await fetch(
     jsonReq(`http://x/instances/${created.instanceId}/submit`, "POST", user1, { pathId: "path_ag", data: { field_marker: "x" } }),
   );
-  expect(first.status).toBe(200); // AutomaticCascadeLoop -> faulted view, not an error response
+  expect(first.status).toBe(200); // AutomaticCascadeLoop -> faulted write result, not an error response
   const view = (await first.json()) as { status: string };
   expect(view.status).toBe("faulted");
 

@@ -62,6 +62,8 @@ None.
 - `assignment-claim-enforcement`: a test instance's claim admits no
   candidate. The delegate requirement names the two checks a target meets.
 - `instance-query`: the mine scope honors a revocation.
+- `studio-player`: a test instance's claim admits only its starter and an
+  administrator.
 
 ## Impact
 

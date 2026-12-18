@@ -7962,7 +7962,7 @@ English voice. The register tab and the account menu still read in the German vo
 
 Source: `close-write-path-authorization-gaps` task 5.3.
 
-Claim, release and submit now answer a write result, never the instance. The
+Submit answers a write result, never the instance, as claim and release already did. The
 screens must read the instance again after each call. This check covers what
 a stale screen would hide.
 

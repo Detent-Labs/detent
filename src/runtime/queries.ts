@@ -331,8 +331,9 @@ export function buildInstanceWhere(filter: InstanceWhereFilter, db: SQL) {
  * The live-assignment test: the instance runs, and the actor holds the claim on its current
  * step, or nobody holds it and the actor is a candidate, by id or through one of
  * `principals`. One fragment serves the assignment branch of `scope=visible`
- * (`buildVisibleRowSet`) and the revocation override of `scope=started`
- * (`buildInstanceWhere`'s `notRevokedFor`), so the two cannot drift. It reads the
+ * (`buildVisibleRowSet`) and the revocation override of `buildInstanceWhere`'s
+ * `notRevokedFor`, which the `started` and `mine` scopes and the report rows
+ * set, so the readers cannot drift. It reads the
  * unqualified `body` column, so `instances` must be the relation in scope.
  */
 function liveAssignmentFragment(actorId: string, principals: string[], db: SQL) {
