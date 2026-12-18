@@ -179,6 +179,9 @@ function scan(source: string): string[] {
   // would otherwise focus.
   const run = /\bconst\s+runRestore\s*=\s*\(\)\s*=>\s*\{/.exec(code);
   const runBody = run ? braced(code, run.index + run[0].length - 1) : undefined;
+  // A copy that failed the shape check never reaches `replace`, whatever the notice renders.
+  if (!/\bstash === undefined \|\| stash\.malformed\b/.test(askBody ?? "")) violations.push("askRestore does not refuse a malformed copy");
+  if (!/\bstash === undefined \|\| stash\.malformed\b/.test(runBody ?? "")) violations.push("runRestore does not refuse a malformed copy");
   // A restore puts the copy in the editor at the copy's revision, and deletes it.
   if (runBody !== undefined) {
     if (!/\breplace\(stash\.body\)/.test(runBody)) violations.push("runRestore does not put the copy's body in the editor");
@@ -308,10 +311,17 @@ describe("EditScreen.tsx wires the unsaved-draft stash", () => {
   });
 
   it("a restore or discard that runs during a save is flagged", () => {
-    const restore = mutate(real, /stash === undefined \|\| requestRunning/, "stash === undefined");
+    const restore = mutate(real, /stash\.malformed \|\| requestRunning/, "stash.malformed");
     expect(scan(restore)).toEqual(["askRestore does not return early while a request runs"]);
     const discard = mutate(real, /(\bconst discardStash = \(\) => \{\s*)if \(requestRunning\) return;\s*/, "$1");
     expect(scan(discard)).toEqual(["discardStash does not return early while a request runs"]);
+  });
+
+  it("a restore that runs on a malformed copy is flagged", () => {
+    const ask = mutate(real, /stash === undefined \|\| stash\.malformed \|\| requestRunning/, "stash === undefined || requestRunning");
+    expect(scan(ask)).toEqual(["askRestore does not refuse a malformed copy"]);
+    const run = mutate(real, /(const runRestore = \(\) => \{\s*if \(stash === undefined) \|\| stash\.malformed/, "$1");
+    expect(scan(run)).toEqual(["runRestore does not refuse a malformed copy"]);
   });
 
   it("a restore that asks with no unsaved work, or never asks, is flagged", () => {

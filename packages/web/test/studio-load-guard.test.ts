@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { z } from "zod";
 import { processBody } from "workflow-engine/schema";
 import { DRAFT_SHAPE, KNOWN_KEYS, checkDraftShape, type Shape } from "workflow-engine/schema/draft-shape";
 import { RECURSION, shapeNodes } from "./zodContainerPaths.js";
@@ -294,5 +295,12 @@ describe("checkDraftShape string leaves and LocalizedText values", () => {
       "workflow.steps[0].paths[0].guard.src",
       "workflow.steps[0].timers[0].deadline.src",
     ]);
+  });
+});
+
+describe("the schema walk", () => {
+  it("reads no string under nullable as a string leaf, since null is a valid value there", () => {
+    const schema = z.object({ plain: z.string(), maybe: z.string().nullable(), either: z.string().nullable().optional() });
+    expect(shapeNodes(schema).map((node) => `${node.path} ${node.kind}`)).toEqual([" object", "plain string"]);
   });
 });

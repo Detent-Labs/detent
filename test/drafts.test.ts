@@ -446,6 +446,19 @@ async function expectShapeRefusal(body: unknown, messagePart: string): Promise<s
   return (err as Error).message;
 }
 
+test.skipIf(!DB)("a bad revision and a bad body report the revision", async () => {
+  const processId = pid();
+  const body = { ...(invalidBody("v2") as object), workflow: { initialStep: "step_a", steps: {} } };
+  let err: unknown;
+  try {
+    await saveDraft(processId, { body, layout: {}, revision: -1, updatedBy: "user_a" } as never, sql);
+  } catch (e) {
+    err = e;
+  }
+  expect(err).toBeInstanceOf(RequestShapeError);
+  expect((err as Error).message).toBe("draft revision must be a non-negative integer");
+});
+
 test.skipIf(!DB)("saveDraft refuses steps typed as an object and leaves the stored draft unchanged", async () => {
   const body = { ...(invalidBody("v2") as object), workflow: { initialStep: "step_a", steps: {} } };
   await expectShapeRefusal(body, "workflow.steps");

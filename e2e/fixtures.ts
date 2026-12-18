@@ -19,4 +19,4 @@ export const test = base.extend<{ failOnPageError: void }>({
 
 export { expect };
 
-export { E2E_REPAIR_PROCESS_ID, E2E_REPAIR_DRAFT_LABEL } from "./fixture-ids.js";
+export { E2E_REPAIR_PROCESS_ID, E2E_REPAIR_DRAFT_LABEL, E2E_REPAIR_DISCARD_PROCESS_ID, E2E_REPAIR_DISCARD_DRAFT_LABEL } from "./fixture-ids.js";

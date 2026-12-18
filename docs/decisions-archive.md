@@ -1785,7 +1785,7 @@ system that resulted; this file explains why it took that shape.
   `packages/web/src/areas/studio/panels/ContractPanel.tsx`,
   `packages/web/src/areas/studio/draft/localized-text.ts`.
 
-  Moved 2026-12-18: `src/schema/draft-shape.ts` checks each leaf, and `guard-draft-shape-on-every-load` closed the gap.
+  Moved 2026-12-18: `src/schema/draft-shape.ts` checks each string leaf and `LocalizedText` value, and `guard-draft-shape-on-every-load` closed the gap.
 
 <!-- antislop: allow paragraph-length -->
 <!-- Why: the entry moved word for word from docs/decisions.md and stays undivided. -->

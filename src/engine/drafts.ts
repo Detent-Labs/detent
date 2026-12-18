@@ -149,6 +149,15 @@ const MAX_NAMED_SHAPE_ISSUES = 10;
 
 function checkEnvelope(input: SaveDraftInput): void {
   checkJsonEnvelope("draft", input.body, input.layout);
+  if (typeof input.revision !== "number" || !Number.isInteger(input.revision) || input.revision < 0) {
+    throw new RequestShapeError("draft revision must be a non-negative integer");
+  }
+  if (
+    input.baseVersion !== undefined &&
+    (typeof input.baseVersion !== "number" || !Number.isInteger(input.baseVersion) || input.baseVersion < 1)
+  ) {
+    throw new RequestShapeError("draft baseVersion must be a positive integer");
+  }
   const issues = checkDraftShape(input.body);
   if (issues.length > 0) {
     const named = issues
@@ -159,15 +168,6 @@ function checkEnvelope(input: SaveDraftInput): void {
     throw new RequestShapeError(
       `draft body has a malformed shape: ${named}${rest > 0 ? `; and ${rest} more` : ""}`,
     );
-  }
-  if (typeof input.revision !== "number" || !Number.isInteger(input.revision) || input.revision < 0) {
-    throw new RequestShapeError("draft revision must be a non-negative integer");
-  }
-  if (
-    input.baseVersion !== undefined &&
-    (typeof input.baseVersion !== "number" || !Number.isInteger(input.baseVersion) || input.baseVersion < 1)
-  ) {
-    throw new RequestShapeError("draft baseVersion must be a positive integer");
   }
 }
 

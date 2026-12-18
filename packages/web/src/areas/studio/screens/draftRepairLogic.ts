@@ -1,7 +1,7 @@
 import { checkDraftShape, type DraftShapeIssue } from "workflow-engine/schema/draft-shape";
 import { t } from "../catalog.js";
 import type { DraftRecord } from "../api/types.js";
-import type { MalformedDraftRecord } from "../panels/DraftToolbar.js";
+import type { FetchedDraftRecord } from "../panels/DraftToolbar.js";
 import type { SaveDraftInput } from "../api/client.js";
 import { describeCaughtError } from "../errors.js";
 import { StudioClientError } from "../api/client.js";
@@ -17,7 +17,7 @@ export function storedBodyIssues(body: unknown): DraftShapeIssue[] {
  * restore answer carries no permission flags, so `canPublish` falls to the value the
  * process surface held and `canPlanMigration` to the last load's.
  */
-export function malformedRecord(loaded: DraftRecord, surfaceCanPublish: boolean, fetched: MalformedDraftRecord): DraftRecord {
+export function malformedRecord(loaded: DraftRecord, surfaceCanPublish: boolean, fetched: FetchedDraftRecord): DraftRecord {
   return { ...loaded, canPublish: surfaceCanPublish, ...fetched };
 }
 

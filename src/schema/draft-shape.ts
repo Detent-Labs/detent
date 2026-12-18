@@ -129,7 +129,6 @@ export const KNOWN_KEYS = new Set([
   "cancellable",
 ]);
 
-
 /** Visits only a key that exists and is not `undefined`, and descends only after its type check passed. */
 function walkShape(value: Record<string, unknown>, shape: Shape, prefix: string, issues: DraftShapeIssue[]): void {
   const at = (key: string) => (prefix ? `${prefix}.${key}` : key);
@@ -186,10 +185,7 @@ export function checkDraftShape(value: unknown): DraftShapeIssue[] {
     return issues;
   }
 
-  // A file with no recognized process-body key at all (e.g. a published
-  // DefinitionVersion wrapper, whose real content sits under `.definition`)
-  // is "not shaped like a process body at all" — flag it instead of
-  // silently loading an all-undefined Draft.
+  // A top-level key the definition contract does not declare is an issue.
   for (const key of Object.keys(value)) {
     if (!KNOWN_KEYS.has(key)) issues.push({ path: key, message: "is not a top-level field of a process body" });
   }
