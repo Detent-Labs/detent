@@ -10,7 +10,7 @@ import { StepsRail } from "../panels/StepsRail.js";
 import { focusAfterStepRemove, STEPS_RAIL_CURRENT_ID } from "../panels/stepRailRow.js";
 import type { PendingStep } from "../draft/pendingStep.js";
 import { StepPage, type WalkNeighbour } from "../panels/StepPage.js";
-import { useDraftToolbarActions, type DraftExit } from "../panels/DraftToolbar.js";
+import { useDraftToolbarActions, type DraftExit, type MalformedDraftRecord } from "../panels/DraftToolbar.js";
 import { ProcessHeaderBar } from "../panels/ProcessHeaderBar.js";
 import { ProcessTabRow, scrollTabIntoRow, tabDomId, tabPanelDomId } from "../panels/ProcessTabRow.js";
 import { ChecksRail } from "../panels/ChecksRail.js";
@@ -363,6 +363,10 @@ interface ProcessSurfaceProps {
   onUnappliedJsonChange?: (unapplied: boolean) => void;
   onFlushChange?: (exit: DraftExit | undefined) => void;
   holdSaves?: boolean;
+  /** A reload or a save point restore fetched a body that fails the shape check. The
+   * caller opens the repair screen over it, with the permission flags of the last load
+   * under the record. */
+  onMalformedDraft: (record: MalformedDraftRecord, issues: DraftShapeIssue[]) => void;
 }
 
 /**
@@ -392,7 +396,7 @@ function focusTabButton(tab: ProcessTab): void {
  * component state, the data sources panel fetched its list keys on mount, and
  * the field matrix holds its selected cell.
  */
-function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles, go, initialRevision, initialLayout, loadedBaseVersion, loadedCanPublish, navigate, actorId, onUnauthorized, onDirtyChange, onUnappliedJsonChange, onFlushChange, holdSaves }: ProcessSurfaceProps) {
+function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles, go, initialRevision, initialLayout, loadedBaseVersion, loadedCanPublish, navigate, actorId, onUnauthorized, onDirtyChange, onUnappliedJsonChange, onFlushChange, holdSaves, onMalformedDraft }: ProcessSurfaceProps) {
   const { draft, mutate, validation, replace, contentLocale } = useDraft();
   const baseLocale = draft.baseLocale ?? "en";
   const [saveState, setSaveState] = useState<DraftSaveState>(() => initialSaveState(initialRevision, initialLayout));
@@ -1086,6 +1090,9 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
     keepCopy: (copy) => {
       if (stash === undefined) stashDraft(tabStorage(), actorId, processId, copy);
     },
+    // The surface's own permission report stands under the record. A reload's record
+    // carries a fresh one and wins.
+    onMalformedDraft: (record, issues) => onMalformedDraft({ canPublish, ...record }, issues),
     // The draft changed, so the Versions offer goes. The selection drops what went,
     // or the canvas bar would count a step the draft no longer holds.
     onRestored: (record) => {
@@ -1346,7 +1353,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
         {structuralBannerStands(validation, openTab, jsonOpen) && <p {...stylex.props(styles.draftIncomplete)}>{t("app.draftIncomplete")}</p>}
         {/* Either button moves focus to the open tab, which the tab row holds
             over the form editor too. */}
-        {stash && <RestoreNotice onRestore={askRestore} onDiscard={discardStash} disabled={requestRunning} />}
+        {stash && <RestoreNotice onRestore={askRestore} onDiscard={discardStash} disabled={requestRunning} malformed={stash.malformed === true} />}
         {restoreAsked && stash && (
           <RestoreOverChangesDialog
             triggerRef={restoreTrigger}
@@ -1690,6 +1697,7 @@ export function EditScreen({ processId, formStepId, tab, view, stepId, token, ro
         onUnappliedJsonChange={onUnappliedJsonChange}
         onFlushChange={onFlushChange}
         holdSaves={holdSaves}
+        onMalformedDraft={(record, issues) => openRepair({ ...state.record, ...record }, issues)}
       />
     </DraftProvider>
   );

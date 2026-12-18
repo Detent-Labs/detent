@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { colors, fonts, space } from "form-ui/tokens.stylex";
 import type { DraftShapeIssue } from "workflow-engine/schema/draft-shape";
@@ -154,6 +154,10 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
   const [discarding, setDiscarding] = useState(false);
   const [refusal, setRefusal] = useState<{ message: string; detail: string | null } | null>(null);
   const discardRef = useRef<HTMLButtonElement>(null);
+  const bannerRef = useRef<HTMLDivElement>(null);
+  // The screen replaces the process surface, whose focused element unmounts with it.
+  // The banner is the first thing to read, so focus lands there.
+  useEffect(() => bannerRef.current?.focus(), []);
 
   const apply = async () => {
     setFailure(null);
@@ -196,7 +200,7 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
       <button type="button" {...ghost(styles.back)} onClick={onBack}>
         {t("draftRepair.back")}
       </button>
-      <div {...stylex.props(styles.banner)} role="alert">
+      <div ref={bannerRef} tabIndex={-1} {...stylex.props(styles.banner)} role="alert">
         <span {...stylex.props(styles.stamp)}>{t("error.failed")}</span>
         <span {...stylex.props(styles.bannerMessage)}>{t("draftRepair.banner")}</span>
       </div>

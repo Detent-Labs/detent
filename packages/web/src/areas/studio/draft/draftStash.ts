@@ -1,4 +1,5 @@
 import { canonicalize } from "workflow-engine/schema/canonical-json";
+import { checkDraftShape } from "workflow-engine/schema/draft-shape";
 import type { Draft } from "./types.js";
 
 /**
@@ -12,6 +13,12 @@ export interface DraftStash {
   body: Draft;
   layout: Record<string, unknown>;
   revision: number;
+}
+
+/** What `readRestorable` answers. `malformed` is set only when the copy's body
+ * fails the draft shape check, and the studio then offers its discard alone. */
+export interface RestorableStash extends DraftStash {
+  malformed?: true;
 }
 
 /** The three `Storage` methods this module calls. `undefined` stands for a
@@ -60,14 +67,15 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
  * record. A value that does not parse as a stash, or one whose body and layout
  * equal the loaded record under `canonicalize`, is cleared and reads as
  * nothing. `canonicalize` sorts keys, so a layout in another key order still
- * reads as equal.
+ * reads as equal. A body that fails `checkDraftShape` still answers, with
+ * `malformed` set, so the notice can offer its discard.
  */
 export function readRestorable(
   storage: StashStorage,
   actorId: string,
   processId: string,
   loaded: { body: unknown; layout: Record<string, unknown> },
-): DraftStash | undefined {
+): RestorableStash | undefined {
   let raw: string | null;
   try {
     raw = storage?.getItem(stashKey(actorId, processId)) ?? null;
@@ -98,5 +106,5 @@ export function readRestorable(
     clearStash(storage, actorId, processId);
     return undefined;
   }
-  return stash;
+  return checkDraftShape(stash.body).length > 0 ? { ...stash, malformed: true } : stash;
 }

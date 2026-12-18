@@ -48,14 +48,14 @@
 
 ## 4. Reload, save point restore and kept copy
 
-- [ ] 4.1 Check the fetched body in `adoptDraft` (`panels/DraftToolbar.tsx`) before `replace`, per design.md decision 6.
+- [x] 4.1 Check the fetched body in `adoptDraft` (`panels/DraftToolbar.tsx`) before `replace`, per design.md decision 6.
   On a failing body, call `drop()`, then the new `onMalformedDraft(record, issues)`, and return `false`.
   Make `reload` and the save point restore stop on `false`. `EditScreen` switches to the `malformed` state.
   Its handler merges the permission flags of the last loaded state over the record, per design.md decision 5.
-- [ ] 4.2 Check the kept copy's body in `readRestorable` (`draft/draftStash.ts`). Its answer gains the `malformed` flag.
+- [x] 4.2 Check the kept copy's body in `readRestorable` (`draft/draftStash.ts`). Its answer gains the `malformed` flag.
   Give `RestoreNotice` the sentence of design.md decision 7, with only "Discard them".
   Update `studio-draftStash.test.ts` and `studio-stash-wiring.test.ts`.
-- [ ] 4.3 Add unit tests: a reload of a malformed body leaves the store as it was and calls the callback.
+- [x] 4.3 Add unit tests: a reload of a malformed body leaves the store as it was and calls the callback.
   A malformed reload over dirty work writes no kept copy. A malformed save point restore keeps the permission flags.
   A malformed kept copy offers no restore control.
 
