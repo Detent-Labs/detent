@@ -48,8 +48,9 @@ See proposal.md for the why. Four facts shape the approach.
   - `localizedText` falls back to the first non-empty entry, so the label's
     language is unknown at render time. A fix needs that function to return the
     locale it used. `docs/decisions.md` records the gap.
-- The other UISTR findings: nav overflow, the unsaved-changes prompt, Enter to
-  save, focus after save and placeholder contrast. Each stays open.
+- The other six UISTR findings stay open. They cover nav overflow, the
+  unsaved-changes prompt, Enter to save and focus after save. They also cover
+  placeholder contrast and the scrolling column headers.
 - The moment before `App` mounts. `index.html` shows no text then, so its static
   `lang="en"` voices nothing.
 
