@@ -7978,3 +7978,17 @@ reader keeps the typed refusal. A caller who may not read gets `authorization`.
 Open the studio Player on a draft. Start a test case as its author. Claim
 the first step. Submit it. Pass: the Player shows the next step, and no
 error appears.
+
+### The repair screen for a malformed draft (`guard-draft-shape-on-every-load`)
+
+Source: `guard-draft-shape-on-every-load` task 5.3.
+
+The flow `e2e/draft-repair.e2e.ts` covers the issue list, a declined discard
+and a repaired Apply. It leaves two things to a person.
+
+Open a draft whose stored body has `"steps": {}`. Narrow the window to 375 px,
+then to 320 px. Pass: the issue list, the text box and both buttons stay inside
+the window. A long path wraps and never scrolls the page sideways.
+
+Start a screen reader. Open the same draft. Pass: it reads the banner on open.
+Press Apply with the text unchanged. Pass: it reads how many issues remain.

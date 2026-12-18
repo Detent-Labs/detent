@@ -61,14 +61,14 @@
 
 ## 5. End-to-end and documentation
 
-- [ ] 5.1 Add `e2e/draft-repair.e2e.ts`. In `scripts/e2e.ts::addSuiteFixtures`, insert a draft with `"steps": {}` through `sql`.
+- [x] 5.1 Add `e2e/draft-repair.e2e.ts`. In `scripts/e2e.ts::addSuiteFixtures`, insert a draft with `"steps": {}` through `sql`.
   Add its Developer-list row through `appendCreatorAsDeveloper`, and export the new process id through `e2e/fixtures.ts`.
   Open it, read the issue list, repair the text, Apply, and reach the process surface.
-- [ ] 5.2 Move LEAF-1 and LOAD-1 word for word from `docs/decisions.md` to `docs/decisions-archive.md`, with a closing note.
+- [x] 5.2 Move LEAF-1 and LOAD-1 word for word from `docs/decisions.md` to `docs/decisions-archive.md`, with a closing note.
   Update the section's intro line and REFUSE-1's doubled-path sentence.
-- [ ] 5.3 Add a `docs/browser-checks.md` entry for what the e2e flow does not cover.
+- [x] 5.3 Add a `docs/browser-checks.md` entry for what the e2e flow does not cover.
   That is the layout at 320px and 375px, and the screen reader announcement.
-- [ ] 5.4 Add `src/schema/draft-shape.ts` to the drafts entry of `docs/current-state.md`.
+- [x] 5.4 Add `src/schema/draft-shape.ts` to the drafts entry of `docs/current-state.md`.
 
 ## 6. Verification
 
