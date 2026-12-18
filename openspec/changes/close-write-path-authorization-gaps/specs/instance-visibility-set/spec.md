@@ -1,7 +1,140 @@
-<!-- antislop: allow-file passive-voice trailing-negation -->
+<!-- antislop: allow-file passive-voice trailing-negation sentence-length -->
 <!-- Why: MODIFIED and REMOVED blocks repeat live-spec text and headings verbatim; OpenSpec matches them by exact wording. The text this change adds carries none of these findings. -->
 
 ## MODIFIED Requirements
+
+### Requirement: Submit and form-draft save refuse an unknown instance to a stranger
+
+`submitAndTransition` and `saveInstanceDraft` SHALL answer an instance id that
+resolves to nothing, for a caller without `ADMIN_ROLE`, with the
+`AuthorizationError` that a refused submit gives. The message text SHALL match
+the text a known instance gives a caller without standing. A caller holding
+`ADMIN_ROLE` keeps `NotFoundError`, as the direct read does.
+
+A typed refusal reaches readers only, as "A typed write refusal reaches
+readers only" states. A stranger therefore reads one text for an unknown, a
+running and a finished instance.
+
+#### Scenario: A stranger submitting to an unknown instance gets the opaque refusal
+
+- **WHEN** an actor without `ADMIN_ROLE` calls `submitAndTransition` on an
+  instance id that resolves to nothing
+- **THEN** the call throws `AuthorizationError`
+
+#### Scenario: A stranger saving a draft on an unknown instance gets the opaque refusal
+
+- **WHEN** an actor without `ADMIN_ROLE` calls `saveInstanceDraft` on an
+  instance id that resolves to nothing
+- **THEN** the call throws `AuthorizationError`
+
+#### Scenario: An administrator still gets not-found
+
+- **WHEN** an actor holding `ADMIN_ROLE` calls `submitAndTransition` on an
+  instance id that resolves to nothing
+- **THEN** the call throws `NotFoundError`
+
+### Requirement: Claim, release and delegate refuse an unknown instance to a stranger
+
+`claimStep`, `releaseClaim` and `delegateClaim` SHALL answer an instance id
+that resolves to nothing, for a caller without `ADMIN_ROLE`, with
+`AuthorizationError`. The message SHALL name the actor and the instance id and
+nothing else. A caller with `ADMIN_ROLE` SHALL get `NotFoundError`, as the
+direct read does. A typed claim refusal reaches readers only, as "A typed
+write refusal reaches readers only" states.
+
+#### Scenario: A stranger claiming an unknown instance gets the refusal
+
+- **WHEN** an actor without `ADMIN_ROLE` calls `claimStep` on an instance id
+  that resolves to nothing
+- **THEN** the call throws `AuthorizationError`
+
+#### Scenario: A stranger releasing an unknown instance gets the refusal
+
+- **WHEN** an actor without `ADMIN_ROLE` calls `releaseClaim` on an instance
+  id that resolves to nothing
+- **THEN** the call throws `AuthorizationError`
+
+#### Scenario: A stranger delegating on an unknown instance gets the refusal
+
+- **WHEN** an actor without `ADMIN_ROLE` calls `delegateClaim` on an instance
+  id that resolves to nothing
+- **THEN** the call throws `AuthorizationError`
+
+#### Scenario: An administrator gets not-found
+
+- **WHEN** an actor with `ADMIN_ROLE` calls `claimStep` on an instance id that
+  resolves to nothing
+- **THEN** the call throws `NotFoundError`
+
+### Requirement: A revocation holds on the started scope
+
+The started scope SHALL withhold an instance from its starter while a
+revocation names that starter. The scope SHALL keep a running instance while
+the starter holds the claim on its current step. It SHALL also keep a running
+instance while the starter is a candidate and nobody holds the claim. That
+is the assignment branch of `scope=visible`, applied to this list.
+
+A finished instance's leftover assignment keeps no row. A candidate on a step
+another actor claimed does not keep the row here. The direct read still opens
+that instance.
+
+A caller holding `ADMIN_ROLE` is the exception. The scope SHALL keep every
+instance that caller started, because a revocation never reaches the direct
+read of an administrator.
+
+The started scope and the direct read SHALL agree on revocation. An instance
+the direct read refuses to the starter on that ground SHALL NOT appear in the
+starter's started scope. The live-assignment ground keeps the divergence that
+"The direct read consults the set" records. Each side carries its own
+predicate there.
+
+This requirement qualifies the `scope=started` paragraph of the `http-wrapper`
+requirement "List instances over HTTP". That paragraph says the scope does not add an
+assignment predicate of its own. The scope now adds one term: the revocation
+test with its live-assignment override.
+
+#### Scenario: A revoked starter loses the row
+
+- **WHEN** an administrator revokes the starter of a completed instance
+- **AND** the starter has no claim and no candidacy on its current step
+- **THEN** the started scope returns a page without that instance
+
+#### Scenario: A live assignment keeps the row
+
+- **WHEN** an administrator revokes the starter of a running instance
+- **AND** the starter holds the claim on its current step
+- **THEN** the started scope returns that instance
+
+#### Scenario: A candidate on a claimed step loses the row
+
+- **WHEN** an administrator revokes the starter of a running instance
+- **AND** the starter is a candidate on its current step, and another actor
+  holds the claim
+- **THEN** the started scope returns a page without that instance
+
+#### Scenario: Restoring brings the row back
+
+- **WHEN** an administrator restores a revoked starter
+- **THEN** the started scope returns the instance again
+
+#### Scenario: A revocation hides no other row
+
+- **WHEN** an administrator revokes the starter from one instance
+- **THEN** the started scope still returns every other instance the starter
+  began
+
+#### Scenario: A revocation never shortens a page
+
+- **WHEN** a starter began five instances and a revocation names one of them
+- **AND** the starter walks the started scope with a limit of two
+- **THEN** each page except the last holds two rows
+- **AND** the walk returns each of the other four instances once
+
+#### Scenario: An operator who started a case keeps the row
+
+- **WHEN** a caller holding `ADMIN_ROLE` started an instance
+- **AND** an administrator revokes that caller from it
+- **THEN** the started scope still returns that instance to that caller
 
 ### Requirement: A live assignment outranks a revocation
 
@@ -333,13 +466,12 @@ screen and the Player keep reading it.
 ### Requirement: A revocation holds on the mine scope
 
 The mine scope SHALL withhold an instance from a caller whom a revocation
-names on it. A live assignment on that instance keeps the row. The term is the
-started scope's, with the caller's id and roles as principals. A caller
-holding `ADMIN_ROLE` is exempt.
+names on it. A live assignment on that instance keeps the row. A caller
+holding `ADMIN_ROLE` is exempt, as on the started scope.
 
-The mine scope lists by assignment, and a finished instance can keep a
-leftover one. Without this term, the scope would list an instance the direct
-read refuses.
+A finished instance can keep a leftover assignment. Without this term, the
+scope would list an instance the direct read refuses. This requirement
+qualifies the `scope=mine` text of `http-wrapper` and `instance-query`.
 
 #### Scenario: A revoked candidate loses a finished instance's row
 
