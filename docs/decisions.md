@@ -2542,7 +2542,8 @@ section.
 ## Open from page-language-follows-locale (needs its own OpenSpec change)
 
 The change set `<html lang>` from the interface language. It left authored
-text unmarked everywhere. The PAGELANG tag is local to this section.
+text unmarked everywhere. Its audit found two older gaps beside it. The
+PAGELANG tag is local to this section.
 
 - **PAGELANG-1: authored text has no `lang` of its own.** Every site that
   prints authored text can print a language other than its region's.
@@ -2561,12 +2562,29 @@ text unmarked everywhere. The PAGELANG tag is local to this section.
   print authored text through `resolveText` under the root language. They
   are not inert, so a follow-up starts there. `localizedText` returns the
   first non-empty entry when the wanted locale has none. `resolveText` falls
-  back to the base locale. Neither tells the caller which language it printed. Risk (Medium): a
-  screen reader voices a German label in the interface voice, or the reverse.
+  back to the base locale. Neither tells the caller which language it printed.
+  Risk (Medium): a screen reader voices a German label in the interface voice,
+  or the reverse.
 
-  Upgrade entry: `localizedText` and `resolveText` return the locale they used. Each site sets
-  `lang` on the label's element. The fix belongs to
+  Upgrade entry: `localizedText` and `resolveText` return the locale they used.
+  Each site sets `lang` on the label's element. The fix belongs to
   `authored-content-localization`.
+- **PAGELANG-2: the admin instance filters have a placeholder and no label.**
+  The four text inputs in `areas/admin/screens/InstancesScreen.tsx:177-200`
+  carry only `placeholder`. The browser names each input from it, and the
+  visible hint goes once a value stands. Found by the audit on 2026-12-18.
+  Risk (Medium): a filled filter no longer shows what it filters (WCAG 3.3.2).
+
+  Upgrade entry: a visible `<label>` per input, or an `aria-label` from the
+  same catalog key. The fix belongs to `admin-app`.
+- **PAGELANG-3: no skip link leads past the header.** The shell renders no
+  link to the main region (`shell/Chrome.tsx`). A keyboard user tabs through
+  the register tab, the area nav and the account group on every screen.
+  Found by the audit on 2026-12-18. Risk (Low): eight to ten extra Tab
+  presses per screen in the admin area (WCAG 2.4.1).
+
+  Upgrade entry: a first focusable "Skip to content" link in `Chrome.tsx`
+  that targets each area's `<main>`. The fix belongs to `unified-shell`.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 

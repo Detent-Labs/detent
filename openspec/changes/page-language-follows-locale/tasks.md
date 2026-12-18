@@ -44,4 +44,4 @@
 - [x] 5.3 Run the e2e suite in the devcontainer. Read its pass count.
 - [x] 5.4 Run the prose and whitespace gates over the branch range on the host. Each exits 0.
 - [x] 5.5 Run the browser check of 3.2 on a production build.
-- [ ] 5.6 Run `/impeccable critique` and `/impeccable audit` on one studio route and one admin route.
+- [x] 5.6 Run `/impeccable critique` and `/impeccable audit` on one studio route and one admin route.
