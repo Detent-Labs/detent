@@ -2403,7 +2403,7 @@ The change repaired the Who acts section and left four points to a later change.
 
 ## Open from ui-strings-screen-fixes (needs its own OpenSpec change)
 
-The change repaired the UI-strings screen and left seven points to a later change.
+The change repaired the UI-strings screen and left six points to a later change.
 
 - **UISTR-1: the admin area nav overflows a narrow window.** It holds eight
   buttons in a flex row that does not wrap. It measured 906px at a 390px window
@@ -2431,14 +2431,6 @@ The change repaired the UI-strings screen and left seven points to a later chang
 
   Upgrade entry: wrap the table and footer in a `<form onSubmit>` in
   `UiStringsScreen.tsx`.
-- **UISTR-4: the page language never follows the interface language.**
-  `packages/web/index.html` fixes `<html lang="en">`, so a screen reader voices
-  a German interface as English (WCAG 3.1.1, Level A). It reaches every
-  screen. Risk (High): German users of assistive technology hear the wrong
-  voice.
-
-  Upgrade entry: the shell sets `document.documentElement.lang` on boot and on
-  each language change. The fix belongs to `unified-shell`.
 - **UISTR-5: focus falls to the document after a save.** The Save button
   disables itself while it saves. A keyboard operator loses their place, after
   a failed save too. Risk (Medium): the operator tabs from the top again.
@@ -2546,6 +2538,26 @@ section.
 
   Upgrade entry: let the reason wrap below a width, with the fix for
   FIRSTSTEP-3.
+
+## Open from page-language-follows-locale (needs its own OpenSpec change)
+
+The change set `<html lang>` from the interface language. It left four
+authored-text sites unmarked. The PAGELANG tag is local to this section.
+
+- **PAGELANG-1: authored text has no `lang` of its own.** Four sites print
+  a label whose language can differ from the interface. `TemplatesScreen.tsx`
+  resolves template labels in the interface locale through
+  `templateDisplayName` and `localizedText`. The process list in
+  `ProcessesScreen.tsx` prints base-locale labels.
+  `panels/FormPreview.tsx` and `panels/FieldCatalogPanel.tsx` pass the content
+  locale to `FieldForm`. Both previews are inert. `localizedText` returns the
+  first non-empty value when the wanted locale has none. The caller then
+  cannot tell which language it printed. Risk (Medium): a screen reader
+  voices a German label in the interface voice, or the reverse.
+
+  Upgrade entry: `localizedText` returns the locale it used. Each site sets
+  `lang` on the label's element. The fix belongs to
+  `authored-content-localization`.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 
