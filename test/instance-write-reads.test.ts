@@ -96,6 +96,27 @@ const assignedBody = (): ProcessBody =>
     },
   }) as unknown as ProcessBody;
 
+// step_a (unassigned) --(path_ab, manual)--> step_b (assigned to user_1 and role approver, non-terminal) --(path_bc, manual)--> step_c (terminal).
+const chainedAssignedBody = (): ProcessBody =>
+  ({
+    key: "chained_write_result",
+    label: { en: "Chained write result" },
+    baseLocale: "en",
+    fields: [],
+    workflow: {
+      initialStep: "step_a",
+      steps: [
+        { id: "step_a", key: "a", label: { en: "A" }, type: "task", paths: [{ id: "path_ab", key: "ab", label: "Ab", to: "step_b", trigger: "manual" }] },
+        {
+          id: "step_b", key: "b", label: { en: "B" }, type: "task",
+          assignment: { strategy: { type: "static", config: { candidates: ["approver", "user_1"] } } },
+          paths: [{ id: "path_bc", key: "bc", label: "Bc", to: "step_c", trigger: "manual" }],
+        },
+        { id: "step_c", key: "c", label: { en: "C" }, type: "task", terminal: true },
+      ],
+    },
+  }) as unknown as ProcessBody;
+
 const fullInstance = (over: Record<string, unknown> = {}): Instance =>
   ({
     instanceId: "inst_x", processId: "proc_x", version: 3, definitionHash: "hash_x",
@@ -194,6 +215,18 @@ describe("write results over the Runtime API Layer", () => {
     expect(result.status).toBe("completed");
     expect(result.transitionSeq).toBe(done.transitionSeq);
     expect(result).not.toHaveProperty("assignment");
+    expectOnlyWriteResultMembers(result);
+  });
+
+  test.skipIf(!DB)("submitAndTransition into an assigned running step answers its candidates, without data or a current step", async () => {
+    await publishBody(PID, chainedAssignedBody(), reg, dataSourceReg);
+    const inst = await createProcessInstance(PID, candidate, dataSourceReg);
+
+    const result = await submitAndTransition(inst.instanceId, "path_ab" as PathId, {}, candidate, dataSourceReg);
+    expect(result.status).toBe("running");
+    expect(result.assignment?.candidates).toEqual(["approver", "user_1"]);
+    expect(result).not.toHaveProperty("data");
+    expect(result).not.toHaveProperty("currentStepId");
     expectOnlyWriteResultMembers(result);
   });
 

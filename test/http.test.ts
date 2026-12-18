@@ -2077,6 +2077,61 @@ test.skipIf(!DB)("GET /instances?scope=started keeps a revoked case whose unclai
   expect(await startedIds(approverStarter)).toEqual([candidateCase]);
 });
 
+// instance-visibility-set, "A revocation holds on the mine scope". The term lives in
+// handleListInstances, so only a request observes it.
+
+const mineIds = async (actor: Actor): Promise<string[]> => {
+  const res = await fetch(authedReq(`http://x/instances?scope=mine`, "GET", actor));
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { items: { instanceId: string }[] }).items.map((i) => i.instanceId);
+};
+
+/** Starts the case as `bystander` and submits it to the terminal step, which keeps an assignment naming user_1 and "approver". */
+const completeTerminalAssigned = async (processId: ProcessId): Promise<string> => {
+  const id = await startAs(processId, bystander);
+  const res = await fetch(jsonReq(`http://x/instances/${id}/submit`, "POST", bystander, { pathId: "path_ab", data: { field_amount: 10 } }));
+  expect(res.status).toBe(200);
+  expect(((await res.json()) as { status: string }).status).toBe("completed");
+  return id;
+};
+
+test.skipIf(!DB)("GET /instances?scope=mine withholds a completed case a revocation names, and returns it again without one", async () => {
+  const PID = pid("proc_http_scope_mine_revoked");
+  await publishBody(PID, terminalAssignedBody(), reg, dataSourceReg);
+  const completed = await completeTerminalAssigned(PID);
+
+  // The control: unrevoked, the terminal step's assignment still lists user_1.
+  expect(await mineIds(user1)).toEqual([completed]);
+
+  await revokeVisibility(completed as InstanceId, user1.id, admin, sql);
+  expect(await mineIds(user1)).toEqual([]);
+
+  await restoreVisibility(completed as InstanceId, user1.id, admin, sql);
+  expect(await mineIds(user1)).toEqual([completed]);
+});
+
+test.skipIf(!DB)("GET /instances?scope=mine keeps a running case whose unclaimed step names a revoked caller", async () => {
+  const PID = pid("proc_http_scope_mine_revoked_running");
+  await publishBody(PID, assignedBody(), reg, dataSourceReg);
+  const running = await startAs(PID, bystander);
+  await revokeVisibility(running as InstanceId, user1.id, admin, sql);
+
+  expect(await mineIds(user1)).toEqual([running]);
+});
+
+test.skipIf(!DB)("GET /instances?scope=mine lets an administrator keep a completed case a revocation names", async () => {
+  const PID = pid("proc_http_scope_mine_revoked_admin");
+  await publishBody(PID, terminalAssignedBody(), reg, dataSourceReg);
+  const completed = await completeTerminalAssigned(PID);
+  // Candidate by id (user_1) and holder of ADMIN_ROLE.
+  const adminCandidate: Actor = { id: user1.id, roles: [ADMIN_ROLE] };
+  await revokeVisibility(completed as InstanceId, user1.id, admin, sql);
+
+  // The control: the same revocation withholds the row from a caller without ADMIN_ROLE.
+  expect(await mineIds(user1)).toEqual([]);
+  expect(await mineIds(adminCandidate)).toEqual([completed]);
+});
+
 test.skipIf(!DB)("GET /instances?scope=started&startedBy=<id> is a 400 request error", async () => {
   const res = await fetch(authedReq(`http://x/instances?scope=started&startedBy=someone_else`, "GET", user1));
   expect(res.status).toBe(400);
