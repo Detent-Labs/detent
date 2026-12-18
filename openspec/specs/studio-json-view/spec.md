@@ -7,7 +7,7 @@ A third editing surface on the studio area of `packages/web`'s `/processes/:id/e
 pretty-printed JSON view over the draft body, replacing rather than
 two-way-bound. Editing and clicking Apply parses the text, runs it through
 the same load-time shape guard (`checkDraftShape`, in
-`packages/web/src/areas/studio/draft/load-guard.ts`) the editor's file-based Load
+`src/schema/draft-shape.ts`) the editor's file-based Load
 already used, and — only on success — replaces the whole draft body through
 the Draft model's existing `replace()` path (the same one Load/Import used).
 The JSON surface and every draft-body-mutating component (`ProcessHeaderBar`,

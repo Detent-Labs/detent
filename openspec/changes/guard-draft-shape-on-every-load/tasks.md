@@ -1,23 +1,23 @@
 ## 1. One shape check in `src/`
 
-- [ ] 1.1 Move `packages/web/src/areas/studio/draft/load-guard.ts` to `src/schema/draft-shape.ts` with `git mv`. Rename `LoadGuardIssue` to `DraftShapeIssue`.
+- [x] 1.1 Move `packages/web/src/areas/studio/draft/load-guard.ts` to `src/schema/draft-shape.ts` with `git mv`. Rename `LoadGuardIssue` to `DraftShapeIssue`.
   Add `"./schema/draft-shape"` to the root `package.json` exports map, beside `./schema/canonical-json`.
-- [ ] 1.2 Add the `strings` and `localized` row kinds of design.md decision 2 to `Shape`, and make a `"strings"` array entry check its elements.
+- [x] 1.2 Add the `strings` and `localized` row kinds of design.md decision 2 to `Shape`, and make a `"strings"` array entry check its elements.
   Fold the root `key` check into a `strings` row. Drop the path from each issue's `message`.
   The unknown top-level key's message reads `is not a top-level field of a process body`.
-- [ ] 1.3 Add the rows for every string leaf and `LocalizedText` site of `processBody`, per design.md decision 2.
+- [x] 1.3 Add the rows for every string leaf and `LocalizedText` site of `processBody`, per design.md decision 2.
   Read a union of objects as the merge of its members, which adds the `view.fields[]` rows that decision names.
   Read no record but `localizedText`. Update the `ponytail:` comment on `Shape` to the ceiling that decision states.
-- [ ] 1.4 Point `panels/draftJsonLogic.ts` and `packages/web/test/studio-load-guard.test.ts` at `workflow-engine/schema/draft-shape`.
+- [x] 1.4 Point `panels/draftJsonLogic.ts` and `packages/web/test/studio-load-guard.test.ts` at `workflow-engine/schema/draft-shape`.
   Update that test's expected messages to the path-free form.
   Make `parseDraftText` return `{ draft }` or `{ error, issues }`, per design.md decision 2. `JsonView` keeps reading `error`.
-- [ ] 1.5 Extend the schema walk in `studio-load-guard.test.ts` with string leaves and `localizedText` sites, compared with the table both ways.
+- [x] 1.5 Extend the schema walk in `studio-load-guard.test.ts` with string leaves and `localizedText` sites, compared with the table both ways.
   Teach `packages/web/test/zodContainerPaths.ts` the object-union merge. Flip the assertion that `view.fields[].validation` is no container.
-- [ ] 1.6 Add check tests: an object among `contract.outcomes`, a number in `fields[0].key`, `label` as `{ "en": {} }`, a `null` string leaf.
+- [x] 1.6 Add check tests: an object among `contract.outcomes`, a number in `fields[0].key`, `label` as `{ "en": {} }`, a `null` string leaf.
   Add one test that an absent leaf passes, and one that a plugin `config` stays unread.
   Add tests for a note's `text` as `{ "en": {} }` and for an undeclared top-level key.
   Add `parseDraftText` tests: steps as an object print `workflow.steps: must be an array if present` once, with one issue.
-- [ ] 1.7 Update the `KNOWN_KEYS` mirror sentence in `CLAUDE.md` to the new path. Run `git grep -n load-guard` and re-point every hit outside `openspec/changes/archive/`.
+- [x] 1.7 Update the `KNOWN_KEYS` mirror sentence in `CLAUDE.md` to the new path. Run `git grep -n load-guard` and re-point every hit outside `openspec/changes/archive/`.
 
 ## 2. The server refuses a malformed body
 
