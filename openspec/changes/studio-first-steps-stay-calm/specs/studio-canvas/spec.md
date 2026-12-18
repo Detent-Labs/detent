@@ -145,6 +145,18 @@ write nothing to the draft, and the name input SHALL keep the focus.
 - **THEN** no dialog opens, and "Submit" stays in the draft
 - **AND** the pending step's input keeps the focus and the text "Review"
 
+### Requirement: A narrow header bar gives its sentences the whole width
+
+Below 30rem the header bar's check sentences SHALL start from the bar's left edge,
+under the back control. They SHALL stay inside the bar, under its first row.
+
+#### Scenario: A narrow bar gives the name sentence its whole width
+
+- **WHEN** a draft holds a step and no name, at 375 px wide
+- **THEN** the name sentence starts at the header bar's left edge, under the back
+  control
+- **AND** it stands inside the header bar, under the first row
+
 ## MODIFIED Requirements
 
 ### Requirement: Dragging to a step creates a path; dragging to empty canvas creates a step and a path
@@ -509,8 +521,8 @@ foot carries the same three controls, per `studio-step-page`.
 ### Requirement: The header bar's process name fits its text
 
 The process name SHALL size to its own text, up to a cap. Its check sentences
-SHALL stand in the bar under its first row, from the name's left edge. Its
-missing translation warning SHALL stand below the bar. While the name has no entry
+SHALL stand in the bar under its first row, from the name's left edge above
+30rem. Its missing translation warning SHALL stand below the bar. While the name has no entry
 in the edited language, its placeholder SHALL read the base-language name.
 
 The name input SHALL carry an accessible name. It SHALL carry `aria-invalid="true"`
