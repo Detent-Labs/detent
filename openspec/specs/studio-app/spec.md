@@ -1466,6 +1466,7 @@ the new version number. The Settings tab's Developer view SHALL hold its
 <!-- antislop: allow synonym-rotation -->
 
 <!-- Why: the heading repeats the live spec's wording, which a MODIFIED block must match. -->
+
 ### Requirement: The panels screen is a routed sub-state of the edit screen
 
 <!-- antislop: allow trailing-negation synonym-rotation -->
@@ -3803,8 +3804,8 @@ value already flags that entry.
 Take the studio's currently selected `contentLocale`. Take an entry that
 carries the draft's `baseLocale` value but lacks that locale's own value.
 That entry SHALL draw a warning next to its `LocalizedTextInput`. The process
-label is the one exception: its warning SHALL stand directly below the header bar,
-so the bar keeps one row. The
+label is the one exception: its warning SHALL stand directly below the header bar.
+The
 warning SHALL NOT be an `EditorIssue`, and SHALL NOT block or delay
 publishing.
 
@@ -3885,8 +3886,7 @@ rule rejects a tree it exists to admit.
 <!-- Base wording stays verbatim in a MODIFIED block. -->
 - **WHEN** the edited language holds no process name
 - **THEN** the warning stands directly below the header bar
-- **AND** the bar keeps one row
-<!-- antislop: allow synonym-rotation -->
+- **AND** the bar's controls keep its first row
 
 ### Requirement: The panels screen and its process-wide views render from compiled styles
 

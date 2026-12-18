@@ -19,6 +19,7 @@ against base."
 ## Requirements
 
 <!-- antislop: allow passive-voice -->
+
 ### Requirement: A saved draft is published through a dedicated route that targets the persisted draft, not the in-browser edit state
 
 `POST /drafts/:processId/publish` SHALL need one of `system:developer` and
@@ -153,48 +154,37 @@ optimistic-concurrency contract those three fields carry.
 - **THEN** `base_version` becomes the new publish's version, replacing the
   earlier one
 
-### Requirement: The studio offers Publish only where the engine would admit it, and names the reason otherwise
+### Requirement: Publish renders unavailable without the publish permission
 
-When the loaded draft reports that the caller may not publish, the studio
-SHALL render Publish as unavailable. The `process-drafts` capability owns the
-field that carries the report. It also owns the rule that the screen reads
-that field rather than a role.
-
-The unavailable control SHALL stay rendered. Removing it leaves a developer
-hunting for a control that is not there.
-
-Beside that control, the screen SHALL state the reason in visible text. It
-SHALL say that the account lacks the publish permission for this process.
-
-That text SHALL name the permission rather than a role. A scoped grant and
-the global role both satisfy the same gate. A `title` attribute SHALL NOT be
-the only carrier of that reason. It reaches neither the keyboard nor a
-screen reader.
-
-The control SHALL reference that text through `aria-describedby`, and SHALL
-stay reachable by keyboard so a screen reader reaches that reference. A
-control the native `disabled` attribute switches off takes no focus, so its
-description reaches nobody. The control SHALL therefore carry
-`aria-disabled="true"` and SHALL send no publish request when activated.
-
-A draft with no step yet SHALL render Publish unavailable the same way,
-whatever its `canPublish` reads. Its visible reason SHALL say that publishing
-needs a first step. That reason SHALL take the muted tone the permission
-reason takes, and the same `aria-describedby` and `aria-disabled` binding.
-Where the caller also lacks the permission, the permission reason SHALL
-render alone. The permission answer comes first.
-
-This client-side check only decides what the screen renders. The publish
-route SHALL stay gated server-side whatever the browser decides, exactly as
-this capability's own routing requirement states. A client that skips the
-check still receives the same authorization error.
+When the loaded draft reports that the caller may not publish, the studio SHALL
+render Publish as unavailable. The `process-drafts` capability owns the field
+that carries the report. It also owns the rule that the screen reads that field
+rather than a role. The control SHALL stay rendered, outlined. It SHALL carry
+`aria-disabled="true"`, stay reachable by keyboard and send no publish request.
+This answer SHALL come before every other answer about Publish.
 
 #### Scenario: A developer without the publish permission sees an unavailable control
 
 - **WHEN** a draft loads with `canPublish: false`
-- **THEN** the Publish control renders with `aria-disabled="true"`
+- **THEN** the Publish control renders outlined, with `aria-disabled="true"`
 - **AND** it is not removed from the screen
 - **AND** activating it sends no publish request
+
+#### Scenario: The permission reason wins over the missing step
+
+- **WHEN** a draft loads with `canPublish: false` and no step
+- **THEN** the visible reason names the publish permission alone
+
+### Requirement: An unavailable Publish names the permission in visible text
+
+Beside an unavailable Publish, the screen SHALL state a reason in visible text.
+It SHALL say that the account lacks the publish permission for this process. The
+text SHALL name the permission rather than a role. A scoped grant and the global
+role pass the same gate.
+
+A `title` attribute SHALL NOT be its only carrier. The control SHALL
+reference the text through `aria-describedby`. The reason SHALL take the muted
+tone.
 
 #### Scenario: The unavailable control states its reason
 
@@ -207,11 +197,68 @@ check still receives the same authorization error.
 <!-- Fixed Gherkin THEN/AND grammar; the clause is structurally passive. -->
 - **AND** the control still takes keyboard focus, so that reference is read
 
+### Requirement: Publish takes the accent fill only when a press opens the dialog
+
+Publish SHALL take the accent fill only for a permitted caller. The draft SHALL
+also hold a step and no blocking check row. Every other state SHALL draw it
+outlined. A draft with no step, or with a blocking row, SHALL NOT set
+`aria-disabled` and SHALL NOT dim the control. A held-back check with no row
+SHALL leave the fill, and a press there opens the dialog. A standing conflict
+leaves the look as it is, and the conflict rule decides that press.
+
 #### Scenario: A permitted actor sees an available control
 
 - **WHEN** a draft loads with `canPublish: true`
-- **AND** the draft holds at least one step
-- **THEN** the Publish control renders available, unchanged from today
+- **AND** the draft holds at least one step and no blocking check row
+- **THEN** the Publish control takes the accent fill, with no `aria-disabled`
+
+#### Scenario: A held-back check alone leaves the fill
+
+- **WHEN** a permitted caller opens a stepped draft with no check row, before
+  the registry has loaded
+- **THEN** Publish takes the accent fill
+- **AND** a press opens the publish dialog
+- **AND** the dialog prints no blocked warning
+
+#### Scenario: A blocked draft draws Publish outlined at full strength
+
+- **WHEN** a permitted caller opens a draft with one blocking check row
+- **THEN** Publish draws outlined, with no `aria-disabled`
+- **AND** its opacity reads 1
+
+### Requirement: Publish on a draft with no step opens the Checks tab
+
+A draft with no step yet SHALL draw Publish outlined, whatever its `canPublish`
+reads, unless the permission answer comes first. Its visible reason SHALL say
+that publishing needs a first step, in the muted tone. The control SHALL
+reference that reason through `aria-describedby`. A press SHALL open the Checks
+tab and move focus there. It SHALL send no publish request and open no dialog.
+
+#### Scenario: A draft with no step draws Publish outlined and opens Checks
+
+- **WHEN** a draft loads with `canPublish: true` and no step
+- **THEN** the Publish control draws outlined, with no `aria-disabled`
+- **AND** visible text beside it says that publishing needs a first step, in
+  the muted tone
+- **AND** the control references that text through `aria-describedby`
+- **AND** activating it opens the Checks tab, sends no publish request and
+  opens no dialog
+
+#### Scenario: The first step changes the reason
+
+- **WHEN** an author adds a first task step named "Review" to a named draft
+  whose `canPublish` reads true
+- **THEN** the reason reads "1 check blocks publishing", for the missing way
+  out
+
+### Requirement: The publish route stays gated whatever the screen draws
+
+<!-- antislop: allow synonym-rotation -->
+<!-- Why: "issue" names a validation entry; "error" names the engine's authorization error. -->
+The client-side gate SHALL only decide what the screen draws and where a press
+goes. The publish route SHALL stay gated server-side whatever the browser
+decides, as this capability's routing requirement states. A client that skips
+the check SHALL still receive the same authorization error.
 
 #### Scenario: The frontend check is not the control
 
@@ -219,32 +266,13 @@ check still receives the same authorization error.
   `POST /drafts/:processId/publish` for an actor the permission refuses
 - **THEN** the engine still answers with the authorization error
 
-#### Scenario: A draft with no step renders Publish unavailable
-
-- **WHEN** a draft loads with `canPublish: true` and no step
-- **THEN** the Publish control renders with `aria-disabled="true"`
-- **AND** visible text beside it says that publishing needs a first step, in
-  the muted tone
-- **AND** the control references that text through `aria-describedby`
-- **AND** activating it sends no publish request and opens no dialog
-
-#### Scenario: The permission reason wins over the missing step
-
-- **WHEN** a draft loads with `canPublish: false` and no step
-- **THEN** the visible reason names the publish permission alone
-
-#### Scenario: The first step makes Publish available
-
-- **WHEN** an author adds the first step to a draft whose `canPublish` reads
-  true
-- **THEN** the Publish control renders available, with no `aria-disabled`
-
 ### Requirement: Publish states a blocked draft's reason before the click
 
 The loaded draft may report `canPublish: true` while the studio's own
-validation finds a blocking issue. In that case, the Publish control SHALL
-stay available, exactly as it does today. The screen SHALL state in visible
-text that a blocking issue stands in the way.
+validation finds one or more blocking check rows. In that case, the Publish
+control SHALL stay operable, and SHALL draw outlined. The screen SHALL state in
+visible text how many checks block publishing: "1 check blocks publishing", or
+"3 checks block publishing". The count SHALL read the blocking rows alone.
 
 That text SHALL render in flow, on the header bar's own row, ahead of the
 action cluster. It SHALL NOT render beneath the control. It SHALL NOT cross
@@ -267,10 +295,8 @@ pattern the permission-denied case already uses. That reference SHALL be the
 whole binding. The reason renders elsewhere in the row, so no wrapper holds
 the two together.
 
-This case SHALL NOT set `aria-disabled`. The control stays fully operable. A
-developer who clicks through still reaches the confirmation dialog. That
-dialog restates the same warning, per this capability's own dialog
-requirement.
+This case SHALL NOT set `aria-disabled`. A press SHALL open the Checks tab
+and move focus there, with no dialog and no publish request.
 
 The blocked reason SHALL take the refusal tone. It names an issue the draft
 itself carries, the same fact the Checks count colors. The permission-denied
@@ -279,11 +305,10 @@ the actor instead. Both SHALL keep one register, so the two refusals of one
 control read alike.
 
 Where the draft's issues are all advisory, or the draft is clear, this text
-SHALL NOT render. The control renders exactly as it does today in either
-case.
+SHALL NOT render. The control then takes the accent fill.
 
-A draft reporting `canPublish: false` SHALL keep rendering per this
-capability's existing unavailable-control requirement, whatever its issues.
+A draft reporting `canPublish: false` SHALL keep rendering per "Publish
+renders unavailable without the publish permission", whatever its issues.
 That requirement's own reason renders in this same place. This requirement's
 own text SHALL NOT also render there. A caller without the permission never
 reaches this requirement's condition.
@@ -291,11 +316,12 @@ reaches this requirement's condition.
 #### Scenario: A blocked-but-permitted draft warns before the click
 
 - **WHEN** a draft loads with `canPublish: true` and one blocking issue
-- **THEN** the Publish control renders available, with no `aria-disabled`
-- **AND** text naming that blocker renders on the header bar's row, as the
-  action cluster's leading item
+- **THEN** the Publish control draws outlined, with no `aria-disabled`
+- **AND** the text "1 check blocks publishing" renders on the header bar's
+  row, as the action cluster's leading item
 - **AND** that text takes the refusal tone
 - **AND** the control references that text through `aria-describedby`
+- **AND** a press opens the Checks tab, with no dialog and no publish request
 
 #### Scenario: The pre-click reason moves no control
 
@@ -313,14 +339,15 @@ reaches this requirement's condition.
 #### Scenario: An advisory-only draft shows no pre-click warning
 
 - **WHEN** a draft loads with `canPublish: true` and only advisory issues
-- **THEN** the Publish control renders exactly as it does for a clear draft
+- **THEN** the Publish control renders exactly as it does for a clear draft,
+  with the accent fill
 
 #### Scenario: A permission-denied draft keeps its existing reason
 
 - **WHEN** a draft loads with `canPublish: false`, whether or not it also
   carries a blocking issue
-- **THEN** the control renders per the existing unavailable-control
-  requirement
+- **THEN** the control renders per "Publish renders unavailable without the
+  publish permission"
 - **AND** its reason renders in this requirement's own place, in the muted
   tone
 - **AND** this requirement's own text does not also render
@@ -448,7 +475,8 @@ restarts their traversal from the top of the screen.
 
 #### Scenario: A blocking issue warns inside the dialog
 
-- **WHEN** the developer chooses Publish on a draft carrying one blocking issue
+- **WHEN** the publish dialog stands open on a draft with no blocking row
+- **AND** the registry loads and its check finds one blocking issue
 - **THEN** the dialog reads one open issue
 - **AND** the dialog says the author cannot publish the draft yet
 - **AND** no text in it reads "the engine" or "somebody"
