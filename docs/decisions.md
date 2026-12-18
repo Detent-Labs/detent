@@ -520,17 +520,10 @@ word. `ROADMAP.md` carries stage-by-stage status.
   hover wash, `rgb(234, 233, 233)`, it reads 4.16:1. Every register row that
   carries a dormant stamp and washes on hover shares that gap. `DESIGN.md`
   pins `#726e6e`, so retuning the tone is a design change of its own.
-- **Two more components read a primitive directly instead of a role.**
+- **The form-ui tab stamp reads two primitives instead of a role.**
   `packages/form-ui/src/FieldForm.tsx:205-206` sets a tab's issue stamp
-  with `colors.refusal700` and `colors.paper50`, both primitives.
-  `packages/web/src/areas/studio/canvas/CanvasView.tsx` set
-  the terminal/initial stamp circle and its text with `colors.neutral900`,
-  also a primitive. Neither site moved in a design change yet. Each is
-  separate from the `#726e6e` entry above.
-
-  Resolved for the canvas by `studio-map-labels`: the canvas stamp reads
-  `colors.text` on `colors.surface`, and no `neutral900` read remains in
-  `CanvasView.tsx`. The form-ui site stays open.
+  with `colors.refusal700` and `colors.paper50`. No design change moved it
+  to a role yet. It is separate from the `#726e6e` entry above.
 - **Ten sites set an off-spec weight on the written face.**
   `.claude/rules/design-language.md` allows only 800 and 400 there. Three
   sites set 500:
@@ -1076,16 +1069,6 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   checks write that chain through `walkFieldsIndexed`
   (`src/schema/compile.ts:223`). Risk (Low): the check shows on an unrelated
   field or on the process. The fix touches `src/`.
-- **FIELDS-13 (narrowed): two `docs/browser-checks.md` passages still walk
-  a Values tab.** `.claude/rules/ui-glossary.md` already dropped the "field
-  tabs" row this finding once named, since the field editor now has two
-  halves and no tab set (`panels/FieldCatalogPanel.tsx:632-634`,
-  `openspec/specs/studio-app/spec.md:3136-3138`), and it edits a field at any
-  depth. `docs/browser-checks.md` once held two passages that described a
-  Values tab that does not exist. Commit `5e17127e` rewrote them, and no
-  Values tab remains in the file (checked 2026-12-18). Risk (Low): a browser check walks a
-  control that is not there. The next change that touches this screen must
-  rewrite both passages.
 - **FIELDS-14: `FieldsTab` walks the field tree once per rail entry.** Each
   call of `FieldsTab` walks the whole tree twice, in `flattenRailFields` and
   `flattenDraftFields` (`panels/EntityTabs.tsx:367`, `:368`). Each rail entry
@@ -1330,20 +1313,6 @@ only the marks the miniature draws. The required count stands beside it.
   three rows above it, and the legend keeps 24px. Risk (Low): a reader with
   low vision scrolls a box shorter than one card. The fix belongs to the fixed
   frame every tab of the process surface shares.
-- **FORMS-19: ten buttons lose their `.btn` classes.** Each one sets a literal
-  `className` and then spreads `stylex.props`, whose own `className` replaces
-  it. Measured 2026-09-14, "← Back to processes" computes three compiled
-  classes and no `btn`. Its ground reads `rgb(240, 240, 240)` in light and
-  `rgb(107, 107, 107)` in dark, the browser's own button face. The form
-  editor's pressed column option loses its box and weight the same way.
-  - The `screens/EditScreen.tsx` back links now join their classes through
-    `ghost` (`:1614`, `:1630`), since `ae610a01`. The other sites are
-    `screens/FormEditorScreen.tsx:1332`, `:1402` and `:1418-1419`. The rest sit at
-    `screens/VersionsScreen.tsx:263`, `screens/ToolsScreen.tsx:199`,
-    `screens/PlayerScreen.tsx:349` and `screens/MigrationPlanScreen.tsx:281`.
-  - Risk (Medium): the back link draws a gray box on every dark studio
-    screen. The unpressed column option looks pressed. The fix joins the
-    literal classes into the spread, as the strip's `ghost` helper does.
 - **FORMS-20: at 400px the form editor squeezes its canvas to 118px.** The
   field list keeps its column beside the canvas
   (`screens/FormEditorScreen.tsx`). Measured 2026-09-24 at 400x800 on
