@@ -31,7 +31,7 @@ import {
   getInstanceRecord,
   InstanceNotRunningError,
 } from "../src/runtime/api.js";
-import { toWriteResult, throwToReader, loadInstanceForActor } from "../src/runtime/internal.js";
+import { toWriteResult, refuseToNonReader, WRITE_REFUSALS, loadInstanceForActor } from "../src/runtime/internal.js";
 import { getInstanceDraft } from "../src/engine/instance-drafts.js";
 import { NotFoundError } from "../src/errors.js";
 import { CANCEL_ANY_ROLE, ADMIN_ROLE, AUTHOR_ROLE, DEVELOPER_ROLE, AuthorizationError } from "../src/auth/authorize.js";
@@ -282,12 +282,12 @@ describe("submit and draft save report a non-running instance to readers only", 
       const id = await startPlain();
       await finish(id);
 
-      // Without throwToReader the stranger would get InstanceNotRunningError here.
+      // Without the reader check the stranger would get InstanceNotRunningError here.
       const refused = await rejection(submitPlain(id, stranger));
       expect(refused).toBeInstanceOf(AuthorizationError);
       expect(refused).not.toBeInstanceOf(InstanceNotRunningError);
 
-      // A throwToReader that always refused would turn these into AuthorizationError.
+      // A reader check that always refused would turn these into AuthorizationError.
       for (const reader of [starter, operator]) {
         const told = await rejection(submitPlain(id, reader));
         expect(told).toBeInstanceOf(InstanceNotRunningError);
@@ -386,7 +386,7 @@ describe("a starter whom a revocation names", () => {
   });
 
   for (const [status, finish] of FINISHERS) {
-    test.skipIf(!DB)(`is refused on cancel once the instance is ${status}, with the read text`, async () => {
+    test.skipIf(!DB)(`is refused on cancel once the instance is ${status}, with the cancel text`, async () => {
       const id = await startPlain();
       await finish(id);
 
@@ -398,9 +398,26 @@ describe("a starter whom a revocation names", () => {
 
       const refused = await rejection(cancelInstance(id, starter));
       expect(refused).toBeInstanceOf(AuthorizationError);
-      expect((refused as AuthorizationError).message).toMatch(/may not read instance/);
+      expect((refused as AuthorizationError).message).toBe(`actor '${starter.id}' may not cancel instance '${id}'`);
     });
   }
+
+  test.skipIf(!DB)("is refused on a running, non-cancellable step with the same text as on a finished instance", async () => {
+    const pid = "proc_write_reader_fixed" as ProcessId;
+    const body = { ...plainBody(), cancellable: false } as ProcessBody;
+    await publishBody(pid, body, reg, dataSourceReg);
+    const fixed = (await createProcessInstance(pid, starter, dataSourceReg)).instanceId;
+    const finished = await startPlain();
+    await cancelInstance(finished, starter);
+    await revokeVisibility(fixed, starter.id, operator, sql);
+    await revokeVisibility(finished, starter.id, operator, sql);
+
+    const onFixed = await rejection(cancelInstance(fixed, starter));
+    const onFinished = await rejection(cancelInstance(finished, starter));
+    expect(onFixed).toBeInstanceOf(AuthorizationError);
+    expect((onFixed as AuthorizationError).message).toBe(`actor '${starter.id}' may not cancel instance '${fixed}'`);
+    expect((onFinished as AuthorizationError).message).toBe(`actor '${starter.id}' may not cancel instance '${finished}'`);
+  });
 
   test.skipIf(!DB)("still cancels a running instance", async () => {
     const id = await startPlain();
@@ -432,7 +449,7 @@ describe("a starter whom a revocation names", () => {
     await revokeVisibility(ordinary, starter.id, operator, sql);
     const refused = await rejection(cancelInstance(ordinary, starter));
     expect(refused).toBeInstanceOf(AuthorizationError);
-    expect((refused as AuthorizationError).message).toMatch(/may not read instance/);
+    expect((refused as AuthorizationError).message).toBe(`actor '${starter.id}' may not cancel instance '${ordinary}'`);
   });
 });
 
@@ -475,22 +492,133 @@ describe("the refusal does not separate a finished, a running and an unknown ins
   });
 });
 
-describe("throwToReader", () => {
-  test.skipIf(!DB)("rethrows the status error for a reader, the refusal for a stranger, and any other load error unchanged", async () => {
+describe("refuseToNonReader", () => {
+  const refusal = () => new AuthorizationError("refusal");
+
+  test.skipIf(!DB)("rethrows each typed refusal for a reader, throws the refusal for a stranger, and passes any other load error through", async () => {
     const id = await startPlain();
     await cancelInstance(id, starter);
     const err = new InstanceNotRunningError(id, "cancelled");
-    const refusal = new AuthorizationError("refusal");
+    const fail = (e: Error) => async () => {
+      throw e;
+    };
 
-    expect(await rejection(throwToReader(err, starter, refusal, sql))).toBe(err);
-    expect(await rejection(throwToReader(err, stranger, refusal, sql))).toBe(refusal);
+    expect(await rejection(refuseToNonReader(id, starter, refusal(), sql, fail(err)))).toBe(err);
+    const denied = refusal();
+    expect(await rejection(refuseToNonReader(id, stranger, denied, sql, fail(err)))).toBe(denied);
 
     // An administrator's load of a missing instance raises NotFoundError, which is neither.
-    const missing = new InstanceNotRunningError("inst_does_not_exist", "cancelled");
-    const loadErr = await rejection(throwToReader(missing, operator, refusal, sql));
+    const missing = "inst_does_not_exist" as InstanceId;
+    const loadErr = await rejection(refuseToNonReader(missing, operator, denied, sql, fail(new InstanceNotRunningError(missing, "cancelled"))));
     expect(loadErr).toBeInstanceOf(NotFoundError);
-    expect(loadErr).not.toBe(missing);
-    expect(loadErr).not.toBe(refusal);
+    expect(loadErr).not.toBe(denied);
+  });
+
+  test.skipIf(!DB)("walks every exported write refusal: a stranger gets the refusal, a reader and an administrator keep the typed error", async () => {
+    const id = await startPlain();
+    expect(WRITE_REFUSALS.length).toBeGreaterThan(0);
+    for (const Refused of WRITE_REFUSALS) {
+      const make = (): Error => {
+        // Each class takes its own constructor arguments; every one accepts strings.
+        const ctor = Refused as unknown as new (...args: string[]) => Error;
+        return new ctor(id, "cancelled");
+      };
+      const typed = make();
+      const call = async () => {
+        throw typed;
+      };
+      const denied = refusal();
+      expect(await rejection(refuseToNonReader(id, stranger, denied, sql, call))).toBe(denied);
+      expect(await rejection(refuseToNonReader(id, starter, refusal(), sql, call))).toBe(typed);
+      expect(await rejection(refuseToNonReader(id, operator, refusal(), sql, call))).toBe(typed);
+    }
+  });
+
+  test.skipIf(!DB)("an error outside the list passes through unchanged, and an unknown id is a refusal only under unknownAsRefusal", async () => {
+    const id = await startPlain();
+    const other = new Error("boom");
+    expect(await rejection(refuseToNonReader(id, stranger, refusal(), sql, async () => Promise.reject(other)))).toBe(other);
+
+    const unknown = "inst_does_not_exist" as InstanceId;
+    const missing = new NotFoundError("instance not found");
+    const throwMissing = async () => Promise.reject(missing);
+    const denied = refusal();
+    expect(await rejection(refuseToNonReader(unknown, stranger, denied, sql, throwMissing, { unknownAsRefusal: true }))).toBe(denied);
+    expect(await rejection(refuseToNonReader(unknown, stranger, denied, sql, throwMissing))).toBe(missing);
+    expect(await rejection(refuseToNonReader(unknown, operator, denied, sql, throwMissing, { unknownAsRefusal: true }))).toBe(missing);
+  });
+});
+
+describe("a non-reader reaches no typed refusal through claim, release, delegate, submit or draft save", () => {
+  const actText = (actor: Actor, id: string) => `actor '${actor.id}' may not act on instance '${id}'`;
+  const unknownId = "inst_does_not_exist" as InstanceId;
+
+  test.skipIf(!DB)("claim, release and delegate by a stranger read as an unknown id, on a running and on a finished instance", async () => {
+    await publishBody(PID, assignedBody(), reg, dataSourceReg);
+    const running = (await createProcessInstance(PID, starter, dataSourceReg)).instanceId;
+    const finished = (await createProcessInstance(PID, starter, dataSourceReg)).instanceId;
+    await cancelInstance(finished, starter);
+
+    const calls: [string, (id: InstanceId) => Promise<unknown>][] = [
+      ["claim", (id) => claimStep(id, stranger)],
+      ["release", (id) => releaseClaim(id, stranger)],
+      ["delegate", (id) => delegateClaim(id, stranger, outsider.id)],
+    ];
+    for (const [name, run] of calls) {
+      for (const id of [running, finished, unknownId]) {
+        const err = await rejection(run(id));
+        expect(err, `${name} ${id}`).toBeInstanceOf(AuthorizationError);
+        expect((err as AuthorizationError).message, `${name} ${id}`).toBe(actText(stranger, id));
+      }
+    }
+  });
+
+  test.skipIf(!DB)("a reader keeps each typed refusal on claim, release and delegate", async () => {
+    await publishBody(PID, assignedBody(), reg, dataSourceReg);
+    const id = (await createProcessInstance(PID, starter, dataSourceReg)).instanceId;
+
+    // The starter reads the instance through participation and is not the claimant.
+    expect(await rejection(releaseClaim(id, starter))).toMatchObject({ name: "NotClaimantError" });
+    expect(await rejection(delegateClaim(id, starter, outsider.id))).toMatchObject({ name: "NotClaimantError" });
+    await claimStep(id, candidate);
+    expect(await rejection(claimStep(id, starter))).toMatchObject({ name: "AlreadyClaimedError" });
+    expect(await rejection(releaseClaim(id, starter))).toMatchObject({ name: "NotClaimantError" });
+    expect(await rejection(delegateClaim(id, operator, outsider.id))).toMatchObject({ name: "NotClaimantError" });
+
+    await cancelInstance(id, starter);
+    for (const reader of [starter, candidate, operator]) {
+      expect(await rejection(claimStep(id, reader))).toBeInstanceOf(InstanceNotRunningError);
+    }
+    expect(await rejection(releaseClaim(id, operator))).toBeInstanceOf(InstanceNotRunningError);
+    expect(await rejection(delegateClaim(id, operator, outsider.id))).toBeInstanceOf(InstanceNotRunningError);
+  });
+
+  test.skipIf(!DB)("submit and draft save by a stranger read as an unknown id on a running and on a finished instance", async () => {
+    const running = await startPlain();
+    const finished = await startPlain();
+    await cancelInstance(finished, starter);
+    const submitText = (id: string) => `actor '${stranger.id}' may not submit instance '${id}'`;
+
+    for (const id of [running, finished, unknownId]) {
+      const sub = await rejection(submitPlain(id, stranger));
+      const save = await rejection(saveInstanceDraft(id, {}, stranger, sql));
+      expect((sub as AuthorizationError).message).toBe(submitText(id));
+      expect((save as AuthorizationError).message).toBe(submitText(id));
+    }
+  });
+
+  test.skipIf(!DB)("a claimant, an unrevoked starter and an administrator keep the typed refusal on submit", async () => {
+    await publishBody(PID, assignedBody(), reg, dataSourceReg);
+    const id = (await createProcessInstance(PID, starter, dataSourceReg)).instanceId;
+    // Unclaimed: the starter and an administrator read it and learn NotClaimedError.
+    for (const reader of [starter, operator, candidate]) {
+      expect(await rejection(submitAndTransition(id, "path_ab" as PathId, {}, reader, dataSourceReg))).toMatchObject({ name: "NotClaimedError" });
+    }
+    await claimStep(id, candidate);
+    expect(await rejection(submitAndTransition(id, "path_ab" as PathId, {}, starter, dataSourceReg))).toMatchObject({ name: "NotClaimantError" });
+    expect(await rejection(saveInstanceDraft(id, {}, operator, sql))).toMatchObject({ name: "NotClaimantError" });
+    // A stranger sees none of it.
+    expect(await rejection(submitAndTransition(id, "path_ab" as PathId, {}, stranger, dataSourceReg))).toBeInstanceOf(AuthorizationError);
   });
 });
 

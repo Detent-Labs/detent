@@ -12,7 +12,15 @@ import { isEligibleCandidate } from "../engine/transition.js";
 import type { Actor } from "../cel/eval.js";
 import { ADMIN_ROLE, AuthorizationError } from "../auth/authorize.js";
 import { actorPrincipals } from "../auth/groups.js";
-import { NotFoundError, type InstanceNotRunningError } from "../errors.js";
+import { NotFoundError, InstanceNotRunningError } from "../errors.js";
+import {
+  NotAssignedError,
+  NotACandidateError,
+  AlreadyClaimedError,
+  NotClaimedError,
+  NotClaimantError,
+  UnknownDelegateError,
+} from "../engine/transition.js";
 import { encodeCursor, decodeCursor } from "../pagination.js";
 import { instance as instanceSchema } from "../schema/definition.js";
 import type { Instance, ProcessBody, Step, InstanceId, AssignmentState } from "../schema/definition.js";
@@ -237,28 +245,62 @@ export async function loadInstanceForActor(instanceId: InstanceId, actor: Actor,
 }
 
 /**
- * Report a non-running instance to a caller who may read it, and refuse
- * everyone else. A write call has authority over an instance without a right
- * to read it, so `err.status` reaches only a caller that `loadInstanceForActor`
- * admits (instance-visibility-set, "A write call reveals a finished instance
- * only to a reader"). A refused load throws `refusal` in its place, which the
- * caller builds to match the text a running instance gives that same caller.
- * Any other load failure propagates unchanged. For an administrator,
- * `loadInstanceForActor` lets every instance through, so the call can still
- * surface `NotFoundError` or a pin mismatch when the store is corrupt; that
- * original error is thrown.
- *
- * Call it outside any transaction: the extra read must not wait on a row lock
- * the failed write still holds.
+ * The typed refusals a write call raises for a caller who has no standing on
+ * the instance's current state. `refuseToNonReader` reads this list, and a
+ * test walks it.
  */
-export async function throwToReader(err: InstanceNotRunningError, actor: Actor, refusal: AuthorizationError, db: SQL): Promise<never> {
+export const WRITE_REFUSALS = [
+  InstanceNotRunningError,
+  NotAssignedError,
+  NotACandidateError,
+  AlreadyClaimedError,
+  NotClaimedError,
+  NotClaimantError,
+  UnknownDelegateError,
+] as const;
+
+/**
+ * Run a write call and answer a typed refusal only to a caller who may read
+ * the instance. A write call has authority over an instance without a right
+ * to read it, so a refusal such as `InstanceNotRunningError` or
+ * `NotACandidateError` would tell a stranger that the instance exists and what
+ * state it is in (instance-visibility-set, "A typed write refusal reaches
+ * readers only"). The cases:
+ *
+ * - A `WRITE_REFUSALS` error: `loadInstanceForActor` decides. A load that
+ *   throws `AuthorizationError` makes this throw `refusal` in its place. A load
+ *   that passes rethrows the original error. Any other load failure propagates
+ *   unchanged: for an administrator `loadInstanceForActor` admits every id, so
+ *   it can still surface `NotFoundError` or a pin mismatch.
+ * - `NotFoundError` from a non-administrator, when `options.unknownAsRefusal`
+ *   is set: `refusal`, so an unknown id reads as an unreadable instance.
+ * - Anything else: rethrown unchanged.
+ *
+ * The reader check runs after `call` settles, so the transaction of the
+ * engine write has ended and the extra read waits on no row lock. A call that
+ * succeeds pays nothing.
+ */
+export async function refuseToNonReader<T>(
+  instanceId: InstanceId,
+  actor: Actor,
+  refusal: AuthorizationError,
+  db: SQL,
+  call: () => Promise<T>,
+  options: { unknownAsRefusal?: boolean } = {},
+): Promise<T> {
   try {
-    await loadInstanceForActor(err.instanceId as InstanceId, actor, db);
-  } catch (loadErr) {
-    if (loadErr instanceof AuthorizationError) throw refusal;
-    throw loadErr;
+    return await call();
+  } catch (err) {
+    if (err instanceof NotFoundError && options.unknownAsRefusal && !actor.roles.includes(ADMIN_ROLE)) throw refusal;
+    if (!WRITE_REFUSALS.some((refused) => err instanceof refused)) throw err;
+    try {
+      await loadInstanceForActor(instanceId, actor, db);
+    } catch (loadErr) {
+      if (loadErr instanceof AuthorizationError) throw refusal;
+      throw loadErr;
+    }
+    throw err;
   }
-  throw err;
 }
 
 /**
