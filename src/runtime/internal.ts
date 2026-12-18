@@ -183,7 +183,7 @@ export function resolveCollaboration(body: ProcessBody, step: Step, key: "commen
  *
  * 1. `ADMIN_ROLE` loads directly; a missing instance surfaces as not-found.
  * 2. A test instance admits only its own `startedBy` (draft-test-instances).
- * 3. A live assignment on the current step — the claimant, or an eligible
+ * 3. A live assignment on the current step of a running instance — the claimant, or an eligible
  *    candidate by `isEligibleCandidate` (shared with `claimStep` so the two
  *    predicates cannot drift) — admits without consulting a revocation.
  *    That is how "a live assignment outranks a revocation" holds with no
@@ -227,7 +227,10 @@ export async function loadInstanceForActor(instanceId: InstanceId, actor: Actor,
     }
     return { instance, body };
   }
-  if (instance.assignment?.claimedBy === actor.id || isEligibleCandidate(actor, instance.assignment?.candidates ?? [])) {
+  if (
+    instance.status === "running" &&
+    (instance.assignment?.claimedBy === actor.id || isEligibleCandidate(actor, instance.assignment?.candidates ?? []))
+  ) {
     return { instance, body };
   }
   const isStarter = instance.startedBy === actor.id;

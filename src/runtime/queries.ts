@@ -328,7 +328,7 @@ export function buildInstanceWhere(filter: InstanceWhereFilter, db: SQL) {
 }
 
 /**
- * The live-assignment test: the actor holds the claim on the instance's current
+ * The live-assignment test: the instance runs, and the actor holds the claim on its current
  * step, or nobody holds it and the actor is a candidate, by id or through one of
  * `principals`. One fragment serves the assignment branch of `scope=visible`
  * (`buildVisibleRowSet`) and the revocation override of `scope=started`
@@ -338,11 +338,13 @@ export function buildInstanceWhere(filter: InstanceWhereFilter, db: SQL) {
 function liveAssignmentFragment(actorId: string, principals: string[], db: SQL) {
   const rolesArr = principals.length > 0 ? db.array(principals, "TEXT") : null;
   return db`(
-    body->'assignment'->>'claimedBy' = ${actorId}
-    OR (body->'assignment'->>'claimedBy' IS NULL AND (
-      body->'assignment'->'candidates' @> to_jsonb(${actorId}::text)
-      OR (${rolesArr}::text[] IS NOT NULL AND body->'assignment'->'candidates' ?| ${rolesArr})
-    ))
+    status = 'running' AND (
+      body->'assignment'->>'claimedBy' = ${actorId}
+      OR (body->'assignment'->>'claimedBy' IS NULL AND (
+        body->'assignment'->'candidates' @> to_jsonb(${actorId}::text)
+        OR (${rolesArr}::text[] IS NOT NULL AND body->'assignment'->'candidates' ?| ${rolesArr})
+      ))
+    )
   )`;
 }
 
