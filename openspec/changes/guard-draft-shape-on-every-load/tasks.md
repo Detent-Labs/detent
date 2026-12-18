@@ -21,14 +21,14 @@
 
 ## 2. The server refuses a malformed body
 
-- [ ] 2.1 Call `checkDraftShape` from `checkEnvelope` in `src/engine/drafts.ts`, after the envelope and size checks, per design.md decision 3.
+- [x] 2.1 Call `checkDraftShape` from `checkEnvelope` in `src/engine/drafts.ts`, after the envelope and size checks, per design.md decision 3.
   Raise `RequestShapeError` with the message format that decision gives. Leave `checkJsonEnvelope` and `restoreSavePoint` as they are.
-- [ ] 2.2 Update the comments that say the body stays unparsed. They are the module comment and `checkBaseVersionResolves`' comment in `drafts.ts`.
+- [x] 2.2 Update the comments that say the body stays unparsed. They are the module comment and `checkBaseVersionResolves`' comment in `drafts.ts`.
   The header of `test/drafts.test.ts` says so too.
-- [ ] 2.3 Add `test/drafts.test.ts` cases: steps as an object, an object among the outcomes, more than ten issues, an unfinished body that saves.
+- [x] 2.3 Add `test/drafts.test.ts` cases: steps as an object, an object among the outcomes, more than ten issues, an unfinished body that saves.
   Assert the stored draft stays unchanged after each refusal.
-- [ ] 2.4 Add a `test/http-studio.test.ts` case: a `PUT` whose `label.en` holds a number answers 400 with type `request-shape` and writes nothing.
-- [ ] 2.5 Run the full suite. Fix every fixture that saves a body the check now refuses, by giving it the right shape.
+- [x] 2.4 Add a `test/http-studio.test.ts` case: a `PUT` whose `label.en` holds a number answers 400 with type `request-shape` and writes nothing.
+- [x] 2.5 Run the full suite. Fix every fixture that saves a body the check now refuses, by giving it the right shape.
   Leave each test's point as it was. Where the point is a malformed stored body, seed the row with `INSERT INTO drafts`.
   The two `listDrafts` tests on a malformed name are such tests. `test/process-access.test.ts` holds the precedent.
 
