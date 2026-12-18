@@ -651,6 +651,19 @@ describe("the Map tab's pending step", () => {
     expect(refused).toContain('if (by === "enter") escape();');
   });
 
+  // D2: the canvas pans before the input takes focus. The render that opens a
+  // pending step reads the live scale, so the first layout effect reveals and
+  // focuses at once instead of waiting a render behind the mount focus.
+  it("reads the canvas scale in the render that opens a pending step, before the reveal effect", () => {
+    const code = stripComments(read(PENDING_NODE));
+    const opening = blockAt(code, code.indexOf("if (pending !== openedFor) {"));
+    const reveal = code.indexOf("standsRef.current = pending !== undefined;");
+
+    expect(opening).toContain("setOpenedFor(pending);");
+    expect(opening).toContain("if (pending) setZoom(panzoomRef.current?.getScale() ?? 1);");
+    expect(reveal).toBeGreaterThan(code.indexOf("if (pending !== openedFor) {"));
+  });
+
   it("drops the pending step when the open tab changes", () => {
     const code = stripComments(read(SURFACE));
 

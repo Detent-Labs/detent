@@ -523,7 +523,7 @@ word. `ROADMAP.md` carries stage-by-stage status.
 - **Two more components read a primitive directly instead of a role.**
   `packages/form-ui/src/FieldForm.tsx:205-206` sets a tab's issue stamp
   with `colors.refusal700` and `colors.paper50`, both primitives.
-  `packages/web/src/areas/studio/canvas/CanvasView.tsx:304` and `:314` set
+  `packages/web/src/areas/studio/canvas/CanvasView.tsx` set
   the terminal/initial stamp circle and its text with `colors.neutral900`,
   also a primitive. Neither site moved in a design change yet. Each is
   separate from the `#726e6e` entry above.
@@ -850,17 +850,17 @@ recorded rather than fixed. The RAIL tags are local to this section.
   label behind the count omits the severity. Risk (Medium): colour is the
   only carrier, which WCAG 1.4.1 refuses.
 - **A canvas removal drops keyboard focus, and nothing announces it.**
-  `deleteSelection` (`packages/web/src/areas/studio/screens/EditScreen.tsx:678`)
+  `deleteSelection` (`packages/web/src/areas/studio/screens/EditScreen.tsx:818`)
   clears the selection. The pressed control unmounts with it, so focus lands on
   `<body>` and the next Tab reaches Fit to view. Remove steps behaved this way
   before Remove step joined it. Risk: a keyboard or screen-reader user loses
   their place after every removal (WCAG 2.4.3, and 4.1.3 for the silence). The
   fix moves focus to the canvas's own tab stop, which
-  `packages/web/src/areas/studio/canvas/CanvasView.tsx:1159-1164` already reassigns,
+  `packages/web/src/areas/studio/canvas/CanvasView.tsx:1176-1181` already reassigns,
   and announces the removal in a polite live region. The canvas now holds one
   such region, which a removal can reuse.
 - **The canvas node's focus ring draws dashed.** `nodeFocusRing` sets
-  `stroke-dasharray: 5 4` (`packages/web/src/areas/studio/canvas/CanvasView.tsx:254`),
+  `stroke-dasharray: 5 4` (`packages/web/src/areas/studio/canvas/CanvasView.tsx:256`),
   while `design-language.md` asks for a solid 2px ring. Found in the
   `studio-canvas-keyboard-access` browser walk. The style predates that change.
   Risk: a dashed ring reads as not there yet.
@@ -870,7 +870,7 @@ recorded rather than fixed. The RAIL tags are local to this section.
   `studio-canvas-keyboard-access` browser walk. The fix passes the source
   step's top centre for both.
 - **The canvas bar's caret menu ignores the arrow keys.** The panel carries
-  `role="menu"` (`packages/web/src/areas/studio/canvas/CanvasBar.tsx:376`), and
+  `role="menu"` (`packages/web/src/areas/studio/canvas/CanvasBar.tsx:399`), and
   ArrowDown leaves focus on its trigger. Risk: a screen reader announces a menu
   whose keys answer nothing (WCAG 4.1.2).
 - **No key takes a selected step out of the draft.** Delete and Backspace on a
@@ -878,8 +878,8 @@ recorded rather than fixed. The RAIL tags are local to this section.
   pointer, or a Tab back to the canvas bar's own control.
 - **CANVAS-1: at 400px the canvas clips the Arrange ring by 2px.** The
   canvas's own toolbar sits 8px inside the canvas, in one row that never
-  wraps (`canvas/CanvasView.tsx:134`). The canvas clips at its padding edge,
-  with `overflow: clip` (`:124`). Measured 2026-09-24 at 400x800: Fit to
+  wraps (`canvas/CanvasView.tsx:136`). The canvas clips at its padding edge,
+  with `overflow: clip` (`:126`). Measured 2026-09-24 at 400x800: Fit to
   view, Rounded corners and Arrange fill the row, and Arrange's ring runs
   2px past the right edge. The canvas scrolls nothing, so the scroll-box
   rule of `studio-focus-ring-clipping` does not reach it. Risk (Low): the
@@ -892,7 +892,7 @@ recorded rather than fixed. The RAIL tags are local to this section.
   padding sits at `packages/web/src/shell/tokens.css:158`. The studio serves a
   desktop audience, so this one waits on a touch one.
 - **`createStep.ts` calls the canvas add controls "the palette".** The retired
-  word sits at `packages/web/src/areas/studio/draft/createStep.ts:8` and `:15`.
+  word sits at `packages/web/src/areas/studio/draft/createStep.ts:9`.
   `.claude/rules/ui-glossary.md` keeps *palette* for the form editor's field
   list alone.
 - **Cancel instance commits on one press, touches Refresh, and drops focus.**
@@ -922,7 +922,7 @@ recorded rather than fixed. The RAIL tags are local to this section.
 
   Resolved in part by `studio-step-accordion`: Remove this step now draws
   outlined in the accent (`btn btn-secondary btn-destructive`,
-  `packages/web/src/areas/studio/panels/StepPage.tsx:1103`) and opens
+  `packages/web/src/areas/studio/panels/StepPage.tsx:1106`) and opens
   `RemoveStepDialog` first. The field catalog's Remove field trigger stays open.
 - **A span-1 card's label collapses to zero width in a two-column form.**
   Measured at 1440x900 on the form editor canvas: `cost_center` draws eleven
@@ -964,14 +964,14 @@ recorded rather than fixed. The RAIL tags are local to this section.
     without the visible words (WCAG 2.5.3 and 1.3.1).
 - **STEP-3: three literal sizes sit off the type ramp.** The detector flagged
   them on 2026-09-14. The step page's `hint` sets written text at 0.8rem
-  (`panels/StepPage.tsx:174`). A condition row's remove glyph sets 1.1rem
+  (`panels/StepPage.tsx:207`). A condition row's remove glyph sets 1.1rem
   (`panels/shared/ConditionBuilder.tsx:150`). The header bar's name sets 1rem,
-  where the Headline role asks 1.25rem (`panels/ProcessHeaderBar.tsx:60`).
+  where the Headline role asks 1.25rem (`panels/ProcessHeaderBar.tsx:85`).
   - Four more flags on the step page mark mono machine values at 0.8rem.
     The Hierarchy in `DESIGN.md` allows that size for them.
   - Risk (Low): type drifts outside the roles `DESIGN.md` names.
 - **STEP-5: a step's description takes a one-line input.** The masthead's
-  description uses `LocalizedTextInput` (`panels/StepPage.tsx:860`), which
+  description uses `LocalizedTextInput` (`panels/StepPage.tsx:1144`), which
   renders an `<input>`. Measured 2026-09-24 at 1300x900, IT Offboarding's
   first step holds an 857-character description. The 944px input shows
   about a sixth of it. Risk (Low): the author edits a paragraph through a
@@ -1022,7 +1022,7 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   user presses Tab up to 52 times to cross the rail.
 - **FIELDS-7: the Fields tab's headings and checks lack structure.** The
   outline jumps from the header bar's `h1` to the field's `h3`. They sit at
-  `panels/ProcessHeaderBar.tsx:895` and `panels/FieldCatalogPanel.tsx:1205`,
+  `panels/ProcessHeaderBar.tsx:856` and `panels/FieldCatalogPanel.tsx:1205`,
   with zone headings at `h4` (`:599`). A zone's check list (`:602`) sits above
   its controls, and neither `aria-invalid` nor `aria-describedby` ties a check
   to its control. The zone heading marks a check by colour alone (`:267`,
@@ -1060,9 +1060,9 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   allows 800 and 400. Its `panelHeading` style
   (`panels/FieldCatalogPanel.tsx:87`) sets no weight. Field labels compute
   14.4px, sentence case, in ink (`:102`), where the Label role is 11px
-  uppercase tracked slate (`DESIGN.md:339`). Zone headings compute 14.4px at
+  uppercase tracked slate (`DESIGN.md:340`). Zone headings compute 14.4px at
   800 in ink (`panels/FieldCatalogPanel.tsx:257`), and none takes the Title
-  role (`DESIGN.md:333`). The Remove field button
+  role (`DESIGN.md:334`). The Remove field button
   (`panels/FieldCatalogPanel.tsx:1479`) is an accent ghost
   (`packages/web/src/shell/tokens.css:221`), and its text starts 5px right of
   the column's flush-left edge. Risk (Low): the field editor sets type outside
@@ -1071,8 +1071,8 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   The engine's `collectPluginTypeSites` (`src/schema/compile.ts:715`) locates
   it as `fields[i].type.type`. There `i` is the flat `collectFieldsDeep` index
   (`:727`, over `src/schema/definition.ts:379`). The studio's `resolveLoc`
-  (`draft/issues.ts:87`) reads `fields[i]` as a top-level index and follows
-  `fields[i].fields[j]` chains (`:121`). The compile pass's other field-tree
+  (`draft/issues.ts:113`) reads `fields[i]` as a top-level index and follows
+  `fields[i].fields[j]` chains (`:147`). The compile pass's other field-tree
   checks write that chain through `walkFieldsIndexed`
   (`src/schema/compile.ts:223`). Risk (Low): the check shows on an unrelated
   field or on the process. The fix touches `src/`.
@@ -1081,15 +1081,16 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   tabs" row this finding once named, since the field editor now has two
   halves and no tab set (`panels/FieldCatalogPanel.tsx:632-634`,
   `openspec/specs/studio-app/spec.md:3136-3138`), and it edits a field at any
-  depth. `docs/browser-checks.md:2201-2213` and `:2928` still describe a
-  Values tab that does not exist. Risk (Low): a browser check walks a
+  depth. `docs/browser-checks.md` once held two passages that described a
+  Values tab that does not exist. Commit `5e17127e` rewrote them, and no
+  Values tab remains in the file (checked 2026-12-18). Risk (Low): a browser check walks a
   control that is not there. The next change that touches this screen must
   rewrite both passages.
 - **FIELDS-14: `FieldsTab` walks the field tree once per rail entry.** Each
   call of `FieldsTab` walks the whole tree twice, in `flattenRailFields` and
   `flattenDraftFields` (`panels/EntityTabs.tsx:367`, `:368`). Each rail entry
   then walks it once more through `parentIdOf` (`:609`,
-  `panels/fieldCatalogLogic.ts:330`), top-level entries included. Each entry
+  `panels/fieldCatalogLogic.ts:494`), top-level entries included. Each entry
   also scans the whole check list for its badge count
   (`panels/EntityTabs.tsx:599`, `draft/panel-rail.ts:98-99`). For N entries
   that makes N + 2 tree walks and N scans of the check list. Risk
@@ -1134,7 +1135,7 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   `$'` and `` $` `` instead of inserting the label as literal text. A label
   reading `Cost $&` turns into the literal text `Cost {field}` inside the
   rendered sentence. This change fixed the removal sentences. Both
-  `removalAnnouncement` (`panels/fieldCatalogLogic.ts:425`) and the removal
+  `removalAnnouncement` (`panels/fieldCatalogLogic.ts:589`) and the removal
   dialog's heading (`panels/RemoveFieldDialog.tsx:47`) pass a replacer
   function, `() => label`.
 
@@ -1225,7 +1226,7 @@ tags are local to this section; paths under `panels/` and `screens/` start at
 
 - **CHANGES-2 (resolved by `studio-focus-ring-clipping`): every tab body
   clips the edge of a focus ring.** The tab body
-  scrolls and sets no inline padding (`screens/EditScreen.tsx:237`). The
+  scrolls and sets no inline padding (`screens/EditScreen.tsx:233`). The
   shell's 2px ring at a 2px offset (`packages/web/src/shell/global.css:37`)
   loses its edge against either side of that box. On the Changes tab it cuts
   the Expand all command's right edge, and at 400px the open command's left
@@ -1335,7 +1336,8 @@ only the marks the miniature draws. The required count stands beside it.
   classes and no `btn`. Its ground reads `rgb(240, 240, 240)` in light and
   `rgb(107, 107, 107)` in dark, the browser's own button face. The form
   editor's pressed column option loses its box and weight the same way.
-  - The sites are `screens/EditScreen.tsx:963`, `:1220` and `:1236`, and
+  - The `screens/EditScreen.tsx` back links now join their classes through
+    `ghost` (`:1614`, `:1630`), since `ae610a01`. The other sites are
     `screens/FormEditorScreen.tsx:1332`, `:1402` and `:1418-1419`. The rest sit at
     `screens/VersionsScreen.tsx:263`, `screens/ToolsScreen.tsx:199`,
     `screens/PlayerScreen.tsx:349` and `screens/MigrationPlanScreen.tsx:281`.

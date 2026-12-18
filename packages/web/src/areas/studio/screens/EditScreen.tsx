@@ -900,9 +900,9 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
     setSaveState((s) => ({ ...s, layout: layoutAfterInsert(s.layout, stepId, point, splitPathId) }));
   };
 
-  /** The one draft-mutation method every step-creating control on this screen
-   * shares: the canvas bar's drop, its press, and the steps rail's own foot on
-   * a draft holding no step (`studio-canvas`'s canvas bar requirement). */
+  /** Appends a named step to the draft's list. The steps rail's commit calls
+   * it on any draft, and `commitBarStep` calls it for a bar press or a drop
+   * that splits no path (`studio-canvas`'s canvas bar requirement). */
   const appendStep = (created: DraftStep) => {
     addToDraftArray(
       mutate,

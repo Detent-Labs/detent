@@ -67,30 +67,41 @@ The pending name input is a plain text input, so `studio-app`'s
 
 Paths under `studio/` sit in `packages/web/src/areas/studio/`.
 
-- Step creation: `studio/draft/createStep.ts`, a new `studio/draft/pendingStep.ts`,
-  `studio/screens/EditScreen.tsx`, `studio/panels/StepsRail.tsx`,
-  `studio/panels/stepRailRow.ts`, `studio/canvas/CanvasView.tsx`,
-  `studio/canvas/CanvasBar.tsx` and a new `studio/canvas/PendingStepNode.tsx`.
+- Step creation: `studio/draft/createStep.ts`, `studio/draft/deriveKey.ts`, a new
+  `studio/draft/pendingStep.ts`, `studio/screens/EditScreen.tsx`,
+  `studio/panels/StepsRail.tsx`, `studio/panels/stepRailRow.ts`,
+  `studio/panels/StepPage.tsx`, `studio/panels/stepsPanelLogic.ts` and
+  `studio/panels/fieldCatalogLogic.ts`.
+- The pending input: a new `studio/panels/shared/usePendingInput.ts`, a new
+  `studio/canvas/PendingStepNode.tsx` and a new `studio/canvas/usePendingNode.ts`.
+- The canvas: `studio/canvas/CanvasView.tsx`, `studio/canvas/CanvasBar.tsx` and
+  `studio/canvas/fit.ts`.
 - Checks and the banner: `studio/draft/issues.ts`, `studio/draft/validation.ts`,
-  `studio/draft/startGaps.ts`, `studio/draft/checkSentence.ts` and
-  `studio/draft/checksRail.ts`.
+  `studio/draft/startGaps.ts`, `studio/draft/checkSentence.ts`,
+  `studio/draft/checksRail.ts` and `studio/draft/localized-text.ts`.
 - Publish: `studio/screens/draftToolbarState.ts`, `studio/panels/DraftToolbar.tsx`
   and `studio/panels/ProcessHeaderBar.tsx`.
 - The header bar's name: `studio/panels/ProcessHeaderBar.tsx`,
-  `studio/panels/shared/LocalizedTextInput.tsx` and `studio/draft/process-tabs.ts`.
+  `studio/panels/shared/LocalizedTextInput.tsx`,
+  `studio/panels/shared/ContentLocaleSwitcher.tsx` and `studio/draft/process-tabs.ts`.
 - Catalog: `packages/web/src/i18n/catalogs/studio.ts`.
-- Tests under `packages/web/test/`: `studio-createStep.test.ts`,
-  `studio-pendingStep.test.ts` (new), `studio-stepsRail.test.tsx`,
-  `studio-processSurface.test.ts`, `studio-canvas-node-a11y.test.tsx`,
-  `studio-canvasBar.test.tsx`, `studio-startGaps.test.ts`,
-  `studio-checkSentence.test.ts`, `studio-checksRail.test.ts`,
-  `studio-draftToolbarState.test.ts`, `studio-processHeaderBar-publishGate.test.tsx`,
-  `studio-processHeaderBar-findingFallback.test.tsx`, `studio-autosave-wiring.test.ts`
-  and `studio-processHeaderBar-issues.test.tsx` (new).
-- e2e: `e2e/canvas-keyboard.e2e.ts`.
+- Tests under `packages/web/test/`: `studio-autosave-wiring.test.ts`,
+  `studio-canvas-fit.test.ts`, `studio-canvas-node-a11y.test.tsx`,
+  `studio-canvasBar.test.tsx`, `studio-checkSentence.test.ts`,
+  `studio-checksRail.test.ts`, `studio-confirmation-wiring.test.ts`,
+  `studio-createStep.test.ts`, `studio-discardDraftDialog.test.tsx`,
+  `studio-draftToolbarState.test.ts`, `studio-jsonView-unapplied.test.ts`,
+  `studio-pendingStep.test.ts` (new),
+  `studio-processHeaderBar-findingFallback.test.tsx`,
+  `studio-processHeaderBar-publishGate.test.tsx`,
+  `studio-processHeaderLogic.test.ts`, `studio-processSurface.test.ts`,
+  `studio-startGaps.test.ts`, `studio-stepsPanelLogic.test.ts` and
+  `studio-stepsRail.test.tsx`.
+- e2e: `e2e/canvas-keyboard.e2e.ts` and a new `e2e/pending-step-view.e2e.ts`.
 - Docs: `docs/authoring-guide.md`, `docs/browser-checks.md`, `docs/decisions.md`,
   `docs/decisions-archive.md`, `DESIGN.md`, `.claude/rules/design-language.md` and
   `.claude/rules/ui-glossary.md`.
+- `VERSION`, which the post-commit hook rewrites, and this change's own folder.
 - `ROADMAP.md` stays as it is. Stage 64 closed, and its row lists only the
   changes that built the stage.
 - No API, schema, engine, dependency or stored-data change.

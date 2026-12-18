@@ -83,6 +83,37 @@ for (const size of [
   });
 }
 
+test("the steps rail's Esc returns focus to the pressed add control and writes nothing", async ({ page }) => {
+  await openDraft(page);
+  await page.getByRole("tab", { name: "Steps" }).click();
+  const rows = page.locator("nav", { has: page.locator("#studio-steps-rail-add-first") }).locator("ol > li");
+  const steps = await rows.count();
+  const addEnd = page.getByRole("button", { name: "Add an end", exact: true });
+  await addEnd.click();
+  const input = page.getByRole("textbox", { name: "New end" });
+  await expect(input).toBeFocused();
+  await page.keyboard.type("Not kept");
+  await page.keyboard.press("Escape");
+  await expect(input).toHaveCount(0);
+  await expect(rows).toHaveCount(steps);
+  await expect(addEnd).toBeFocused();
+});
+
+test("the steps rail's Enter adds the step and moves focus to its row", async ({ page }) => {
+  await openDraft(page);
+  await page.getByRole("tab", { name: "Steps" }).click();
+  const rows = page.locator("nav", { has: page.locator("#studio-steps-rail-add-first") }).locator("ol > li");
+  const steps = await rows.count();
+  await page.getByRole("button", { name: "Add a step", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "New step" })).toBeFocused();
+  await page.keyboard.type("Rail step");
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(steps + 1);
+  const current = page.locator("#studio-steps-rail-current");
+  await expect(current).toBeFocused();
+  await expect(current).toContainText("Rail step");
+});
+
 test("the Map's pending node stands inside the page at 375 x 667, with an accent border", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await openDraft(page);
