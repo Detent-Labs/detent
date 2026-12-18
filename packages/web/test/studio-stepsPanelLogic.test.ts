@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { nextStepKey, nextCollaborationOverride } from "../src/areas/studio/panels/stepsPanelLogic.js";
+import { nextCollaborationOverride } from "../src/areas/studio/panels/stepsPanelLogic.js";
+import { nextStepKey } from "../src/areas/studio/draft/deriveKey.js";
 import { mergeLocalizedTextEntry } from "../src/areas/studio/draft/localized-text.js";
 
 describe("nextStepKey", () => {

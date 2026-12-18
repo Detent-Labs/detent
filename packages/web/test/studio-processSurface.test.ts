@@ -268,14 +268,36 @@ describe("the Fix control's landing", () => {
     expect(effect).toContain("setPendingFocus(undefined);");
   });
 
+  // `pressTab` is the handler the tab row's `onOpen` takes. The body is cut by
+  // brace matching from its `const`, so a function declared after it is not in it.
+  const pressTabBody = (code: string): string => {
+    const open = code.indexOf("{", code.indexOf("const pressTab = "));
+    let depth = 0;
+    for (let i = open; i < code.length; i++) {
+      if (code[i] === "{") depth++;
+      else if (code[i] === "}" && --depth === 0) return code.slice(open + 1, i);
+    }
+    return "";
+  };
+
   it("leaves the JSON surface on any tab press, and drops the check's sentence with it", () => {
-    const code = body();
-    const press = slice(code, "onOpen={(target) =>", "jsonOpen={jsonOpen}");
+    const press = pressTabBody(body());
 
     expect(press).toContain("setJsonOpen(false);");
     expect(press).toContain("setJsonNote(undefined);");
     expect(press).toContain("goToTab(target)");
     expect(press).toContain("leaveFormEditorFor(target)");
+  });
+
+  it("lands focus on the pressed tab only after the JSON surface lets go", () => {
+    expect(pressTabBody(body())).toContain("setPendingFocus({ tab: target })");
+  });
+
+  it("hands the tab row pressTab, and the header bar's Checks press the same handler", () => {
+    const code = body();
+
+    expect(code).toContain("onOpen={pressTab}");
+    expect(code).toContain('onOpenChecks={() => pressTab("checks")}');
   });
 
   it("drops the check's sentence when the menu entry toggles the surface", () => {
@@ -292,11 +314,70 @@ describe("the Fix control's landing", () => {
     expect(read(SURFACE)).not.toContain("PendingTabFocus");
   });
 
-  it("focuses a new step's Name, in the batch that selects it", () => {
-    const add = slice(body(), "const onAddStep = ", "const onCanvasBarDrop = ");
+  /** The body of the first brace pair after `const name =`, cut by brace matching. */
+  const handlerBody = (code: string, name: string): string => {
+    const at = code.indexOf(`const ${name} =`);
+    const open = code.indexOf("{", at);
+    let depth = 0;
+    for (let i = open; i < code.length; i++) {
+      if (code[i] === "{") depth++;
+      else if (code[i] === "}" && --depth === 0) return code.slice(open + 1, i);
+    }
+    return "";
+  };
 
-    expect(add.indexOf("onSelectStep(created.id)")).toBeGreaterThan(-1);
-    expect(add).toContain('setPendingFocus({ tab: "steps", elementId: STEP_PAGE_NAME_ID })');
+  it("opens the foot's name input and writes nothing to the draft", () => {
+    const add = handlerBody(body(), "onAddStep");
+
+    expect(add).toContain("setPendingStep(");
+    expect(add).not.toContain("appendStep(");
+    expect(add).not.toContain("onSelectStep(");
+  });
+
+  it("opens a bar pending step from the canvas bar's press and drop, and writes nothing to the draft", () => {
+    for (const name of ["onCanvasBarAddStep", "onCanvasBarDrop"]) {
+      const handler = handlerBody(body(), name);
+
+      expect(handler).toContain('setPendingStep({ origin: "bar"');
+      expect(handler).not.toContain("appendStep(");
+      expect(handler).not.toContain("insertOnPath(");
+    }
+  });
+
+  it("commits a bar pending step through the bar's own writes", () => {
+    const commit = handlerBody(body(), "commitBarStep");
+
+    expect(commit).toContain("namedStepFor(");
+    expect(commit).toContain("insertOnPath(");
+    expect(commit).toContain("appendStep(");
+  });
+
+  it("selects the committed step and asks for focus on its rail row, on Enter only", () => {
+    const commit = handlerBody(body(), "onPendingCommit");
+    const guard = 'if (by === "enter") {';
+    const at = commit.indexOf(guard);
+    const open = commit.indexOf("{", at);
+    let close = open;
+    for (let depth = 0, i = open; i < commit.length; i++) {
+      if (commit[i] === "{") depth++;
+      else if (commit[i] === "}" && --depth === 0) {
+        close = i;
+        break;
+      }
+    }
+    const inside = commit.slice(open + 1, close);
+    const outside = commit.slice(0, at) + commit.slice(close + 1);
+
+    expect(commit).toContain("namedStepFor(");
+    expect(commit.indexOf("appendStep(")).toBeGreaterThan(-1);
+    expect(commit.indexOf("appendStep(")).toBeLessThan(at);
+    // A blur commit selects nothing on the Steps tab (design D3): both calls sit
+    // inside the Enter guard, and neither stands outside it.
+    expect(at).toBeGreaterThan(-1);
+    expect(inside).toContain("onSelectStep(");
+    expect(inside).toContain('setPendingFocus({ tab: "steps", elementId: STEPS_RAIL_CURRENT_ID })');
+    expect(outside).not.toContain("onSelectStep(");
+    expect(outside).not.toContain("setPendingFocus(");
   });
 
   it("passes the section request to the page, and the field request to the Fields tab", () => {
@@ -441,10 +522,11 @@ describe("the canvas opens the Steps tab, and keeps its own selection behavior",
 
     expect(down).toContain("setConnectDrag({ sourceStepId: stepId, pressed, refused, start: p, current: p })");
     expect(up).toContain(guard);
-    // The guard returns before any write: a way out, a new step or a toast.
-    // Both adds go through `addWayOut`, the one writer the menu shares.
+    // The guard returns before any write: a way out, a pending step or a
+    // toast. A drop on a step adds through `addWayOut`, the one writer the menu
+    // shares; a drop on empty canvas opens a pending step first.
     const afterGuard = up.indexOf("return;", up.indexOf(guard));
-    for (const write of ["resolveConnectDrop(", "addWayOut(", "showRejection("]) {
+    for (const write of ["resolveConnectDrop(", "addWayOut(", "onPendingStep?.(", "showRejection("]) {
       expect(up.indexOf(write)).toBeGreaterThan(afterGuard);
     }
   });
@@ -515,6 +597,85 @@ describe("the canvas opens the Steps tab, and keeps its own selection behavior",
     expect(opener).toContain("setWaysOutRequest(");
     expect(opener).toContain('goToTab("steps")');
     expect(code).toContain("waysOutRequest={waysOutRequest}");
+  });
+});
+
+describe("the Map tab's pending step", () => {
+  const PENDING_NODE = "src/areas/studio/canvas/usePendingNode.ts";
+
+  /** The body of the first brace pair at or after `from`, cut by brace matching. */
+  const blockAt = (code: string, from: number): string => {
+    if (from < 0) return "";
+    const open = code.indexOf("{", from);
+    let depth = 0;
+    for (let i = open; i < code.length; i++) {
+      if (code[i] === "{") depth++;
+      else if (code[i] === "}" && --depth === 0) return code.slice(open + 1, i);
+    }
+    return "";
+  };
+  const bodyOf = (code: string, name: string): string => blockAt(code, code.indexOf(`const ${name} =`));
+
+  it("reads a connect or menu source again by id and writes nothing when it is gone", () => {
+    const commit = bodyOf(stripComments(read(PENDING_NODE)), "commit");
+    const reread = commit.indexOf("steps.findIndex((s) => s.id === pending.sourceStepId)");
+    const gone = blockAt(commit, commit.indexOf("if (sourceIndex < 0) {"));
+
+    expect(reread).toBeGreaterThan(-1);
+    expect(commit.indexOf("if (sourceIndex < 0) {")).toBeGreaterThan(reread);
+    expect(gone).toContain("return;");
+    expect(gone).not.toContain("addWayOut(");
+    expect(commit.indexOf("addWayOut(")).toBeGreaterThan(commit.indexOf("if (sourceIndex < 0) {"));
+  });
+
+  it("selects a connect or menu step after Enter and after a blur alike", () => {
+    const commit = bodyOf(stripComments(read(PENDING_NODE)), "commit");
+    const write = commit.indexOf("addWayOut(");
+    const select = commit.indexOf("onSelectStep(added.targetId)");
+    const enterOnly = commit.lastIndexOf('if (by !== "enter") return;');
+
+    // After the bar branch's own return, so both the connect and the menu
+    // origin reach it; before the Enter guard, so a blur reaches it too.
+    expect(commit.indexOf('if (pending.origin === "bar")')).toBeLessThan(write);
+    expect(select).toBeGreaterThan(write);
+    expect(enterOnly).toBeGreaterThan(select);
+  });
+
+  it("hands focus on when an Enter commit writes nothing", () => {
+    const commit = bodyOf(stripComments(read(PENDING_NODE)), "commit");
+    const gone = blockAt(commit, commit.indexOf("if (sourceIndex < 0) {"));
+    const refused = blockAt(commit, commit.indexOf("if (!added) {"));
+
+    expect(commit).toContain("else escape();");
+    expect(gone).toContain('if (by === "enter") focusCanvas();');
+    expect(refused).toContain('if (by === "enter") escape();');
+  });
+
+  // D2: the canvas pans before the input takes focus. The render that opens a
+  // pending step reads the live scale, so the first layout effect reveals and
+  // focuses at once instead of waiting a render behind the mount focus.
+  it("reads the canvas scale in the render that opens a pending step, before the reveal effect", () => {
+    const code = stripComments(read(PENDING_NODE));
+    const opening = blockAt(code, code.indexOf("if (pending !== openedFor) {"));
+    const reveal = code.indexOf("standsRef.current = pending !== undefined;");
+
+    expect(opening).toContain("setOpenedFor(pending);");
+    expect(opening).toContain("if (pending) setZoom(panzoomRef.current?.getScale() ?? 1);");
+    expect(reveal).toBeGreaterThan(code.indexOf("if (pending !== openedFor) {"));
+  });
+
+  it("drops the pending step when the open tab changes", () => {
+    const code = stripComments(read(SURFACE));
+
+    expect(code).toMatch(/useEffect\(\(\) => \{\s*setPendingStep\(undefined\);\s*\}, \[openTab, formStepId\]\);/);
+  });
+
+  it("keeps a split path's drop-target mark while its pending step stands", () => {
+    const code = stripComments(read(SURFACE));
+    const at = code.indexOf("insertTargetPathId={", code.indexOf("<CanvasView"));
+    const prop = code.slice(at, code.indexOf("\n", at));
+
+    expect(prop).toContain("pendingStep.split.pathId");
   });
 });
 

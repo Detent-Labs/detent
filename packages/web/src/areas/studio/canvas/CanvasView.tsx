@@ -5,9 +5,9 @@ import Panzoom, { type PanzoomObject } from "@panzoom/panzoom";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useDraft } from "../draft/store";
 import { updateInDraftArray } from "../draft/draft-array-crud";
-import { newStep } from "../draft/createStep";
+import type { DraftStep } from "../draft/createStep";
+import type { PendingStep } from "../draft/pendingStep";
 import { newPath, triggerForNewPath } from "../draft/createPath";
-import { seedLocalizedText } from "../draft/localized-text";
 import { t } from "../catalog.js";
 import { drawnPositions, pointsAfterMove, type LayoutStep, type PathDockingEnds } from "./layout";
 import {
@@ -34,12 +34,14 @@ import {
 import { EndHandle, endHandlesOf, type EndHandleSpec } from "./EndHandle";
 import { toggleSelection, normalizeRect, nodesInRect } from "./selection";
 import { drawnBox, hiddenStepIds, anchorBoxFor, type StepGroup } from "./groups";
-import { computeFit, fitInsets, revealPan, zoomAbout, ZOOM_KEY_FACTOR, MIN_SCALE, MAX_SCALE, type Fit } from "./fit";
+import { autoFitOnShow, computeFit, fitInsets, revealPan, zoomAbout, ZOOM_KEY_FACTOR, MIN_SCALE, MAX_SCALE, type Fit } from "./fit";
 import { lastInputWasPointer } from "../focusScroll";
 import { checkConnectSource, dropTargetOf, endDropEntry, hitTestGrownNode, pressedDockingPoint, resolveConnectDrop, resolveEndDrop } from "./dropGesture";
 import { refusalSentence } from "./connection";
 import { menuNewStepSpot, wayOutMenuItems, type WayOutMenuItem } from "./wayOutMenuLogic";
 import { WayOutMenu, openWayOutMenu } from "./WayOutMenu";
+import { PendingStepNode, PENDING_STEP_SELECTOR } from "./PendingStepNode";
+import { usePendingNode } from "./usePendingNode";
 import {
   nodeName,
   pathName,
@@ -567,6 +569,16 @@ interface Props {
    * The fit waits for the tab to open instead. Defaults to true, so a caller
    * that stands the canvas alone needs no flag. */
   visible?: boolean;
+  /** The one pending step (design D15). The canvas draws a `bar`, `connect` or
+   * `menu` origin as a dashed node; a `rail` origin belongs to the steps rail.
+   * With none, the canvas draws as it always did. */
+  pendingStep?: PendingStep | undefined;
+  /** Opens a `connect` or `menu` pending step. It writes nothing. */
+  onPendingStep?: (pending: PendingStep) => void;
+  /** Commits a `rail` or `bar` pending step. Returns the new step's id, or undefined when nothing was written. */
+  onPendingCommit?: (name: string, by: "enter" | "blur") => string | undefined;
+  /** Drops the pending step: Esc, an empty input, or this canvas's own commit of a `connect` or `menu` origin. */
+  onPendingClear?: () => void;
 }
 
 /** The guard-then-merge shape every `on*PointerMove` handler below repeats:
@@ -749,6 +761,10 @@ export function CanvasView({
   onGroupsChange,
   insertTargetPathId,
   visible = true,
+  pendingStep,
+  onPendingStep,
+  onPendingCommit,
+  onPendingClear,
 }: Props) {
   const { draft, mutate, contentLocale, loadedChildren } = useDraft();
   const steps = draft.workflow?.steps ?? [];
@@ -760,10 +776,10 @@ export function CanvasView({
   // The toolbar overlays the canvas, so `fitToView` measures it rather than
   // framing content underneath it.
   const toolbarRef = useRef<HTMLDivElement | null>(null);
-  // Latches after the first successful auto-fit so the view then stays under
-  // the author's own pan/zoom. A ref, not a `[]` effect dep: a brand-new
-  // draft mounts with zero steps, and `nodePositions` only turns non-empty
-  // once the first step lands.
+  // Latches on the canvas's first show, with or without a fit, so the view
+  // then stays under the author's own pan/zoom. A ref, not a `[]` effect dep:
+  // the canvas mounts hidden behind another tab, and only `visible` turning
+  // true lets it measure.
   const hasFitOnLoad = useRef(false);
 
   // Shared by the initial `Panzoom()` construction below and by `fitToView`
@@ -884,6 +900,7 @@ export function CanvasView({
     const onPanzoomChange = (e: Event) => {
       const d = (e as CustomEvent<{ scale: number; x: number; y: number }>).detail;
       paintGrid(d.scale, d.x, d.y);
+      pendingNode.noteScale(d.scale);
     };
     el.addEventListener("panzoomchange", onPanzoomChange);
     // Seeded from the fit above, so the grid is right before the first gesture
@@ -1254,14 +1271,17 @@ export function CanvasView({
   };
 
   // Centers the graph on open, so an author never has to click "Fit to
-  // view" just to see what they opened. Layout, not passive, effect:
-  // `fitToView` reads `clientWidth`/`getBBox()` off the just-committed DOM,
-  // and running before paint means the very first frame is already framed,
-  // instead of flashing the raw top-left layout first.
+  // view" just to see what they opened. A draft that shows empty latches
+  // with no fit, so its first step stays where its pending node stood.
+  // Layout, not passive, effect: `fitToView` reads `clientWidth`/`getBBox()`
+  // off the just-committed DOM, and running before paint means the very
+  // first frame is already framed, instead of flashing the raw top-left
+  // layout first.
   useLayoutEffect(() => {
-    if (hasFitOnLoad.current || nodePositions.length === 0 || !visible) return;
+    const step = autoFitOnShow(hasFitOnLoad.current, visible, nodePositions.length);
+    if (step === "wait") return;
     hasFitOnLoad.current = true;
-    fitToView();
+    if (step === "fit") fitToView();
   }, [nodePositions, visible]);
 
   // Pointer capture keeps a fast drag tracking even if the pointer leaves
@@ -1467,8 +1487,25 @@ export function CanvasView({
    *
    * A node, edge or toolbar press reaches this too, so it needs the same
    * `.panzoom-exclude` guard the wheel listener uses.
+   *
+   * Every press first moves focus from a focused pending input to the canvas
+   * `<svg>` (design D3). Panzoom cancels the press's default, so the browser
+   * would move no focus and the pending step would wait on. The input's blur
+   * settles it by the shared rule, before the press acts as it always does: a
+   * node press then moves focus on to its node. A bare blur would leave focus
+   * on the page body once the input leaves. A press on the pending node
+   * itself keeps it.
    */
   const onCanvasPointerDownCapture = (e: React.PointerEvent) => {
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      active.closest(PENDING_STEP_SELECTOR) &&
+      !(e.target as Element).closest(PENDING_STEP_SELECTOR)
+    ) {
+      setFocus({ kind: "root" });
+      svgRef.current?.focus({ preventScroll: true });
+    }
     if (!e.shiftKey) return;
     if ((e.target as Element).closest(".panzoom-exclude")) return;
     capturePointer(e);
@@ -1556,12 +1593,12 @@ export function CanvasView({
   /**
    * Adds a way out from the step at `sourceIndex`, with the trigger a new path
    * out of it takes. A step id target adds the path alone. A point target
-   * mints a task step there first, then the path to it. The connect drop and
+   * adds its named step there first, then the path to it. The connect drop and
    * the way-out menu both call this, so the two add the same way out.
    */
   const addWayOut = (
     sourceIndex: number,
-    target: { stepId: string } | { at: Point },
+    target: { stepId: string } | { at: Point; step: DraftStep },
     ends?: PathDockingEnds,
   ): { pathId: string; targetId: string } | undefined => {
     const sourceStep = steps[sourceIndex];
@@ -1580,7 +1617,7 @@ export function CanvasView({
     // The step first, then the path (design.md): a refused candidate never
     // reaches here, and this order keeps an orphan step impossible even if the
     // check moves.
-    const step = newStep("task", seedLocalizedText(contentLocale));
+    const step = target.step;
     const path = newPath(sourceStep, step, step.id, trigger, contentLocale, baseLocale, t("steps.unnamedStep"));
     mutate((d) => {
       d.workflow ??= {};
@@ -1637,7 +1674,9 @@ export function CanvasView({
 
       if (result.kind === "rejected") showRejection(e, refusalSentence(result, draft, sourceStep));
       else if (result.kind === "connect-to-step") addWayOut(sourceIndex, { stepId: result.targetStepId }, { source: result.source, target: result.target });
-      else addWayOut(sourceIndex, { at: result.point }, { source: result.source });
+      // A drop on empty canvas draws a pending step and writes nothing: the
+      // committed name adds the step and its way out together.
+      else onPendingStep?.({ origin: "connect", at: result.point, sourceStepId: sourceStep.id, ends: { source: result.source } });
     }
     setConnectDrag(null);
   };
@@ -1716,20 +1755,44 @@ export function CanvasView({
     const sourceIndex = steps.findIndex((s) => s.id === menuSourceId);
     const source = steps[sourceIndex];
     if (!source?.id || item.kind === "separator") return;
-    let added: { pathId: string; targetId: string } | undefined;
-    if (item.kind === "step") added = addWayOut(sourceIndex, { stepId: item.stepId });
-    else {
-      // Every step counts, hidden ones too, so the new step never lands on a
-      // collapsed group's member.
-      const from = positionOf(source.id);
-      added = addWayOut(sourceIndex, { at: menuNewStepSpot(from, nodePositions) });
+    if (item.kind === "step") {
+      const added = addWayOut(sourceIndex, { stepId: item.stepId });
+      if (added) setPendingPath({ ...added, sourceId: source.id });
+      return;
     }
-    if (added) setPendingPath({ ...added, sourceId: source.id });
+    // "A new step" draws a pending step and writes nothing. Every step counts
+    // for its spot, hidden ones too, so the new step never lands on a
+    // collapsed group's member.
+    const from = positionOf(source.id);
+    onPendingStep?.({ origin: "menu", at: menuNewStepSpot(from, nodePositions), sourceStepId: source.id });
   };
 
   const onWayOutMenuReturn = () => {
     if (menuSourceId !== undefined) moveFocus({ kind: "step", stepId: menuSourceId });
   };
+
+  // The pending step on this canvas: its scale, commit, Esc and reveal.
+  const pendingNode = usePendingNode({
+    pendingStep,
+    steps,
+    contentLocale,
+    baseLocale,
+    svgRef,
+    panzoomRef,
+    elementFor,
+    moveFocus,
+    focusCanvas: () => {
+      // The stop moves with the focus, as the canvas's own Escape moves it.
+      setFocus({ kind: "root" });
+      svgRef.current?.focus({ preventScroll: true });
+    },
+    revealRect,
+    addWayOut,
+    onWayOutAdded: setPendingPath,
+    onSelectStep: (stepId) => onSelectStep(stepId),
+    onPendingCommit,
+    onPendingClear,
+  });
 
   /**
    * The canvas's own keyboard. It binds on the `<svg>` rather than on
@@ -1737,9 +1800,9 @@ export function CanvasView({
    */
   const onCanvasKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
     // A text field owns Enter, Escape and its own caret movement. The canvas
-    // draws none today; the guard keeps the rule general. A disclosure button
-    // is no text field, so an arrow key and Escape still reach this handler
-    // from one.
+    // draws one while a pending step stands: the pending node's name input. A
+    // disclosure button is no text field, so an arrow key and Escape still
+    // reach this handler from one.
     if ((e.target as Element).closest("input, textarea, [contenteditable]")) return;
     if (e.key === "Escape") {
       // The stop moves with the focus. Without that move Tab walks straight
@@ -2332,6 +2395,19 @@ export function CanvasView({
               />
             );
           })}
+
+          {/* Over every node and route, so nothing covers the name input. */}
+          {pendingNode.pending && (
+            <PendingStepNode
+              key={`${pendingNode.pending.origin}:${pendingNode.pending.at.x}:${pendingNode.pending.at.y}`}
+              kind={pendingNode.pending.origin === "bar" ? pendingNode.pending.kind : "task"}
+              at={pendingNode.pending.at}
+              zoom={pendingNode.zoom}
+              onCommit={pendingNode.commit}
+              onClear={() => onPendingClear?.()}
+              onEscape={pendingNode.escape}
+            />
+          )}
 
           {/* Last of all, so no route, node, sentence, waypoint handle or
               docking point can take a press meant for a disclosure. A sentence's
