@@ -2559,12 +2559,12 @@ text unmarked everywhere. The PAGELANG tag is local to this section.
 
   The participant's `areas/app/screens/TaskScreen.tsx` and `StartScreen.tsx`
   print authored text through `resolveText` under the root language. They
-  are not inert, so a follow-up starts there. `localizedText` and
-  `resolveText` return the first non-empty value when the wanted locale has
-  none. The caller cannot tell which language it printed. Risk (Medium): a
+  are not inert, so a follow-up starts there. `localizedText` returns the
+  first non-empty entry when the wanted locale has none. `resolveText` falls
+  back to the base locale. Neither tells the caller which language it printed. Risk (Medium): a
   screen reader voices a German label in the interface voice, or the reverse.
 
-  Upgrade entry: `localizedText` returns the locale it used. Each site sets
+  Upgrade entry: `localizedText` and `resolveText` return the locale they used. Each site sets
   `lang` on the label's element. The fix belongs to
   `authored-content-localization`.
 
