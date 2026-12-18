@@ -146,7 +146,8 @@ interface Props {
 export function DraftRepairScreen({ record, issues: initialIssues, token, actorId, onBack, onRepaired, onReload, onDiscarded, onUnauthorized }: Props) {
   const [text, setText] = useState(() => repairText(record.body));
   const [issues, setIssues] = useState(initialIssues);
-  const [count, setCount] = useState("");
+  // `seq` rises on every refused Apply and keys the alert, so a repeat of the same sentence still announces.
+  const [count, setCount] = useState({ seq: 0, text: "" });
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -156,14 +157,17 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
 
   const apply = async () => {
     setFailure(null);
-    const result = await runApply(text, record, (id, input) => saveDraft(id, input, token), () => setSaving(true));
+    const result = await runApply(text, record, (id, input) => saveDraft(id, input, token), () => {
+      setSaving(true);
+      setIssues([]);
+    });
     setSaving(false);
     if (result.kind === "refused") {
       setIssues(result.issues);
-      setCount(issueCountSentence(result.issues.length));
+      setCount((c) => ({ seq: c.seq + 1, text: issueCountSentence(result.issues.length) }));
       return;
     }
-    setCount("");
+    setCount((c) => ({ seq: c.seq, text: "" }));
     if (result.kind === "loaded") onRepaired(result.record);
     else if (result.kind === "conflict") setFailure({ kind: "conflict" });
     else if (is401(result.error)) onUnauthorized();
@@ -216,8 +220,8 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
           aria-describedby={issues.length > 0 ? ISSUE_LIST_ID : undefined}
         />
       </label>
-      <p role="alert" {...stylex.props(styles.count)}>
-        {count}
+      <p key={count.seq} role="alert" {...stylex.props(styles.count)}>
+        {count.text}
       </p>
       <div {...stylex.props(styles.controls)}>
         <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void apply()}>
@@ -237,14 +241,14 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
         </button>
       </div>
       {failure?.kind === "conflict" && (
-        <p {...stylex.props(styles.failure)}>
+        <p role="alert" {...stylex.props(styles.failure)}>
           <span>{t("draftRepair.conflict")}</span>
           <button type="button" className="btn btn-secondary" onClick={onReload}>
             {t("draftRepair.reload")}
           </button>
         </p>
       )}
-      {failure?.kind === "message" && <p {...stylex.props(styles.failure)}>{failure.text}</p>}
+      {failure?.kind === "message" && <p role="alert" {...stylex.props(styles.failure)}>{failure.text}</p>}
       {discardOpen && (
         <DiscardDraftDialog
           processLabel={repairProcessLabel(record.body)}
