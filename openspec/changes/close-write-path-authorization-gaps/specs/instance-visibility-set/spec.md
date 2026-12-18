@@ -1,0 +1,362 @@
+<!-- antislop: allow-file passive-voice trailing-negation -->
+<!-- Why: MODIFIED and REMOVED blocks repeat live-spec text and headings verbatim; OpenSpec matches them by exact wording. The text this change adds carries none of these findings. -->
+
+## MODIFIED Requirements
+
+### Requirement: A live assignment outranks a revocation
+
+A revoked actor SHALL see the instance while the workflow assigns them work on
+it. Assignment here means one of two things on a running instance. The actor
+is an eligible candidate on the instance's current step, or the actor holds
+its claim. A finished instance can keep its last step's assignment. That
+leftover assignment SHALL NOT count, because it assigns no work.
+
+The override SHALL be live, evaluated as the list is read. The revocation
+SHALL stay stored while it is overridden. No commit path deletes one.
+
+Two properties follow, and both are intended.
+
+The engine can never hand an actor a task they cannot open. That state has no
+resolution inside the product, so the assignment has to win.
+
+An administrator's revocation survives the assignment that overrode it. When
+the instance moves to a step that does not assign the actor, the revocation
+applies again. The same holds when the instance finishes. A workflow routing
+one task therefore cannot permanently undo a decision an administrator made on
+purpose.
+
+An administrator who wants the actor off the case for good removes the
+assignment as well. That is an assignment operation, not a visibility one.
+
+#### Scenario: An assigned revoked actor sees the instance
+
+- **WHEN** an instance A was revoked from enters a step resolving A as an
+  eligible candidate
+- **THEN** A sees that instance
+
+#### Scenario: A claim by a revoked actor restores their access
+
+- **WHEN** a revoked actor takes the claim on the instance's current step
+- **THEN** that actor sees the instance
+
+#### Scenario: The revocation applies again once the assignment ends
+
+- **WHEN** an assignment has been overriding a revocation
+- **AND** the instance moves to a step that does not assign that actor
+- **THEN** the actor no longer sees the instance
+
+#### Scenario: No commit deletes a revocation
+
+- **WHEN** a step entry assigns a revoked actor
+- **THEN** the revocation is still stored afterwards
+
+#### Scenario: A finished instance's leftover assignment outranks nothing
+
+- **WHEN** an instance completes on a terminal step whose assignment names
+  actor A as a candidate
+- **AND** an administrator has revoked A from that instance
+- **THEN** A no longer sees the instance in the visible scope
+- **AND** the revocation is still stored
+
+### Requirement: The direct read consults the set
+
+The engine SHALL answer a direct read of one instance from the same rule the
+visible scope lists by. A direct read is `getInstanceView`. It is also every
+other Runtime API Layer call that shares its loader: comments and
+attachments, in both directions.
+
+For an ordinary instance and a non-administrative actor, the direct read SHALL
+admit the actor on either of two grounds:
+
+- a live assignment, which needs a running instance. The actor holds the
+  current step's claim, or is an eligible candidate on it;
+- participation, with no revocation naming the actor on this instance. The
+  actor started the instance. Or the instance's principal set holds the
+  actor's id, a role of theirs, or a group of theirs.
+
+A live assignment SHALL outrank a revocation, and SHALL clear nothing. The
+"A live assignment outranks a revocation" requirement states that rule for
+the list. Here it applies to one instance. A finished instance has no live
+assignment, so only participation can admit an actor to it.
+
+The actor's principal set SHALL resolve as the "An actor's principal set
+resolves from the credential" requirement states. That is id, roles and group
+memberships, from the credential alone. The engine SHALL resolve that set in
+one function. The direct read, the visible scope and report sharing SHALL all
+call it.
+
+A refused actor SHALL get the same `AuthorizationError` an unrelated actor
+gets. The refusal SHALL disclose nothing about the instance.
+
+A test instance SHALL keep the narrower rule of the `runtime-api` capability.
+Its principal set is not consulted.
+
+The list and the direct read SHALL agree on the participation ground. An
+instance the visible scope returns to an actor by a principal match SHALL open
+for that actor. One it withholds on that ground SHALL refuse them.
+
+Two cases sit outside that guarantee. A test instance never reaches a
+participant list, and its starter still opens it. The live-assignment ground
+carries its own predicate on each side, and the two do not match today.
+
+#### Scenario: A past participant opens the instance
+
+- **WHEN** an actor was a candidate on a step the instance has since left
+- **AND** that actor has no claim and no candidacy on the current step
+- **THEN** `getInstanceView` returns the view
+
+#### Scenario: A group member opens the instance
+
+- **WHEN** the instance holds group G as a principal and the actor is a member
+  of G
+- **THEN** `getInstanceView` returns the view
+
+#### Scenario: A revoked participant is refused
+
+- **WHEN** an administrator has revoked the actor from the instance
+- **AND** the actor has no claim and no candidacy on the current step
+- **THEN** `getInstanceView` throws `AuthorizationError`
+
+#### Scenario: A revoked starter is refused
+
+- **WHEN** an administrator has revoked the instance's starter
+- **AND** the starter has no claim and no candidacy on the current step
+- **THEN** `getInstanceView` throws `AuthorizationError`
+
+#### Scenario: A live assignment outranks the revocation on the direct read
+
+- **WHEN** a revoked actor holds the current step's claim, or is an eligible
+  candidate on it
+- **THEN** `getInstanceView` returns the view
+- **AND** the revocation is still stored
+
+#### Scenario: The revocation applies again after the assignment ends
+
+- **WHEN** an assignment has been overriding a revocation on the direct read
+- **AND** the instance moves to a step that does not assign that actor
+- **THEN** `getInstanceView` throws `AuthorizationError` for that actor
+
+#### Scenario: A granted actor opens the instance
+
+- **WHEN** an administrator has granted an actor an instance they never took
+  part in
+- **THEN** `getInstanceView` returns the view to that actor
+
+#### Scenario: Comments and attachments follow the same rule
+
+- **WHEN** a past participant lists or posts comments on the instance, or
+  uploads, lists or downloads an attachment
+- **THEN** the call succeeds
+- **AND** the same call by a revoked participant with no live assignment
+  throws `AuthorizationError`
+
+#### Scenario: A test instance keeps its own rule
+
+- **WHEN** a test instance holds a group as a principal
+- **AND** a member of that group, who did not start it, requests the view
+- **THEN** `getInstanceView` throws `AuthorizationError`
+
+#### Scenario: A finished instance turns its revoked candidate away
+
+- **WHEN** an instance completed on a terminal step whose assignment names
+  the actor as a candidate
+- **AND** an administrator has revoked that actor from it
+- **THEN** `getInstanceView` throws `AuthorizationError`
+- **AND** the same actor without the revocation gets the view
+
+### Requirement: A write call reveals a finished instance only to a reader
+
+Submit, form-draft save, claim, release and delegate SHALL report a
+non-running instance to readers only. A reader is a caller who may read the
+instance. Cancel by the starter path SHALL return a finished instance's status
+on the same condition. The direct-read rule decides. A standing revocation
+refuses, and a live assignment outranks it.
+
+A caller who may not read the instance SHALL get `AuthorizationError`. The
+call then reveals no status. An unrelated actor and a starter whom a
+revocation names both meet it.
+
+On submit and form-draft save the refusal carries the text of the submit
+refusal on a running instance. On claim, release and delegate it carries the
+text an unknown instance gets. On cancel it carries the text of a step that
+is not cancellable. No text separates a finished instance from a running or
+an unknown one.
+
+A reader keeps the current answer. Submit, form-draft save, claim, release and
+delegate throw `InstanceNotRunningError` with the status. Cancel returns the
+write result. The loser of a double submission is a reader, because a claim
+adds its claimant to the principal set.
+
+Cancel by `system:cancel-any` or by a stored `cancel` grant is outside this
+requirement. Those callers hold authority without a read right. Re-cancelling a
+cancelled parent also resumes its child sweep, and that must keep working.
+
+`runtime-api` states the same rule in its boundary requirement and in its
+form-draft requirement. Each call keeps the order of the boundary requirement.
+The status check comes first, and the reader check runs on the refusal. The
+`http-wrapper` typed-error scenario that maps a submit against a non-running
+instance to `409` holds for a reader. A non-reader gets `403` there.
+
+A revocation still narrows reads alone. On a running instance this requirement
+changes no write authority.
+
+#### Scenario: An unrelated actor submitting to a cancelled instance learns no status
+
+- **WHEN** an actor who may not read a cancelled instance calls
+  `submitAndTransition` on it
+- **THEN** the call throws `AuthorizationError`, not `InstanceNotRunningError`
+
+#### Scenario: An unrelated actor saving a draft learns no status
+
+- **WHEN** the same actor calls `saveInstanceDraft` on a completed instance
+- **THEN** the call throws `AuthorizationError` and stores nothing
+
+#### Scenario: A stranger cannot tell a finished instance from a running one
+
+- **WHEN** an actor who may not read either instance submits to a cancelled
+  instance
+- **AND** the same actor submits to a running instance whose step has no
+  assignment
+- **THEN** both calls throw `AuthorizationError`
+- **AND** the two message texts differ only in the instance id
+
+#### Scenario: The starter still learns the status
+
+- **WHEN** the starter, whom no revocation names, calls `submitAndTransition`
+  on a cancelled instance
+- **THEN** the call throws `InstanceNotRunningError` naming that status
+
+#### Scenario: The losing claimant of a double submission still learns it lost
+
+- **WHEN** the claimant submits twice at once, and the first submission leaves
+  the instance non-running
+- **THEN** the second call throws `InstanceNotRunningError`
+
+#### Scenario: A revoked starter cancels a completed instance
+
+- **WHEN** an administrator revoked the starter of a completed instance
+- **AND** the starter has no claim and no candidacy on its current step
+- **AND** the starter calls `cancelInstance` on it
+- **THEN** the call throws `AuthorizationError`
+
+#### Scenario: A revoked starter submits to a completed instance
+
+- **WHEN** the same starter calls `submitAndTransition` on it
+- **THEN** the call throws `AuthorizationError`
+
+#### Scenario: A revoked starter saves a draft on a completed instance
+
+- **WHEN** the same starter calls `saveInstanceDraft` on it
+- **THEN** the call throws `AuthorizationError` and stores nothing
+
+#### Scenario: A revoked starter keeps write authority on a running instance
+
+- **WHEN** a revoked starter calls `submitAndTransition` on a running instance
+  whose current step has no assignment
+- **THEN** the submission commits, as it did before this change
+
+#### Scenario: A stranger claiming a finished instance learns no status
+
+- **WHEN** an actor who may not read a cancelled instance calls `claimStep`,
+  `releaseClaim` or `delegateClaim` on it
+- **THEN** each call throws `AuthorizationError` in place of
+  `InstanceNotRunningError`
+- **AND** the message text matches the one an unknown instance id gets
+
+#### Scenario: A revoked starter's refused cancel reads one text
+
+- **WHEN** a revoked starter cancels a completed instance
+- **AND** the same starter cancels a running instance whose current step is
+  not cancellable
+- **THEN** both calls throw `AuthorizationError`
+- **AND** the two message texts differ only in the instance id
+
+## ADDED Requirements
+
+### Requirement: A typed write refusal reaches readers only
+
+Five write calls SHALL give a typed refusal to a reader alone: claim,
+release, delegate, submit and form-draft save. A reader may read the instance. The typed refusals are
+`NotAssignedError`, `NotACandidateError`, `AlreadyClaimedError`,
+`NotClaimedError`, `NotClaimantError` and `UnknownDelegateError`.
+
+Any other caller SHALL get `AuthorizationError` with the text the same call
+gives an unknown instance id. That caller cannot tell an unknown, a running
+and a finished instance apart.
+
+#### Scenario: A stranger claiming a running instance learns nothing
+
+- **WHEN** an actor who may not read a running instance calls `claimStep` on
+  its unclaimed, assignment-bearing current step
+- **THEN** the call throws `AuthorizationError` in place of
+  `NotACandidateError`
+- **AND** the message text matches the one an unknown instance id gets
+
+#### Scenario: A stranger releasing or delegating learns nothing
+
+- **WHEN** an actor who may not read a running instance calls `releaseClaim`
+  or `delegateClaim` on it
+- **THEN** the call throws `AuthorizationError` in place of
+  `NotClaimantError`
+
+#### Scenario: A stranger submitting to a claimed step learns nothing
+
+- **WHEN** an actor who may not read a running instance submits to its
+  assignment-bearing current step
+- **AND** the same actor saves a form draft there
+- **THEN** both calls throw `AuthorizationError`
+- **AND** neither throws `NotClaimedError` or `NotClaimantError`
+
+### Requirement: The reader check runs on a write refusal alone
+
+The engine SHALL keep its checks and their order. The runtime boundary SHALL
+run the reader check after the engine's call settles, and only when that call
+refused. A successful write SHALL pay no extra read.
+
+An administrator, a claimant, a candidate on a running instance and an
+unrevoked participant are readers. Each keeps the typed refusal, so the task
+screen and the Player keep reading it.
+
+#### Scenario: A candidate keeps the typed refusal
+
+- **WHEN** an eligible candidate on a running instance's current step calls
+  `claimStep` after another actor took the claim
+- **THEN** the call throws `AlreadyClaimedError`
+
+#### Scenario: The engine keeps its typed refusal
+
+- **WHEN** an internal caller calls the engine's `claimStep` for an actor who
+  may not read the instance and is no candidate
+- **THEN** it throws `NotACandidateError`, because only the runtime boundary
+  swaps the refusal
+
+### Requirement: A revocation holds on the mine scope
+
+The mine scope SHALL withhold an instance from a caller whom a revocation
+names on it. A live assignment on that instance keeps the row. The term is the
+started scope's, with the caller's id and roles as principals. A caller
+holding `ADMIN_ROLE` is exempt.
+
+The mine scope lists by assignment, and a finished instance can keep a
+leftover one. Without this term, the scope would list an instance the direct
+read refuses.
+
+#### Scenario: A revoked candidate loses a finished instance's row
+
+- **WHEN** an instance completed on a terminal step whose assignment names
+  the caller as a candidate
+- **AND** an administrator has revoked the caller from it
+- **THEN** the mine scope returns a page without that instance
+
+#### Scenario: A running assignment keeps the row
+
+- **WHEN** an administrator has revoked the caller from a running instance
+- **AND** the caller is an eligible candidate on its unclaimed current step
+- **THEN** the mine scope returns that instance
+
+#### Scenario: An unrevoked candidate keeps a finished instance's row
+
+- **WHEN** an instance completed on a terminal step whose assignment names
+  the caller as a candidate
+- **AND** no revocation names the caller
+- **THEN** the mine scope returns that instance, as it does today
