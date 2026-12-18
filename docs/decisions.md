@@ -66,18 +66,19 @@ word. `ROADMAP.md` carries stage-by-stage status.
   breaking CEL, the generated columns and instance migration at once.
 - Which `instances.body` keys become real columns. The table holds
   `instance_id`, `transition_seq`, `body`, `resolve_state`,
-  `resolve_claimed_at`, `cancel_sweep_state`, `next_timer_at`, `created_at`
-  and `redacted_at`. Every other field of `Instance` lives inside the jsonb,
-  and seven indexes stand in for nine of those keys. Four are expression
-  indexes over keys no column carries: `instances_claimed_by_idx` over
-  `assignment.claimedBy`, `instances_candidates_idx` (GIN) over
-  `assignment.candidates`, `instances_parent_idx` over
-  `parent.instanceId`, and `instances_retention_idx` over
-  `currentStepEnteredAt`. The other three are plain btrees over generated
-  columns: `instances_selection_col_idx` over
-  `process_id`/`version`/`status`, `instances_current_step_col_idx` over
-  `current_step_id` and `instances_started_by_col_idx` over `started_by`.
-  All seven live in `initSchema` (`src/engine/store.ts`).
+  `resolve_claimed_at`, `cancel_sweep_state`, `next_timer_at`, `created_at`,
+  `redacted_at` and `kind`. Six generated columns read body keys:
+  `process_id`, `version`, `status`, `current_step_id`, `started_by` and
+  `started_at`. Every other field of `Instance` lives inside the jsonb.
+  Three expression indexes cover keys no column carries:
+  `instances_claimed_by_idx` over `assignment.claimedBy`,
+  `instances_candidates_idx` (GIN) over `assignment.candidates` and
+  `instances_parent_idx` over `parent.instanceId`. `instances_retention_idx`
+  reads `currentStepEnteredAt` and falls back to `started_at`. Four plain
+  btrees sit over generated columns: `instances_selection_col_idx` over
+  `process_id`/`version`/`status`, `instances_current_step_col_idx`,
+  `instances_started_by_col_idx` and `instances_started_idx` over
+  `started_at`. All of them live in `initSchema` (`src/engine/store.ts`).
 
   Change 1 (2026-08-30) promoted six of those keys into generated columns and
   left the three indexes over them in expression form. Change 3
@@ -89,8 +90,9 @@ word. `ROADMAP.md` carries stage-by-stage status.
   them, every instance carries them, and their shape never depends on a
   process version. Those are `processId`, `version`, `definitionHash`,
   `currentStepId`, `transitionSeq`, `status`, `startedAt`, `startedBy`,
-  `currentStepEnteredAt` and `redactedAt`. Three of them have no index of any
-  kind today: `definitionHash`, `startedAt` and `currentStepEnteredAt`.
+  `currentStepEnteredAt` and `redactedAt`. Only `definitionHash` has no index
+  of any kind today. `startedAt` has a generated column and a btree, and
+  `currentStepEnteredAt` leads the retention index.
   `currentStepId` was the urgent one when this entry was written, because the
   aggregated data source below filters on it on every form render, every
   submission, every timer fire and every automatic transition, and it is the
@@ -177,17 +179,6 @@ word. `ROADMAP.md` carries stage-by-stage status.
   supplies the options, and not to the field that binds to that source. A
   change that builds one starts at the data source, never at `FieldDef`. S4
   of the record archived beside `field-model-type-format-control` states it.
-- The pre-trim `docs/current-state.md` said the Runtime API Layer "has no
-  assignment/claim enforcement". `requireSubmitAuthority` in
-  `src/runtime/instances.ts:309` enforces both today, called from
-  `submitAndTransition` and its sibling at `:336` and `:410`. The line was
-  wrong as a statement of the present. Fixing it settled a question the
-  document had never answered: whether it describes the tree as it stands,
-  or collects dated stage records that stay true of their stage. Several
-  other passages read as stage records. The 2026-09-09 audit deferred the
-  fix on that ground. The change `trim-docs-weight` closes it. It replaces
-  `docs/current-state.md` with a per-subsystem index that names no stale
-  symbol claim and describes the tree as it stands.
 - `THIRDPARTY.md:36` lists `postgres:16` as the deployment's database image,
   and `:44` repeats "the deployment pins 16". No tracked file states that
   pin: the devcontainer's Pod spec runs `postgres:latest`, the deployment
@@ -273,7 +264,7 @@ word. `ROADMAP.md` carries stage-by-stage status.
   every answer it had.
 
   Three pieces stayed open, each its own later OpenSpec change. Only the
-  filter still is.
+  predicate form of the filter still is.
 
   The `scope=all` filter and the reporting aggregates turn a gate into a
   query predicate. That reaches `instance-query`, not `authorization`.
@@ -312,8 +303,10 @@ word. `ROADMAP.md` carries stage-by-stage status.
   that is cheap, and a report reads exactly one process, so it covers
   the case that pulled this forward. Or make it the predicate this
   paragraph originally named, restricting the result set to the granted
-  processes. Build the first. The second waits for somebody asking for a
-  list that spans processes, which nobody has.
+  processes. The first is built: with a `processId`, `src/http/routes.ts:476-477`
+  runs the `read` gate, and without one `:479` keeps `ADMIN_ROLE`. The
+  second waits for somebody asking for a list that spans processes, which
+  nobody has. It is the one piece of this entry still open.
 
   A draft-scoped `"author"` permission would let an installation limit who
   sees and edits which draft. `drafts.process_id` is scopeable — it is the
@@ -477,33 +470,25 @@ word. `ROADMAP.md` carries stage-by-stage status.
   value directly. The per-request tenant resolve runs inside the dispatch
   path, at `:889-892`. The rewrite needs an OpenSpec change of its own; this
   entry records the finding and leaves its shape open.
-- **Three lines in `studio-canvas` still say "palette".** Lines 698,
-  1868 and 1877, in "The canvas is keyboard-operable, and traversal follows
-  the paths" and "The masthead's step key auto-derives from the step label".
-  The `studio-canvas-bar` change of 2026-09-10 deleted
-  that control and its component. Its delta declares "edit rail" the older
-  word for the bar's add controls, and says nothing about "palette", so those
-  three lines name something the spec no longer defines. The sync left them
-  on purpose: the delta stated no rule change for either requirement, and
-  rewording untouched prose would exceed the delta and put new text under the
-  prose ratchet. A sweep of the stale word wants its own change, together
-  with the six requirements that still say "edit rail".
+- **`studio-canvas` still says "edit rail" in eleven lines.** The
+  `studio-canvas-bar` change of 2026-09-10 declared "edit rail" the older word
+  for the bar's add controls. The sync left the old word in place, since the
+  delta stated no rule change for those requirements. A sweep of the stale
+  word wants its own change, together with the entry below.
 
-  The `studio-map-labels` delta takes all three lines once it syncs. It
-  rewrites the keyboard requirement without the word. It replaces the
-  masthead requirement with "A step's key auto-derives from its label on the
-  step page", which says "canvas bar". The "edit rail" sweep stays open.
+  The "palette" half closed with `studio-map-labels`: only an antislop
+  comment at `openspec/specs/studio-canvas/spec.md:184` still holds the word.
 - **Retired UI words still sit in live specs.**
-  `openspec/specs/studio-app/spec.md:841` and
-  `openspec/specs/studio-canvas/spec.md:1113`, `:3005` and `:3053` still
-  read "panels screen", "ribbon", "bench", "steps register", "configuration
-  pane" and "inspector". `studio-canvas/spec.md:2110` names an "edit rail"
-  and a `canvas/EditRail.tsx` that no longer exists. The same spec still
-  names the step page's "Path to" section at `:875`, `:1133`, `:3007`,
-  `:3032`, `:3040` and `:3047`. `openspec/specs/studio-canvas/spec.md:3005-3020`
-  still gives the way out's key the masthead's mono treatment inside the row.
-  The key sits in the row's Developer view now, and the spec sweep covers that
-  prose too. A spec sweep wants its own OpenSpec change.
+  `openspec/specs/studio-app/spec.md:1436`, `:1470` and `:1575` still read
+  "panels screen". `openspec/specs/studio-canvas/spec.md:1446-1650` still
+  reads "ribbon", "steps register" and "configuration pane", `:3859` reads
+  "inspector" and `:3907` reads "bench". `studio-canvas/spec.md:3957` names a
+  `canvas/EditRail.tsx` that no longer exists. The same spec still names the
+  step page's "Path to" section at `:1466`, `:3886`, `:3894` and `:3901`.
+  The 2026-08 version of this entry also found the way out's key drawn in the
+  masthead's mono treatment inside the row; the key sits in the row's
+  Developer view now, and the spec sweep covers that prose too. A spec sweep
+  wants its own OpenSpec change. Line numbers checked 2026-12-18.
 - **Five literal `#726e6e` sites want the new `colors.dormant` role.**
   `changes-tab-entity-change-list` gave the dormant tone a token,
   `--color-dormant` in `tokens.css` and `colors.dormant` in
@@ -738,35 +723,12 @@ reasoning and the recommended fix. The owner decided the other five on
 2026-09-23. See "Decided, not yet built" and "Accepted risks" above. This
 section records that nothing else tracks the one still open.
 
-- **TEST-1 (resolved by `widen-test-guards`): nothing asserted that every route
-  refuses an uncredentialed request.** `test/http-route-auth.test.ts` reads the
-  route table from `src/http/server.ts` and sends each row a request with no
-  credential. Each route answers 401. A named exemption set holds
-  `POST /auth/login` and `GET /ui-strings`.
 - **DEP-1: CI runs no SAST and no secret scanning.**
   `.github/workflows/check.yml` is the only workflow, and it holds no CodeQL
   or `gitleaks` job. Dependabot covers version drift alone
   (`.github/dependabot.yml`). Risk: a committed credential or a code-level
   pattern reaches `main` unflagged. CodeQL is free for a public repository and
   adds one job.
-- **CQ-1 (resolved by `add-ci-audit-and-linter`): 81 dead `eslint-disable`
-  directives, and no linter.** oxlint 1.85.0 now runs in `bun run check`,
-  pinned as a dev dependency. The original count of 81 undercounted the
-  total. oxlint found 92 dead directive lines, and all 92 are deleted.
-  `--report-unused-disable-directives` fails the script on any new one.
-- **ARCH-1 (resolved by `split-runtime-api`): `src/runtime/api.ts` has grown
-  to 2,673 lines.** The review
-  measured 1,384 on 2026-08-18, itself up from 1,269 the pass before. It is
-  still the largest source file in the repository. Next come
-  `packages/web/src/areas/studio/canvas/CanvasView.tsx` (1,791),
-  `src/schema/definition.ts` (1,428) and
-  `packages/web/src/areas/studio/panels/FieldCatalogPanel.tsx` (1,356). Two
-  test files run longer: `test/runtime-api.test.ts` holds 3,128 lines and
-  `test/http.test.ts` holds 2,562. Risk: a reviewer reading one operation
-  carries the whole file, and two agents editing it contend. The review's fix
-  is a split into sibling modules re-exported from `api.ts`, so no import site
-  changes. `api.ts` is now a 117-line barrel; `src/runtime/queries.ts`, the
-  new largest module, holds 651 lines.
 
 <!-- antislop: allow trailing-negation -->
 <!-- "Decided, not yet built" quotes an existing section heading verbatim. -->
@@ -794,10 +756,6 @@ four Low ones stay open.
   repeat the same shape by listing exported symbols by hand. The change
   `trim-docs-weight` closes it: the file is now an index that names no
   exported symbol, so a rename breaks nothing there.
-- **DEP-2 (resolved by `add-ci-audit-and-linter`): the CI workflow runs no
-  `bun audit` step.** The `check` job now runs `bun audit
-  --audit-level=high` right after `bun install`. A high or critical
-  advisory fails the job. Dependabot still covers version drift alone.
 - **PERF-1: fixed 500 ms polling per tenant.** `src/engine/host.ts:384`
   runs `pollForever` for the outbox drain on a 500 ms loop wrapped in
   `eachTenant`, with the resolution and timer sweeps beside it at `:385` and
@@ -827,31 +785,18 @@ recorded rather than fixed. The RAIL tags are local to this section.
   `minHeight` floor never binds against that larger sum. Risk (Low), carried
   over unchanged: that width clears the 24px minimum target and misses the
   44px enhanced one.
-- **RAIL-3 (resolved by `studio-focus-ring-clipping`): the rail clips its own
-  focus ring.** The rail scrolls on its
-  block axis, and a scroll container on one axis clips the other. The shell
-  draws a 2px ring at a 2px offset, in `global.css`. Risk (Low): the ring's
-  leading edge falls outside the rail's box and disappears.
-- **RAIL-4 (resolved by `studio-steps-rail-drag-reorder`): a move control
-  named no step.** Each one carried the icon alone, labelled "Move earlier"
-  or "Move later", and every row repeated that pair. The grip that replaced
-  both now carries an `aria-label` naming the step
-  (`stepsRail.dragHandle`: "Reorder {step label}. Alt+Up or Alt+Down moves
-  it."), so a screen reader reads a distinct name per row.
 - **RAIL-5: the issue badge marks severity by colour alone.** A blocker takes
   the refusal ink and an advisory the muted ink, in `StepsRail.tsx`. The
   label behind the count omits the severity. Risk (Medium): colour is the
   only carrier, which WCAG 1.4.1 refuses.
-- **A canvas removal drops keyboard focus, and nothing announces it.**
-  `deleteSelection` (`packages/web/src/areas/studio/screens/EditScreen.tsx:818`)
-  clears the selection. The pressed control unmounts with it, so focus lands on
-  `<body>` and the next Tab reaches Fit to view. Remove steps behaved this way
-  before Remove step joined it. Risk: a keyboard or screen-reader user loses
-  their place after every removal (WCAG 2.4.3, and 4.1.3 for the silence). The
-  fix moves focus to the canvas's own tab stop, which
-  `packages/web/src/areas/studio/canvas/CanvasView.tsx:1176-1181` already reassigns,
-  and announces the removal in a polite live region. The canvas now holds one
-  such region, which a removal can reuse.
+- **Nothing announces a canvas removal.** `deleteSelection`
+  (`packages/web/src/areas/studio/screens/EditScreen.tsx:818`) clears the
+  selection and says nothing. Risk: a screen-reader user hears no result after
+  a removal (WCAG 4.1.3). The fix announces the removal in a polite live
+  region. The canvas already holds one such region, which a removal can reuse.
+
+  The focus half closed: `confirmRemoveSelection` (`:844-849`) now sets the
+  pending focus on the open tab, so focus no longer drops to `<body>`.
 - **The canvas node's focus ring draws dashed.** `nodeFocusRing` sets
   `stroke-dasharray: 5 4` (`packages/web/src/areas/studio/canvas/CanvasView.tsx:256`),
   while `design-language.md` asks for a solid 2px ring. Found in the
@@ -930,7 +875,10 @@ recorded rather than fixed. The RAIL tags are local to this section.
   `docs/browser-checks.md`, from `:152` to `:3144`, still name the
   configuration pane or the ribbon bar.
   `.claude/rules/ui-glossary.md` retired both words with the process surface.
-- **STEP-1: at 1280px a condition row runs under the next section.** The
+- **STEP-1: at 1280px a condition row's × remove control wraps onto its own
+  line.** The overflow half closed: the "Only if" fieldset sets
+  `minInlineSize: 0` (`panels/PathsPanel.tsx:162-164`). The history follows.
+  The
   critique of `authoring-command-ink-advisory-role` measured it on
   2026-09-14. The IT Offboarding draft's first path had a condition row.
   - The "Only if" fieldset keeps the default `min-inline-size: min-content`
@@ -945,16 +893,15 @@ recorded rather than fixed. The RAIL tags are local to this section.
     At 1280px the operand select renders about 380px wide, and the row no
     longer overflows its column. In the 806px step column the × remove
     control wraps onto its own line at 1280px and at 1440px.
-- **STEP-2: the guard's label wraps the whole condition builder.** One
-  `<label>` holds the guard text and the builder (`panels/PathsPanel.tsx:348`).
-  - Before a row exists, "+ Add row" is that label's first labelable control
-    (`panels/shared/ConditionBuilder.tsx:540`). Measured 2026-09-14, a click on
-    the label's own text added a row. The button's accessible name then reads
-    every word inside the label, from "guard" to "Developer view".
-  - An empty row's hint links to no control. The value input has no
-    `aria-describedby` pointing at it (`:238`).
-  - Risk (Medium): a stray click adds a row, and a screen reader hears a name
-    without the visible words (WCAG 2.5.3 and 1.3.1).
+- **STEP-2: an empty condition row's hint links to no control.** The value
+  input carries a placeholder and no `aria-describedby`
+  (`panels/shared/ConditionBuilder.tsx:242`). Only the rows' list takes one
+  (`:512`). Risk (Low): a screen reader may not read the hint with the input
+  (WCAG 1.3.1). Unverified with a screen reader since the 2026-09-14 walk.
+
+  The label half closed: one `<div>`, not a `<label>`, now holds the guard
+  hint and the builder (`panels/PathsPanel.tsx:342-353`), so a click on the
+  hint adds no row and the builder's buttons keep their own names.
 - **STEP-3: three literal sizes sit off the type ramp.** The detector flagged
   them on 2026-09-14. The step page's `hint` sets written text at 0.8rem
   (`panels/StepPage.tsx:207`). A condition row's remove glyph sets 1.1rem
@@ -993,13 +940,6 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   what remains.
 
   A placed check no longer raises the banner.
-- **FIELDS-4 (resolved by `studio-focus-ring-clipping`): the entity rail and
-  the editor pane clip the focus ring.** This
-  is RAIL-3 on the Fields tab. The shell's 2px ring at a 2px offset
-  (`packages/web/src/shell/global.css:37`) loses its edge against both scroll
-  boxes (`panels/EntityTabs.tsx:73`, `:86`). On the chosen entry the ring and
-  the 3px current mark (`:128`) share one accent. Risk (Low): the ring still
-  meets WCAG 2.4.7.
 - **FIELDS-5: the Validation disclosure takes its count as its name.** Its
   `<summary>` prints `({carried.length})` alone
   (`panels/shared/FieldValidationEditor.tsx:77`). With no validation key
@@ -1010,7 +950,7 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   arrow keys and no filter. Its landmark is a `nav` named "Editors"
   (`panelsScreen.railLabel`, `packages/web/src/i18n/catalogs/studio.ts:727`).
   An entry's check badge reads "1 issues" for one check
-  (`panels/EntityTabs.tsx:326`), from the key `panelsScreen.issueMark`
+  (`panels/EntityTabs.tsx:338`), from the key `panelsScreen.issueMark`
   (`packages/web/src/i18n/catalogs/studio.ts:730`). Risk (Low): a keyboard
   user presses Tab up to 52 times to cross the rail.
 - **FIELDS-7: the Fields tab's headings and checks lack structure.** The
@@ -1024,30 +964,24 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
 
   Since `forms-card-legend`, the Forms tab's card labels stand at `h2` under
   the header bar's `h1`. The repair matches that level or moves them with it.
-- **FIELDS-9: a group's editor leads with zones a group cannot use.** Its
-  definition half shows "Where values come from"
-  (`panels/FieldCatalogPanel.tsx:882`). It also shows a disabled "Default
-  value" (`:933`), "Validation" (`:937`) and a disabled Technical checkbox
-  (`:863`). Its effect half shows "A participant must fill this in" (`:1076`)
-  and up to 12 "Show on the map" buttons. Each button's accessible name
-  omits its step (`:1008`). The group's one action, the zone "Fields inside
-  this group" (`:948`), comes after "Validation". Measured 2026-09-13 at
-  1400x900, its heading sits at y=1078, 200px below the pane's bottom.
+- **FIELDS-9: a group's More still holds controls a group cannot use.** The
+  field card shows a group the Default value and Validation parts, and a
+  disabled Technical checkbox, all inside More
+  (`panels/FieldCatalogPanel.tsx:1422-1433`). Risk (Low): a group offers
+  three controls that do nothing for it.
 
-  The zone's body looks the same for 18 fields and for none, and its button
-  (`:949`) names no group. A screen reader also reads the "+" leading its
-  label. A nested field's editor names its group only in the move control's
-  value (`:556`). Risk (Medium): the group's one action sits out of view,
-  behind controls a group cannot use.
+  The group's own section looks the same for 18 fields and for none. Its one
+  button reads "+ Add field to this group" (`:1336-1338`): it names no group,
+  and a screen reader reads the "+". The 2026-09-13 walk also found that a
+  nested field's editor names its group only in the move control's value;
+  that part is unverified since.
 
-  This item needs the owner's call before any change. The zone's place after
-  "Validation" is a `studio-app` requirement
-  (`openspec/specs/studio-app/spec.md:3146`). The Non-Goals of
-  `group-child-own-editor` keep "Where values come from" and "Validation" on a
-  group's editor
+  The larger half closed with the field card: a group no longer shows "Where
+  values come from", "Show on the map" or the Read by section, and its "Fields
+  inside this group" section stands before More (`:1334`). The rest needs the
+  owner's call. The Non-Goals of `group-child-own-editor` keep "Validation"
+  on a group's editor
   (`openspec/changes/archive/2026-09-13-group-child-own-editor/design.md:94`).
-  That design also records the owner's own anti-goal "no breadcrumb in the
-  heading" (`:69`).
 - **FIELDS-10: the field editor's type drifts from `DESIGN.md`.** Measured
   2026-09-13, the field's `h3` computes weight 700, where `DESIGN.md:324`
   allows 800 and 400. Its `panelHeading` style
@@ -1071,11 +1005,11 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   field or on the process. The fix touches `src/`.
 - **FIELDS-14: `FieldsTab` walks the field tree once per rail entry.** Each
   call of `FieldsTab` walks the whole tree twice, in `flattenRailFields` and
-  `flattenDraftFields` (`panels/EntityTabs.tsx:367`, `:368`). Each rail entry
-  then walks it once more through `parentIdOf` (`:609`,
+  `flattenDraftFields` (`panels/EntityTabs.tsx:395`, `:396`). Each rail entry
+  then walks it once more through `parentIdOf` (`:676`,
   `panels/fieldCatalogLogic.ts:494`), top-level entries included. Each entry
   also scans the whole check list for its badge count
-  (`panels/EntityTabs.tsx:599`, `draft/panel-rail.ts:98-99`). For N entries
+  (`panels/EntityTabs.tsx:666`, `draft/panel-rail.ts:46`). For N entries
   that makes N + 2 tree walks and N scans of the check list. Risk
   (Informational): the cost grows with the square of the catalog's size and
   stays harmless at 51 entries.
@@ -1141,9 +1075,9 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   function. Risk (Low): one replacer function closes every site that still
   passes a string: `.replace("{field}", () => label)`.
 - **FIELDS-20: a second identical move announces nothing.** `moveField`
-  (`panels/EntityTabs.tsx:550`) writes its sentence straight into the shared
-  live region (`:568`), a pattern that predates this change. `removeField`
-  (`:524`) empties the region first and writes on the next animation frame
+  (`panels/EntityTabs.tsx:617`) writes its sentence straight into the shared
+  live region (`:635`), a pattern that predates this change. `removeField`
+  (`:591`) empties the region first and writes on the next animation frame
   instead. That step matters when one removal sentence repeats, since two
   different sentences announce without it. Two unnamed fields moved into the
   same group, one after another, still produce one sentence twice: the live
@@ -1182,6 +1116,11 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   heuristic gives false positives. Risk (Medium): a guard stops matching after
   an option rename, and the path parks.
 
+  Narrowed 2026-12-18: a choice a published version holds now keeps its
+  stored value (`draft/publishedFields.tsx`'s `PublishedOptionValuesContext`).
+  The gap stays open for a rename or deletion before the first publish, and
+  FIELDCARD-1 records the same gap for a choice rename.
+
   Upgrade entry: extend the reader walk in
   `packages/web/src/areas/studio/draft/key-readers.ts` to report a string
   literal compared with the field.
@@ -1207,15 +1146,6 @@ below predates that change or belongs to another component. The `CHANGES-n`
 tags are local to this section; paths under `panels/` and `screens/` start at
 `packages/web/src/areas/studio/`.
 
-- **CHANGES-2 (resolved by `studio-focus-ring-clipping`): every tab body
-  clips the edge of a focus ring.** The tab body
-  scrolls and sets no inline padding (`screens/EditScreen.tsx:233`). The
-  shell's 2px ring at a 2px offset (`packages/web/src/shell/global.css:37`)
-  loses its edge against either side of that box. On the Changes tab it cuts
-  the Expand all command's right edge, and at 400px the open command's left
-  edge. The change list's row summary insets its own ring instead.
-  This is RAIL-3 and FIELDS-4 on the tab body itself. Risk (Low): the ring
-  still meets WCAG 2.4.7.
 - **CHANGES-3: the Versions screen scrolls sideways at 400px.** Its six-column
   table sits in no scroll box of its own (`screens/VersionsScreen.tsx`).
   Measured 2026-09-13 at 400px, the table reached x=441 and the page scrolled
@@ -1228,9 +1158,9 @@ tags are local to this section; paths under `panels/` and `screens/` start at
   (Medium): the page scrolls sideways, and a UI-string override cannot reach
   those strings.
 - **CHANGES-4: no studio waiting line reaches a screen reader.** Each one is a
-  plain paragraph with no live region. The Changes tab's line sits at
-  `panels/ChangesView.tsx:146`, and the Versions screen's two at
-  `screens/VersionsScreen.tsx:277` and `:358`. The process surface, the
+  plain paragraph with no live region. The Versions screen's two sit at
+  `screens/VersionsScreen.tsx:301` and `:382`. The Changes tab and its
+  `panels/ChangesView.tsx` retired with the six-tab row. The process surface, the
   Processes screen, the Tools screen and the migration plan screen draw
   theirs the same way. Risk (Low): a screen reader hears nothing while a
   body loads (WCAG 4.1.3).
@@ -1382,13 +1312,6 @@ Paths under `panels/` and `screens/` start at `packages/web/src/areas/studio/`.
     headers. The owner picks its look on a mockup first.
   - Risk (Low): an actor in a narrow window scrolls the page sideways to
     reach a nav button.
-- **ROW-1 (resolved by `studio-focus-ring-clipping`): the tab row clips a
-  tab's focus ring at its top and bottom.** The
-  row scrolls sideways (`panels/ProcessTabRow.tsx:44`), so it clips outside
-  its padding box. Measured at 400px, the Forms tab's ring ran from y=288 to
-  335.5. The row's padding box ran from 292 to 332. Both sides of the ring
-  stay, 32px clear of the edge fade. This is CHANGES-2 on the tab row. Risk
-  (Low): the ring still meets WCAG 2.4.7.
 
 ## Open from test-instance-claim-bypass (needs its own OpenSpec change)
 
