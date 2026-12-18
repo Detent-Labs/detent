@@ -53,6 +53,14 @@ describe("parseDraftText issues", () => {
     if (!("issues" in result)) throw new Error("expected an error");
     expect(result.issues.map((i) => i.path)).toEqual(["label.en", "contract.outcomes[0]"]);
   });
+
+  it("names a field's localized label holding an object once, with one issue", () => {
+    const result = parseDraftText('{"fields":[{"id":"fld_a","key":"a","label":{"en":{}}}]}');
+    if (!("issues" in result)) throw new Error("expected an error");
+    expect(result.error.split("fields[0].label.en").length - 1).toBe(1);
+    expect(result.issues).toHaveLength(1);
+    expect(result.issues[0]!.path).toBe("fields[0].label.en");
+  });
 });
 
 describe("formatDraftText", () => {
