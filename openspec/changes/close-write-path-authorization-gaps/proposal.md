@@ -25,7 +25,7 @@ ruled on all four on 2026-12-18.
 - A refused cancel by the starter path carries one text. The instance may have
   finished, or its step may not be cancellable.
 - An assignment counts as live only while the instance runs. The direct read,
-  the visible scope, the started scope and report sharing follow that rule. A
+  the visible scope, the started scope and a report's rows follow that rule. A
   revocation now also holds on the mine scope, so the list and the direct read
   agree.
 - `submitAndTransition` and `POST /instances/:id/submit` answer the write
@@ -59,21 +59,24 @@ None.
   and an administrator.
 - `draft-test-instances`: a plain candidate may not claim a test instance,
   and a delegation names only an actor the instance admits.
-- `assignment-claim-enforcement`: the delegate requirement names the two
-  checks a target meets.
+- `assignment-claim-enforcement`: a test instance's claim admits no
+  candidate. The delegate requirement names the two checks a target meets.
+- `instance-query`: the mine scope honors a revocation.
 
 ## Impact
 
 - Code: `src/runtime/internal.ts`, `claims.ts`, `instances.ts`, `queries.ts`,
-  `src/engine/transition.ts` (claim admission and the delegate callback) and
-  `src/http/routes.ts`.
-- Tests: about 120 test call sites read `.data` or `.currentStepId` off
-  `submitAndTransition`. They move to a test helper that submits and then
-  loads the instance. Six tests change their expectation. They assert a typed
-  refusal to a non-reader, or a candidate's claim on a test instance.
+  `api.ts`, `src/engine/transition.ts` (claim admission and the delegate
+  callback) and `src/http/routes.ts`.
+- Tests: about 50 test call sites read `.data` or `.currentStepId` off
+  `submitAndTransition`. They move to a new helper under `test/helpers/` that
+  submits and then loads the instance. About ten tests change their
+  expectation. They assert a typed refusal to a non-reader, a candidate's
+  claim on a test instance, or the old cancel text.
 - API: the submit body shrinks to the write result. Five routes answer 403
   `authorization` where a non-reader got a typed refusal.
 - Docs: `docs/openapi.yaml`, `docs/decisions.md`,
-  `docs/decisions-archive.md` and `docs/browser-checks.md`.
+  `docs/decisions-archive.md`, `docs/browser-checks.md` and
+  `docs/authoring-guide.md`.
 - Web: no source change. `submitPath` already discards the body. A reader on
   the task screen and the Player keeps every typed refusal those screens read.

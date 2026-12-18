@@ -38,7 +38,8 @@ The code today:
 The owner ruled on 2026-12-18. A test instance's claim admits its starter and
 an administrator only. Every write refusal passes the reader check, and the
 status-before-authority order stays. Submit answers the write result. An
-assignment counts as live only while the instance runs.
+assignment counts as live only while the instance runs. The mine scope honors
+a revocation, so the inbox and the direct read agree.
 
 ## Goals / Non-Goals
 
@@ -110,10 +111,11 @@ the owner named an administrator as a valid target.
 ### 3. One helper sends every write refusal through the reader check
 
 `internal.ts` replaces `refuseUnknownInstance` and `throwToReader` with one
-function, `refuseToNonReader(instanceId, actor, refusal, call)`. It awaits
-`call()`. It catches three cases:
+function, `refuseToNonReader(instanceId, actor, refusal, call, options)`. It
+awaits `call()`. It catches three cases:
 
-- `NotFoundError` for an actor without `ADMIN_ROLE`: it throws `refusal`.
+- `NotFoundError` for an actor without `ADMIN_ROLE`, when `options` sets
+  `unknownAsRefusal`: it throws `refusal`.
 - A write refusal: it calls `loadInstanceForActor`. A load that throws
   `AuthorizationError` makes it throw `refusal`. A load that passes makes it
   rethrow the original error.
@@ -133,10 +135,12 @@ Claim, release and delegate wrap their engine call and their own
 `refuseUnknownInstance` uses today: `actor '<a>' may not act on instance '<i>'`.
 An unknown id and an unreadable instance therefore read the same.
 
-Submit wraps its transaction, and form-draft save wraps its load and authority
-check. Their `refusal` stays `submitRefusal(actor, instanceId)`. The
-unknown-id branch inside both keeps its own `unknownInstanceError`, because it
-already answers the same text.
+Claim, release and delegate set `unknownAsRefusal`. Submit wraps its
+transaction, and form-draft save wraps its load and authority check. Their
+`refusal` stays `submitRefusal(actor, instanceId)`. Neither sets
+`unknownAsRefusal`. Their unknown-id branch keeps its own
+`unknownInstanceError`, which already answers the same text. A reader's
+missing-body `NotFoundError` on submit therefore stays a 500.
 
 An administrator always passes `loadInstanceForActor`, so an administrator
 keeps every typed answer. So does a claimant, a candidate on a running
@@ -152,25 +156,30 @@ where it sees a 409 today.
 `loadInstanceForActor` call and returns `false`. `cancelInstance` then throws
 its own text, `actor '<a>' may not cancel instance '<i>'`. A revoked starter
 reads that text for a finished instance and for a running step that is not
-cancellable.
+cancellable. Two tests in `test/instance-write-reads.test.ts` assert the read
+text today, and they move to the cancel text.
 
 ### 5. An assignment counts as live only while the instance runs
 
 `loadInstanceForActor` tests the claim and the candidacy only when
 `instance.status === "running"`. A finished instance's leftover assignment
 then falls through to the participation ground. A past candidate is a
-principal, so an unrevoked one keeps the read. A revoked one loses it.
+principal, so an unrevoked one keeps the read. A revoked one loses it. The
+record read (`getInstanceRecord`) calls `loadInstanceForActor`, so it follows
+the rule unchanged.
 
 `liveAssignmentFragment` gains the term `status = 'running'`. `status` is a
 generated column of `instances`, which the fragment's relation already holds.
-The visible scope, the started scope and report sharing call the fragment, so
-each follows the direct read.
+The visible scope, the started scope and a report's row narrowing
+(`runReportQuery` in `src/runtime/reports.ts`) call the fragment. Each then
+follows the direct read.
 
 `handleListInstances` sets `notRevokedFor` for `scope=mine` too, for a caller
 without `ADMIN_ROLE`. The principals are `[actor.id, ...actor.roles]`, as for
 `scope=started`. A revoked actor then loses a finished instance's row from the
 mine scope. The row would otherwise list an instance that refuses to open.
-A running instance's row stays, because its assignment is live.
+A running instance's row stays, because its assignment is live. The owner
+chose this term on 2026-12-18.
 
 ### 6. Submit answers the write result
 
@@ -186,7 +195,7 @@ The caller has just committed a transition, and the result names only the
 status and the sequence. An error of that read maps through `mapError`, as
 the view read did.
 
-About 120 test call sites read `.data`, `.currentStepId` or `.history` off
+About 50 test call sites read `.data`, `.currentStepId` or `.history` off
 `submitAndTransition`. A helper in `test/helpers/` submits and then loads the
 instance through `loadInstanceForRead`. Those call sites switch to it.
 `typecheck` finds every site the switch misses, because the write result has
@@ -214,12 +223,25 @@ those types. The browser check confirms both screens.
 - adds submit to that schema's description;
 - states in the 403 texts of claim, release, delegate, submit and draft save
   that a non-reader gets `authorization`;
-- drops the claim text that admits a test instance's candidates.
+- qualifies the 409 of claim, release and delegate: it reaches a reader, and
+  anyone else gets the 403;
+- adds to the delegate 403 that a test-instance target outside the starter
+  and the administrators gets `authorization`;
+- drops the claim text that admits a test instance's candidates;
+- adds the mine-scope revocation term to the `GET /instances` text, and
+  "on a running instance" to each live-assignment phrase there and on
+  `/record`.
 
 `docs/decisions.md` moves CLAIM-1, WRITE-1, WRITE-2 and SUBMIT-1 word for
 word to `docs/decisions-archive.md`, with a closing note. It also gains one
-accepted risk. A revoked starter's write on a running instance succeeds where the same
-write on a finished one fails.
+accepted risk. A revoked starter's write on a running instance succeeds where
+the same write on a finished one fails. The two sections those entries leave
+empty lose their headings and intro paragraphs.
+
+`docs/authoring-guide.md` states two rules this change alters. Its § 9 gains
+one sentence. A test case belongs to its starter, and only the starter and an
+administrator claim its steps. Its delegation paragraph gains the test-case
+target rule.
 
 `docs/browser-checks.md` gains one entry. The task screen claims, releases and
 submits. The Player claims and submits on a test instance.
@@ -229,8 +251,9 @@ submits. The Player claims and submits on a test instance.
 - [A caller read `data` or `currentStepId` from the submit answer] → The
   change is **BREAKING**, and the proposal says so. No repo caller outside
   the tests reads either member.
-- [The test switch misses a call site] → `typecheck` fails on every missed
-  site.
+- [The test switch misses a call site] → `typecheck` fails on every site
+  that reads `data` or `currentStepId`. A site that reads `assignment` still
+  compiles, and the full suite catches it.
 - [An external identity provider names no administrator as a test-instance
   delegate] → No directory holds that
   account's roles. The starter stays a valid target. A test instance belongs
