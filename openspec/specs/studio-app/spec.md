@@ -1216,7 +1216,7 @@ in `contract.outcomes`. The studio SHALL strip nothing else.
 The write SHALL declare the version it seeded from as the draft's
 `baseVersion`. The Versions screen compares the draft against it.
 
-The seeded draft SHALL carry no stored layout. The canvas places steps that
+The seeded draft SHALL have no stored layout. The canvas places steps that
 have no recorded position, so a seeded process renders without one.
 
 Creating a draft for a process with no published version SHALL write a body
