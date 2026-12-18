@@ -2,35 +2,39 @@
 
 ## 1. The page states the interface language
 
-- [ ] 1.1 In `packages/web/src/shell/App.tsx`, add the layout effect of design.md D1. Verify with task 3.1.
+- [ ] 1.1 In `packages/web/src/shell/App.tsx`, add the layout effect of design.md D1. Place it with the other hooks, above `const here = matchShell(pathname)`. Task 3.1 verifies it.
 - [ ] 1.2 Keep the static `lang="en"` in `packages/web/index.html`. Add a comment there: `App` replaces it before the first paint.
 
 ## 2. The studio's own text reads as English
 
 - [ ] 2.1 Give `Chrome` (`packages/web/src/shell/Chrome.tsx`) the optional `contentLang` prop of design.md D2.
-  - With the prop, one wrapper `div` with that `lang` and a compiled flex-column style holds the children.
-  - Without it, the markup stays as today.
-  - Test both cases with `renderToStaticMarkup` in `packages/web/test/shell-contentLang.test.tsx`. The test also asserts that the header sits outside the wrapper.
-- [ ] 2.2 Add `.shell > [lang] > * { width: 100%; }` to `packages/web/src/shell/global.css`, beside the `.shell > *` rule. A comment names the reason. Task 3.2 checks the layout.
-- [ ] 2.3 In `packages/web/src/areas/studio/root.tsx`, pass `contentLang="en"` to `Chrome`. Set `lang="en"` on the area nav's `<nav>`. Assert the nav's `lang` with `renderToStaticMarkup` in the test of 2.1.
+  - With the prop, `.shell` carries `lang={contentLang}` and `<header>` carries `lang={locale}`.
+  - Without it, neither element carries a `lang`.
+  - Add both cases to `packages/web/test/chrome-header.test.tsx`, with `renderToStaticMarkup`.
+- [ ] 2.2 Export `STUDIO_LOCALE = "en"` from `packages/web/src/areas/studio/catalog.ts`. Its `t` reads the constant instead of the literal.
+- [ ] 2.3 In `packages/web/src/areas/studio/root.tsx`, pass `contentLang={STUDIO_LOCALE}` to `Chrome`. Set `lang={STUDIO_LOCALE}` on the area nav's `<nav>`.
+  - Test it in `packages/web/test/studio-pageLanguage.test.tsx`.
+  - Render `StudioArea` with `renderToStaticMarkup`, a session with no roles and `localPath="/"`. That takes the missing-role path and still draws the nav.
+  - Set the `__APP_VERSION__` stand-in as `chrome-header.test.tsx` does.
+  - If a screen import needs the DOM, scan the source of `root.tsx` instead, as `studio-leave-guard.test.ts` does.
 
 ## 3. Coverage in a real browser
 
-- [ ] 3.1 Add `e2e/page-language.e2e.ts` with three checks.
-  - A sign-in under a German interface reads `document.documentElement.lang` as `de`.
-  - A switch to English in the account menu reads `en` with no reload.
-  - On a studio screen under German, the screen's nearest `[lang]` reads `en`, and the account menu's reads `de`.
+- [ ] 3.1 Add `e2e/page-language.e2e.ts`. Read attributes through locators: `expect(page.locator("html")).toHaveAttribute("lang", …)` and `locator.evaluate((el) => el.closest("[lang]")?.getAttribute("lang"))`. Write no bare `document` in the file.
+  - A context with `locale: "de-DE"` and empty storage opens the login screen. The root `lang` reads `de` before sign-in.
+  - A sign-in with the stored `app.locale` set to `de` reads `de`. A switch to English in the account menu reads `en` with no reload.
+  - A language change saved on the profile page sets the root `lang` to that language.
+  - Setup gives an account the stored locale `de` through `PATCH /account/me`. A sign-in from an `en-US` context with empty storage reads `de` once hydration resolves.
+  - On a studio screen under German, the screen's nearest `[lang]` reads `en`. The nav reads `en`, and the account menu's nearest `[lang]` reads `de`.
   - Run the e2e suite in the devcontainer and name the passing tests.
 - [ ] 3.2 Add a `docs/browser-checks.md` entry for the manual part.
-  - The Map tab's process surface reaches the window's bottom edge.
-  - The process list keeps its width.
   - A studio dialog's nearest `[lang]` reads `en`.
-  - A screen reader voices a German admin screen in German.
+  - A screen reader voices a German admin screen in German, and the studio's screens in English.
 
 ## 4. Decisions record
 
-- [ ] 4.1 Move UISTR-4 into `docs/decisions-archive.md` word for word, with a closing note naming this change.
-- [ ] 4.2 Add an entry to `docs/decisions.md` for the authored-text gap of design.md's Non-Goals.
+- [ ] 4.1 Move UISTR-4 into `docs/decisions-archive.md` word for word, with a closing note naming this change. Change the section intro in `docs/decisions.md` from seven points to six.
+- [ ] 4.2 Add an entry to `docs/decisions.md` for the authored-text gap. Name all four sites of design.md's Non-Goals and the `localizedText` fallback.
 
 ## 5. Verification
 
