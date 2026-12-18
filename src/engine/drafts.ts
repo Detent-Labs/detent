@@ -1,8 +1,9 @@
 /**
  * The `drafts` table: one mutable, pre-publish draft per process. The stored
  * body is the authored (uncompiled) shape and is never parsed against
- * `processBody` — only its envelope is checked, since a draft under
- * construction routinely violates the authoring-time invariants. Saving is
+ * `processBody`. A save checks its envelope and the draft shape (container and
+ * string-leaf types), never the authoring-time invariants a draft under
+ * construction routinely violates. Saving is
  * revision-checked optimistic concurrency, the same pattern `transitionSeq`
  * establishes: a conditional `UPDATE` with a caller-supplied expected value,
  * zero affected rows reported as a conflict, never merged.
@@ -11,6 +12,7 @@ import type { SQL } from "bun";
 import { sql, withTransaction } from "./store.js";
 import type { ProcessId } from "../schema/definition.js";
 import { RequestShapeError } from "../errors.js";
+import { checkDraftShape } from "../schema/draft-shape.js";
 
 export type Draft = {
   processId: ProcessId;
@@ -143,8 +145,21 @@ export function checkJsonEnvelope(kind: string, body: unknown, layout: unknown):
   }
 }
 
+const MAX_NAMED_SHAPE_ISSUES = 10;
+
 function checkEnvelope(input: SaveDraftInput): void {
   checkJsonEnvelope("draft", input.body, input.layout);
+  const issues = checkDraftShape(input.body);
+  if (issues.length > 0) {
+    const named = issues
+      .slice(0, MAX_NAMED_SHAPE_ISSUES)
+      .map((i) => (i.path === "" ? i.message : `${i.path} ${i.message}`))
+      .join("; ");
+    const rest = issues.length - MAX_NAMED_SHAPE_ISSUES;
+    throw new RequestShapeError(
+      `draft body has a malformed shape: ${named}${rest > 0 ? `; and ${rest} more` : ""}`,
+    );
+  }
   if (typeof input.revision !== "number" || !Number.isInteger(input.revision) || input.revision < 0) {
     throw new RequestShapeError("draft revision must be a non-negative integer");
   }
@@ -162,7 +177,7 @@ function checkEnvelope(input: SaveDraftInput): void {
  * diff a draft against the version it came from. An unresolvable value would
  * offer a comparison that fails at the point of use, so it is checked on the
  * write path — where this project puts validation that can tighten. The body
- * itself stays unparsed.
+ * is not compiled here.
  */
 async function checkBaseVersionResolves(processId: ProcessId, baseVersion: number, db: SQL): Promise<void> {
   const rows = (await db`

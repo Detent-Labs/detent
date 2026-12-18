@@ -1,6 +1,6 @@
 /**
  * src/engine/drafts.ts: get/save/list/delete against the `drafts` table,
- * revision-checked optimistic concurrency, the envelope-only validation of a
+ * revision-checked optimistic concurrency, the envelope and draft shape validation of a
  * saved body, and the layout/hash independence invariant. DB-backed — skips
  * when DATABASE_URL is unset.
  */
@@ -201,10 +201,18 @@ test.skipIf(!DB)("listDrafts carries the draft's key, label and baseLocale", asy
   expect(entry?.baseLocale).toBe("en");
 });
 
+/** Seeds a row `saveDraft` would refuse, as a body stored before the shape check. */
+async function seedDraftRow(processId: ProcessId, body: unknown): Promise<void> {
+  await sql`
+    INSERT INTO drafts (process_id, body, layout, revision, updated_by, updated_at)
+    VALUES (${processId}, ${body as never}, ${{}}, 0, 'user_a', now())
+  `;
+}
+
 test.skipIf(!DB)("listDrafts reads a malformed name field as null", async () => {
   const processId = pid();
   const { baseLocale: _omitted, ...rest } = invalidBody("x") as { baseLocale: string };
-  await saveDraft(processId, { body: { ...rest, key: 7, label: ["x"] }, layout: {}, revision: 0, updatedBy: "user_a" }, sql);
+  await seedDraftRow(processId, { ...rest, key: 7, label: ["x"] });
   const entry = (await listDrafts(sql)).find((d) => d.processId === processId);
   expect(entry?.key).toBeNull();
   expect(entry?.label).toBeNull();
@@ -214,7 +222,7 @@ test.skipIf(!DB)("listDrafts reads a malformed name field as null", async () => 
 test.skipIf(!DB)("listDrafts drops a label entry that is not a string", async () => {
   const processId = pid();
   const body = { ...(invalidBody("x") as object), label: { en: "Pool", de: 3 } };
-  await saveDraft(processId, { body, layout: {}, revision: 0, updatedBy: "user_a" }, sql);
+  await seedDraftRow(processId, body);
   const entry = (await listDrafts(sql)).find((d) => d.processId === processId);
   expect(entry?.label).toEqual({ en: "Pool" });
 });
@@ -309,7 +317,7 @@ test.skipIf(!DB)("saveDraft rejects an over-size body/layout pair and leaves any
 
 test.skipIf(!DB)("saveDraft accepts a draft of the size a real process definition reaches", async () => {
   const processId = pid();
-  const realisticBody = { ...(invalidBody("v1") as Record<string, unknown>), padding: "x".repeat(200_000) }; // ~200 KB, well under the bound
+  const realisticBody = { ...(invalidBody("v1") as Record<string, unknown>), label: { en: "x".repeat(200_000) } }; // ~200 KB, well under the bound
   const saved = await saveDraft(processId, { body: realisticBody, layout: {}, revision: 0, updatedBy: "user_a" }, sql);
   expect(saved.revision).toBe(0);
 });
@@ -415,4 +423,49 @@ test.skipIf(!DB)("publishing still stamps its own base version over a seeded one
   await markDraftPublished(processId, first.version + 1, sql);
 
   expect((await getDraft(processId, sql))?.baseVersion).toBe(first.version + 1);
+});
+
+// guard-draft-shape-on-every-load: the save refuses a body whose containers or
+// string leaves have the wrong type, and stores an unfinished one.
+async function expectShapeRefusal(body: unknown, messagePart: string): Promise<string> {
+  const processId = pid();
+  await saveDraft(processId, { body: invalidBody("v1"), layout: {}, revision: 0, updatedBy: "user_a" }, sql);
+  let err: unknown;
+  try {
+    await saveDraft(processId, { body, layout: {}, revision: 0, updatedBy: "user_b" } as never, sql);
+  } catch (e) {
+    err = e;
+  }
+  expect(err).toBeInstanceOf(RequestShapeError);
+  expect((err as Error).message).toContain("draft body has a malformed shape:");
+  expect((err as Error).message).toContain(messagePart);
+  const stored = await getDraft(processId, sql);
+  expect(stored?.revision).toBe(0);
+  expect(stored?.updatedBy).toBe("user_a");
+  expect(stored?.body).toEqual(invalidBody("v1"));
+  return (err as Error).message;
+}
+
+test.skipIf(!DB)("saveDraft refuses steps typed as an object and leaves the stored draft unchanged", async () => {
+  const body = { ...(invalidBody("v2") as object), workflow: { initialStep: "step_a", steps: {} } };
+  await expectShapeRefusal(body, "workflow.steps");
+});
+
+test.skipIf(!DB)("saveDraft refuses an object among the outcomes and names its index", async () => {
+  const body = { ...(invalidBody("v2") as object), contract: { outcomes: [{}] } };
+  await expectShapeRefusal(body, "contract.outcomes[0]");
+});
+
+test.skipIf(!DB)("saveDraft names at most ten issues, then the count of the rest", async () => {
+  const body = { ...(invalidBody("v2") as object), contract: { outcomes: Array.from({ length: 13 }, () => ({})) } };
+  const message = await expectShapeRefusal(body, "contract.outcomes[9]");
+  expect(message).not.toContain("contract.outcomes[10]");
+  expect(message).toContain("; and 3 more");
+});
+
+test.skipIf(!DB)("saveDraft stores an unfinished body whose containers and leaves are well-typed", async () => {
+  const processId = pid();
+  const saved = await saveDraft(processId, { body: invalidBody("v1"), layout: {}, revision: 0, updatedBy: "user_a" }, sql);
+  expect(saved.revision).toBe(0);
+  expect((await getDraft(processId, sql))?.body).toEqual(invalidBody("v1"));
 });
