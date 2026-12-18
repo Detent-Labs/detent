@@ -149,6 +149,7 @@ export const en = {
   "draftRepair.conflict": "This draft was changed elsewhere.",
   "draftRepair.reload": "Reload",
   "restoreNotice.message": "Detent kept unsaved changes to this draft in this browser tab.",
+  "restoreNotice.malformed": "This tab kept a copy of unsaved work. Its shape is broken, so the studio cannot restore it.",
   "restoreNotice.restore": "Restore unsaved changes",
   "restoreNotice.discard": "Discard them",
 

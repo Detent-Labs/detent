@@ -20,6 +20,10 @@ import { describe, expect, it } from "bun:test";
  *    holds no save of its own.
  * 4. `adoptDraft` hands `onSavedLayoutChange` the layout it hands `applyReload`,
  *    so a reloaded draft reads clean.
+ * 5. `adoptDraft` checks the fetched body with `checkDraftShape` before `replace`.
+ *    A failing body calls `drop()`, then `onMalformedDraft`, and answers `false`.
+ *    `reload` and the save point restore stop on `false`: a reload sets no failure
+ *    and reads no permission, and a restore never reaches `onRestored`.
  *
  * A source test in the idiom `studio-stash-wiring.test.ts` uses: no harness in
  * this package can click a control or run a request. `scan` returns one name
@@ -104,6 +108,33 @@ function scan(source: string): string[] {
     if (handed !== "record.layout" || saved !== handed) {
       violations.push("adoptDraft does not hand onSavedLayoutChange the record.layout it hands applyReload");
     }
+  }
+
+  if (adopt !== undefined) {
+    const check = adopt.search(/\bcheckDraftShape\s*\(\s*record\.body\s*\)/);
+    const replaceAt = adopt.search(/\breplace\s*\(/);
+    if (check < 0 || replaceAt < 0 || check > replaceAt) violations.push("adoptDraft does not check the shape before replace");
+    const refusal = /\bif\s*\(\s*issues\.length\s*>\s*0\s*\)\s*\{/.exec(adopt);
+    const block = refusal ? braced(adopt, refusal.index + refusal[0].length - 1) : undefined;
+    const dropAt = block?.search(/\bdrop\s*\(\s*\)/) ?? -1;
+    const callAt = block?.search(/\bonMalformedDraft\s*\(\s*record\s*,\s*issues\s*\)/) ?? -1;
+    const returnAt = block?.search(/\breturn\s+false\b/) ?? -1;
+    if (dropAt < 0 || callAt < dropAt || returnAt < callAt) {
+      violations.push("adoptDraft does not drop, call onMalformedDraft and return false, in that order, on a failing body");
+    }
+  }
+
+  const reloadBody = bodyAfter(code, "reload");
+  if (reloadBody === undefined) violations.push("reload not found");
+  else {
+    const stop = reloadBody.search(/\bif\s*\(\s*!adoptDraft\s*\(\s*record\s*\)\s*\)\s*return;/);
+    const after = reloadBody.search(/\bsetFailure\s*\(\s*undefined\s*\)/);
+    if (stop < 0 || after < stop) violations.push("reload does not stop on an adoptDraft that answers false");
+  }
+
+  // `restoreSavePoint`'s first brace pair is a type argument, so the whole file is read.
+  if (!/\bif\s*\(\s*adoptDraft\s*\(\s*record\s*\)\s*\)\s*onRestored\?\.\(\s*record\s*\)/.test(code)) {
+    violations.push("restoreSavePoint calls onRestored whether or not adoptDraft adopted");
   }
 
   return violations;
@@ -207,8 +238,45 @@ describe("DraftToolbar.tsx wires the saved layout", () => {
     expect(scan(copy)).toEqual(["adoptDraft does not hand onSavedLayoutChange the record.layout it hands applyReload"]);
   });
 
+  it("an adoption that replaces before it checks the shape is flagged", () => {
+    const unchecked = mutate(real, /\bcheckDraftShape\(record\.body\)/, "[]");
+    expect(scan(unchecked)).toEqual(["adoptDraft does not check the shape before replace"]);
+  });
+
+  it("a refusal that calls the callback before drop(), so the unmount would keep a copy, is flagged", () => {
+    const swapped = mutate(real, /drop\(\);(\s*)onMalformedDraft\(record, issues\);/, "onMalformedDraft(record, issues);$1drop();");
+    expect(scan(swapped)).toEqual(["adoptDraft does not drop, call onMalformedDraft and return false, in that order, on a failing body"]);
+  });
+
+  it("a refusal that answers true is flagged", () => {
+    const adopted = mutate(real, /(onMalformedDraft\(record, issues\);\s*)return false;/, "$1return true;");
+    expect(scan(adopted)).toContain("adoptDraft does not drop, call onMalformedDraft and return false, in that order, on a failing body");
+  });
+
+  it("a reload that goes on after a refused adoption is flagged", () => {
+    const goes = mutate(real, /if \(!adoptDraft\(record\)\) return;/, "adoptDraft(record);");
+    expect(scan(goes)).toEqual(["reload does not stop on an adoptDraft that answers false"]);
+  });
+
+  it("a save point restore that reports a refused adoption is flagged", () => {
+    const reports = mutate(real, /if \(adoptDraft\(record\)\) onRestored\?\.\(record\);/, "adoptDraft(record);\nonRestored?.(record);");
+    expect(scan(reports)).toEqual(["restoreSavePoint calls onRestored whether or not adoptDraft adopted"]);
+  });
+
   it("whitespace and line breaks inside a call change no verdict", () => {
     const spread = mutate(real, /onSavedLayoutChange\(result\.layout\);/, "onSavedLayoutChange(\n  result.layout\n);");
     expect(scan(spread)).toEqual([]);
+  });
+});
+
+describe("EditScreen.tsx opens the repair screen for a malformed fetch", () => {
+  const screen = stripComments(readFileSync(new URL("../src/areas/studio/screens/EditScreen.tsx", import.meta.url).pathname, "utf8"));
+
+  it("merges the last loaded record under the fetched one, so the permission flags survive a save point restore", () => {
+    expect(screen).toMatch(/onMalformedDraft=\{\(record, issues\) => openRepair\(\{ \.\.\.state\.record, \.\.\.record \}, issues\)\}/);
+  });
+
+  it("hands the surface's own permission report to a restore that carries none", () => {
+    expect(screen).toMatch(/onMalformedDraft: \(record, issues\) => onMalformedDraft\(\{ canPublish, \.\.\.record \}, issues\)/);
   });
 });

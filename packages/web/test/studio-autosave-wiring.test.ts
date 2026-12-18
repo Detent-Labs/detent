@@ -238,7 +238,7 @@ function scan({ toolbar, screen, header }: Sources): string[] {
   const restore = actBody(toolbar, "restore");
   flag(/\bawait flush\(\)[\s\S]*\brequestRestoreSavePoint\([^;]*revision: flushed\.revision/.test(restore), "a restore does not flush first and carry the answer's revision");
   flag(/\bkeptPointName\(point\.name\)/.test(restore), "a restore does not name its kept point");
-  flag(/\badoptDraft\(record\);\s*onRestored\?\.\(record\);/.test(restore), "a restore does not adopt its answer and report it");
+  flag(/\bif \(adoptDraft\(record\)\) onRestored\?\.\(record\);/.test(restore), "a restore does not adopt its answer and report it");
   flag(!/\breload\(/.test(restore), "a restore runs the whole reload");
   flag(/\bif\s*\(\s*!flushed\.saved\s*\)\s*return flushRefusal\(flushed\)/.test(create) && /\bif\s*\(\s*!flushed\.saved\s*\)\s*return flushRefusal\(flushed\)/.test(restore), "a false flush does not stop the act");
   const remove = actBody(toolbar, "remove");
@@ -415,7 +415,7 @@ describe("the autosave's wiring", () => {
   });
 
   it("a reload that keeps the failure is flagged", () => {
-    expect(scan(mutate("toolbar", "adoptDraft(record);\n      setFailure(undefined);", "adoptDraft(record);"))).toEqual(["reload keeps the failure"]);
+    expect(scan(mutate("toolbar", "if (!adoptDraft(record)) return;\n      setFailure(undefined);", "if (!adoptDraft(record)) return;"))).toEqual(["reload keeps the failure"]);
   });
 
   it("a failure landing after the finally is flagged", () => {
@@ -645,7 +645,7 @@ describe("the autosave's wiring", () => {
   });
 
   it("a restore that reloads whole is flagged", () => {
-    expect(scan(mutate("toolbar", "adoptDraft(record);\n      onRestored?.(record);", "reload();\n      onRestored?.(record);"))).toEqual(["a restore does not adopt its answer and report it", "a restore runs the whole reload"]);
+    expect(scan(mutate("toolbar", "if (adoptDraft(record)) onRestored?.(record);", "reload();\n      onRestored?.(record);"))).toEqual(["a restore does not adopt its answer and report it", "a restore runs the whole reload"]);
   });
 
   it("a save point request outside held is flagged", () => {
