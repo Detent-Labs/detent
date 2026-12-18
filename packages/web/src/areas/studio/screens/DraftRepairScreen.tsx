@@ -155,9 +155,14 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
   const [refusal, setRefusal] = useState<{ message: string; detail: string | null } | null>(null);
   const discardRef = useRef<HTMLButtonElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
+  const failureRef = useRef<HTMLParagraphElement>(null);
   // The screen replaces the process surface, whose focused element unmounts with it.
   // The banner is the first thing to read, so focus lands there.
   useEffect(() => bannerRef.current?.focus(), []);
+  // Apply is disabled while saving, so it loses focus. The answer prints under the controls and takes focus.
+  useEffect(() => {
+    if (failure) failureRef.current?.focus();
+  }, [failure]);
 
   const apply = async () => {
     setFailure(null);
@@ -200,6 +205,7 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
       <button type="button" {...ghost(styles.back)} onClick={onBack}>
         {t("draftRepair.back")}
       </button>
+      <h1>{repairProcessLabel(record.body)}</h1>
       <div ref={bannerRef} tabIndex={-1} {...stylex.props(styles.banner)} role="alert">
         <span {...stylex.props(styles.stamp)}>{t("error.failed")}</span>
         <span {...stylex.props(styles.bannerMessage)}>{t("draftRepair.banner")}</span>
@@ -244,15 +250,20 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
           {t("draftToolbar.discard")}
         </button>
       </div>
-      {failure?.kind === "conflict" && (
-        <p role="alert" {...stylex.props(styles.failure)}>
-          <span>{t("draftRepair.conflict")}</span>
-          <button type="button" className="btn btn-secondary" onClick={onReload}>
-            {t("draftRepair.reload")}
-          </button>
+      {failure && (
+        <p ref={failureRef} tabIndex={-1} {...stylex.props(styles.failure)}>
+          {failure.kind === "conflict" ? (
+            <>
+              <span>{t("draftRepair.conflict")}</span>
+              <button type="button" className="btn btn-secondary" onClick={onReload}>
+                {t("draftRepair.reload")}
+              </button>
+            </>
+          ) : (
+            failure.text
+          )}
         </p>
       )}
-      {failure?.kind === "message" && <p role="alert" {...stylex.props(styles.failure)}>{failure.text}</p>}
       {discardOpen && (
         <DiscardDraftDialog
           processLabel={repairProcessLabel(record.body)}

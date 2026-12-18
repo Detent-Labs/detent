@@ -1384,8 +1384,8 @@ this section.
 
 ## Open from guard-draft-shape-on-every-load (small fixes, no spec change)
 
-The final review of `guard-draft-shape-on-every-load` left three small gaps.
-The tags are local to this section.
+The final review and the browser check of `guard-draft-shape-on-every-load`
+left small gaps. The tags are local to this section.
 
 - **KEPT-1: a refused save point restore leaves a kept copy's revision behind.**
   A refused adoption skips `onRestored`, so `followStash` never moves the copy's
@@ -1401,6 +1401,23 @@ The tags are local to this section.
   several members share as a container, the walk follows the first member only.
   The one union today, `viewEntry`, has correct rows. A second union with
   differing children would pass unchecked.
+- **REPAIR-1: issue paths do not lead to the text.** The repair screen lists
+  `workflow.steps[14].paths[2].guard` and the author traces it by hand. The
+  textarea has no line numbers and no jump. A path could select its key.
+- **REPAIR-2: the issue copy speaks schema.** A present key reads "must be an
+  array if present". An outcome name reads "must be a string". The author's
+  word would read better.
+- **REPAIR-3: the textarea pushes the controls below the fold on phones.** At
+  375 by 667 Apply sits about 500 pixels under the issues. Sizing the rows to
+  the body would keep it near.
+- **REPAIR-4: the banner may announce twice.** It carries `role="alert"` and
+  takes focus on mount. Only a screen reader test settles which one to drop.
+
+Two findings from the same browser check predate this change. The studio
+header overflows at 320 pixels: Templates ends at 346 pixels, and
+`/studio/processes` shows the same. The Tools and Templates header buttons
+carry a literal `undefined` in their class attribute. The field border
+contrast of 1.33:1 stays systemic, under SELECTS-11.
 
 ## Open from fix-condition-and-path-builders (needs its own OpenSpec change)
 
