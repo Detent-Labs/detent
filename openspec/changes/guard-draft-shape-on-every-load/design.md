@@ -185,6 +185,7 @@ The design brief, from `/impeccable shape`:
 4. **Layout, top to bottom.**
    - The back link: a ghost button, "← Back to processes", as on the
      not-found state.
+   - One `<h1>` with the process name, read as the discard dialog reads it.
    - The load banner: the 2px refusal box with its tilted stamp. Its message
      reads "This draft cannot open. Its stored definition has a shape the
      studio cannot read."
@@ -210,6 +211,9 @@ The design brief, from `/impeccable shape`:
      The answer merges over the record, and the process surface mounts clean.
    - A 409 prints the conflict sentence under the controls, with Reload. Reload
      runs the first load again.
+   - Every server answer that prints a message focuses that message, which
+     carries `tabIndex={-1}`. Apply is disabled while saving and has lost focus
+     by then. The message has no `role="alert"`, since focus announces it.
    - A 400 prints the server's message under the controls. The shared check
      makes it rare.
    - A 401 ends the session through `useFail`, as every studio request does.
