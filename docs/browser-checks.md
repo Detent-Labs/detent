@@ -7974,6 +7974,6 @@ Open the same step in a second tab and claim it there first. Press Claim in
 the first tab. Pass: the first tab shows the refusal "already claimed". A
 reader still sees the typed refusal.
 
-Open the studio Player on a draft and start a test case as its author. Claim
+Open the studio Player on a draft. Start a test case as its author. Claim
 the first step. Submit it. Pass: the Player shows the next step, and no
 error appears.
