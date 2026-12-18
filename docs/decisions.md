@@ -177,17 +177,6 @@ word. `ROADMAP.md` carries stage-by-stage status.
   supplies the options, and not to the field that binds to that source. A
   change that builds one starts at the data source, never at `FieldDef`. S4
   of the record archived beside `field-model-type-format-control` states it.
-- The pre-trim `docs/current-state.md` said the Runtime API Layer "has no
-  assignment/claim enforcement". `requireSubmitAuthority` in
-  `src/runtime/instances.ts:309` enforces both today, called from
-  `submitAndTransition` and its sibling at `:336` and `:410`. The line was
-  wrong as a statement of the present. Fixing it settled a question the
-  document had never answered: whether it describes the tree as it stands,
-  or collects dated stage records that stay true of their stage. Several
-  other passages read as stage records. The 2026-09-09 audit deferred the
-  fix on that ground. The change `trim-docs-weight` closes it. It replaces
-  `docs/current-state.md` with a per-subsystem index that names no stale
-  symbol claim and describes the tree as it stands.
 - `THIRDPARTY.md:36` lists `postgres:16` as the deployment's database image,
   and `:44` repeats "the deployment pins 16". No tracked file states that
   pin: the devcontainer's Pod spec runs `postgres:latest`, the deployment
@@ -738,35 +727,12 @@ reasoning and the recommended fix. The owner decided the other five on
 2026-09-23. See "Decided, not yet built" and "Accepted risks" above. This
 section records that nothing else tracks the one still open.
 
-- **TEST-1 (resolved by `widen-test-guards`): nothing asserted that every route
-  refuses an uncredentialed request.** `test/http-route-auth.test.ts` reads the
-  route table from `src/http/server.ts` and sends each row a request with no
-  credential. Each route answers 401. A named exemption set holds
-  `POST /auth/login` and `GET /ui-strings`.
 - **DEP-1: CI runs no SAST and no secret scanning.**
   `.github/workflows/check.yml` is the only workflow, and it holds no CodeQL
   or `gitleaks` job. Dependabot covers version drift alone
   (`.github/dependabot.yml`). Risk: a committed credential or a code-level
   pattern reaches `main` unflagged. CodeQL is free for a public repository and
   adds one job.
-- **CQ-1 (resolved by `add-ci-audit-and-linter`): 81 dead `eslint-disable`
-  directives, and no linter.** oxlint 1.85.0 now runs in `bun run check`,
-  pinned as a dev dependency. The original count of 81 undercounted the
-  total. oxlint found 92 dead directive lines, and all 92 are deleted.
-  `--report-unused-disable-directives` fails the script on any new one.
-- **ARCH-1 (resolved by `split-runtime-api`): `src/runtime/api.ts` has grown
-  to 2,673 lines.** The review
-  measured 1,384 on 2026-08-18, itself up from 1,269 the pass before. It is
-  still the largest source file in the repository. Next come
-  `packages/web/src/areas/studio/canvas/CanvasView.tsx` (1,791),
-  `src/schema/definition.ts` (1,428) and
-  `packages/web/src/areas/studio/panels/FieldCatalogPanel.tsx` (1,356). Two
-  test files run longer: `test/runtime-api.test.ts` holds 3,128 lines and
-  `test/http.test.ts` holds 2,562. Risk: a reviewer reading one operation
-  carries the whole file, and two agents editing it contend. The review's fix
-  is a split into sibling modules re-exported from `api.ts`, so no import site
-  changes. `api.ts` is now a 117-line barrel; `src/runtime/queries.ts`, the
-  new largest module, holds 651 lines.
 
 <!-- antislop: allow trailing-negation -->
 <!-- "Decided, not yet built" quotes an existing section heading verbatim. -->
@@ -794,10 +760,6 @@ four Low ones stay open.
   repeat the same shape by listing exported symbols by hand. The change
   `trim-docs-weight` closes it: the file is now an index that names no
   exported symbol, so a rename breaks nothing there.
-- **DEP-2 (resolved by `add-ci-audit-and-linter`): the CI workflow runs no
-  `bun audit` step.** The `check` job now runs `bun audit
-  --audit-level=high` right after `bun install`. A high or critical
-  advisory fails the job. Dependabot still covers version drift alone.
 - **PERF-1: fixed 500 ms polling per tenant.** `src/engine/host.ts:384`
   runs `pollForever` for the outbox drain on a 500 ms loop wrapped in
   `eachTenant`, with the resolution and timer sweeps beside it at `:385` and
@@ -827,17 +789,6 @@ recorded rather than fixed. The RAIL tags are local to this section.
   `minHeight` floor never binds against that larger sum. Risk (Low), carried
   over unchanged: that width clears the 24px minimum target and misses the
   44px enhanced one.
-- **RAIL-3 (resolved by `studio-focus-ring-clipping`): the rail clips its own
-  focus ring.** The rail scrolls on its
-  block axis, and a scroll container on one axis clips the other. The shell
-  draws a 2px ring at a 2px offset, in `global.css`. Risk (Low): the ring's
-  leading edge falls outside the rail's box and disappears.
-- **RAIL-4 (resolved by `studio-steps-rail-drag-reorder`): a move control
-  named no step.** Each one carried the icon alone, labelled "Move earlier"
-  or "Move later", and every row repeated that pair. The grip that replaced
-  both now carries an `aria-label` naming the step
-  (`stepsRail.dragHandle`: "Reorder {step label}. Alt+Up or Alt+Down moves
-  it."), so a screen reader reads a distinct name per row.
 - **RAIL-5: the issue badge marks severity by colour alone.** A blocker takes
   the refusal ink and an advisory the muted ink, in `StepsRail.tsx`. The
   label behind the count omits the severity. Risk (Medium): colour is the
@@ -993,13 +944,6 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   what remains.
 
   A placed check no longer raises the banner.
-- **FIELDS-4 (resolved by `studio-focus-ring-clipping`): the entity rail and
-  the editor pane clip the focus ring.** This
-  is RAIL-3 on the Fields tab. The shell's 2px ring at a 2px offset
-  (`packages/web/src/shell/global.css:37`) loses its edge against both scroll
-  boxes (`panels/EntityTabs.tsx:73`, `:86`). On the chosen entry the ring and
-  the 3px current mark (`:128`) share one accent. Risk (Low): the ring still
-  meets WCAG 2.4.7.
 - **FIELDS-5: the Validation disclosure takes its count as its name.** Its
   `<summary>` prints `({carried.length})` alone
   (`panels/shared/FieldValidationEditor.tsx:77`). With no validation key
@@ -1207,15 +1151,6 @@ below predates that change or belongs to another component. The `CHANGES-n`
 tags are local to this section; paths under `panels/` and `screens/` start at
 `packages/web/src/areas/studio/`.
 
-- **CHANGES-2 (resolved by `studio-focus-ring-clipping`): every tab body
-  clips the edge of a focus ring.** The tab body
-  scrolls and sets no inline padding (`screens/EditScreen.tsx:233`). The
-  shell's 2px ring at a 2px offset (`packages/web/src/shell/global.css:37`)
-  loses its edge against either side of that box. On the Changes tab it cuts
-  the Expand all command's right edge, and at 400px the open command's left
-  edge. The change list's row summary insets its own ring instead.
-  This is RAIL-3 and FIELDS-4 on the tab body itself. Risk (Low): the ring
-  still meets WCAG 2.4.7.
 - **CHANGES-3: the Versions screen scrolls sideways at 400px.** Its six-column
   table sits in no scroll box of its own (`screens/VersionsScreen.tsx`).
   Measured 2026-09-13 at 400px, the table reached x=441 and the page scrolled
@@ -1382,13 +1317,6 @@ Paths under `panels/` and `screens/` start at `packages/web/src/areas/studio/`.
     headers. The owner picks its look on a mockup first.
   - Risk (Low): an actor in a narrow window scrolls the page sideways to
     reach a nav button.
-- **ROW-1 (resolved by `studio-focus-ring-clipping`): the tab row clips a
-  tab's focus ring at its top and bottom.** The
-  row scrolls sideways (`panels/ProcessTabRow.tsx:44`), so it clips outside
-  its padding box. Measured at 400px, the Forms tab's ring ran from y=288 to
-  335.5. The row's padding box ran from 292 to 332. Both sides of the ring
-  stay, 32px clear of the edge fade. This is CHANGES-2 on the tab row. Risk
-  (Low): the ring still meets WCAG 2.4.7.
 
 ## Open from test-instance-claim-bypass (needs its own OpenSpec change)
 
