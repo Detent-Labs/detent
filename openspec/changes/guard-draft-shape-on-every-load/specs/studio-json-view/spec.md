@@ -3,8 +3,8 @@
 ### Requirement: A malformed leaf stops Apply
 
 Apply SHALL run the shared draft shape check, the one the server runs on save.
-That check reads containers, every string leaf outside a union and every
-`LocalizedText` value. A leaf of the wrong type SHALL leave the draft's body as
+That check reads containers, string leaves and `LocalizedText` values. A union
+of objects counts, so the check reads a view note's `text`. A leaf of the wrong type SHALL leave the draft's body as
 it was. A `null` leaf counts as the wrong type. The inline error SHALL name the
 leaf's path once, then what is wrong.
 

@@ -115,14 +115,26 @@ SHALL compare that table with `processBody` in both directions.
 ### Requirement: The draft shape check refuses a wrong type and passes an absent key
 
 The check SHALL refuse a container of the wrong type, `null` included. It SHALL
-refuse a string leaf outside a union that has no string. It SHALL refuse a
-`LocalizedText` value that is no object, or holds a non-string. A missing key
-SHALL pass.
+refuse a string leaf whose value is no string, below a union of objects too. It
+SHALL refuse a `LocalizedText` value that is no object, or holds a non-string.
+It SHALL refuse a top-level key the definition contract does not declare. A
+missing key SHALL pass.
 
 #### Scenario: A localized label holding an object is an issue
 
 - **WHEN** the check reads a body whose `label` is `{ "en": {} }`
 - **THEN** it reports one issue at `label.en`
+
+#### Scenario: A note text holding an object is an issue
+
+- **WHEN** the check reads a body whose first step's view holds a note with
+  `"text": { "en": {} }`
+- **THEN** it reports one issue at `workflow.steps[0].view.fields[0].text.en`
+
+#### Scenario: An undeclared top-level key is an issue
+
+- **WHEN** the check reads a body that carries `"colaboration": {}`
+- **THEN** it reports one issue at `colaboration`
 
 #### Scenario: An absent leaf is no issue
 
