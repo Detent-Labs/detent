@@ -528,10 +528,14 @@ step 82px left at 1440 px and 90px left at 1024 px. The pending node no longer
 stood where the step landed. The second step then landed 280px right of the
 first, where the walk expects 200px.
 
-The fit now latches the first time the canvas shows. A draft that shows with
-steps fits, as before. A draft that shows empty counts as fitted, so no later step
-in that mount moves the canvas. A canvas that first shows after steps arrive on
-another tab still fits. The rule lives in `canvas/fit.ts::autoFitOnShow`.
+The canvas now settles the automatic fit once, the first time it is visible. A
+draft holding steps then fits, as before. A draft holding none counts as fitted,
+so no later step in that mount moves the canvas. The rule lives in
+`canvas/fit.ts::autoFitOnShow`.
+
+A step added while the canvas is hidden fits then. The owner ruled on this case
+on 2026-12-18. A step added on the Steps tab has no spot on screen to jump from.
+An author can still pan or zoom from the first frame, as the live rule says.
 
 *Alternative rejected:* keep the fit on the first step, and correct the browser
 walk. The first step would still jump on Enter, against this change's aim.

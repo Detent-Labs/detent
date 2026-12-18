@@ -1,7 +1,7 @@
 # Tasks
 
 Paths under `studio/` sit in `packages/web/src/areas/studio/`. Tests sit in `packages/web/test/`. Every
-decision named D1 to D18 lives in `design.md`. Each group ends green: typecheck, build and the full suite.
+decision named D1 to D19 lives in `design.md`. Each group ends green: typecheck, build and the full suite.
 
 ## 1. Setup
 

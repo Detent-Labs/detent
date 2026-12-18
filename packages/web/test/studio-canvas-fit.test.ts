@@ -349,7 +349,9 @@ describe("autoFitOnShow: the automatic fit runs once, on the first show", () => 
 
   it("is what CanvasView's effect reads", () => {
     const source = readFileSync(new URL("../src/areas/studio/canvas/CanvasView.tsx", import.meta.url), "utf8");
-    expect(source).toContain("autoFitOnShow(hasFitOnLoad.current, visible, nodePositions.length)");
-    expect(source).toContain('if (step === "fit") fitToView();');
+    // The latch, the wait return before it and the fit after it, in one sequence.
+    expect(source).toMatch(
+      /autoFitOnShow\(hasFitOnLoad\.current, visible, nodePositions\.length\);\s*if \(step === "wait"\) return;\s*hasFitOnLoad\.current = true;\s*if \(step === "fit"\) fitToView\(\);/,
+    );
   });
 });
