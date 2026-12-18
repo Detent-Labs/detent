@@ -7940,3 +7940,20 @@ Reload tab A. Pass: the page loads signed in.
 Change the password in tab A. In tab B, act before its screen refreshes, so
 the request from tab B carries the old token. Pass: tab B stays signed in and
 its next action works.
+
+### Page language (`page-language-follows-locale`)
+
+Source: `page-language-follows-locale` task 3.2.
+
+The `e2e/page-language.e2e.ts` flows read the `lang` attributes. They cannot
+hear a screen reader. This check covers what only a person hears.
+
+Open the studio with the interface set to German. Open a dialog, such as
+Publish. Pass: the dialog's nearest `[lang]` reads `en`. Read it in the
+element inspector: select the dialog, then walk up to the first `lang`.
+
+Start a screen reader with a German voice installed. Open the admin area in
+German. Pass: the screen reads in the German voice.
+
+Open a studio screen in the same session. Pass: the screen's text reads in the
+English voice. The register tab and the account menu still read in the German voice.
