@@ -136,6 +136,7 @@ function scan(source: string): string[] {
     if (propValue(notice.tag, "onRestore") !== "askRestore") violations.push("RestoreNotice onRestore is not askRestore");
     if (propValue(notice.tag, "onDiscard") !== "discardStash") violations.push("RestoreNotice onDiscard is not discardStash");
     if (propValue(notice.tag, "disabled") !== "requestRunning") violations.push("RestoreNotice disabled is not requestRunning");
+    if (propValue(notice.tag, "malformed") !== "stash.malformed === true") violations.push("RestoreNotice malformed is not stash.malformed === true");
   }
 
   // The flag the notice waits on, and the two handlers that honor it when a
@@ -178,6 +179,9 @@ function scan(source: string): string[] {
   // would otherwise focus.
   const run = /\bconst\s+runRestore\s*=\s*\(\)\s*=>\s*\{/.exec(code);
   const runBody = run ? braced(code, run.index + run[0].length - 1) : undefined;
+  // A copy that failed the shape check never reaches `replace`, whatever the notice renders.
+  if (!/\bstash === undefined \|\| stash\.malformed\b/.test(askBody ?? "")) violations.push("askRestore does not refuse a malformed copy");
+  if (!/\bstash === undefined \|\| stash\.malformed\b/.test(runBody ?? "")) violations.push("runRestore does not refuse a malformed copy");
   // A restore puts the copy in the editor at the copy's revision, and deletes it.
   if (runBody !== undefined) {
     if (!/\breplace\(stash\.body\)/.test(runBody)) violations.push("runRestore does not put the copy's body in the editor");
@@ -294,16 +298,30 @@ describe("EditScreen.tsx wires the unsaved-draft stash", () => {
     expect(scan(wrong)).toEqual(["RestoreNotice disabled is not requestRunning"]);
   });
 
+  it("a RestoreNotice that ignores the copy's malformed flag is flagged", () => {
+    const ignored = mutate(real, /\s+malformed=\{stash\.malformed === true\}/, "");
+    expect(scan(ignored)).toEqual(["RestoreNotice malformed is not stash.malformed === true"]);
+    const wrong = mutate(real, /malformed=\{stash\.malformed === true\}/, "malformed={false}");
+    expect(scan(wrong)).toEqual(["RestoreNotice malformed is not stash.malformed === true"]);
+  });
+
   it("a requestRunning that leaves out the publish is flagged", () => {
     const saving = mutate(real, /(\bconst requestRunning = actions\.saving) \|\| actions\.publishing;/, "$1;");
     expect(scan(saving)).toEqual(["requestRunning is not actions.saving || actions.publishing"]);
   });
 
   it("a restore or discard that runs during a save is flagged", () => {
-    const restore = mutate(real, /stash === undefined \|\| requestRunning/, "stash === undefined");
+    const restore = mutate(real, /stash\.malformed \|\| requestRunning/, "stash.malformed");
     expect(scan(restore)).toEqual(["askRestore does not return early while a request runs"]);
     const discard = mutate(real, /(\bconst discardStash = \(\) => \{\s*)if \(requestRunning\) return;\s*/, "$1");
     expect(scan(discard)).toEqual(["discardStash does not return early while a request runs"]);
+  });
+
+  it("a restore that runs on a malformed copy is flagged", () => {
+    const ask = mutate(real, /stash === undefined \|\| stash\.malformed \|\| requestRunning/, "stash === undefined || requestRunning");
+    expect(scan(ask)).toEqual(["askRestore does not refuse a malformed copy"]);
+    const run = mutate(real, /(const runRestore = \(\) => \{\s*if \(stash === undefined) \|\| stash\.malformed/, "$1");
+    expect(scan(run)).toEqual(["runRestore does not refuse a malformed copy"]);
   });
 
   it("a restore that asks with no unsaved work, or never asks, is flagged", () => {

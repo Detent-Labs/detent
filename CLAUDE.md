@@ -369,12 +369,12 @@ shows impact since a ref. After a substantial change lands, re-run
 - The definition contract is the foundation. Change the schema (definition.ts /
   the Zod source) deliberately, never as a side effect of another task. It gets
   its own OpenSpec change with the rule delta written down. It does not mean never.
-- A new `ProcessBody` or `Step` field has hand-kept mirrors in the studio. No type check
-  ties them to the schema, so a grep for schema consumers misses them. Extend them in the
-  same change. That means `KNOWN_KEYS` in `load-guard.ts`, `PROPERTY_WORDS` and
-  `OWNED_LISTS` in `changeSet.ts`, the section arrays in `sectionsFor.ts` and every test
-  that lists expected keys or sections. A `toContain` loop inside such a test stays green
-  when its list goes stale.
+- A new `ProcessBody` or `Step` field has hand-kept mirrors. Most have no type check
+  tying them to the schema, so extend them in the same change. That means `KNOWN_KEYS`
+  and the `DRAFT_SHAPE` rows in `src/schema/draft-shape.ts`, where a test fails until
+  they follow. It means `PROPERTY_WORDS` and `OWNED_LISTS` in `changeSet.ts`, the
+  section arrays in `sectionsFor.ts` and every test that lists keys or sections. A `toContain`
+  loop inside such a test stays green when its list goes stale.
 - An OpenSpec change that changes a rule `docs/authoring-guide.md` states must
   change the guide in the same commit.
 - Every invariant that lands ships with a test that rejects a violating input.

@@ -10,7 +10,7 @@ import { StepsRail } from "../panels/StepsRail.js";
 import { focusAfterStepRemove, STEPS_RAIL_CURRENT_ID } from "../panels/stepRailRow.js";
 import type { PendingStep } from "../draft/pendingStep.js";
 import { StepPage, type WalkNeighbour } from "../panels/StepPage.js";
-import { useDraftToolbarActions, type DraftExit } from "../panels/DraftToolbar.js";
+import { useDraftToolbarActions, type DraftExit, type FetchedDraftRecord } from "../panels/DraftToolbar.js";
 import { ProcessHeaderBar } from "../panels/ProcessHeaderBar.js";
 import { ProcessTabRow, scrollTabIntoRow, tabDomId, tabPanelDomId } from "../panels/ProcessTabRow.js";
 import { ChecksRail } from "../panels/ChecksRail.js";
@@ -58,6 +58,9 @@ import { moveTo } from "../draft/list-ops.js";
 import { JsonView } from "../panels/JsonView.js";
 import { describeCaughtError } from "../errors.js";
 import { useFail } from "../../../shell/useFail.js";
+import type { DraftShapeIssue } from "workflow-engine/schema/draft-shape";
+import { DraftRepairScreen } from "./DraftRepairScreen.js";
+import { malformedRecord, storedBodyIssues } from "./draftRepairLogic.js";
 import { focusAtTop, scrollKeyboardFocusIntoView } from "../focusScroll.js";
 import { resolveDraftLocalizedText } from "../draft/localized-text";
 import type { SectionRequest } from "../panels/stepSummaries.js";
@@ -360,6 +363,10 @@ interface ProcessSurfaceProps {
   onUnappliedJsonChange?: (unapplied: boolean) => void;
   onFlushChange?: (exit: DraftExit | undefined) => void;
   holdSaves?: boolean;
+  /** A reload or a save point restore fetched a body that fails the shape check. The
+   * caller opens the repair screen over it, with the permission flags of the last load
+   * under the record. */
+  onMalformedDraft: (record: FetchedDraftRecord, surfaceCanPublish: boolean, issues: DraftShapeIssue[]) => void;
 }
 
 /**
@@ -389,7 +396,7 @@ function focusTabButton(tab: ProcessTab): void {
  * component state, the data sources panel fetched its list keys on mount, and
  * the field matrix holds its selected cell.
  */
-function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles, go, initialRevision, initialLayout, loadedBaseVersion, loadedCanPublish, navigate, actorId, onUnauthorized, onDirtyChange, onUnappliedJsonChange, onFlushChange, holdSaves }: ProcessSurfaceProps) {
+function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles, go, initialRevision, initialLayout, loadedBaseVersion, loadedCanPublish, navigate, actorId, onUnauthorized, onDirtyChange, onUnappliedJsonChange, onFlushChange, holdSaves, onMalformedDraft }: ProcessSurfaceProps) {
   const { draft, mutate, validation, replace, contentLocale } = useDraft();
   const baseLocale = draft.baseLocale ?? "en";
   const [saveState, setSaveState] = useState<DraftSaveState>(() => initialSaveState(initialRevision, initialLayout));
@@ -549,7 +556,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
   const [restoreAsked, setRestoreAsked] = useState(false);
   const restoreTrigger = useRef<HTMLElement | null>(null);
   const askRestore = () => {
-    if (stash === undefined || requestRunning) return;
+    if (stash === undefined || stash.malformed || requestRunning) return;
     if (dirtyNow || savedUnderNotice) {
       restoreTrigger.current = activeControl();
       setRestoreAsked(true);
@@ -564,7 +571,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
   // effect that runs after the commit: an open dialog keeps the page inert until
   // that commit unmounts it.
   const runRestore = () => {
-    if (stash === undefined) return;
+    if (stash === undefined || stash.malformed) return;
     replace(stash.body);
     setSaveState((s) => ({ ...s, revision: stash.revision, layout: stash.layout }));
     dropStash();
@@ -1083,6 +1090,9 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
     keepCopy: (copy) => {
       if (stash === undefined) stashDraft(tabStorage(), actorId, processId, copy);
     },
+    // The surface's own permission report stands under the record. A reload's record
+    // carries a fresh one and wins.
+    onMalformedDraft: (record, issues) => onMalformedDraft(record, canPublish, issues),
     // The draft changed, so the Versions offer goes. The selection drops what went,
     // or the canvas bar would count a step the draft no longer holds.
     onRestored: (record) => {
@@ -1343,7 +1353,7 @@ function ProcessSurface({ processId, formStepId, tab, view, stepId, token, roles
         {structuralBannerStands(validation, openTab, jsonOpen) && <p {...stylex.props(styles.draftIncomplete)}>{t("app.draftIncomplete")}</p>}
         {/* Either button moves focus to the open tab, which the tab row holds
             over the form editor too. */}
-        {stash && <RestoreNotice onRestore={askRestore} onDiscard={discardStash} disabled={requestRunning} />}
+        {stash && <RestoreNotice onRestore={askRestore} onDiscard={discardStash} disabled={requestRunning} malformed={stash.malformed === true} />}
         {restoreAsked && stash && (
           <RestoreOverChangesDialog
             triggerRef={restoreTrigger}
@@ -1580,11 +1590,15 @@ type EditLoadState =
   | { kind: "loading" }
   | { kind: "not-found" }
   | { kind: "error"; message: string }
+  | { kind: "malformed"; record: DraftRecord; issues: DraftShapeIssue[] }
   | { kind: "loaded"; record: DraftRecord };
 
 export function EditScreen({ processId, formStepId, tab, view, stepId, token, roles, go, navigate, actorId, onUnauthorized, onDirtyChange, onUnappliedJsonChange, onFlushChange, holdSaves }: EditScreenProps) {
   const [state, setState] = useState<EditLoadState>({ kind: "loading" });
   const fail = useFail(onUnauthorized, (e) => setState({ kind: "error", message: describeCaughtError(e) }));
+
+  /** Enters the repair screen over `record`. `load` calls it; a reload or a save point restore that fetches a malformed body calls it with the record and issues it holds. */
+  const openRepair = useCallback((record: DraftRecord, issues: DraftShapeIssue[]) => setState({ kind: "malformed", record, issues }), []);
 
   const load = useCallback(() => {
     let cancelled = false;
@@ -1592,7 +1606,13 @@ export function EditScreen({ processId, formStepId, tab, view, stepId, token, ro
     getDraft(processId, token)
       .then((r) => {
         if (cancelled) return;
-        setState(r ? { kind: "loaded", record: r } : { kind: "not-found" });
+        if (!r) {
+          setState({ kind: "not-found" });
+          return;
+        }
+        const issues = storedBodyIssues(r.body);
+        if (issues.length > 0) openRepair(r, issues);
+        else setState({ kind: "loaded", record: r });
       })
       .catch((e: unknown) => {
         if (cancelled) return;
@@ -1601,7 +1621,7 @@ export function EditScreen({ processId, formStepId, tab, view, stepId, token, ro
     return () => {
       cancelled = true;
     };
-  }, [processId, token, fail]);
+  }, [processId, token, fail, openRepair]);
 
   useEffect(() => load(), [load]);
 
@@ -1637,6 +1657,23 @@ export function EditScreen({ processId, formStepId, tab, view, stepId, token, ro
       </main>
     );
   }
+  if (state.kind === "malformed") {
+    return (
+      <main {...stylex.props(styles.studioScreen)}>
+        <DraftRepairScreen
+          record={state.record}
+          issues={state.issues}
+          token={token}
+          actorId={actorId}
+          onBack={() => navigate({ name: "processes" })}
+          onRepaired={(record) => setState({ kind: "loaded", record })}
+          onReload={() => load()}
+          onDiscarded={() => navigate({ name: "processes" })}
+          onUnauthorized={onUnauthorized}
+        />
+      </main>
+    );
+  }
 
   return (
     <DraftProvider initial={state.record.body as Draft} token={token}>
@@ -1660,6 +1697,7 @@ export function EditScreen({ processId, formStepId, tab, view, stepId, token, ro
         onUnappliedJsonChange={onUnappliedJsonChange}
         onFlushChange={onFlushChange}
         holdSaves={holdSaves}
+        onMalformedDraft={(record, surfaceCanPublish, issues) => openRepair(malformedRecord(state.record, surfaceCanPublish, record), issues)}
       />
     </DraftProvider>
   );

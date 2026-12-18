@@ -237,6 +237,21 @@ test.skipIf(!DB)("a restore leaves base_version alone", async () => {
   expect(restored!.baseVersion).toBe(published.version);
 });
 
+test.skipIf(!DB)("a restore does not run the draft shape check, so a point holding steps as an object restores", async () => {
+  const processId = pid();
+  await seedDraft(processId, "old");
+  const malformed = { ...body("broken"), workflow: { initialStep: "step_a", steps: {} } };
+  await sql`
+    INSERT INTO draft_save_points (save_point_id, process_id, name, body, layout, revision, created_by)
+    VALUES ('spt_malformed', ${processId}, 'broken', ${malformed}, '{}'::jsonb, 0, 'user_a')
+  `;
+
+  const restored = await restoreSavePoint(processId, "spt_malformed", { revision: 0, keepName: "kept", restoredBy: "user_c" }, sql);
+  expect(restored!.revision).toBe(1);
+  expect(restored!.body).toEqual(malformed as never);
+  expect((await getDraft(processId, sql))!.body).toEqual(malformed as never);
+});
+
 test.skipIf(!DB)("a restore answers undefined for no draft and for no such point, and changes nothing", async () => {
   const processId = pid();
   expect(await restoreSavePoint(processId, "spt_missing", { revision: 0, keepName: "k", restoredBy: "u" }, sql)).toBeUndefined();

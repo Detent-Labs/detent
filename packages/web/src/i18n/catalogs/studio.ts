@@ -134,10 +134,24 @@ export const en = {
   "savePoints.savedByTerm": "Saved by",
   "savePoints.savedTerm": "Saved",
 
+  // The repair screen a stored draft that fails the shape check opens (`screens/DraftRepairScreen.tsx`).
+  "draftRepair.back": "← Back to processes",
+  "draftRepair.banner": "This draft cannot open. Its stored definition has a shape the studio cannot read.",
+  "draftRepair.issuesLabel": "Issues in the stored definition",
+  "draftRepair.inputLabel": "Stored definition (JSON)",
+  "draftRepair.apply": "Apply",
+  "draftRepair.saving": "Saving…",
+  "draftRepair.emptyText": "Enter the definition to save.",
+  "draftRepair.countOne": "1 issue remains",
+  "draftRepair.countMany": "{count} issues remain",
+  "draftRepair.conflict": "This draft was changed elsewhere.",
+  "draftRepair.reload": "Reload",
+
   // The notice under the header bar that offers the work a 401 or a browser
   // Back kept in the tab (`panels/RestoreNotice.tsx`). `t` takes no values, so
   // the message names no time and no cause.
   "restoreNotice.message": "Detent kept unsaved changes to this draft in this browser tab.",
+  "restoreNotice.malformed": "This tab kept a copy of unsaved work. Its shape is broken, so the studio cannot restore it.",
   "restoreNotice.restore": "Restore unsaved changes",
   "restoreNotice.discard": "Discard them",
 

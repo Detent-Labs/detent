@@ -45,6 +45,7 @@ bar, the tab row, then one tab body.
 | state line | the header bar's one status text, the whole autosave interface. It reads Unsaved changes, Saving…, Saved just now, Saved at a time or Saved, then the published version. Only Unsaved changes prints in the refusal tone | `panels/ProcessHeaderBar.tsx` (`DraftStateLine`) |
 | save point | a named copy of the draft that an author makes by hand and can come back to. A restore keeps the work it replaces as a second save point. A save point is no version. A publish leaves the points alone, and they go with a discarded draft. Never *snapshot*, *checkpoint* or *backup* | `panels/SavePointsPanel.tsx`, `src/engine/draft-save-points.ts` |
 | restore notice | the notice under the header bar that offers a stored copy of unsaved work. A session end or a browser Back kept it in the tab. It stands over the form editor too | `panels/RestoreNotice.tsx` |
+| repair screen | the screen that stands in for the process surface when a stored draft fails the shape check. It lists the issues and holds the stored body as text to fix, with Apply beside it | `screens/DraftRepairScreen.tsx` |
 | tab row | the row of six tabs over the body | `panels/ProcessTabRow.tsx` |
 | edge fade | the fade at an edge of the tab row with more tabs past it | `panels/ProcessTabRow.tsx` |
 | tab | one of the six. The authoring order runs Map, Steps, Fields, Forms, Checks and Settings | `routing.ts` |

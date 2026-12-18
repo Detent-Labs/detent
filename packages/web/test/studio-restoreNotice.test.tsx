@@ -52,4 +52,23 @@ describe("RestoreNotice", () => {
       expect(t(key).length, key).toBeGreaterThan(0);
     }
   });
+
+  it("offers only the discard for a malformed copy, and says why", () => {
+    const bad = renderToStaticMarkup(<RestoreNotice onRestore={noop} onDiscard={noop} malformed />);
+    expect(bad).toContain(escaped(t("restoreNotice.malformed")));
+    expect(bad).toContain(escaped(t("restoreNotice.discard")));
+    expect(bad).not.toContain(escaped(t("restoreNotice.restore")));
+    expect(bad.match(/<button/g)).toHaveLength(1);
+  });
+
+  it("disables the lone discard of a malformed copy while a request runs", () => {
+    const busy = renderToStaticMarkup(<RestoreNotice onRestore={noop} onDiscard={noop} malformed disabled />);
+    const buttons = [...busy.matchAll(/<button\b[^>]*>/g)];
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]![0]).toContain("disabled");
+  });
+
+  it("carries the malformed sentence in the catalog", () => {
+    expect(en["restoreNotice.malformed"]).toBe("This tab kept a copy of unsaved work. Its shape is broken, so the studio cannot restore it.");
+  });
 });
