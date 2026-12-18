@@ -2541,19 +2541,28 @@ section.
 
 ## Open from page-language-follows-locale (needs its own OpenSpec change)
 
-The change set `<html lang>` from the interface language. It left four
-authored-text sites unmarked. The PAGELANG tag is local to this section.
+The change set `<html lang>` from the interface language. It left authored
+text unmarked everywhere. The PAGELANG tag is local to this section.
 
-- **PAGELANG-1: authored text has no `lang` of its own.** Four sites print
-  a label whose language can differ from the interface. `TemplatesScreen.tsx`
-  resolves template labels in the interface locale through
-  `templateDisplayName` and `localizedText`. The process list in
-  `ProcessesScreen.tsx` prints base-locale labels.
-  `panels/FormPreview.tsx` and `panels/FieldCatalogPanel.tsx` pass the content
-  locale to `FieldForm`. Both previews are inert. `localizedText` returns the
-  first non-empty value when the wanted locale has none. The caller then
-  cannot tell which language it printed. Risk (Medium): a screen reader
-  voices a German label in the interface voice, or the reverse.
+- **PAGELANG-1: authored text has no `lang` of its own.** Every site that
+  prints authored text can print a language other than its region's.
+  Under `.shell lang="en"`, the process surface prints text in the content
+  locale. Sites: `canvas/CanvasView.tsx`, `screens/FormEditorScreen.tsx`,
+  `panels/StepPage.tsx`, `panels/PathsPanel.tsx`, `panels/TimersPanel.tsx`
+  and `panels/FormTabStrip.tsx`, plus the label inputs.
+
+  `TemplatesScreen.tsx` resolves template labels in the interface locale
+  through `templateDisplayName` and `localizedText`. The process list in
+  `ProcessesScreen.tsx` prints base-locale labels. `panels/FormPreview.tsx`
+  and `panels/FieldCatalogPanel.tsx` pass the content locale to `FieldForm`.
+  Both previews are inert.
+
+  The participant's `areas/app/screens/TaskScreen.tsx` and `StartScreen.tsx`
+  print authored text through `resolveText` under the root language. They
+  are not inert, so a follow-up starts there. `localizedText` and
+  `resolveText` return the first non-empty value when the wanted locale has
+  none. The caller cannot tell which language it printed. Risk (Medium): a
+  screen reader voices a German label in the interface voice, or the reverse.
 
   Upgrade entry: `localizedText` returns the locale it used. Each site sets
   `lang` on the label's element. The fix belongs to

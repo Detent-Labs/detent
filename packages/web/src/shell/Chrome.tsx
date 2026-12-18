@@ -159,7 +159,7 @@ interface ChromeProps {
    * keep one line while the header around them wraps. */
   nav?: ReactNode;
   /**
-   * The language of the area's own text, when it differs from `locale`. With it,
+   * The language of the area's own text, when the area states its own language. With it,
    * `.shell` carries `lang={contentLang}` and the header carries
    * `lang={locale}`. Without it, neither element carries a `lang`.
    */

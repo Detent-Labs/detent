@@ -32,8 +32,12 @@ See proposal.md for the why. Four facts shape the approach.
 
 **Non-Goals:**
 
-- Authored and template text. The studio region marks everything inside it as
-  English, and four sites there print text in another locale.
+- Authored and template text, everywhere. The studio region marks all of it as
+  English, yet authored text there prints in the content locale. The canvas,
+  form editor, step page, path and timer panels and form tab strip all show
+  it. The participant's Task and Start screens print it under
+  the root language, with a base-locale fallback. They are not inert. A
+  follow-up starts there.
   - The Templates screen resolves template labels in the interface locale, through
     `templateDisplayName` and `localizedText` (`screens/TemplatesScreen.tsx`).
   - The process list prints each process's base-locale label.
