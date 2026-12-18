@@ -5,7 +5,7 @@ import type { ValidationResult } from "../src/areas/studio/draft/validation.js";
 import { DraftContext, type DraftContextValue } from "../src/areas/studio/draft/store.js";
 import { FieldsTabViews } from "../src/areas/studio/panels/FieldsTabViews.js";
 import { FIELDS_VIEWS, type FieldsView } from "../src/areas/studio/routing.js";
-import { subTabDomId, subTabPanelDomId } from "../src/areas/studio/panels/SubRow.js";
+import { subTabDomId, subTabPanelDomId } from "../src/areas/studio/panels/subTabIds.js";
 
 /**
  * The Fields tab's three views (`studio-process-tabs`: "The Fields tab carries

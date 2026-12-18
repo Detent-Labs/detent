@@ -36,7 +36,7 @@ import {
   parseInstance,
   loadInstanceForRead,
   loadInstanceForActor,
-  throwToReader,
+  refuseToNonReader,
   findStep,
   resolveCollaboration,
   toWriteResult,
@@ -280,7 +280,7 @@ export async function getInstanceView(instanceId: InstanceId, actor: Actor, regi
 
 /**
  * The one refusal a submit or form-draft save gives a caller without standing.
- * A running instance with no assignment, a finished instance (`throwToReader`)
+ * A running instance with no assignment, a finished instance (`refuseToNonReader`)
  * and an unknown id (`unknownInstanceError`) all throw it, so the text names
  * the instance id and nothing else.
  */
@@ -303,8 +303,8 @@ function unknownInstanceError(actor: Actor, instanceId: InstanceId): Error {
  * and `saveInstanceDraft` cannot drift. On a step with an assignment, only
  * the current claimant may act. On a step without one, the instance starter
  * or an `ADMIN_ROLE` holder may act. Throws `InstanceNotRunningError` first,
- * ahead of either authorization branch. Both callers hand that error to
- * `throwToReader`, so only a caller who may read the instance sees it.
+ * ahead of either authorization branch. Both callers run it inside
+ * `refuseToNonReader`, so only a caller who may read the instance sees it.
  */
 function requireSubmitAuthority(instance: Instance, actor: Actor, instanceId: InstanceId): void {
   if (instance.status !== "running") throw new InstanceNotRunningError(instance.instanceId, instance.status);
@@ -332,6 +332,9 @@ function requireSubmitAuthority(instance: Instance, actor: Actor, instanceId: In
  * other automatic-cascade caller's transactional granularity. If that
  * cascade raises `AutomaticCascadeLoop`, the submitted data and manual
  * transition have already committed; this is not a rejected submission.
+ *
+ * Answers the write result (`toWriteResult`) of the state the cascade leaves,
+ * never the instance: a submission authorizes no read.
  */
 export async function submitAndTransition(
   instanceId: InstanceId,
@@ -341,13 +344,12 @@ export async function submitAndTransition(
   registry: DataSourceRegistry,
   db: SQL = sql,
   assignmentRegistry: AssignmentRegistry = createStaticAssignmentRegistry(),
-): Promise<Instance> {
+): Promise<InstanceWriteResult> {
   const store = getStore(db);
   const submitted = data as Record<string, Literal>;
 
-  let committed: Instance;
-  try {
-    committed = await withTransaction(db, async (tx) => {
+  const committed = await refuseToNonReader(instanceId, actor, submitRefusal(actor, instanceId), db, () =>
+    withTransaction(db, async (tx) => {
       const rows = (await tx`SELECT body FROM instances WHERE instance_id = ${instanceId} FOR UPDATE`) as { body: unknown }[];
       if (rows.length === 0) throw unknownInstanceError(actor, instanceId);
       const instance = parseInstance(rows[0].body);
@@ -383,18 +385,12 @@ export async function submitAndTransition(
       const events = droppedAttributeEvents(mapped.dropped, instance.instanceId, instance.version, instance.transitionSeq + 1);
 
       return commitManualTransition(instance, pathId, body, actor, tx, patch, assignmentRegistry, events);
-    });
-  } catch (err) {
-    // The transaction has rolled back, so the read below waits on no row lock.
-    // Only a reader learns the status; everyone else gets the refusal a running
-    // instance gives them (instance-visibility-set).
-    if (err instanceof InstanceNotRunningError) await throwToReader(err, actor, submitRefusal(actor, instanceId), db);
-    throw err;
-  }
+    }),
+  );
 
   const body = await store.resolveBody(committed.processId, committed.version, committed.definitionHash);
   if (!body) throw new NotFoundError(`no published body for process ${committed.processId} version ${committed.version}`);
-  return resolveAutomatic(committed, body, actor, db, assignmentRegistry);
+  return toWriteResult(await resolveAutomatic(committed, body, actor, db, assignmentRegistry));
 }
 
 /**
@@ -408,15 +404,13 @@ export async function submitAndTransition(
  * instance's current step, never accepted from the caller.
  */
 export async function saveInstanceDraft(instanceId: InstanceId, data: unknown, actor: Actor, db: SQL = sql): Promise<InstanceDraft> {
-  const rows = (await db`SELECT body FROM instances WHERE instance_id = ${instanceId}`) as { body: unknown }[];
-  if (rows.length === 0) throw unknownInstanceError(actor, instanceId);
-  const instance = parseInstance(rows[0].body);
-  try {
-    requireSubmitAuthority(instance, actor, instanceId);
-  } catch (err) {
-    if (err instanceof InstanceNotRunningError) await throwToReader(err, actor, submitRefusal(actor, instanceId), db);
-    throw err;
-  }
+  const instance = await refuseToNonReader(instanceId, actor, submitRefusal(actor, instanceId), db, async () => {
+    const rows = (await db`SELECT body FROM instances WHERE instance_id = ${instanceId}`) as { body: unknown }[];
+    if (rows.length === 0) throw unknownInstanceError(actor, instanceId);
+    const loaded = parseInstance(rows[0].body);
+    requireSubmitAuthority(loaded, actor, instanceId);
+    return loaded;
+  });
   return engineSaveInstanceDraft(instanceId, instance.currentStepId, data, actor.id, db);
 }
 
@@ -454,7 +448,7 @@ async function canActorCancelInstance(actor: Actor, instance: Instance, body: Pr
   // the engine's own cancel primitive already no-ops on a non-running one,
   // so this predicate must defer to that rather than gate it. The no-op
   // still answers the instance's status, so the starter must be a reader:
-  // a revocation that names them throws the read AuthorizationError here.
+  // a revocation that names them is refused here.
   //
   // ponytail: `instance.status` comes from an unlocked read, and the engine
   // cancel receives that same snapshot. A finish between the read and the
@@ -464,7 +458,12 @@ async function canActorCancelInstance(actor: Actor, instance: Instance, body: Pr
   // starter was entitled to cancel when the snapshot was read. Upgrade entry
   // point: take the instance row lock before this check.
   if (instance.status !== "running") {
-    await loadInstanceForActor(instance.instanceId, actor, db);
+    try {
+      await loadInstanceForActor(instance.instanceId, actor, db);
+    } catch (err) {
+      if (err instanceof AuthorizationError) return false;
+      throw err;
+    }
     return true;
   }
   // findStep can throw on a body/step mismatch — safe only because the

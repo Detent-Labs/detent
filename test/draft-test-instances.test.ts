@@ -19,6 +19,7 @@ import {
   listAttachments,
   getAttachment,
   claimStep,
+  delegateClaim,
   NotFoundError,
   NotACandidateError,
   AlreadyClaimedError,
@@ -439,6 +440,11 @@ test.skipIf(!DB)("uploadAttachment, listAttachments, and getAttachment apply the
 // status is "running" — claimStep no-ops on anything else. The step's own
 // `assignment` is never declared: every instance below sets its assignment
 // directly via createInstance's opts, bypassing step-entry resolution.
+// The claim tests load the instance for the reader check, and the definition
+// store caches a body by process and version, so they keep a process id apart
+// from the tests above that publish other bodies under `PID`.
+const CLAIM_PID = "proc_drafttest_claim" as ProcessId;
+
 const runningBody = (label: string): ProcessBody =>
   ({
     key: "wf",
@@ -465,9 +471,9 @@ const reloadInstance = async (id: string): Promise<Instance> => {
 };
 
 const unclaimedTestInstance = async (candidates: string[] = [claimant.id]): Promise<Instance> => {
-  const v = await publishBody(PID, runningBody("A"), reg, dataSourceReg);
+  const v = await publishBody(CLAIM_PID, runningBody("A"), reg, dataSourceReg);
   return createInstance(v.definition, {
-    processId: PID,
+    processId: CLAIM_PID,
     version: v.version,
     kind: "test",
     startedBy: starter.id,
@@ -476,9 +482,9 @@ const unclaimedTestInstance = async (candidates: string[] = [claimant.id]): Prom
 };
 
 const claimedRunningTestInstance = async (): Promise<Instance> => {
-  const v = await publishBody(PID, runningBody("A"), reg, dataSourceReg);
+  const v = await publishBody(CLAIM_PID, runningBody("A"), reg, dataSourceReg);
   return createInstance(v.definition, {
-    processId: PID,
+    processId: CLAIM_PID,
     version: v.version,
     kind: "test",
     startedBy: starter.id,
@@ -512,7 +518,7 @@ test.skipIf(!DB)("any other non-candidate stays refused on a test instance", asy
   } catch (e) {
     caught = e;
   }
-  expect(caught).toBeInstanceOf(NotACandidateError);
+  expect(caught).toBeInstanceOf(AuthorizationError);
 
   const reloaded = await reloadInstance(testInst.instanceId);
   expect(reloaded.assignment?.claimedBy).toBeUndefined();
@@ -520,9 +526,9 @@ test.skipIf(!DB)("any other non-candidate stays refused on a test instance", asy
 });
 
 test.skipIf(!DB)("a published instance keeps the strict candidate check for both its starter and an administrator", async () => {
-  const v = await publishBody(PID, runningBody("A"), reg, dataSourceReg);
+  const v = await publishBody(CLAIM_PID, runningBody("A"), reg, dataSourceReg);
   const published = await createInstance(v.definition, {
-    processId: PID,
+    processId: CLAIM_PID,
     version: v.version,
     startedBy: starter.id,
     assignment: { candidates: [claimant.id] },
@@ -570,15 +576,41 @@ test.skipIf(!DB)("the admission does not override an existing claim on a test in
   expect(reloaded.assignment?.claimedBy).toBe(claimant.id);
 });
 
-test.skipIf(!DB)("a plain candidate still claims a test instance's step", async () => {
+test.skipIf(!DB)("a plain candidate cannot claim a test instance's step", async () => {
   const testInst = await unclaimedTestInstance();
-  const claimed = await claimStep(testInst.instanceId, claimant, sql);
-  expect(claimed.assignment?.claimedBy).toBe(claimant.id);
+  let caught: unknown;
+  try {
+    await claimStep(testInst.instanceId, claimant, sql);
+  } catch (e) {
+    caught = e;
+  }
+  expect(caught).toBeInstanceOf(AuthorizationError);
+  const reloaded = await reloadInstance(testInst.instanceId);
+  expect(reloaded.assignment?.claimedBy).toBeUndefined();
+});
+
+test.skipIf(!DB)("a candidate who matches by role cannot claim a test instance's step", async () => {
+  const v = await publishBody(CLAIM_PID, runningBody("A"), reg, dataSourceReg);
+  const testInst = await createInstance(v.definition, {
+    processId: CLAIM_PID,
+    version: v.version,
+    kind: "test",
+    startedBy: starter.id,
+    assignment: { candidates: ["approver"] },
+  });
+  const byRole: Actor = { id: "role_holder", roles: ["approver"] };
+  let caught: unknown;
+  try {
+    await claimStep(testInst.instanceId, byRole, sql);
+  } catch (e) {
+    caught = e;
+  }
+  expect(caught).toBeInstanceOf(AuthorizationError);
 });
 
 test.skipIf(!DB)("the starter and an administrator still need a declared assignment to claim a test instance", async () => {
-  const v = await publishBody(PID, runningBody("A"), reg, dataSourceReg);
-  const testInst = await createInstance(v.definition, { processId: PID, version: v.version, kind: "test", startedBy: starter.id });
+  const v = await publishBody(CLAIM_PID, runningBody("A"), reg, dataSourceReg);
+  const testInst = await createInstance(v.definition, { processId: CLAIM_PID, version: v.version, kind: "test", startedBy: starter.id });
 
   let starterCaught: unknown;
   try {
@@ -595,4 +627,90 @@ test.skipIf(!DB)("the starter and an administrator still need a declared assignm
     adminCaught = e;
   }
   expect(adminCaught).toBeInstanceOf(NotAssignedError);
+});
+
+// --- Delegating a test instance's claim: the target must be able to open it ----
+
+const DELEGATE_ADMIN_ID = "user_delegate_admin";
+const DELEGATE_PLAIN_ID = "user_delegate_plain";
+
+/** Registers `users` in the local account directory for `fn`, then removes them. */
+async function withAccounts(users: { id: string; roles: string[] }[], fn: () => Promise<void>): Promise<void> {
+  for (const u of users) {
+    await sql`INSERT INTO auth_users (user_id, email, password_hash, roles) VALUES (${u.id}, ${`${u.id}@example.com`}, ${"x"}, ${sql.array(u.roles, "TEXT")})`;
+  }
+  try {
+    await fn();
+  } finally {
+    await sql`DELETE FROM auth_users WHERE user_id = ANY(${sql.array(users.map((u) => u.id), "TEXT")})`;
+  }
+}
+
+const refusedText = (id: string, target: string) => `test instance '${id}' admits only its starter or an administrator, not '${target}'`;
+
+test.skipIf(!DB)("a local delegator may delegate a test instance's claim to its starter or to a directory administrator", async () => {
+  await withAccounts(
+    [
+      { id: starter.id, roles: [] },
+      { id: DELEGATE_ADMIN_ID, roles: [ADMIN_ROLE] },
+    ],
+    async () => {
+      const toAdmin = await unclaimedTestInstance();
+      await claimStep(toAdmin.instanceId, starter, sql);
+      const delegatedToAdmin = await delegateClaim(toAdmin.instanceId, starter, DELEGATE_ADMIN_ID, sql);
+      expect(delegatedToAdmin.assignment?.claimedBy).toBe(DELEGATE_ADMIN_ID);
+
+      const toStarter = await unclaimedTestInstance();
+      const localAdmin: Actor = { id: DELEGATE_ADMIN_ID, roles: [ADMIN_ROLE] };
+      await claimStep(toStarter.instanceId, localAdmin, sql);
+      const delegatedToStarter = await delegateClaim(toStarter.instanceId, localAdmin, starter.id, sql);
+      expect(delegatedToStarter.assignment?.claimedBy).toBe(starter.id);
+    },
+  );
+});
+
+test.skipIf(!DB)("a local delegator cannot delegate a test instance's claim to a plain candidate, and the claim stays", async () => {
+  await withAccounts(
+    [
+      { id: starter.id, roles: [] },
+      { id: DELEGATE_PLAIN_ID, roles: [] },
+    ],
+    async () => {
+      const testInst = await unclaimedTestInstance([claimant.id, DELEGATE_PLAIN_ID]);
+      await claimStep(testInst.instanceId, starter, sql);
+
+      let caught: unknown;
+      try {
+        await delegateClaim(testInst.instanceId, starter, DELEGATE_PLAIN_ID, sql);
+      } catch (e) {
+        caught = e;
+      }
+      expect(caught).toBeInstanceOf(AuthorizationError);
+      expect((caught as AuthorizationError).message).toBe(refusedText(testInst.instanceId, DELEGATE_PLAIN_ID));
+      expect((await reloadInstance(testInst.instanceId)).assignment?.claimedBy).toBe(starter.id);
+      expect((await eventsOf(testInst.instanceId)).some((e) => e.kind === "assignment.delegated")).toBe(false);
+    },
+  );
+});
+
+test.skipIf(!DB)("a delegator the local directory does not hold reaches only the starter on a test instance", async () => {
+  // adminActor is absent from auth_users, as under an external identity provider; the
+  // directory administrator below cannot be told apart from any other target there.
+  await withAccounts([{ id: DELEGATE_ADMIN_ID, roles: [ADMIN_ROLE] }], async () => {
+    const refused = await unclaimedTestInstance();
+    await claimStep(refused.instanceId, adminActor, sql);
+    let caught: unknown;
+    try {
+      await delegateClaim(refused.instanceId, adminActor, DELEGATE_ADMIN_ID, sql);
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(AuthorizationError);
+    expect((caught as AuthorizationError).message).toBe(refusedText(refused.instanceId, DELEGATE_ADMIN_ID));
+
+    const allowed = await unclaimedTestInstance();
+    await claimStep(allowed.instanceId, adminActor, sql);
+    const delegated = await delegateClaim(allowed.instanceId, adminActor, starter.id, sql);
+    expect(delegated.assignment?.claimedBy).toBe(starter.id);
+  });
 });

@@ -3,6 +3,7 @@ import type { ActionId, ProcessBody } from "workflow-engine/schema";
 import type { RegistryDescription } from "workflow-engine/engine/registry";
 import {
   allChecksClear,
+  blockingRowCount,
   checksDotState,
   groupChecksBySource,
   groupChecksBySubject,
@@ -490,5 +491,15 @@ describe("issueSeverity", () => {
       if (issueSeverity({ source }) === "advisory") expect(state).toBe("advisory");
       else expect(state).toBe("blocker");
     }
+  });
+});
+
+describe("blockingRowCount", () => {
+  it("counts the blocking rows and skips a view finding", () => {
+    expect(blockingRowCount([{ source: "structural" }, { source: "cel" }, { source: "view" }])).toBe(2);
+  });
+
+  it("reads zero over no issues", () => {
+    expect(blockingRowCount([])).toBe(0);
   });
 });

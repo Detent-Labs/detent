@@ -52,6 +52,8 @@ export const STEP_PAGE_NAME_ID = "step-page-name";
 export const STEP_PAGE_KEY_ID = "step-page-key";
 /** The process's name input in the header bar. */
 export const PROCESS_HEADER_NAME_ID = "process-header-name";
+/** The list that holds the process's name sentence in the header bar. */
+export const PROCESS_HEADER_NAME_CHECK_ID = "process-header-name-check";
 /** The JSON surface's input. */
 export const JSON_SURFACE_INPUT_ID = "json-surface-input";
 

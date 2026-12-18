@@ -898,6 +898,42 @@ system that resulted; this file explains why it took that shape.
   above are those of `37f11867`). It added one table in the
   tenant's own database and one upsert that checks and counts together. It
   also closed audit finding C-7.
+- **SEC-2: no password floor on any write path.** `requireNonBlank` is the
+  whole check on `POST /admin/users/:userId/password`
+  (`src/http/admin-routes.ts:259`), and the route comment states the position
+  at `:248`. `createUser` (`src/auth/users.ts:74`), `setPassword` (`:151`) and
+  `setPasswordById` (`:247`) apply nothing either. Risk: a one-character
+  password reaches storage for an account that may hold `system:admin`. The
+  review recommends a length-only floor in `src/auth/users.ts`, shared by both
+  routes and the CLI.
+
+  Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
+  before 1.0. Shape: a length-only floor of 15 characters in
+  `src/auth/users.ts`, on every write path. NIST SP 800-63B sets 15 for a
+  password-only factor and forbids composition rules. Follow-up change:
+  `password-floor-and-self-rotation`.
+
+  The change `password-policy` shipped 2026-12-17. It replaced the fixed
+  15-character floor with a per-tenant policy that an operator sets. The
+  defaults follow NIST SP 800-63B.
+- **SEC-3: an account cannot rotate its own password.** `PATCH /account/me`
+  accepts `displayName` and `locale` alone
+  (`src/http/account-routes.ts:31`), and the file exposes two handlers,
+  `handleGetAccount` (`:62`) and `handlePatchAccount` (`:113`). Every password
+  write runs through `system:admin` or the recovery CLI. Risk: a holder who
+  suspects their password is exposed must ask an operator, who then knows the
+  new value. It shares `password-policy`, the policy check every password
+  write already runs, so one change covers both.
+
+  Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
+  before 1.0. Shape: `POST /account/password` takes the current and the new
+  password. The account screen gets a field for it. Follow-up change:
+  `password-change-at-login`.
+
+  The change `password-change-at-login` shipped 2026-12-17. The route
+  `POST /account/password` takes the current and the new password. The profile
+  page has a Password section for it. The change also added the login change
+  step and the operator's password editor.
 - **The glossary and the live spec name the Access tab differently.**
   `.claude/rules/ui-glossary.md` names it "Access tab", over
   `panels/AccessPanel.tsx`. `openspec/specs/studio-app/spec.md:4675`,
@@ -1465,3 +1501,272 @@ system that resulted; this file explains why it took that shape.
   Closed by `studio-draft-autosave-and-save-points`: the e2e settle flow is
   green. A label, a drag, an Arrange and a JSON apply save exactly 4 times, and
   5 idle seconds add none. No write re-dirties the draft after an answer.
+
+## Closed by `studio-first-steps-stay-calm`
+
+- **START-3: the name sentence names no locale.** It misleads when
+  `baseLocale` is not `en`. An author who typed an English name still reads
+  "The process needs a name". Change 12's message map should carry the locale.
+
+  Closed by `studio-first-steps-stay-calm`: D13 names the base language in both name sentences.
+
+- **START-1: the name input is not tied to the name sentence.** The input has
+  no `aria-describedby` and no `aria-invalid`. Its accessible name is its
+  placeholder. Change 12 maps each message to its subject, so it should bind
+  each message to its input.
+
+  Closed by `studio-first-steps-stay-calm`: D12 ties the name input to its sentence.
+
+- **CHECKS-11: the blocked Publish stays filled, and one label covers several
+  issues.** Publish keeps its accent fill on a blocked draft. Its reason reads
+  "Blocked by an open issue" over several. Risk (Medium): the primary action
+  invites a press that cannot succeed.
+
+  Closed by `studio-first-steps-stay-calm`: D7 draws a blocked Publish outlined, and a press opens Checks.
+
+## Closed by the 2026-12-18 sweep
+
+- **Two more components read a primitive directly instead of a role.**
+  `packages/form-ui/src/FieldForm.tsx:205-206` sets a tab's issue stamp
+  with `colors.refusal700` and `colors.paper50`, both primitives.
+  `packages/web/src/areas/studio/canvas/CanvasView.tsx` set
+  the terminal/initial stamp circle and its text with `colors.neutral900`,
+  also a primitive. Neither site moved in a design change yet. Each is
+  separate from the `#726e6e` entry above.
+
+  Resolved for the canvas by `studio-map-labels`: the canvas stamp reads
+  `colors.text` on `colors.surface`, and no `neutral900` read remains in
+  `CanvasView.tsx`. The form-ui site stays open.
+
+  Partly closed: the canvas half left `docs/decisions.md` on 2026-12-18. The
+  form-ui stamp stays open there under its own entry.
+
+- **FIELDS-13 (narrowed): two `docs/browser-checks.md` passages still walk
+  a Values tab.** `.claude/rules/ui-glossary.md` already dropped the "field
+  tabs" row this finding once named, since the field editor now has two
+  halves and no tab set (`panels/FieldCatalogPanel.tsx:632-634`,
+  `openspec/specs/studio-app/spec.md:3136-3138`), and it edits a field at any
+  depth. `docs/browser-checks.md` once held two passages that described a
+  Values tab that does not exist. Commit `5e17127e` rewrote them, and no
+  Values tab remains in the file (checked 2026-12-18). Risk (Low): a browser check walks a
+  control that is not there. The next change that touches this screen must
+  rewrite both passages.
+
+  Closed by commit `5e17127e`: no passage in `docs/browser-checks.md` names a
+  Values tab, checked again 2026-12-18.
+
+- **FORMS-19: ten buttons lose their `.btn` classes.** Each one sets a literal
+  `className` and then spreads `stylex.props`, whose own `className` replaces
+  it. Measured 2026-09-14, "← Back to processes" computes three compiled
+  classes and no `btn`. Its ground reads `rgb(240, 240, 240)` in light and
+  `rgb(107, 107, 107)` in dark, the browser's own button face. The form
+  editor's pressed column option loses its box and weight the same way.
+  - The `screens/EditScreen.tsx` back links now join their classes through
+    `ghost` (`:1614`, `:1630`), since `ae610a01`. The other sites are
+    `screens/FormEditorScreen.tsx:1332`, `:1402` and `:1418-1419`. The rest sit at
+    `screens/VersionsScreen.tsx:263`, `screens/ToolsScreen.tsx:199`,
+    `screens/PlayerScreen.tsx:349` and `screens/MigrationPlanScreen.tsx:281`.
+  - Risk (Medium): the back link draws a gray box on every dark studio
+    screen. The unpressed column option looks pressed. The fix joins the
+    literal classes into the spread, as the strip's `ghost` helper does.
+
+  Closed by commit `18c1f079` and the `ghost` helper: every back link spreads
+  `ghost(styles.studioBack)`, and the column option spreads `btn(...)`. A
+  scan on 2026-12-18 found no element that writes a literal `className`
+  before a `stylex.props` spread.
+
+- The pre-trim `docs/current-state.md` said the Runtime API Layer "has no
+  assignment/claim enforcement". `requireSubmitAuthority` in
+  `src/runtime/instances.ts:309` enforces both today, called from
+  `submitAndTransition` and its sibling at `:336` and `:410`. The line was
+  wrong as a statement of the present. Fixing it settled a question the
+  document had never answered: whether it describes the tree as it stands,
+  or collects dated stage records that stay true of their stage. Several
+  other passages read as stage records. The 2026-09-09 audit deferred the
+  fix on that ground. The change `trim-docs-weight` closes it. It replaces
+  `docs/current-state.md` with a per-subsystem index that names no stale
+  symbol claim and describes the tree as it stands.
+
+  Moved 2026-12-18: `trim-docs-weight` closed it, and no passage under `docs/` repeats the claim.
+
+- **TEST-1 (resolved by `widen-test-guards`): nothing asserted that every route
+  refuses an uncredentialed request.** `test/http-route-auth.test.ts` reads the
+  route table from `src/http/server.ts` and sends each row a request with no
+  credential. Each route answers 401. A named exemption set holds
+  `POST /auth/login` and `GET /ui-strings`.
+
+  Moved 2026-12-18: `test/http-route-auth.test.ts` holds the check.
+
+- **CQ-1 (resolved by `add-ci-audit-and-linter`): 81 dead `eslint-disable`
+  directives, and no linter.** oxlint 1.85.0 now runs in `bun run check`,
+  pinned as a dev dependency. The original count of 81 undercounted the
+  total. oxlint found 92 dead directive lines, and all 92 are deleted.
+  `--report-unused-disable-directives` fails the script on any new one.
+
+  Moved 2026-12-18: the `lint` script runs oxlint with `--report-unused-disable-directives`. The pin has since moved past 1.85.0.
+
+- **ARCH-1 (resolved by `split-runtime-api`): `src/runtime/api.ts` has grown
+  to 2,673 lines.** The review
+  measured 1,384 on 2026-08-18, itself up from 1,269 the pass before. It is
+  still the largest source file in the repository. Next come
+  `packages/web/src/areas/studio/canvas/CanvasView.tsx` (1,791),
+  `src/schema/definition.ts` (1,428) and
+  `packages/web/src/areas/studio/panels/FieldCatalogPanel.tsx` (1,356). Two
+  test files run longer: `test/runtime-api.test.ts` holds 3,128 lines and
+  `test/http.test.ts` holds 2,562. Risk: a reviewer reading one operation
+  carries the whole file, and two agents editing it contend. The review's fix
+  is a split into sibling modules re-exported from `api.ts`, so no import site
+  changes. `api.ts` is now a 117-line barrel; `src/runtime/queries.ts`, the
+  new largest module, holds 651 lines.
+
+  Moved 2026-12-18: `src/runtime/api.ts` stands at 118 lines.
+
+- **DEP-2 (resolved by `add-ci-audit-and-linter`): the CI workflow runs no
+  `bun audit` step.** The `check` job now runs `bun audit
+  --audit-level=high` right after `bun install`. A high or critical
+  advisory fails the job. Dependabot still covers version drift alone.
+
+  Moved 2026-12-18: `.github/workflows/check.yml` runs `bun audit --audit-level=high`.
+
+- **RAIL-3 (resolved by `studio-focus-ring-clipping`): the rail clips its own
+  focus ring.** The rail scrolls on its
+  block axis, and a scroll container on one axis clips the other. The shell
+  draws a 2px ring at a 2px offset, in `global.css`. Risk (Low): the ring's
+  leading edge falls outside the rail's box and disappears.
+
+  Moved 2026-12-18: `panels/StepsRail.tsx` pads the rail and its scroll by `focus.reach`.
+
+- **RAIL-4 (resolved by `studio-steps-rail-drag-reorder`): a move control
+  named no step.** Each one carried the icon alone, labelled "Move earlier"
+  or "Move later", and every row repeated that pair. The grip that replaced
+  both now carries an `aria-label` naming the step
+  (`stepsRail.dragHandle`: "Reorder {step label}. Alt+Up or Alt+Down moves
+  it."), so a screen reader reads a distinct name per row.
+
+  Moved 2026-12-18: the grip's `aria-label` reads `stepsRail.dragHandle` with the step label.
+
+- **FIELDS-4 (resolved by `studio-focus-ring-clipping`): the entity rail and
+  the editor pane clip the focus ring.** This
+  is RAIL-3 on the Fields tab. The shell's 2px ring at a 2px offset
+  (`packages/web/src/shell/global.css:37`) loses its edge against both scroll
+  boxes (`panels/EntityTabs.tsx:73`, `:86`). On the chosen entry the ring and
+  the 3px current mark (`:128`) share one accent. Risk (Low): the ring still
+  meets WCAG 2.4.7.
+
+  Moved 2026-12-18: `panels/EntityTabs.tsx` pads both scroll boxes by `focus.reach`.
+
+- **CHANGES-2 (resolved by `studio-focus-ring-clipping`): every tab body
+  clips the edge of a focus ring.** The tab body
+  scrolls and sets no inline padding (`screens/EditScreen.tsx:233`). The
+  shell's 2px ring at a 2px offset (`packages/web/src/shell/global.css:37`)
+  loses its edge against either side of that box. On the Changes tab it cuts
+  the Expand all command's right edge, and at 400px the open command's left
+  edge. The change list's row summary insets its own ring instead.
+  This is RAIL-3 and FIELDS-4 on the tab body itself. Risk (Low): the ring
+  still meets WCAG 2.4.7.
+
+  Moved 2026-12-18: the tab body in `screens/EditScreen.tsx` pads by `focus.reach`.
+
+- **ROW-1 (resolved by `studio-focus-ring-clipping`): the tab row clips a
+  tab's focus ring at its top and bottom.** The
+  row scrolls sideways (`panels/ProcessTabRow.tsx:44`), so it clips outside
+  its padding box. Measured at 400px, the Forms tab's ring ran from y=288 to
+  335.5. The row's padding box ran from 292 to 332. Both sides of the ring
+  stay, 32px clear of the edge fade. This is CHANGES-2 on the tab row. Risk
+  (Low): the ring still meets WCAG 2.4.7.
+
+  Moved 2026-12-18: `panels/ProcessTabRow.tsx` pads the row by `focus.reach`.
+
+## Closed by `page-language-follows-locale`
+
+- **UISTR-4: the page language never follows the interface language.**
+  `packages/web/index.html` fixes `<html lang="en">`, so a screen reader voices
+  a German interface as English (WCAG 3.1.1, Level A). It reaches every
+  screen. Risk (High): German users of assistive technology hear the wrong
+  voice.
+
+  Upgrade entry: the shell sets `document.documentElement.lang` on boot and on
+  each language change. The fix belongs to `unified-shell`.
+
+  Moved 2026-12-18: the shell writes the interface language to the root
+  element's `lang` on every change, and the studio marks its English text.
+
+## Closed by `close-write-path-authorization-gaps`
+
+- **CLAIM-1: a candidate can claim a test instance it cannot open.** The
+  function `loadInstanceForActor` (`src/runtime/internal.ts`) refuses a
+  non-administrative candidate who did not start a test instance. The
+  function `claimStep` (`src/engine/transition.ts`) admits any eligible
+  candidate regardless. Both `authorization` and `instance-visibility-set`
+  state that the engine never hands an actor a task it cannot open. This gap
+  predates `test-instance-claim-bypass`, which neither widens nor closes it.
+  One direction refuses such a claim; the other admits such a read.
+  A delegate carries the same gap. `delegateClaim` never checks the
+  target's candidacy. `loadInstanceForActor` admits that target only as the
+  test instance's own starter or a `system:admin` holder.
+
+  Since `close-instance-reads-on-write-paths`, a candidate who claimed such an
+  instance and lost a double submission gets the opaque 403. A participant in
+  the same race gets 409 `instance-not-running`. The reader rule asks
+  `loadInstanceForActor`, which refuses that candidate.
+
+  Moved 2026-12-18: a test instance admits only its starter and a `system:admin` holder to claim it or take its claim by delegation.
+
+- **WRITE-1: the write routes still answer a caller who may not read with the
+  instance's existence.** Claim, release and delegate answer 409
+  `instance-not-running` for a finished instance. They answer 403
+  `authorization` for an unknown instance id to a caller without `system:admin`,
+  as the next paragraphs state. On a
+  running instance, claim answers the typed 403
+  `not-assigned`, `not-a-candidate` or `already-claimed`. Release and delegate
+  answer `not-claimant`. Submit and form-draft save answer `not-claimed` or
+  `not-claimant`.
+
+  Each of those 403 types separates a running instance from a finished one.
+  Claim, release and delegate check status before authority. The `runtime-api`
+  requirement "An operation targeting a non-running instance is rejected at
+  the boundary" sets that order. The owner ruled on 2026-10-11 to keep it.
+
+  The task screen and the studio Player both read `not-claimed` and
+  `not-claimant`. Closing those two types needs a web change in the app area
+  and the studio area.
+
+  The change `harden-http-error-surface` (audit finding C-17) shipped the
+  answer for an unknown id. A caller without `system:admin` gets the opaque 403
+  `authorization`, never a 404. That matches the answer submit, form-draft save
+  and the visibility routes give an unknown id. A `system:admin` holder gets
+  the `NotFoundError` answer. The typed refusals above still tell a caller that
+  an instance exists, and WRITE-1 keeps that gap open.
+
+  One difference stays by design. On a running instance, a revoked starter's
+  cancel or assignment-less submit succeeds. The same call on a finished
+  instance answers 403. The pair of answers tells the caller whether the
+  instance runs. It never tells the caller the status.
+
+  A revoked starter's refused cancel carries one of two texts. The text says
+  "may not read" when the instance has finished. It says "may not cancel" when
+  the running step is not cancellable. The refusal text therefore separates
+  those two cases.
+
+  Moved 2026-12-18: a caller who may not read the instance gets the opaque 403 `authorization` on every write refusal.
+
+- **WRITE-2: a terminal step's leftover assignment still counts as live.** The
+  function `liveAssignmentFragment` (`src/runtime/queries.ts`) and the function
+  `loadInstanceForActor` (`src/runtime/internal.ts`) do not check the instance
+  status. The function `toWriteResult` filters on a running instance, because a
+  completed instance can keep an assignment. A revoked starter who is a
+  candidate in a completed instance's leftover assignment therefore keeps the
+  started-scope row and the record read.
+
+  This predates `close-instance-reads-on-write-paths`. The direct read and
+  `scope=visible` behave the same. That change spreads the behavior to the
+  started scope and the record read. It makes no fix.
+
+  Moved 2026-12-18: an assignment counts as live only while the instance runs, and `scope=mine` honors a revocation.
+
+- **SUBMIT-1: the submit route's body goes to a writer who may not read.** The
+  route `POST /instances/:id/submit` answers the full `Instance`. On
+  2026-10-11 the owner ruled that body out of scope for
+  `close-instance-reads-on-write-paths`. No follow-up change is planned yet.
+
+  Moved 2026-12-18: submit answers the write result and no longer returns the instance.

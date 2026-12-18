@@ -132,10 +132,11 @@ test("the zoom key announces the level and Escape in the menu returns to the ste
   await expect(page.locator("[data-kind=edge]")).toHaveCount(edges);
 });
 
-test("End then Enter on the new-step item adds a step and a way out and focuses the new way out", async ({ page }) => {
+test("End then Enter on the new-step item asks the name, then adds a step and a way out and focuses the new way out", async ({ page }) => {
   const nodes = await openMap(page);
   const steps = await nodes.count();
   const edges = await page.locator("[data-kind=edge]").count();
+  const source = ((await nodes.first().locator("foreignObject").first().textContent()) ?? "").trim();
   await focusFirstNode(nodes);
   await page.keyboard.press("c");
   await expect(page.getByRole("menu")).toBeVisible();
@@ -143,9 +144,15 @@ test("End then Enter on the new-step item adds a step and a way out and focuses 
   await expect(page.getByRole("menuitem", { name: "A new step" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu")).toBeHidden();
+  // A pending step asks the name first and writes nothing yet.
+  await expect(page.getByRole("textbox", { name: "New step" })).toBeFocused();
+  await expect(nodes).toHaveCount(steps);
+  await page.keyboard.type("Approve");
+  await page.keyboard.press("Enter");
   await expect(nodes).toHaveCount(steps + 1);
   await expect(page.locator("[data-kind=edge]")).toHaveCount(edges + 1);
   await expect(page.locator("[data-kind=edge]:focus")).toHaveCount(1);
+  await expect(page.getByRole("status").filter({ hasText: `Added a way out from ${source} to Approve.` })).toHaveCount(1);
   // The new step comes into view with its way out.
   const frameBox = await page.locator("[role=application]").locator("..").boundingBox();
   const added = nodes.nth(steps);
@@ -163,4 +170,215 @@ test("End then Enter on the new-step item adds a step and a way out and focuses 
       );
     })
     .toBe(true);
+});
+
+/** A client point on the canvas where a press meets no node, path or pending
+ * step: the canvas `<svg>` itself or the frame around it. */
+async function emptyCanvasPoint(page: Page): Promise<{ x: number; y: number }> {
+  const svg = page.locator("[role=application]");
+  const box = await svg.locator("..").boundingBox();
+  if (!box) throw new Error("the canvas frame has no box");
+  const candidates: { x: number; y: number }[] = [];
+  for (let fy = 0.9; fy >= 0.3; fy -= 0.1) {
+    for (let fx = 0.1; fx <= 0.9; fx += 0.1) candidates.push({ x: box.x + box.width * fx, y: box.y + box.height * fy });
+  }
+  const found = await svg.evaluate(
+    (el, spots) =>
+      spots.find((spot) => {
+        const hit = el.ownerDocument.elementFromPoint(spot.x, spot.y);
+        return hit === el || hit === el.parentElement;
+      }) ?? null,
+    candidates,
+  );
+  if (found === null) throw new Error("no empty canvas point in the frame");
+  return found;
+}
+
+test("the canvas bar's Add step asks the name: Esc returns to the button, Enter adds, selects and focuses the step", async ({ page }) => {
+  const nodes = await openMap(page);
+  const steps = await nodes.count();
+  const addStep = page.locator("#studio-canvas-bar-add-step");
+  const name = page.getByRole("textbox", { name: "New step" });
+
+  // Esc writes nothing and hands focus back to the pressed control.
+  await addStep.click();
+  await expect(name).toBeFocused();
+  await expect(nodes).toHaveCount(steps);
+  await page.keyboard.press("Escape");
+  await expect(name).toHaveCount(0);
+  await expect(nodes).toHaveCount(steps);
+  await expect(addStep).toBeFocused();
+
+  // Enter adds the named step, selects it, and moves focus to its node.
+  await addStep.click();
+  await expect(name).toBeFocused();
+  await page.keyboard.type("Bar step");
+  await page.keyboard.press("Enter");
+  await expect(nodes).toHaveCount(steps + 1);
+  await expect(page.locator(".canvas-node:focus")).toHaveCount(1);
+  await expect(page.locator(".canvas-node:focus")).toContainText("Bar step");
+  await expect(page.getByRole("button", { name: "Remove step", exact: true })).toBeVisible();
+});
+
+test("a press on empty canvas commits a typed pending name and leaves focus on the canvas", async ({ page }) => {
+  const nodes = await openMap(page);
+  const steps = await nodes.count();
+  await page.locator("#studio-canvas-bar-add-step").click();
+  await expect(page.getByRole("textbox", { name: "New step" })).toBeFocused();
+  await page.keyboard.type("Blur step");
+  const empty = await emptyCanvasPoint(page);
+  await page.mouse.click(empty.x, empty.y);
+  await expect(nodes).toHaveCount(steps + 1);
+  await expect(page.locator(".canvas-node", { hasText: "Blur step" })).toHaveCount(1);
+  // The press moves focus to the canvas, never to the page body.
+  await expect(page.locator("[role=application]")).toBeFocused();
+});
+
+test("a connect drop on empty canvas asks the name, then adds the step and its way out and focuses the step", async ({ page }) => {
+  const nodes = await openMap(page);
+  const steps = await nodes.count();
+  const edges = await page.locator("[data-kind=edge]").count();
+  const source = nodes.first();
+  const sourceId = await source.getAttribute("data-step-id");
+  await source.hover();
+  const point = page.locator(`[data-docking-step-id="${sourceId}"] [data-docking-point^="right"] rect`).first();
+  await expect(point).toBeVisible();
+  const from = await point.boundingBox();
+  if (!from) throw new Error("the docking point has no box");
+  const empty = await emptyCanvasPoint(page);
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(empty.x, empty.y, { steps: 8 });
+  await page.mouse.up();
+  const name = page.getByRole("textbox", { name: "New step" });
+  await expect(name).toBeFocused();
+  await expect(nodes).toHaveCount(steps);
+  await page.keyboard.type("Connect step");
+  await page.keyboard.press("Enter");
+  await expect(nodes).toHaveCount(steps + 1);
+  await expect(page.locator("[data-kind=edge]")).toHaveCount(edges + 1);
+  await expect(page.locator(".canvas-node:focus")).toContainText("Connect step");
+});
+
+/** Drags from a step's right docking point to empty canvas and returns the
+ * source step's id. The drop asks the new step's name. */
+async function connectDropOnEmpty(page: Page, nodes: Locator): Promise<string> {
+  const source = nodes.first();
+  const sourceId = await source.getAttribute("data-step-id");
+  if (!sourceId) throw new Error("the first node has no step id");
+  await source.hover();
+  const point = page.locator(`[data-docking-step-id="${sourceId}"] [data-docking-point^="right"] rect`).first();
+  await expect(point).toBeVisible();
+  const from = await point.boundingBox();
+  if (!from) throw new Error("the docking point has no box");
+  const empty = await emptyCanvasPoint(page);
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(empty.x, empty.y, { steps: 8 });
+  await page.mouse.up();
+  return sourceId;
+}
+
+/** The step page follows the canvas selection, so the steps rail's current
+ * row names the one selected step. The rail stays mounted on the Map tab. */
+const currentRow = (page: Page): Locator => page.locator("#studio-steps-rail-current");
+
+test("Esc after a connect drop writes nothing and returns focus to the source step", async ({ page }) => {
+  const nodes = await openMap(page);
+  const steps = await nodes.count();
+  const sourceId = await connectDropOnEmpty(page, nodes);
+  const name = page.getByRole("textbox", { name: "New step" });
+  await expect(name).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(name).toHaveCount(0);
+  await expect(nodes).toHaveCount(steps);
+  await expect(page.locator(`.canvas-node[data-step-id="${sourceId}"]`)).toBeFocused();
+});
+
+test("Esc after a bar drag writes nothing and returns focus to the canvas", async ({ page }) => {
+  const nodes = await openMap(page);
+  const steps = await nodes.count();
+  const control = await page.locator("#studio-canvas-bar-add-step").boundingBox();
+  if (!control) throw new Error("the bar's step control has no box");
+  const empty = await emptyCanvasPoint(page);
+  await page.mouse.move(control.x + control.width / 2, control.y + control.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(empty.x, empty.y, { steps: 8 });
+  await page.mouse.up();
+  const name = page.getByRole("textbox", { name: "New step" });
+  await expect(name).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(name).toHaveCount(0);
+  await expect(nodes).toHaveCount(steps);
+  await expect(page.locator("[role=application]")).toBeFocused();
+});
+
+test("a blur commit after a connect drop selects the new step", async ({ page }) => {
+  const nodes = await openMap(page);
+  const steps = await nodes.count();
+  await connectDropOnEmpty(page, nodes);
+  await expect(page.getByRole("textbox", { name: "New step" })).toBeFocused();
+  await page.keyboard.type("Connect blur");
+  // A press outside the canvas: it blurs the input and selects nothing itself.
+  await page.mouse.click(2, 2);
+  await expect(nodes).toHaveCount(steps + 1);
+  await expect(currentRow(page)).toContainText("Connect blur");
+});
+
+test("a blur commit from the way-out menu selects the new step", async ({ page }) => {
+  const nodes = await openMap(page);
+  const steps = await nodes.count();
+  await focusFirstNode(nodes);
+  await page.keyboard.press("c");
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: "A new step" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("textbox", { name: "New step" })).toBeFocused();
+  await page.keyboard.type("Menu blur");
+  await page.mouse.click(2, 2);
+  await expect(nodes).toHaveCount(steps + 1);
+  await expect(currentRow(page)).toContainText("Menu blur");
+});
+
+test("on a zoomed canvas the pending input takes focus at its final size, and the pan shows it", async ({ page }) => {
+  const nodes = await openMap(page);
+  await focusFirstNode(nodes);
+  for (let press = 0; press < 4; press += 1) await page.keyboard.press("+");
+  await expect(page.getByRole("status").filter({ hasText: /^Map at \d+ percent$/ })).toContainText("200 percent");
+
+  // Records the input's height at its first focus. Panzoom paints a pan on
+  // the next animation frame, so the transform cannot show the order. The
+  // size can: a focus one render ahead of the scale read draws the input at
+  // the stale scale, twice its height at 200 percent.
+  await page.locator("body").evaluate((body) => {
+    const doc = body.ownerDocument;
+    doc.addEventListener(
+      "focusin",
+      (event: { target: unknown }) => {
+        const target = event.target as typeof body;
+        if (body.dataset.firstFocusHeight !== undefined || !target.closest("[data-pending-step]")) return;
+        body.dataset.firstFocusHeight = String(target.getBoundingClientRect().height);
+      },
+      true,
+    );
+  });
+  await page.locator("#studio-canvas-bar-add-step").click();
+  const name = page.getByRole("textbox", { name: "New step" });
+  await expect(name).toBeFocused();
+
+  const first = Number(await page.locator("body").getAttribute("data-first-focus-height"));
+  const settled = await name.boundingBox();
+  if (!settled) throw new Error("the pending input has no box");
+  // The input draws at 14px text at any zoom (D18), already at its first focus.
+  expect(Math.abs(first - settled.height)).toBeLessThan(1);
+  // The pan shows the whole input inside the canvas frame.
+  const frame = await page.locator("[role=application]").locator("..").boundingBox();
+  if (!frame) throw new Error("the canvas frame has no box");
+  await expect
+    .poll(async () => {
+      const box = await name.boundingBox();
+      return !!box && box.x >= frame.x - 1 && box.x + box.width <= frame.x + frame.width + 1 && box.y >= frame.y - 1 && box.y + box.height <= frame.y + frame.height + 1;
+    })
+    .toBe(true);
+  await page.keyboard.press("Escape");
 });

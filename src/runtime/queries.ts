@@ -129,10 +129,10 @@ export type InstanceListFilter = {
   // what switches listInstances onto the visibility read; absent leaves every
   // existing scope byte-for-byte unchanged.
   visibleTo?: { actorId: string; principals: string[] };
-  // A revoked starter's instance leaves the started scope (instance-visibility-set,
-  // "A revocation holds on the started scope"): the row passes when no denial
-  // names `actorId`, or when `liveAssignmentFragment` matches. Set by the HTTP
-  // layer for scope=started and never for an administrator, whom a revocation
+  // A revoked actor's instance leaves the started and mine scopes
+  // (instance-visibility-set): the row passes when no denial names `actorId`,
+  // or when `liveAssignmentFragment` matches. Set by the HTTP layer for
+  // scope=started and scope=mine, and never for an administrator, whom a revocation
   // never reaches; `principals` is `[actor.id, ...actor.roles]`, the set
   // `isEligibleCandidate` tests on the direct read. Absent compiles to `TRUE`.
   // Deliberately not a member of `InstanceQueryFilter`: reports narrow
@@ -328,21 +328,24 @@ export function buildInstanceWhere(filter: InstanceWhereFilter, db: SQL) {
 }
 
 /**
- * The live-assignment test: the actor holds the claim on the instance's current
+ * The live-assignment test: the instance runs, and the actor holds the claim on its current
  * step, or nobody holds it and the actor is a candidate, by id or through one of
  * `principals`. One fragment serves the assignment branch of `scope=visible`
- * (`buildVisibleRowSet`) and the revocation override of `scope=started`
- * (`buildInstanceWhere`'s `notRevokedFor`), so the two cannot drift. It reads the
+ * (`buildVisibleRowSet`) and the revocation override of `buildInstanceWhere`'s
+ * `notRevokedFor`, which the `started` and `mine` scopes and the report rows
+ * set, so the readers cannot drift. It reads the
  * unqualified `body` column, so `instances` must be the relation in scope.
  */
 function liveAssignmentFragment(actorId: string, principals: string[], db: SQL) {
   const rolesArr = principals.length > 0 ? db.array(principals, "TEXT") : null;
   return db`(
-    body->'assignment'->>'claimedBy' = ${actorId}
-    OR (body->'assignment'->>'claimedBy' IS NULL AND (
-      body->'assignment'->'candidates' @> to_jsonb(${actorId}::text)
-      OR (${rolesArr}::text[] IS NOT NULL AND body->'assignment'->'candidates' ?| ${rolesArr})
-    ))
+    status = 'running' AND (
+      body->'assignment'->>'claimedBy' = ${actorId}
+      OR (body->'assignment'->>'claimedBy' IS NULL AND (
+        body->'assignment'->'candidates' @> to_jsonb(${actorId}::text)
+        OR (${rolesArr}::text[] IS NOT NULL AND body->'assignment'->'candidates' ?| ${rolesArr})
+      ))
+    )
   )`;
 }
 

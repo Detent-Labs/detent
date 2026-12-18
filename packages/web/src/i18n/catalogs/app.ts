@@ -7,11 +7,6 @@ import type { UiLocale } from "../locale.js";
  * another area.
  */
 export const en = {
-  "login.title": "Log in",
-  "login.email": "Email",
-  "login.password": "Password",
-  "login.submit": "Log in",
-  "login.failed": "That email or password didn't work.",
   "nav.myTasks": "My tasks",
   "nav.startProcess": "Start a process",
   "nav.startedCases": "Cases I started",
@@ -82,16 +77,9 @@ export const en = {
   "error.generic": "Something went wrong.",
   "error.network": "Could not reach the server. Check your connection and try again.",
   "error.serverError": "The server hit an error. Try again.",
-  "error.retry": "Retry",
-  "error.failed": "Failed",
 } as const;
 
 export const de: Record<keyof typeof en, string> = {
-  "login.title": "Anmelden",
-  "login.email": "E-Mail",
-  "login.password": "Passwort",
-  "login.submit": "Anmelden",
-  "login.failed": "E-Mail oder Passwort ist falsch.",
   "nav.myTasks": "Meine Aufgaben",
   "nav.startProcess": "Prozess starten",
   "nav.startedCases": "Von mir gestartet",
@@ -162,8 +150,6 @@ export const de: Record<keyof typeof en, string> = {
   "error.generic": "Etwas ist schiefgelaufen.",
   "error.network": "Der Server war nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
   "error.serverError": "Der Server hat einen Fehler gemeldet. Versuchen Sie es erneut.",
-  "error.retry": "Erneut versuchen",
-  "error.failed": "Fehlgeschlagen",
 };
 
 export type CatalogKey = keyof typeof en;

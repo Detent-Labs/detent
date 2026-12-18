@@ -8,7 +8,7 @@
  * render a blank label.
  */
 import { describe, expect, it } from "bun:test";
-import { localesOf, rowsFor, pendingWrite, pendingWrites, sameOverrides, OVERRIDABLE_AREAS } from "../src/areas/admin/screens/uiStringsLogic.js";
+import { filterRows, initialLocale, localesOf, rowsFor, pendingWrite, pendingWrites, sameOverrides, OVERRIDABLE_AREAS } from "../src/areas/admin/screens/uiStringsLogic.js";
 import type { OverrideRow } from "../src/areas/admin/screens/uiStringsLogic.js";
 
 describe("localesOf", () => {
@@ -149,5 +149,68 @@ describe("sameOverrides", () => {
   it("ignores the order the server lists the keys in", () => {
     const reordered = { shell: { en: { "login.email": "E-mail", "login.title": "Sign in" }, de: { "login.title": "Anmelden" } } };
     expect(sameOverrides(base, reordered, "shell", "en")).toBe(true);
+  });
+});
+
+describe("filterRows", () => {
+  const rows: OverrideRow[] = [
+    { key: "login.title", builtin: "Log in", stored: "" },
+    { key: "login.email", builtin: "Email", stored: "Mail address" },
+    { key: "tasks.empty", builtin: "Nothing here", stored: "" },
+  ];
+  const keys = (list: OverrideRow[]) => list.map((r) => r.key);
+
+  it("matches the key", () => {
+    expect(keys(filterRows(rows, {}, "tasks", false))).toEqual(["tasks.empty"]);
+  });
+
+  it("matches the builtin value", () => {
+    expect(keys(filterRows(rows, {}, "nothing", false))).toEqual(["tasks.empty"]);
+  });
+
+  it("matches the stored value", () => {
+    expect(keys(filterRows(rows, {}, "address", false))).toEqual(["login.email"]);
+  });
+
+  it("matches the draft", () => {
+    expect(keys(filterRows(rows, { "login.title": "Welcome back" }, "welcome", false))).toEqual(["login.title"]);
+  });
+
+  it("ignores case and surrounding whitespace in the query", () => {
+    expect(keys(filterRows(rows, {}, "  LOGIN.EMAIL ", false))).toEqual(["login.email"]);
+  });
+
+  it("lists every row for an empty query", () => {
+    expect(filterRows(rows, {}, "", false)).toEqual(rows);
+    expect(filterRows(rows, {}, "   ", false)).toEqual(rows);
+  });
+
+  it("keeps only changed rows under the checkbox: a stored row, a typed row, a typed row cleared to empty", () => {
+    expect(keys(filterRows(rows, {}, "", true))).toEqual(["login.email"]);
+    expect(keys(filterRows(rows, { "tasks.empty": "Empty" }, "", true))).toEqual(["login.email", "tasks.empty"]);
+    expect(keys(filterRows(rows, { "login.title": "" }, "", true))).toEqual(["login.title", "login.email"]);
+  });
+
+  it("drops an untouched row under the checkbox", () => {
+    expect(keys(filterRows(rows, {}, "", true))).not.toContain("tasks.empty");
+  });
+
+  it("requires a row to pass both the query and the checkbox", () => {
+    expect(filterRows(rows, {}, "login", true).map((r) => r.key)).toEqual(["login.email"]);
+  });
+});
+
+describe("initialLocale", () => {
+  it("opens on the interface locale when the area ships it", () => {
+    expect(initialLocale("shell", "en")).toBe("en");
+    expect(initialLocale("shell", "de")).toBe("de");
+  });
+
+  it("falls back to the area's first locale when it does not ship the interface locale", () => {
+    expect(initialLocale("studio", "de")).toBe("en");
+  });
+
+  it("answers en for an area with no catalog", () => {
+    expect(initialLocale("nonsense", "de")).toBe("en");
   });
 });

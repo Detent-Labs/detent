@@ -10,6 +10,7 @@ import { sql, initSchema } from "../src/engine/store.js";
 import { publishBody } from "../src/engine/definitions.js";
 import { createRegistry, createDataSourceRegistry } from "../src/engine/registry.js";
 import { createProcessInstance, submitAndTransition, getInstanceView, SubmissionValidationError, isResolvedViewField } from "../src/runtime/api.js";
+import { submitAndLoad } from "./helpers/submit-and-load.js";
 import type { ProcessBody, ProcessId, PathId, StepId, Instance, InstanceEvent, FieldOption, FieldId } from "../src/schema/definition.js";
 import type { Actor } from "../src/cel/eval.js";
 import { clearInstanceAudit } from "./audit-cleanup.js";
@@ -107,7 +108,7 @@ test.skipIf(!DB)("picking a row writes the mapped fields", async () => {
   const dsReg = optionRegistry(PRODUCTS);
   const pid = await publish(mappingBody(), dsReg);
   const created = await createProcessInstance(pid, actor, dsReg, {}, sql);
-  const after = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
+  const after = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
   expect((after.data as Record<string, unknown>).field_price).toBe(12.5);
   expect((after.data as Record<string, unknown>).field_sku).toBe("A-1140");
 });
@@ -118,7 +119,7 @@ test.skipIf(!DB)("a guard on the same hop reads the written value", async () => 
   // submission. It matches only because the write-back lands before the commit.
   const pid = await publish(mappingBody({ guard: "data.price > 10.0" }), dsReg);
   const created = await createProcessInstance(pid, actor, dsReg, {}, sql);
-  const after = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
+  const after = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
   expect(after.currentStepId).toBe("step_b" as StepId);
 
   // The cheap row fails the same guard, which proves the guard read the
@@ -133,7 +134,7 @@ test.skipIf(!DB)("the mapped value beats a value the same request submits", asyn
   const dsReg = optionRegistry(PRODUCTS);
   const pid = await publish(mappingBody(), dsReg);
   const created = await createProcessInstance(pid, actor, dsReg, {}, sql);
-  const after = await submitAndTransition(
+  const after = await submitAndLoad(
     created.instanceId,
     "path_ab" as PathId,
     { field_product: "widget", field_sku: "typed-by-hand" } as unknown as Instance["data"],
@@ -150,7 +151,7 @@ test.skipIf(!DB)("a readonly target still takes the mapped value, and raises no 
   const dsReg = optionRegistry(PRODUCTS);
   const pid = await publish(mappingBody(), dsReg);
   const created = await createProcessInstance(pid, actor, dsReg, {}, sql);
-  const after = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
+  const after = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
   expect((after.data as Record<string, unknown>).field_price).toBe(12.5);
 });
 
@@ -158,7 +159,7 @@ test.skipIf(!DB)("a key naming no declared column writes nothing and the submiss
   const dsReg = optionRegistry(PRODUCTS);
   const pid = await publish(mappingBody({ mapping: { nothing_declares_this: "field_sku" } }), dsReg);
   const created = await createProcessInstance(pid, actor, dsReg, {}, sql);
-  const after = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
+  const after = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
   expect(after.currentStepId).toBe("step_b" as StepId);
   expect((after.data as Record<string, unknown>).field_sku).toBeUndefined();
 });
@@ -167,7 +168,7 @@ test.skipIf(!DB)("an option carrying no attributes writes nothing", async () => 
   const dsReg = optionRegistry(PRODUCTS);
   const pid = await publish(mappingBody(), dsReg);
   const created = await createProcessInstance(pid, actor, dsReg, {}, sql);
-  const after = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_product: "bare" } as unknown as Instance["data"], actor, dsReg, sql);
+  const after = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_product: "bare" } as unknown as Instance["data"], actor, dsReg, sql);
   expect((after.data as Record<string, unknown>).field_price).toBeUndefined();
   expect((after.data as Record<string, unknown>).field_sku).toBeUndefined();
 });
@@ -176,7 +177,7 @@ test.skipIf(!DB)("a request that writes no mapping field leaves its targets alon
   const dsReg = optionRegistry(PRODUCTS);
   const pid = await publish(mappingBody(), dsReg);
   const created = await createProcessInstance(pid, actor, dsReg, { data: { field_sku: "kept" } as unknown as Instance["data"] }, sql);
-  const after = await submitAndTransition(created.instanceId, "path_ab" as PathId, {} as unknown as Instance["data"], actor, dsReg, sql);
+  const after = await submitAndLoad(created.instanceId, "path_ab" as PathId, {} as unknown as Instance["data"], actor, dsReg, sql);
   expect((after.data as Record<string, unknown>).field_sku).toBe("kept");
 });
 
@@ -209,7 +210,7 @@ test.skipIf(!DB)("a mistyped attribute is dropped, the submission succeeds, and 
   const dsReg = optionRegistry(PRODUCTS);
   const pid = await publish(mappingBody({ priceType: "string" }), dsReg);
   const created = await createProcessInstance(pid, actor, dsReg, {}, sql);
-  const after = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
+  const after = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
 
   expect(after.currentStepId).toBe("step_b" as StepId);
   expect((after.data as Record<string, unknown>).field_price).toBeUndefined();
@@ -237,7 +238,7 @@ test.skipIf(!DB)("the drop carries the sequence the entry lands on, and does not
   const pid = await publish(mappingBody({ priceType: "string" }), dsReg);
   const created = await createProcessInstance(pid, actor, dsReg, {}, sql);
   expect(created.transitionSeq).toBe(0);
-  const after = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
+  const after = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
   const drop = (await eventsOf(created.instanceId)).find((e) => e.kind === "datasource.attribute-dropped")!;
   expect(drop.transitionSeq).toBe(after.transitionSeq);
   expect(drop.version).toBe(after.version);
@@ -336,7 +337,7 @@ test.skipIf(!DB)("a technical mapped target still takes the mapped value", async
   const dsReg = optionRegistry(PRODUCTS);
   const pid = await publish(technicalMappingBody(), dsReg);
   const created = await createProcessInstance(pid, actor, dsReg, {}, sql);
-  const after = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
+  const after = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_product: "widget" } as unknown as Instance["data"], actor, dsReg, sql);
   expect((after.data as Record<string, unknown>).field_price).toBe(12.5);
 });
 

@@ -122,7 +122,14 @@ export function AdminArea({ session, locale, localPath, go, onUnauthorized, onLo
           )}
           {route.name === "outbox" && <OutboxScreen token={session.token} locale={locale} onUnauthorized={onUnauthorized} />}
           {route.name === "timers" && <TimersScreen token={session.token} locale={locale} navigate={navigate} onUnauthorized={onUnauthorized} />}
-          {route.name === "users" && <UsersScreen token={session.token} locale={locale} onUnauthorized={onUnauthorized} />}
+          {route.name === "users" && <UsersScreen
+              token={session.token}
+              locale={locale}
+              actorId={session.actorId}
+              view={route.view === "passwordPolicy" ? "passwordPolicy" : "accounts"}
+              navigate={navigate}
+              onUnauthorized={onUnauthorized}
+            />}
           {route.name === "migrations" && <MigrationsScreen token={session.token} locale={locale} onUnauthorized={onUnauthorized} />}
           {route.name === "groups" && (
             <GroupsScreen token={session.token} locale={locale} initialProcessId={route.processId} onUnauthorized={onUnauthorized} />

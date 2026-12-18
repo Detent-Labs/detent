@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CanvasBar } from "../src/areas/studio/canvas/CanvasBar.js";
+import { CANVAS_BAR_ADD_MORE_ID, CANVAS_BAR_ADD_STEP_ID, CanvasBar } from "../src/areas/studio/canvas/CanvasBar.js";
 import { t } from "../src/areas/studio/catalog.js";
 import { newStepNote, newStepPhrase } from "../src/areas/studio/draft/guided-labels.js";
 import type { StepKind } from "../src/areas/studio/draft/createStep.js";
@@ -28,6 +28,7 @@ function render(
     selectedStepIds?: string[];
     unconnected?: boolean;
     groups?: StepGroup[];
+    pendingStands?: boolean;
   } = {},
 ): string {
   return renderToStaticMarkup(
@@ -40,6 +41,7 @@ function render(
       onDeleteSelection={() => {}}
       groups={over.groups ?? []}
       onGroupsChange={() => {}}
+      pendingStands={over.pendingStands}
     />,
   );
 }
@@ -62,6 +64,21 @@ describe("CanvasBar with nothing selected", () => {
     expect(html).not.toContain(t("canvas.unconnected"));
     expect(html).not.toContain(`>${t("canvas.selectionRemoveOne")}<`);
     expect(html).not.toContain(`>${t("canvas.selectionRemove")}<`);
+  });
+});
+
+describe("CanvasBar's add controls", () => {
+  // Esc in a pending step returns focus to the control that opened it, found
+  // by these two ids (design D2).
+  it("gives the step button and the caret stable ids", () => {
+    const html = render();
+    const step = new RegExp(`<button[^>]*\\sid="${CANVAS_BAR_ADD_STEP_ID}"[^>]*>([^<]*)</button>`).exec(html);
+    const caret = new RegExp(`<button[^>]*\\sid="${CANVAS_BAR_ADD_MORE_ID}"[^>]*>`).exec(html);
+
+    expect(CANVAS_BAR_ADD_STEP_ID).toBe("studio-canvas-bar-add-step");
+    expect(CANVAS_BAR_ADD_MORE_ID).toBe("studio-canvas-bar-add-more");
+    expect(step?.[1]).toBe(t("canvas.addStep"));
+    expect(caret?.[0]).toContain(`aria-label="${t("canvas.addStepMore")}"`);
   });
 });
 
@@ -151,6 +168,50 @@ describe("CanvasBar with two steps selected", () => {
     expect(countIndex).toBeGreaterThan(-1);
     expect(removeIndex).toBeGreaterThan(countIndex);
     expect(groupIndex).toBeGreaterThan(removeIndex);
+  });
+});
+
+describe("CanvasBar while a pending step stands", () => {
+  /** Every `<button>` opening tag whose text is `label`. */
+  const buttonTag = (html: string, label: string): string => {
+    const found = new RegExp(`<button[^>]*>${label}</button>`).exec(html);
+    if (!found) throw new Error(`no ${label} button`);
+    return found[0];
+  };
+
+  it("marks Remove step unavailable for a selection of one", () => {
+    const html = render({ selectedStepIds: ["step_a"], pendingStands: true });
+
+    expect(buttonTag(html, t("canvas.selectionRemoveOne"))).toContain('aria-disabled="true"');
+  });
+
+  it("marks Remove steps and Group unavailable for a selection of two", () => {
+    const html = render({ selectedStepIds: ["step_a", "step_b"], pendingStands: true });
+
+    expect(buttonTag(html, t("canvas.selectionRemove"))).toContain('aria-disabled="true"');
+    expect(buttonTag(html, t("canvas.groupCreate"))).toContain('aria-disabled="true"');
+  });
+
+  it("marks a group's own controls unavailable and its name read-only", () => {
+    const group: StepGroup = { id: "grp_1", stepIds: ["step_a", "step_b"], name: "Intake" };
+    const html = render({ selectedStepIds: ["step_a", "step_b"], groups: [group], pendingStands: true });
+
+    expect(buttonTag(html, t("canvas.groupCollapse"))).toContain('aria-disabled="true"');
+    expect(buttonTag(html, t("canvas.groupUngroup"))).toContain('aria-disabled="true"');
+    expect(html).toMatch(/<input[^>]*readOnly=""[^>]*value="Intake"|<input[^>]*value="Intake"[^>]*readOnly=""/);
+  });
+
+  it("leaves the add controls available", () => {
+    const html = render({ selectedStepIds: ["step_a"], pendingStands: true });
+
+    expect(buttonTag(html, t("canvas.addStep"))).not.toContain("aria-disabled");
+  });
+
+  it("marks nothing unavailable with no pending step", () => {
+    const html = render({ selectedStepIds: ["step_a", "step_b"] });
+
+    expect(html).not.toContain("aria-disabled");
+    expect(html).not.toContain("readOnly");
   });
 });
 

@@ -2,14 +2,6 @@ import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { nextTabIndex } from "form-ui";
 import { colors, focus, space } from "form-ui/tokens.stylex";
-import type { ProcessTab, TabView } from "../routing.js";
-
-/** A sub-row entry's own element id, and the id of the view body it controls.
- * Both are exported so the tab body can stamp the matching `aria-labelledby`
- * on each view body without repeating the format: `tabDomId`'s pattern, one
- * level down. */
-export const subTabDomId = (tab: ProcessTab, view: TabView) => `studio-subtab-${tab}-${view}`;
-export const subTabPanelDomId = (tab: ProcessTab, view: TabView) => `studio-subtabpanel-${tab}-${view}`;
 
 const styles = stylex.create({
   // One line at every width, scrolling sideways in its own container rather
@@ -60,20 +52,23 @@ const styles = stylex.create({
   },
 });
 
-interface Props {
-  /** The tab this sub-row belongs to, for the DOM ids. */
-  tab: ProcessTab;
-  /** The tab's views, in sub-row order, each with its catalog label. */
-  views: readonly { id: TabView; label: string }[];
-  open: TabView;
-  onOpen: (view: TabView) => void;
+interface Props<V extends string> {
+  /** The views, in sub-row order, each with its catalog label. */
+  views: readonly { id: V; label: string }[];
+  open: V;
+  onOpen: (view: V) => void;
+  /** An entry's own element id. */
+  tabDomId: (view: V) => string;
+  /** The id of the view body an entry controls. */
+  panelDomId: (view: V) => string;
   /** The tablist's accessible name. */
   label: string;
 }
 
 /**
  * The strip of a tab's own views, under the tab row (`studio-process-tabs`:
- * "A sub-row holds a tab's views"). The Fields and Settings tabs carry one.
+ * "A sub-row holds a tab's views"). The studio's Fields and Settings tabs and
+ * the admin Users screen carry one.
  *
  * The keyboard model is the plain-button pattern `spa-accessibility` gives an
  * ordinary tab set: each entry is its own stop in the tab order, and a
@@ -82,8 +77,8 @@ interface Props {
  * through `form-ui`'s `nextTabIndex`, as on the form tab strip. The entry
  * prints no count.
  */
-export function SubRow({ tab, views, open, onOpen, label }: Props) {
-  const tabRefs = useRef(new Map<TabView, HTMLButtonElement>());
+export function SubRow<V extends string>({ views, open, onOpen, tabDomId, panelDomId, label }: Props<V>) {
+  const tabRefs = useRef(new Map<V, HTMLButtonElement>());
 
   // The open entry rests in view on mount and on every view switch: at a
   // narrow width the row scrolls sideways, and a deep link can name an entry
@@ -114,11 +109,11 @@ export function SubRow({ tab, views, open, onOpen, label }: Props) {
               if (el === null) tabRefs.current.delete(view.id);
               else tabRefs.current.set(view.id, el);
             }}
-            id={subTabDomId(tab, view.id)}
+            id={tabDomId(view.id)}
             type="button"
             role="tab"
             aria-selected={selected}
-            aria-controls={subTabPanelDomId(tab, view.id)}
+            aria-controls={panelDomId(view.id)}
             {...stylex.props(styles.tab, selected && styles.tabSelected)}
             onClick={() => onOpen(view.id)}
           >
