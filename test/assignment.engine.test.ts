@@ -153,6 +153,19 @@ test.skipIf(!DB)("claimStep refuses a plain eligible candidate on a test instanc
   expect((await eventsOf(inst.instanceId)).some((e) => e.kind === "assignment.claimed")).toBe(false);
 });
 
+test.skipIf(!DB)("claimStep refuses a candidate who matches by role on a test instance", async () => {
+  const body = loopBody();
+  const inst = await createInstance(body, {
+    processId: "proc_assign" as Instance["processId"],
+    version: 1,
+    kind: "test",
+    startedBy: "user_test_starter",
+    assignment: { candidates: ["role_x"] },
+  });
+  await rejectsWith(claimStep(inst.instanceId, roleActor), NotACandidateError);
+  expect((await eventsOf(inst.instanceId)).some((e) => e.kind === "assignment.claimed")).toBe(false);
+});
+
 test.skipIf(!DB)("claimStep succeeds for an eligible candidate by role", async () => {
   const body = loopBody();
   const inst = await createInstance(body, { processId: "proc_assign" as Instance["processId"], version: 1 });
