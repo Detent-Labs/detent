@@ -1365,32 +1365,9 @@ are local to this section.
 ## Open from harden-studio-json-surface (needs its own OpenSpec change)
 
 The final review and the browser check of `harden-studio-json-surface`
-(2026-10-12) found three gaps that the change leaves open on purpose. The tags
-LEAF-1, LOAD-1 and REFUSE-1 are local to this section.
-
-- **LEAF-1: the guard checks containers only.** An object where a string
-  belongs passes Apply and unmounts the studio on render. Take a
-  `contract.outcomes` element that holds an object. `ContractPanel` renders it
-  in `<span>{o}</span>`, and React throws. A `fields[].key` and a
-  `LocalizedText` value that hold an object fail the same way. The `Shape`
-  table skips the elements of a `"strings"` list and checks no leaf. A later
-  change could add a checked-string kind and a union/leaf kind to `Shape`,
-  then add rows. Anchors: the `Shape` table and its `ponytail:` comment in
-  `src/schema/draft-shape.ts`,
-  `packages/web/src/areas/studio/panels/ContractPanel.tsx`,
-  `packages/web/src/areas/studio/draft/localized-text.ts`.
-
-- **LOAD-1: three paths load a body with no guard, and the server stores one
-  unchecked.** The guard runs only at Apply in the JSON surface. The reload in
-  `useDraftToolbarActions` (`panels/DraftToolbar.tsx`) calls `replace` with the
-  fetched body. The initial load in `EditScreen` (`screens/EditScreen.tsx`)
-  reads `getDraft` and hands the record to the store. The stash restore in the
-  same file, `restoreStash`, calls `replace` with the stored body. On the
-  server, `saveDraft` (`src/engine/drafts.ts`) checks the envelope and keeps
-  the body unparsed. A draft saved over HTTP with `"steps": {}` therefore
-  crashes the studio when an author opens it. A later change could run
-  `checkDraftShape` on each of the three paths and show the refusal in place of
-  the crash. Whether the server should refuse such a body is a separate call.
+(2026-10-12) found three gaps that the change leaves open on purpose.
+`guard-draft-shape-on-every-load` closed two. The tag REFUSE-1 is local to
+this section.
 
 - **REFUSE-1: the refusal reads poorly in the JSON surface.** The impeccable
   critique and audit ran on the production build. The error `<p>` in
@@ -1400,10 +1377,8 @@ LEAF-1, LOAD-1 and REFUSE-1 are local to this section.
   `role="alert"` and the textarea has no `aria-invalid` or `aria-describedby`,
   so a screen reader hears nothing. `MigrationSpecEditor` sets both attributes,
   and `MigrationPlanScreen` uses `role="alert"`. A path longer than the box
-  does not wrap at 320 pixels. Each line prints its path twice, as in
-  `workflow.steps: 'workflow.steps' must be an array if present`. `DESIGN.md`
-  asks for a mono list at 12 pixels, which needs `parseDraftText` to return an
-  array. A stale error also stays after an edit. One change per screen should
+  does not wrap at 320 pixels. `DESIGN.md` asks for a mono list at 12 pixels,
+  which needs `parseDraftText` to return an array. A stale error also stays after an edit. One change per screen should
   take these together. The owner ruled that this change makes no layout change.
 
 ## Open from fix-condition-and-path-builders (needs its own OpenSpec change)
