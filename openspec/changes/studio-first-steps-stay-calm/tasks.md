@@ -201,6 +201,7 @@ decision named D1 to D18 lives in `design.md`. Each group ends green: typecheck,
 - [x] 6.54 In `docs/authoring-guide.md` (`:1104-1109`), a drop on empty space and "A new step" each ask the name first.
 - [x] 6.55 In `docs/browser-checks.md`, the drops at `:274`, `:1706` and `:7181` name each dropped step and press Enter.
 - [x] 6.56 The walks at `:1065`, `:6520` and `:7757` name each new step and press Enter.
+- [x] 6.57 Latch the automatic fit the first time the canvas is visible, so an empty draft counts as fitted (D19).
 
 ## 7. Verification
 

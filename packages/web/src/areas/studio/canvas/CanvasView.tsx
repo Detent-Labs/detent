@@ -34,7 +34,7 @@ import {
 import { EndHandle, endHandlesOf, type EndHandleSpec } from "./EndHandle";
 import { toggleSelection, normalizeRect, nodesInRect } from "./selection";
 import { drawnBox, hiddenStepIds, anchorBoxFor, type StepGroup } from "./groups";
-import { computeFit, fitInsets, revealPan, zoomAbout, ZOOM_KEY_FACTOR, MIN_SCALE, MAX_SCALE, type Fit } from "./fit";
+import { autoFitOnShow, computeFit, fitInsets, revealPan, zoomAbout, ZOOM_KEY_FACTOR, MIN_SCALE, MAX_SCALE, type Fit } from "./fit";
 import { lastInputWasPointer } from "../focusScroll";
 import { checkConnectSource, dropTargetOf, endDropEntry, hitTestGrownNode, pressedDockingPoint, resolveConnectDrop, resolveEndDrop } from "./dropGesture";
 import { refusalSentence } from "./connection";
@@ -776,10 +776,10 @@ export function CanvasView({
   // The toolbar overlays the canvas, so `fitToView` measures it rather than
   // framing content underneath it.
   const toolbarRef = useRef<HTMLDivElement | null>(null);
-  // Latches after the first successful auto-fit so the view then stays under
-  // the author's own pan/zoom. A ref, not a `[]` effect dep: a brand-new
-  // draft mounts with zero steps, and `nodePositions` only turns non-empty
-  // once the first step lands.
+  // Latches on the canvas's first show, with or without a fit, so the view
+  // then stays under the author's own pan/zoom. A ref, not a `[]` effect dep:
+  // the canvas mounts hidden behind another tab, and only `visible` turning
+  // true lets it measure.
   const hasFitOnLoad = useRef(false);
 
   // Shared by the initial `Panzoom()` construction below and by `fitToView`
@@ -1271,14 +1271,17 @@ export function CanvasView({
   };
 
   // Centers the graph on open, so an author never has to click "Fit to
-  // view" just to see what they opened. Layout, not passive, effect:
-  // `fitToView` reads `clientWidth`/`getBBox()` off the just-committed DOM,
-  // and running before paint means the very first frame is already framed,
-  // instead of flashing the raw top-left layout first.
+  // view" just to see what they opened. A draft that shows empty latches
+  // with no fit, so its first step stays where its pending node stood.
+  // Layout, not passive, effect: `fitToView` reads `clientWidth`/`getBBox()`
+  // off the just-committed DOM, and running before paint means the very
+  // first frame is already framed, instead of flashing the raw top-left
+  // layout first.
   useLayoutEffect(() => {
-    if (hasFitOnLoad.current || nodePositions.length === 0 || !visible) return;
+    const step = autoFitOnShow(hasFitOnLoad.current, visible, nodePositions.length);
+    if (step === "wait") return;
     hasFitOnLoad.current = true;
-    fitToView();
+    if (step === "fit") fitToView();
   }, [nodePositions, visible]);
 
   // Pointer capture keeps a fast drag tracking even if the pointer leaves
