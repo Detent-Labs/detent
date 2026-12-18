@@ -26,6 +26,7 @@
   - A language change saved on the profile page sets the root `lang` to that language.
   - Setup gives an account the stored locale `de` through `PATCH /account/me`. A sign-in from an `en-US` context with empty storage reads `de` once hydration resolves.
   - On a studio screen under German, the screen's nearest `[lang]` reads `en`. The nav reads `en`, and the account menu's nearest `[lang]` reads `de`.
+  - A studio dialog opened under German reads `en` as its nearest `[lang]`.
   - Run the e2e suite in the devcontainer and name the passing tests.
 - [ ] 3.2 Add a `docs/browser-checks.md` entry for the manual part.
   - A studio dialog's nearest `[lang]` reads `en`.
