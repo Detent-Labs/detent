@@ -1412,6 +1412,10 @@ left small gaps. The tags are local to this section.
   the body would keep it near.
 - **REPAIR-4: the banner may announce twice.** It carries `role="alert"` and
   takes focus on mount. Only a screen reader test settles which one to drop.
+- **REPAIR-5: typed repair text leaves without a prompt.** Back to processes,
+  the browser Back and a 401 drop the edits in the input. The stored body
+  stays. The JSON surface asks first, and a 401 there keeps a copy. The owner
+  recorded it as open on 2026-12-18.
 
 Two findings from the same browser check predate this change. The studio
 header overflows at 320 pixels: Templates ends at 346 pixels, and
