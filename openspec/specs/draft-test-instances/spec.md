@@ -27,9 +27,11 @@ action dispatch through the transactional outbox with real side effects.
 Nothing about a test instance's execution SHALL be simulated, mocked, or
 suppressed.
 
-One exception applies to claim eligibility alone. A test instance's claim
-also admits its starter and an administrator. The requirement "A test instance
-admits its starter and an administrator to a claim" states it. Candidate
+One exception applies to claim eligibility and delegation alone. A test
+instance's claim admits its starter and an administrator, and no candidate.
+The requirement "A test instance admits its starter and an administrator to a
+claim" states it. Delegation follows "A delegation on a test instance names an
+actor who may open it". Candidate
 resolution itself stays identical.
 
 #### Scenario: A test instance is created from an unpublished draft edit
@@ -41,7 +43,7 @@ resolution itself stays identical.
 - **THEN** the action is enqueued to the transactional outbox and dispatched exactly as it would be for an instance created against a published version
 
 #### Scenario: A test instance supports claim and submit like any instance
-- **WHEN** a test instance is on a step with assignment, and a candidate actor claims it and submits data
+- **WHEN** a test instance is on a step with assignment, and its starter claims it and submits data
 - **THEN** the claim and submission succeed and transition the instance using the same rules that govern an ordinary instance
 
 ### Requirement: A test instance's body is frozen at creation
@@ -178,10 +180,12 @@ this capability's visibility rules at every link in the chain.
 
 ### Requirement: A test instance admits its starter and an administrator to a claim
 
-On an instance whose `kind` is `"test"`, a claim SHALL admit two actors beside
-the eligible candidates. One is the instance's own `startedBy` actor. The
-other is any actor holding `system:admin`. These are the same actors the
-single-instance read rule admits to a test instance.
+On an instance whose `kind` is `"test"`, a claim SHALL admit two actors and
+nobody else. One is the instance's own `startedBy` actor. The other is any
+actor holding `system:admin`. These are the same actors the single-instance
+read rule admits to a test instance. The claim SHALL refuse an eligible
+candidate who is neither. The engine never hands an actor a task it cannot
+open.
 
 Every other claim rule SHALL hold unchanged. The current step still needs a
 declared assignment, and an existing claim still refuses a second one. The
@@ -204,7 +208,7 @@ eligible candidates, whatever roles that actor holds.
 #### Scenario: Any other non-candidate stays refused on a test instance
 - **WHEN** an actor claims a test instance's current step without candidacy
 - **AND** that actor neither started the instance nor has `system:admin`
-- **THEN** the claim fails with `NotACandidateError`, and the assignment stays as it was
+- **THEN** the engine refuses the claim with `NotACandidateError`, the runtime boundary answers `AuthorizationError`, and the assignment stays as it was
 
 #### Scenario: A published instance keeps the strict candidate check
 - **WHEN** a published instance's starter, or a `system:admin` holder, claims its step without candidacy
@@ -217,3 +221,31 @@ eligible candidates, whatever roles that actor holds.
 #### Scenario: The admission does not override an existing claim
 - **WHEN** a test instance's starter claims a step another actor already holds
 - **THEN** the claim fails with `AlreadyClaimedError`, and the existing claim stays as it was
+
+#### Scenario: A plain candidate may not claim a test instance
+- **WHEN** an eligible candidate claims a test instance's current step
+- **AND** that candidate neither started the instance nor has `system:admin`
+- **THEN** the engine refuses the claim with `NotACandidateError`, the runtime boundary answers `AuthorizationError`, and the assignment stays as it was
+
+### Requirement: A delegation on a test instance names an actor who may open it
+
+On an instance whose `kind` is `"test"`, a delegation SHALL name the
+instance's `startedBy` actor or a local account holding `system:admin`. Any
+other target SHALL meet `AuthorizationError`, and the claim SHALL stay with
+the delegating actor.
+
+A delegate becomes the claimant. A test instance never consults its principal
+set, so the delegation checks the target itself. On an external identity
+provider, only the starter qualifies.
+
+#### Scenario: An administrator hands the claim back to the starter
+- **WHEN** an administrator holds the claim on a test instance's step and delegates it to the instance's starter
+- **THEN** the delegation succeeds and `claimedBy` names the starter
+
+#### Scenario: The starter hands the claim to an administrator
+- **WHEN** the starter holds the claim on a test instance's step and delegates it to a directory account holding `system:admin`
+- **THEN** the delegation succeeds and `claimedBy` names that account
+
+#### Scenario: A plain candidate takes no delegated claim
+- **WHEN** the starter holds the claim on a test instance's step and delegates it to a candidate who has no `system:admin`
+- **THEN** the delegation fails with `AuthorizationError`, the claim stays with the starter, and the engine appends no `assignment.delegated` event
