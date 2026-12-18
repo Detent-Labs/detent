@@ -373,7 +373,7 @@ an unknown one.
 A reader keeps the current answer. Submit, form-draft save, claim, release and
 delegate throw `InstanceNotRunningError` with the status. Cancel returns the
 write result. The loser of a double submission is a reader, because a claim
-adds its claimant to the principal set.
+adds its claimant to the principal set, unless a revocation names them.
 
 Cancel by `system:cancel-any` or by a stored `cancel` grant is outside this
 requirement. Those callers hold authority without a read right. Re-cancelling a

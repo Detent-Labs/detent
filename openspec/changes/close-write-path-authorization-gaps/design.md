@@ -111,7 +111,7 @@ the owner named an administrator as a valid target.
 ### 3. One helper sends every write refusal through the reader check
 
 `internal.ts` replaces `refuseUnknownInstance` and `throwToReader` with one
-function, `refuseToNonReader(instanceId, actor, refusal, call, options)`. It
+function, `refuseToNonReader(instanceId, actor, refusal, db, call, options)`. It
 awaits `call()`. It catches three cases:
 
 - `NotFoundError` for an actor without `ADMIN_ROLE`, when `options` sets

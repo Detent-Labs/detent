@@ -2517,6 +2517,26 @@ PAGELANG tag is local to this section.
   Upgrade entry: a first focusable "Skip to content" link in `Chrome.tsx`
   that targets each area's `<main>`. The fix belongs to `unified-shell`.
 
+## Open from close-write-path-authorization-gaps (needs its own OpenSpec change)
+
+The change routed every write refusal through the reader check. Its final
+review found one path it left open. The DEGRADED tag is local to this section.
+
+- **DEGRADED-1: submit on a degraded running instance answers a stranger a
+  500.** A running instance whose pinned body cannot load throws before
+  `requireSubmitAuthority` (`src/runtime/instances.ts:366-371`). The throw is
+  `NotFoundError` (no published body), `PinMismatch` or a plain error from an
+  unknown step. None is a write refusal, so the reader check never sees it.
+  A stranger with a valid instance id gets a 500 that names the process id and
+  version.
+
+  The flaw predates the change. It needs a corrupt store and a
+  UUIDv4 id. Risk (Low): a stranger learns that the instance exists, plus its
+  process id and version.
+
+  Upgrade entry: route those load failures through the reader check, or
+  answer them after the authority check. The fix belongs to `runtime-api`.
+
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 
 Each entry below names a cut somebody proposed, the reason a reviewer refused

@@ -140,6 +140,19 @@ test.skipIf(!DB)("claimStep succeeds for an eligible candidate by id, rejects a 
   expect((claimedEvent as unknown as { payload: { actorId: string } }).payload).toEqual({ actorId: candidate.id });
 });
 
+test.skipIf(!DB)("claimStep refuses a plain eligible candidate on a test instance", async () => {
+  const body = loopBody();
+  const inst = await createInstance(body, {
+    processId: "proc_assign" as Instance["processId"],
+    version: 1,
+    kind: "test",
+    startedBy: "user_test_starter",
+    assignment: { candidates: ["user_1"] },
+  });
+  await rejectsWith(claimStep(inst.instanceId, candidate), NotACandidateError);
+  expect((await eventsOf(inst.instanceId)).some((e) => e.kind === "assignment.claimed")).toBe(false);
+});
+
 test.skipIf(!DB)("claimStep succeeds for an eligible candidate by role", async () => {
   const body = loopBody();
   const inst = await createInstance(body, { processId: "proc_assign" as Instance["processId"], version: 1 });

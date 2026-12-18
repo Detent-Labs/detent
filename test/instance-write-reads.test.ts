@@ -36,6 +36,14 @@ import { submitAndLoad } from "./helpers/submit-and-load.js";
 import { toWriteResult, refuseToNonReader, WRITE_REFUSALS, loadInstanceForActor } from "../src/runtime/internal.js";
 import { getInstanceDraft } from "../src/engine/instance-drafts.js";
 import { NotFoundError } from "../src/errors.js";
+import {
+  NotAssignedError,
+  NotACandidateError,
+  AlreadyClaimedError,
+  NotClaimedError,
+  NotClaimantError,
+  UnknownDelegateError,
+} from "../src/engine/transition.js";
 import { CANCEL_ANY_ROLE, ADMIN_ROLE, AUTHOR_ROLE, DEVELOPER_ROLE, AuthorizationError } from "../src/auth/authorize.js";
 import type { Instance, InstanceId, ProcessBody, ProcessId, PathId } from "../src/schema/definition.js";
 import type { Actor } from "../src/cel/eval.js";
@@ -532,7 +540,15 @@ describe("refuseToNonReader", () => {
 
   test.skipIf(!DB)("walks every exported write refusal: a stranger gets the refusal, a reader and an administrator keep the typed error", async () => {
     const id = await startPlain();
-    expect(WRITE_REFUSALS.length).toBeGreaterThan(0);
+    expect([...WRITE_REFUSALS]).toEqual([
+      InstanceNotRunningError,
+      NotAssignedError,
+      NotACandidateError,
+      AlreadyClaimedError,
+      NotClaimedError,
+      NotClaimantError,
+      UnknownDelegateError,
+    ]);
     for (const Refused of WRITE_REFUSALS) {
       const make = (): Error => {
         // Each class takes its own constructor arguments; every one accepts strings.
@@ -586,6 +602,19 @@ describe("a non-reader reaches no typed refusal through claim, release, delegate
         expect(err, `${name} ${id}`).toBeInstanceOf(AuthorizationError);
         expect((err as AuthorizationError).message, `${name} ${id}`).toBe(actText(stranger, id));
       }
+    }
+  });
+
+  test.skipIf(!DB)("a stranger claiming an already-claimed step or a step with no assignment reads as an unknown id", async () => {
+    await publishBody(PID, assignedBody(), reg, dataSourceReg);
+    const claimed = (await createProcessInstance(PID, starter, dataSourceReg)).instanceId;
+    await claimStep(claimed, candidate);
+    const unassigned = await startPlain();
+
+    for (const id of [claimed, unassigned]) {
+      const err = await rejection(claimStep(id, stranger));
+      expect(err, id).toBeInstanceOf(AuthorizationError);
+      expect((err as AuthorizationError).message, id).toBe(actText(stranger, id));
     }
   });
 

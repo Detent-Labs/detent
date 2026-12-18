@@ -290,6 +290,9 @@ export const WRITE_REFUSALS = [
  *   is set: `refusal`, so an unknown id reads as an unreadable instance.
  * - Anything else: rethrown unchanged.
  *
+ * For a non-administrator, a load failure of a degraded instance (missing
+ * body, pin mismatch) reads as "not a reader", so that caller gets `refusal`.
+ *
  * The reader check runs after `call` settles, so the transaction of the
  * engine write has ended and the extra read waits on no row lock. A call that
  * succeeds pays nothing.
