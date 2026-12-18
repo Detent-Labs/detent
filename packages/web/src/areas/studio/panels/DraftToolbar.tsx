@@ -34,11 +34,16 @@ import {
   type SavePointOutcome,
   type SentPair,
 } from "../screens/draftAutosaveLogic.js";
+import { checkDraftShape, type DraftShapeIssue } from "workflow-engine/schema/draft-shape";
 import { describeCaughtError, describePublishRefusal } from "../errors.js";
 import { is401, useFail } from "../../../shell/useFail.js";
 import type { DraftStash } from "../draft/draftStash.js";
 import type { Draft } from "../draft/types.js";
-import type { PublishResult, RestoredDraft, SavePointSummary } from "../api/types.js";
+import type { DraftRecord, PublishResult, RestoredDraft, SavePointSummary } from "../api/types.js";
+
+/** A draft the studio fetched: a reload's record or a save point restore's answer. The
+ * restore's answer carries no permission flags, so each is optional here. */
+export type FetchedDraftRecord = RestoredDraft & Partial<Pick<DraftRecord, "canPublish" | "canPlanMigration">>;
 
 export interface DraftToolbarProps {
   processId: string;
@@ -86,6 +91,10 @@ export interface DraftToolbarProps {
   holdSaves?: boolean;
   /** Keeps work an unmount could not save, as a copy in the tab. */
   keepCopy: (copy: DraftStash) => void;
+  /** A reload or a save point restore fetched a body that fails the shape check. The
+   * store keeps the work it held, the hook has dropped it, and the caller opens the
+   * repair screen over the record. */
+  onMalformedDraft: (record: FetchedDraftRecord, issues: DraftShapeIssue[]) => void;
   /** A save point restore landed, and the draft holds its answer. */
   onRestored?: (record: RestoredDraft) => void;
   /** The loaded draft's permission report, `undefined` until one arrives. */
@@ -184,6 +193,7 @@ export function useDraftToolbarActions({
   noticeStands,
   holdSaves = false,
   keepCopy,
+  onMalformedDraft,
   onRestored,
   canPublish,
   blockingRows,
@@ -447,8 +457,18 @@ export function useDraftToolbarActions({
    * session. It leaves the draft clean and starts no save. No `onSaved()` here
    * (design.md): this is no save, and must not advance the `lastSavedAt` the header
    * bar's state line prints.
+   *
+   * A body that fails the shape check never reaches the store. `drop()` runs first, so
+   * the unmount that follows writes no kept copy, and `onMalformedDraft` opens the repair
+   * screen. The answer says whether the draft was adopted.
    */
-  const adoptDraft = (record: RestoredDraft) => {
+  const adoptDraft = (record: FetchedDraftRecord): boolean => {
+    const issues = checkDraftShape(record.body);
+    if (issues.length > 0) {
+      drop();
+      onMalformedDraft(record, issues);
+      return false;
+    }
     const body = record.body as Draft;
     replace(body);
     onSavedBodyChange(body);
@@ -457,6 +477,7 @@ export function useDraftToolbarActions({
     // The layout is part of the same coincidence: the adopted layout is both the
     // current and the saved one.
     onSavedLayoutChange(record.layout);
+    return true;
   };
 
   const reload = async () => {
@@ -468,7 +489,7 @@ export function useDraftToolbarActions({
         setErrorDetail(null);
         return;
       }
-      adoptDraft(record);
+      if (!adoptDraft(record)) return;
       setFailure(undefined);
       // An administrator can grant or withdraw the publish permission while the
       // edit screen sits open. Reload is the one control the conflict banner
@@ -542,8 +563,7 @@ export function useDraftToolbarActions({
         raiseConflict();
         return { kind: "conflict" };
       }
-      adoptDraft(record);
-      onRestored?.(record);
+      if (adoptDraft(record)) onRestored?.(record);
       return { kind: "done", value: { kept } };
     });
 

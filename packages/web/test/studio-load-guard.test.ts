@@ -1,19 +1,25 @@
 import { describe, expect, it } from "bun:test";
+import { z } from "zod";
 import { processBody } from "workflow-engine/schema";
-import { DRAFT_SHAPE, KNOWN_KEYS, checkDraftShape, type Shape } from "../src/areas/studio/draft/load-guard.js";
-import { RECURSION, containerNodes } from "./zodContainerPaths.js";
+import { DRAFT_SHAPE, KNOWN_KEYS, checkDraftShape, type Shape } from "workflow-engine/schema/draft-shape";
+import { RECURSION, shapeNodes } from "./zodContainerPaths.js";
 
-/** `DRAFT_SHAPE` as the `path kind` rows `containerNodes` yields, with the same marker where the table refers to itself. */
+/** `DRAFT_SHAPE` as the `path kind` rows `shapeNodes` yields, with the same marker where the table refers to itself. */
 function flatten(shape: Shape, prefix: string, ancestry: ReadonlySet<Shape>): string[] {
   const rows: string[] = [];
   const within = new Set(ancestry).add(shape);
   const at = (key: string) => (prefix ? `${prefix}.${key}` : key);
+  for (const key of shape.strings ?? []) rows.push(`${at(key)} string`);
+  for (const key of shape.localized ?? []) rows.push(`${at(key)} localized`);
   for (const [key, child] of Object.entries(shape.objects ?? {})) {
     rows.push(`${at(key)} object`, ...flatten(child, at(key), within));
   }
   for (const [key, element] of Object.entries(shape.arrays ?? {})) {
     rows.push(`${at(key)} array`);
-    if (element === "strings") continue;
+    if (element === "strings") {
+      rows.push(`${at(key)}[] string`);
+      continue;
+    }
     if (within.has(element)) rows.push(`${at(key)}[]${RECURSION} object`);
     else rows.push(`${at(key)}[] object`, ...flatten(element, `${at(key)}[]`, within));
   }
@@ -21,12 +27,12 @@ function flatten(shape: Shape, prefix: string, ancestry: ReadonlySet<Shape>): st
 }
 
 describe("DRAFT_SHAPE", () => {
-  // A record holds free-form keys, so the guard treats it as the object it is.
-  const schemaRows = containerNodes(processBody)
+  // A record other than `localizedText` holds free-form keys, so the check treats it as the object it is.
+  const schemaRows = shapeNodes(processBody)
     .filter((node) => node.path !== "")
     .map((node) => `${node.path} ${node.kind === "record" ? "object" : node.kind}`);
 
-  it("has a row for every container processBody declares, and none else", () => {
+  it("has a row for every container, string leaf and LocalizedText site processBody declares, and none else", () => {
     const tableRows = flatten(DRAFT_SHAPE, "", new Set());
     expect({
       missingFromTable: schemaRows.filter((row) => !tableRows.includes(row)).sort(),
@@ -37,7 +43,27 @@ describe("DRAFT_SHAPE", () => {
   it("reaches the containers the studio iterates, view.fields[] and the nested group included", () => {
     expect(schemaRows).toContain("workflow.steps[].view.fields[] object");
     expect(schemaRows).toContain("fields[].fields[] (recursion) object");
-    expect(schemaRows).not.toContain("workflow.steps[].view.fields[].validation object");
+    expect(schemaRows).toContain("workflow.steps[].view.fields[].validation object");
+  });
+
+  it("reads a view entry as the merge of a note and a field reference", () => {
+    for (const row of [
+      "workflow.steps[].view.fields[].text localized",
+      "workflow.steps[].view.fields[].kind string",
+      "workflow.steps[].view.fields[].ref string",
+      "workflow.steps[].view.fields[].group string",
+      "workflow.steps[].view.fields[].tab string",
+      "workflow.steps[].view.fields[].validationMode string",
+    ]) {
+      expect(schemaRows).toContain(row);
+    }
+  });
+
+  it("reads no leaf below a mixed union and no record but LocalizedText", () => {
+    const paths = schemaRows.map((row) => row.split(" ")[0]);
+    expect(paths).not.toContain("fields[].type");
+    expect(paths).not.toContain("workflow.steps[].view.fields[].visible");
+    expect(paths.filter((path) => path.includes(".config."))).toEqual([]);
   });
 });
 
@@ -51,24 +77,24 @@ const stepsOf = (...steps: unknown[]) => ({ workflow: { steps } });
 
 describe("checkDraftShape nested containers", () => {
   it("flags workflow.steps typed as an object", () => {
-    expect(checkDraftShape({ workflow: { steps: {} } })).toEqual([{ path: "workflow.steps", message: "'workflow.steps' must be an array if present" }]);
+    expect(checkDraftShape({ workflow: { steps: {} } })).toEqual([{ path: "workflow.steps", message: "must be an array if present" }]);
   });
 
   it("flags a string where a step belongs, by index", () => {
-    expect(checkDraftShape(stepsOf({ id: "step_a" }, "oops"))).toEqual([{ path: "workflow.steps[1]", message: "'workflow.steps[1]' must be an object" }]);
-    expect(checkDraftShape(stepsOf(null))).toEqual([{ path: "workflow.steps[0]", message: "'workflow.steps[0]' must be an object" }]);
-    expect(checkDraftShape(stepsOf([]))).toEqual([{ path: "workflow.steps[0]", message: "'workflow.steps[0]' must be an object" }]);
+    expect(checkDraftShape(stepsOf({ id: "step_a" }, "oops"))).toEqual([{ path: "workflow.steps[1]", message: "must be an object" }]);
+    expect(checkDraftShape(stepsOf(null))).toEqual([{ path: "workflow.steps[0]", message: "must be an object" }]);
+    expect(checkDraftShape(stepsOf([]))).toEqual([{ path: "workflow.steps[0]", message: "must be an object" }]);
   });
 
   it("flags a null view", () => {
     expect(checkDraftShape(stepsOf({ view: null }))).toEqual([
-      { path: "workflow.steps[0].view", message: "'workflow.steps[0].view' must be an object if present" },
+      { path: "workflow.steps[0].view", message: "must be an object if present" },
     ]);
   });
 
   it("flags a step's paths typed as an object, naming the step's index", () => {
     expect(checkDraftShape(stepsOf({ paths: [] }, { paths: [] }, { paths: {} }))).toEqual([
-      { path: "workflow.steps[2].paths", message: "'workflow.steps[2].paths' must be an array if present" },
+      { path: "workflow.steps[2].paths", message: "must be an array if present" },
     ]);
   });
 
@@ -98,49 +124,53 @@ describe("checkDraftShape nested containers", () => {
 
   it("checks the action lists under paths, timers and the entry hooks", () => {
     expect(checkDraftShape(stepsOf({ paths: [{ onPath: {} }] }))).toEqual([
-      { path: "workflow.steps[0].paths[0].onPath", message: "'workflow.steps[0].paths[0].onPath' must be an array if present" },
+      { path: "workflow.steps[0].paths[0].onPath", message: "must be an array if present" },
     ]);
     expect(checkDraftShape(stepsOf({ timers: [{ onFire: { actions: "x" } }] }))).toEqual([
-      { path: "workflow.steps[0].timers[0].onFire.actions", message: "'workflow.steps[0].timers[0].onFire.actions' must be an array if present" },
+      { path: "workflow.steps[0].timers[0].onFire.actions", message: "must be an array if present" },
     ]);
     expect(checkDraftShape(stepsOf({ onCancel: [{ type: "a", config: [] }] }))).toEqual([
-      { path: "workflow.steps[0].onCancel[0].config", message: "'workflow.steps[0].onCancel[0].config' must be an object if present" },
+      { path: "workflow.steps[0].onCancel[0].config", message: "must be an object if present" },
     ]);
   });
 
   it("checks view fields, their elements and the tabs", () => {
     expect(checkDraftShape(stepsOf({ view: { fields: {} } }))).toEqual([
-      { path: "workflow.steps[0].view.fields", message: "'workflow.steps[0].view.fields' must be an array if present" },
+      { path: "workflow.steps[0].view.fields", message: "must be an array if present" },
     ]);
     expect(checkDraftShape(stepsOf({ view: { fields: [{ ref: "fld_a" }, "oops"] } }))).toEqual([
-      { path: "workflow.steps[0].view.fields[1]", message: "'workflow.steps[0].view.fields[1]' must be an object" },
+      { path: "workflow.steps[0].view.fields[1]", message: "must be an object" },
     ]);
     expect(checkDraftShape(stepsOf({ view: { tabs: [{ label: "x" }] } }))).toEqual([
-      { path: "workflow.steps[0].view.tabs[0].label", message: "'workflow.steps[0].view.tabs[0].label' must be an object if present" },
+      { path: "workflow.steps[0].view.tabs[0].label", message: "must be an object if present" },
     ]);
   });
 
   it("checks a nested group's members and options at any depth", () => {
     const group = { type: "group", fields: [{ type: "string" }, { type: "group", fields: { not: "an array" } }] };
     expect(checkDraftShape({ fields: [{ type: "string" }, group] })).toEqual([
-      { path: "fields[1].fields[1].fields", message: "'fields[1].fields[1].fields' must be an array if present" },
+      { path: "fields[1].fields[1].fields", message: "must be an array if present" },
     ]);
     expect(checkDraftShape({ fields: [{ options: [{ value: "a" }, 7] }] })).toEqual([
-      { path: "fields[0].options[1]", message: "'fields[0].options[1]' must be an object" },
+      { path: "fields[0].options[1]", message: "must be an object" },
     ]);
   });
 
-  it("checks the id lists as arrays and skips their elements", () => {
-    expect(checkDraftShape({ allowedGroups: [1, null, "g"], contract: { inputFields: ["fld_a"], outcomes: [3] } })).toEqual([]);
-    expect(checkDraftShape({ contract: { outcomes: "done" } })).toEqual([{ path: "contract.outcomes", message: "'contract.outcomes' must be an array if present" }]);
+  it("checks the id lists as arrays and their elements as strings", () => {
+    expect(checkDraftShape({ allowedGroups: ["g"], contract: { inputFields: ["fld_a"], outcomes: ["done"] } })).toEqual([]);
+    expect(checkDraftShape({ allowedGroups: [1, null, "g"] }).map((i) => i.path)).toEqual(["allowedGroups[0]", "allowedGroups[1]"]);
+    expect(checkDraftShape({ contract: { outcomes: "done" } })).toEqual([{ path: "contract.outcomes", message: "must be an array if present" }]);
   });
 
   it("does not descend into a container that failed its own type check", () => {
     expect(checkDraftShape({ workflow: { steps: { paths: 3 } } })).toHaveLength(1);
   });
 
-  it("does not look below a view entry", () => {
-    expect(checkDraftShape(stepsOf({ view: { fields: [{ ref: "fld_a", validation: "oops", group: 4 }] } }))).toEqual([]);
+  it("reads a view entry's containers and string leaves", () => {
+    expect(checkDraftShape(stepsOf({ view: { fields: [{ ref: "fld_a", validation: "oops", group: 4 }] } })).map((i) => i.path)).toEqual([
+      "workflow.steps[0].view.fields[0].group",
+      "workflow.steps[0].view.fields[0].validation",
+    ]);
   });
 
   it("accepts a step that omits its optional containers", () => {
@@ -168,13 +198,13 @@ describe("checkDraftShape top-level keys", () => {
 
   it("flags a misspelled collaboration key by name", () => {
     expect(checkDraftShape({ colaboration: {} })).toEqual([
-      { path: "colaboration", message: "unrecognized top-level field 'colaboration' — this may not be a process body" },
+      { path: "colaboration", message: "is not a top-level field of a process body" },
     ]);
   });
 
   it("flags collaboration that is not an object", () => {
-    expect(checkDraftShape({ collaboration: "off" })).toEqual([{ path: "collaboration", message: "'collaboration' must be an object if present" }]);
-    expect(checkDraftShape({ collaboration: null })).toEqual([{ path: "collaboration", message: "'collaboration' must be an object if present" }]);
+    expect(checkDraftShape({ collaboration: "off" })).toEqual([{ path: "collaboration", message: "must be an object if present" }]);
+    expect(checkDraftShape({ collaboration: null })).toEqual([{ path: "collaboration", message: "must be an object if present" }]);
   });
 });
 
@@ -188,17 +218,17 @@ describe("checkDraftShape", () => {
 
   it("flags an unrecognized top-level key", () => {
     const issues = checkDraftShape({ notAField: true });
-    expect(issues).toContainEqual({ path: "notAField", message: "unrecognized top-level field 'notAField' — this may not be a process body" });
+    expect(issues).toContainEqual({ path: "notAField", message: "is not a top-level field of a process body" });
   });
 
   it("flags a known field with the wrong type", () => {
-    expect(checkDraftShape({ key: 42 })).toContainEqual({ path: "key", message: "'key' must be a string if present" });
-    expect(checkDraftShape({ fields: "oops" })).toContainEqual({ path: "fields", message: "'fields' must be an array if present" });
-    expect(checkDraftShape({ dataSources: "oops" })).toContainEqual({ path: "dataSources", message: "'dataSources' must be an array if present" });
-    expect(checkDraftShape({ contract: [] })).toContainEqual({ path: "contract", message: "'contract' must be an object if present" });
-    expect(checkDraftShape({ label: "oops" })).toContainEqual({ path: "label", message: "'label' must be an object if present" });
-    expect(checkDraftShape({ description: "oops" })).toContainEqual({ path: "description", message: "'description' must be an object if present" });
-    expect(checkDraftShape({ workflow: "oops" })).toContainEqual({ path: "workflow", message: "'workflow' must be an object if present" });
+    expect(checkDraftShape({ key: 42 })).toContainEqual({ path: "key", message: "must be a string if present" });
+    expect(checkDraftShape({ fields: "oops" })).toContainEqual({ path: "fields", message: "must be an array if present" });
+    expect(checkDraftShape({ dataSources: "oops" })).toContainEqual({ path: "dataSources", message: "must be an array if present" });
+    expect(checkDraftShape({ contract: [] })).toContainEqual({ path: "contract", message: "must be an object if present" });
+    expect(checkDraftShape({ label: "oops" })).toContainEqual({ path: "label", message: "must be an object if present" });
+    expect(checkDraftShape({ description: "oops" })).toContainEqual({ path: "description", message: "must be an object if present" });
+    expect(checkDraftShape({ workflow: "oops" })).toContainEqual({ path: "workflow", message: "must be an object if present" });
   });
 
   it("returns no issues for an empty object", () => {
@@ -218,5 +248,59 @@ describe("checkDraftShape", () => {
         workflow: { steps: [], initialStep: "step_1" },
       }),
     ).toEqual([]);
+  });
+});
+
+describe("checkDraftShape string leaves and LocalizedText values", () => {
+  it("flags an object among contract.outcomes", () => {
+    expect(checkDraftShape({ contract: { outcomes: [{}] } })).toEqual([{ path: "contract.outcomes[0]", message: "must be a string" }]);
+  });
+
+  it("flags a number in fields[0].key", () => {
+    expect(checkDraftShape({ fields: [{ key: 7 }] })).toEqual([{ path: "fields[0].key", message: "must be a string if present" }]);
+  });
+
+  it("flags a LocalizedText value that is an object", () => {
+    expect(checkDraftShape({ label: { en: {} } })).toEqual([{ path: "label.en", message: "must be a string" }]);
+  });
+
+  it("flags a null string leaf", () => {
+    expect(checkDraftShape({ fields: [{ key: null }] })).toEqual([{ path: "fields[0].key", message: "must be a string if present" }]);
+    expect(checkDraftShape({ key: null })).toEqual([{ path: "key", message: "must be a string if present" }]);
+  });
+
+  it("flags a note's text holding an object", () => {
+    expect(checkDraftShape(stepsOf({ view: { fields: [{ kind: "note", text: { en: {} } }] } }))).toEqual([
+      { path: "workflow.steps[0].view.fields[0].text.en", message: "must be a string" },
+    ]);
+  });
+
+  it("flags a LocalizedText that is no object", () => {
+    expect(checkDraftShape({ label: "oops" })).toEqual([{ path: "label", message: "must be an object if present" }]);
+  });
+
+  it("passes an absent leaf", () => {
+    expect(checkDraftShape({ fields: [{}, { type: "string" }] })).toEqual([]);
+    expect(checkDraftShape({ fields: [{ key: undefined, label: undefined }] })).toEqual([]);
+  });
+
+  it("leaves a plugin config unread", () => {
+    expect(checkDraftShape({ dataSources: [{ config: { url: {}, n: 3, nested: [null] } }] })).toEqual([]);
+    expect(checkDraftShape(stepsOf({ onEntry: [{ type: "a", config: { to: {} } }] }))).toEqual([]);
+  });
+
+  it("flags a string leaf below an action, a guard and a timer", () => {
+    expect(checkDraftShape(stepsOf({ onEntry: [{ type: 3 }], paths: [{ guard: { lang: "cel", src: {} } }], timers: [{ deadline: { src: 1 } }] })).map((i) => i.path).sort()).toEqual([
+      "workflow.steps[0].onEntry[0].type",
+      "workflow.steps[0].paths[0].guard.src",
+      "workflow.steps[0].timers[0].deadline.src",
+    ]);
+  });
+});
+
+describe("the schema walk", () => {
+  it("reads no string under nullable as a string leaf, since null is a valid value there", () => {
+    const schema = z.object({ plain: z.string(), maybe: z.string().nullable(), either: z.string().nullable().optional() });
+    expect(shapeNodes(schema).map((node) => `${node.path} ${node.kind}`)).toEqual([" object", "plain string"]);
   });
 });

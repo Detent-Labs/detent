@@ -377,6 +377,18 @@ test.skipIf(!DB)("a malformed envelope maps to 400", async () => {
   expect(rows.length).toBe(0);
 });
 
+test.skipIf(!DB)("a PUT whose label holds a number answers 400 request-shape and writes nothing", async () => {
+  const processId = pid();
+  const res = await fetch(authedReq(`http://x/drafts/${processId}`, "PUT", developer, { body: { ...authoredBody("v1"), label: { en: 5 } }, layout: {}, revision: 0 }));
+  expect(res.status).toBe(400);
+  const body = (await res.json()) as { error: { type: string; message: string } };
+  expect(body.error.type).toBe("request-shape");
+  expect(body.error.message).toContain("label.en");
+
+  const rows = (await sql`SELECT 1 FROM drafts WHERE process_id = ${processId}`) as unknown[];
+  expect(rows.length).toBe(0);
+});
+
 test.skipIf(!DB)("a stale-revision PUT maps to 409 and leaves the stored row unchanged", async () => {
   const processId = pid();
   await fetch(authedReq(`http://x/drafts/${processId}`, "PUT", developer, { body: authoredBody("v1"), layout: {}, revision: 0 }));

@@ -802,7 +802,7 @@ describe("removeFieldAndReferences", () => {
   });
 });
 
-/** `draft/load-guard.ts::checkDraftShape` refuses a `null` container at every
+/** `src/schema/draft-shape.ts::checkDraftShape` refuses a `null` container at every
  * depth, so the JSON surface cannot load one. Both functions still treat a
  * `null` container the way they treat an absent (`undefined`) one, and
  * neither may write to one. */

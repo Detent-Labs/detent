@@ -937,9 +937,9 @@ export function createServer(
 // Sized to the largest plausible legitimate request — a definition or draft of
 // a few megabytes — rather than Bun's 128 MiB default, which today is the
 // only bound between an HTTP caller and persisted state: no route narrows it,
-// saveDraft deliberately validates only its envelope, and a `file`- or
-// plugin-typed field's submitted value passes the runtime type check with no
-// size constraint an author could even declare. One declared value applies to
+// saveDraft checks its envelope and the draft shape, and neither bounds a
+// single value, and a `file`- or plugin-typed field's submitted value passes
+// the runtime type check with no size constraint an author could even declare. One declared value applies to
 // every route — publish, draft save and submission alike.
 export const MAX_REQUEST_BODY_SIZE = 8 * 1024 * 1024; // 8 MiB
 

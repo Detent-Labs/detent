@@ -31,6 +31,38 @@ describe("parseDraftText", () => {
   });
 });
 
+describe("parseDraftText issues", () => {
+  it("prints each path once, with one issue, for steps typed as an object", () => {
+    const result = parseDraftText('{"workflow": {"steps": {}}}');
+    expect(result).toEqual({
+      error: "workflow.steps: must be an array if present",
+      issues: [{ path: "workflow.steps", message: "must be an array if present" }],
+    });
+  });
+
+  it("returns one pathless issue for text that is no JSON", () => {
+    const result = parseDraftText("{not json");
+    if (!("issues" in result)) throw new Error("expected an error");
+    expect(result.issues).toHaveLength(1);
+    expect(result.issues[0]!.path).toBe("");
+    expect(result.issues[0]!.message).toBe(result.error);
+  });
+
+  it("lists every issue of a body with several", () => {
+    const result = parseDraftText('{"contract": {"outcomes": [{}]}, "label": {"en": 3}}');
+    if (!("issues" in result)) throw new Error("expected an error");
+    expect(result.issues.map((i) => i.path)).toEqual(["label.en", "contract.outcomes[0]"]);
+  });
+
+  it("names a field's localized label holding an object once, with one issue", () => {
+    const result = parseDraftText('{"fields":[{"id":"fld_a","key":"a","label":{"en":{}}}]}');
+    if (!("issues" in result)) throw new Error("expected an error");
+    expect(result.error.split("fields[0].label.en").length - 1).toBe(1);
+    expect(result.issues).toHaveLength(1);
+    expect(result.issues[0]!.path).toBe("fields[0].label.en");
+  });
+});
+
 describe("formatDraftText", () => {
   it("pretty-prints a draft", () => {
     expect(formatDraftText({ key: "a" })).toBe('{\n  "key": "a"\n}');

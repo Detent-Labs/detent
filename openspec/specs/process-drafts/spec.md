@@ -46,75 +46,132 @@ read site responsible for excluding it. The `"draft"` value declared by
 - **THEN** a `definitions` row is written with `status = "published"` and no
   `drafts` row is created or modified by it
 
-### Requirement: A draft body is stored as authored, with only its envelope validated
+### Requirement: The save stores a draft body as authored and never compiles it
 
-`saveDraft` SHALL store the body exactly as supplied — the **authored**,
-uncompiled shape — and SHALL NOT parse it against `processBody`,
-`authoredProcessBody`, or any structural refinement. A draft under
-construction legitimately violates the authoring-time invariants (a step with
-no exit, a path referencing a step not yet created, a `LocalizedText` whose
-base-locale entry is still empty), and rejecting those at save would make the
-draft unusable for its purpose.
+`saveDraft` SHALL store the body as supplied, in its authored, uncompiled form.
+It SHALL NOT parse the body against `processBody`, `authoredProcessBody` or any
+structural refinement, since an unfinished draft breaks authoring rules on
+purpose. Publish revalidates every body. The engine SHALL NOT compare a process
+id in the body with the route parameter. No engine path other than `drafts.ts`
+SHALL read `drafts.body`.
 
-The save path SHALL nonetheless validate the request envelope, since a `PUT`
-is a trust boundary: `body` SHALL be a JSON object (not an array, scalar or
-`null`), `layout` SHALL be an object, and `revision` SHALL be a non-negative
-integer. A violation SHALL raise `RequestShapeError` (HTTP 400) and SHALL
-leave any stored draft untouched.
+#### Scenario: The save stores a structurally invalid draft
 
-The envelope check SHALL additionally bound the serialized size of `body` and
-`layout` together, raising `RequestShapeError` when it is exceeded. The
-previous rationale for having no draft-specific bound — that `POST /processes`
-accepts an author-supplied body without one from the same class of role-gated
-caller — no longer holds: the HTTP server now declares a
-`maxRequestBodySize` that applies to both. The draft bound exists so that the
-limit survives a caller that does not arrive over HTTP, since `drafts.ts` is a
-module boundary in its own right.
-
-The engine SHALL NOT cross-check a process id carried inside the body against
-the route parameter — `ProcessBody` declares no `processId` field, so there is
-nothing to compare.
-
-Correctness SHALL be enforced where it already is: live in the studio's
-editing surface against the engine's own validators, and unconditionally at
-publish, which revalidates server-side regardless of what a client checked.
-No engine path other than `drafts.ts` SHALL read `drafts.body`.
-
-#### Scenario: A structurally invalid draft is stored
-
-- **WHEN** `saveDraft` is called with a body whose only step has no outgoing
-  path and no timer
+- **WHEN** a caller saves a body whose only step has no outgoing path and no
+  timer
 - **THEN** the save succeeds and `getDraft` returns that body unchanged
 
-#### Scenario: A draft body is not compiled on save
+#### Scenario: The save does not compile a draft body
 
-- **WHEN** a body is saved and read back
-- **THEN** it is byte-equivalent JSON to what was supplied, with no
+- **WHEN** a caller saves a body and reads it back
+- **THEN** it is byte-equivalent JSON to the supplied body, with no
   compile-pass-injected content
 
-#### Scenario: A non-object body is refused
+### Requirement: A draft save validates its envelope and bounds its size
+
+The save SHALL validate the request envelope. `body` SHALL be a JSON object,
+never an array, a scalar or `null`. `layout` SHALL be an object. `revision`
+SHALL be a non-negative integer. The serialized size of `body` and `layout`
+together SHALL stay under a declared bound, for HTTP callers and direct callers
+alike. A violation SHALL raise `RequestShapeError` (HTTP 400) and SHALL leave
+any stored draft untouched.
+
+#### Scenario: The save refuses a non-object body
 
 - **WHEN** a save supplies `body` as an array, a string, a number or `null`
-- **THEN** it raises `RequestShapeError` and no `drafts` row is written or
-  modified
+- **THEN** it raises `RequestShapeError` and writes or changes no `drafts` row
 
-#### Scenario: A malformed revision is refused
+#### Scenario: The save refuses a malformed revision
 
 - **WHEN** a save supplies `revision` as a negative number, a non-integer or a
   non-number
-- **THEN** it raises `RequestShapeError` and the stored draft is unchanged
+- **THEN** it raises `RequestShapeError` and leaves the stored draft as it was
 
-#### Scenario: An over-size draft is refused
+#### Scenario: The save refuses an over-size draft
 
 - **WHEN** a save supplies a `body`/`layout` pair whose serialized size
   exceeds the declared bound
-- **THEN** it raises `RequestShapeError` and the stored draft is unchanged
+- **THEN** it raises `RequestShapeError` and leaves the stored draft as it was
 
-#### Scenario: A realistic draft is unaffected by the bound
+#### Scenario: The bound admits a realistic draft
 
-- **WHEN** a draft of the size a real process definition reaches is saved
-- **THEN** it is stored normally — the bound is sized to the largest
-  plausible legitimate draft, not to typical ones
+- **WHEN** a save supplies a draft of the size a real process definition reaches
+- **THEN** the save stores it, since the bound fits the largest plausible
+  draft
+
+### Requirement: A draft save refuses a body that fails the draft shape check
+
+After the envelope checks pass, the save SHALL run the draft shape check on the
+body. A body with any issue SHALL raise `RequestShapeError`, so
+`PUT /drafts/:processId` answers 400. The message SHALL name each issue's path,
+up to ten, then the count of the rest. The engine SHALL write no draft and
+change none. A save point restore SHALL NOT run the check.
+
+#### Scenario: The save refuses steps typed as an object
+
+- **WHEN** a save supplies a body whose `workflow.steps` is an object
+- **THEN** it raises `RequestShapeError` naming `workflow.steps`
+- **AND** it leaves the stored draft as it was
+
+#### Scenario: The save refuses an object among the outcomes
+
+- **WHEN** a save supplies a body whose `contract.outcomes` holds an object
+- **THEN** it raises `RequestShapeError` naming `contract.outcomes[0]`
+
+#### Scenario: A malformed body over HTTP is a 400
+
+- **WHEN** a listed developer sends `PUT /drafts/:processId` with a body whose
+  `label` holds a number under `en`
+- **THEN** the response is 400 with type `request-shape`
+- **AND** the engine writes no draft and changes none
+
+#### Scenario: An unfinished body still saves
+
+- **WHEN** a save supplies a body with well-typed containers and string leaves
+  whose only step has no exit
+- **THEN** the save succeeds
+
+### Requirement: One draft shape check serves the server and the studio
+
+One module in `src/schema/` SHALL hold the draft shape check. The engine's
+exports map SHALL expose it, and the studio SHALL import it from there. It
+SHALL import no database or runtime module. A table SHALL describe the
+containers, the string leaves and the `LocalizedText` sites it reads. A test
+SHALL compare that table with `processBody` in both directions.
+
+#### Scenario: A table row missing for a new string key fails the test
+
+- **WHEN** `processBody` declares a string key the table does not name
+- **THEN** the schema-walking test fails and names that key's path
+
+### Requirement: The draft shape check refuses a wrong type and passes an absent key
+
+The check SHALL refuse a container of the wrong type, `null` included. It SHALL
+refuse a string leaf whose value is no string, below a union of objects too. It
+SHALL refuse a `LocalizedText` value that is no object, or holds a non-string.
+It SHALL refuse a top-level key the definition contract does not declare. A
+missing key SHALL pass.
+
+#### Scenario: A localized label holding an object is an issue
+
+- **WHEN** the check reads a body whose `label` is `{ "en": {} }`
+- **THEN** it reports one issue at `label.en`
+
+#### Scenario: A note text holding an object is an issue
+
+- **WHEN** the check reads a body whose first step's view holds a note with
+  `"text": { "en": {} }`
+- **THEN** it reports one issue at `workflow.steps[0].view.fields[0].text.en`
+
+#### Scenario: An undeclared top-level key is an issue
+
+- **WHEN** the check reads a body that carries `"colaboration": {}`
+- **THEN** it reports one issue at `colaboration`
+
+#### Scenario: An absent leaf is no issue
+
+- **WHEN** the check reads a body in which a field omits `key` and `label`
+- **THEN** it reports no issue for that field
 
 ### Requirement: A save may declare the published version the draft derives from
 
@@ -285,6 +342,7 @@ a string.
 - **THEN** its summary's `label` is `{ "en": "Pool" }`
 
 <!-- antislop: allow passive-voice -->
+
 ### Requirement: Draft routes are exposed behind the developer role
 
 `src/http/studio-routes.ts` SHALL expose four routes: `GET /drafts`,

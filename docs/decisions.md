@@ -1365,32 +1365,9 @@ are local to this section.
 ## Open from harden-studio-json-surface (needs its own OpenSpec change)
 
 The final review and the browser check of `harden-studio-json-surface`
-(2026-10-12) found three gaps that the change leaves open on purpose. The tags
-LEAF-1, LOAD-1 and REFUSE-1 are local to this section.
-
-- **LEAF-1: the guard checks containers only.** An object where a string
-  belongs passes Apply and unmounts the studio on render. Take a
-  `contract.outcomes` element that holds an object. `ContractPanel` renders it
-  in `<span>{o}</span>`, and React throws. A `fields[].key` and a
-  `LocalizedText` value that hold an object fail the same way. The `Shape`
-  table skips the elements of a `"strings"` list and checks no leaf. A later
-  change could add a checked-string kind and a union/leaf kind to `Shape`,
-  then add rows. Anchors: the `Shape` table and its `ponytail:` comment in
-  `packages/web/src/areas/studio/draft/load-guard.ts`,
-  `packages/web/src/areas/studio/panels/ContractPanel.tsx`,
-  `packages/web/src/areas/studio/draft/localized-text.ts`.
-
-- **LOAD-1: three paths load a body with no guard, and the server stores one
-  unchecked.** The guard runs only at Apply in the JSON surface. The reload in
-  `useDraftToolbarActions` (`panels/DraftToolbar.tsx`) calls `replace` with the
-  fetched body. The initial load in `EditScreen` (`screens/EditScreen.tsx`)
-  reads `getDraft` and hands the record to the store. The stash restore in the
-  same file, `restoreStash`, calls `replace` with the stored body. On the
-  server, `saveDraft` (`src/engine/drafts.ts`) checks the envelope and keeps
-  the body unparsed. A draft saved over HTTP with `"steps": {}` therefore
-  crashes the studio when an author opens it. A later change could run
-  `checkDraftShape` on each of the three paths and show the refusal in place of
-  the crash. Whether the server should refuse such a body is a separate call.
+(2026-10-12) found three gaps that the change leaves open on purpose.
+`guard-draft-shape-on-every-load` closed two. The tag REFUSE-1 is local to
+this section.
 
 - **REFUSE-1: the refusal reads poorly in the JSON surface.** The impeccable
   critique and audit ran on the production build. The error `<p>` in
@@ -1400,11 +1377,51 @@ LEAF-1, LOAD-1 and REFUSE-1 are local to this section.
   `role="alert"` and the textarea has no `aria-invalid` or `aria-describedby`,
   so a screen reader hears nothing. `MigrationSpecEditor` sets both attributes,
   and `MigrationPlanScreen` uses `role="alert"`. A path longer than the box
-  does not wrap at 320 pixels. Each line prints its path twice, as in
-  `workflow.steps: 'workflow.steps' must be an array if present`. `DESIGN.md`
-  asks for a mono list at 12 pixels, which needs `parseDraftText` to return an
-  array. A stale error also stays after an edit. One change per screen should
-  take these together. The owner ruled that this change makes no layout change.
+  does not wrap at 320 pixels. `DESIGN.md` asks for a mono list at 12 pixels.
+  `parseDraftText` now returns `issues`, so the list can be built. A stale error
+  also stays after an edit. One change per screen should take these together.
+  The owner ruled that this change makes no layout change.
+
+## Open from guard-draft-shape-on-every-load (small fixes, no spec change)
+
+The final review and the browser check of `guard-draft-shape-on-every-load`
+left small gaps. The tags are local to this section.
+
+- **KEPT-1: a refused save point restore leaves a kept copy's revision behind.**
+  A refused adoption skips `onRestored`, so `followStash` never moves the copy's
+  revision. The repair Apply then bumps the revision again. A later restore of
+  that copy ends in a false "changed elsewhere" conflict. It needs a standing
+  notice and a malformed save point together, so it is rare. Entry point:
+  `onRepaired` in `EditScreen.tsx` can write the copy's revision.
+- **WALK-1: the schema walk stays silent on a zod node type it does not
+  handle.** `packages/web/test/zodContainerPaths.ts` skips such a node, so a new
+  kind in `processBody` gets no row in the comparison. Every kind in use today
+  is handled. A throw on an unknown type closes the gap.
+- **WALK-2: an object union merges one child per shared key.** For a key that
+  several members share as a container, the walk follows the first member only.
+  The one union today, `viewEntry`, has correct rows. A second union with
+  differing children would pass unchecked.
+- **REPAIR-1: issue paths do not lead to the text.** The repair screen lists
+  `workflow.steps[14].paths[2].guard` and the author traces it by hand. The
+  textarea has no line numbers and no jump. A path could select its key.
+- **REPAIR-2: the issue copy speaks schema.** A present key reads "must be an
+  array if present". An outcome name reads "must be a string". The author's
+  word would read better.
+- **REPAIR-3: the textarea pushes the controls below the fold on phones.** At
+  375 by 667 Apply sits about 500 pixels under the issues. Sizing the rows to
+  the body would keep it near.
+- **REPAIR-4: the banner may announce twice.** It carries `role="alert"` and
+  takes focus on mount. Only a screen reader test settles which one to drop.
+- **REPAIR-5: typed repair text leaves without a prompt.** Back to processes,
+  the browser Back and a 401 drop the edits in the input. The stored body
+  stays. The JSON surface asks first, and a 401 there keeps a copy. The owner
+  recorded it as open on 2026-12-18.
+
+Two findings from the same browser check predate this change. The studio
+header overflows at 320 pixels: Templates ends at 346 pixels, and
+`/studio/processes` shows the same. The Tools and Templates header buttons
+carry a literal `undefined` in their class attribute. The field border
+contrast of 1.33:1 stays systemic, under SELECTS-11.
 
 ## Open from fix-condition-and-path-builders (needs its own OpenSpec change)
 

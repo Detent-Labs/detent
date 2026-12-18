@@ -28,12 +28,12 @@ const throwing = {
   },
 };
 
-const loadedBody = { id: "proc_a", key: "a", label: { en: "A" } } as unknown as Draft;
+const loadedBody = { key: "a", label: { en: "A" } } as unknown as Draft;
 const loadedLayout: Record<string, unknown> = { step_1: { x: 0, y: 0 }, canvasEdgeStyle: "step" };
 const loaded = { body: loadedBody, layout: loadedLayout };
 
 const changed: DraftStash = {
-  body: { id: "proc_a", key: "a", label: { en: "A, edited" } } as unknown as Draft,
+  body: { key: "a", label: { en: "A, edited" } } as unknown as Draft,
   layout: loadedLayout,
   revision: 4,
 };
@@ -96,6 +96,21 @@ describe("draftStash", () => {
       expect(readRestorable(storage, "act_1", "proc_a", loaded), JSON.stringify(shape)).toBeUndefined();
       expect(storage.keys(), JSON.stringify(shape)).toEqual([]);
     }
+  });
+
+  it("answers a copy whose body fails the shape check with the malformed flag", () => {
+    const storage = fakeStorage();
+    const broken: DraftStash = { body: { key: "a", steps: {} } as unknown as Draft, layout: loadedLayout, revision: 4 };
+    stashDraft(storage, "act_1", "proc_a", broken);
+    expect(readRestorable(storage, "act_1", "proc_a", loaded)).toEqual({ ...broken, malformed: true });
+    // The copy stays until the author discards it.
+    expect(storage.keys()).toHaveLength(1);
+  });
+
+  it("leaves the malformed flag off a copy that passes the shape check", () => {
+    const storage = fakeStorage();
+    stashDraft(storage, "act_1", "proc_a", changed);
+    expect(readRestorable(storage, "act_1", "proc_a", loaded)).not.toHaveProperty("malformed");
   });
 
   it("returns nothing for a revision that is not a finite number", () => {

@@ -247,7 +247,7 @@ tab's Save points view shows it, in `panels/SavePointsPanel.tsx`.
 
 - Paths: `packages/web/src/areas/studio/screens/`,
   `packages/web/src/areas/studio/draft/`, `src/engine/drafts.ts`,
-  `src/engine/draft-save-points.ts`
+  `src/engine/draft-save-points.ts`, `src/schema/draft-shape.ts`
 - Specs: `studio-app`, `process-drafts`, `studio-publish`, `studio-tools`,
   `process-version-inspection`, `studio-migration-planning`,
   `studio-migration-plan-form`, `studio-player`, `environment-promotion`
