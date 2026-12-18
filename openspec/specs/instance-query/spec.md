@@ -67,6 +67,11 @@ the request's credential, not from a client-supplied id. A caller MUST NOT be
 able to substitute `scope=mine` for the effect of an arbitrary `assignedTo`
 value belonging to another actor.
 
+Under `scope: "mine"` the read also withholds an instance from a caller whom a
+revocation names on it. A live assignment on a running instance keeps the row.
+The `instance-visibility-set` requirement "A revocation holds on the mine
+scope" states it.
+
 `scope: "mine"` resolves a full `Actor`, id and roles, rather than a bare id
 string. So its inbox predicate additionally matches an unclaimed instance that
 lists any of the actor's roles among its assignment candidates. That is the
@@ -267,6 +272,7 @@ than `limit` even while more matching instances exist.
 - **WHEN** the read is called with `scope: "mine"` by an authenticated actor A
 - **AND** A is the claimant or an unclaimed candidate of an instance's current
   step
+- **AND** no revocation names A on that instance
 - **THEN** that instance is returned, identically to calling the read with
   `assignedTo: A`
 
