@@ -56,13 +56,17 @@ None.
 - `src/schema/draft-shape.ts` (new), `package.json` (exports map),
   `src/engine/drafts.ts`.
 - `packages/web/src/areas/studio/draft/load-guard.ts` (removed),
-  `panels/draftJsonLogic.ts`, `screens/EditScreen.tsx`,
-  `panels/DraftToolbar.tsx`, `panels/RestoreNotice.tsx`, a new
-  `screens/DraftRepairScreen.tsx`, `catalog.ts`.
+  `panels/draftJsonLogic.ts`, `panels/JsonView.tsx`, `screens/EditScreen.tsx`,
+  `panels/DraftToolbar.tsx`, `panels/RestoreNotice.tsx`, `draft/draftStash.ts`,
+  new `screens/DraftRepairScreen.tsx` and `screens/draftRepairLogic.ts`, and
+  `packages/web/src/i18n/catalogs/studio.ts`.
 - Tests: `packages/web/test/studio-load-guard.test.ts` (re-pointed and
-  extended), `test/drafts.test.ts`, `test/http-studio.test.ts`, new web unit
-  tests, one new e2e flow.
+  extended), `zodContainerPaths.ts`, `studio-draftStash.test.ts`,
+  `studio-stash-wiring.test.ts`, `test/drafts.test.ts`,
+  `test/http-studio.test.ts` and new web unit tests. One new e2e flow, seeded
+  in `scripts/e2e.ts` and `e2e/fixtures.ts`.
 - Docs: `CLAUDE.md` (the mirror list names the new path),
-  `docs/decisions.md`, `docs/decisions-archive.md`, `docs/browser-checks.md`.
+  `docs/decisions.md`, `docs/decisions-archive.md`, `docs/browser-checks.md`,
+  `docs/current-state.md`.
 - No definition contract change. The files `definition.ts`, `compile.ts` and
   `validate.ts` stay as they are. No `definitionHash` moves.
