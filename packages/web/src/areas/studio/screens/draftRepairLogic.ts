@@ -1,6 +1,7 @@
 import { checkDraftShape, type DraftShapeIssue } from "workflow-engine/schema/draft-shape";
 import { t } from "../catalog.js";
 import type { DraftRecord } from "../api/types.js";
+import type { MalformedDraftRecord } from "../panels/DraftToolbar.js";
 import type { SaveDraftInput } from "../api/client.js";
 import { describeCaughtError } from "../errors.js";
 import { StudioClientError } from "../api/client.js";
@@ -9,6 +10,15 @@ import { parseDraftText } from "../panels/draftJsonLogic.js";
 /** The issues of a stored body, empty when it passes. */
 export function storedBodyIssues(body: unknown): DraftShapeIssue[] {
   return checkDraftShape(body);
+}
+
+/**
+ * The record the repair screen opens over. The fetched record wins. A save point
+ * restore answer carries no permission flags, so `canPublish` falls to the value the
+ * process surface held and `canPlanMigration` to the last load's.
+ */
+export function malformedRecord(loaded: DraftRecord, surfaceCanPublish: boolean, fetched: MalformedDraftRecord): DraftRecord {
+  return { ...loaded, canPublish: surfaceCanPublish, ...fetched };
 }
 
 /** The text the repair input starts with: the stored body, pretty-printed. */

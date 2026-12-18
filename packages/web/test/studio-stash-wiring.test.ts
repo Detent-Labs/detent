@@ -136,6 +136,7 @@ function scan(source: string): string[] {
     if (propValue(notice.tag, "onRestore") !== "askRestore") violations.push("RestoreNotice onRestore is not askRestore");
     if (propValue(notice.tag, "onDiscard") !== "discardStash") violations.push("RestoreNotice onDiscard is not discardStash");
     if (propValue(notice.tag, "disabled") !== "requestRunning") violations.push("RestoreNotice disabled is not requestRunning");
+    if (propValue(notice.tag, "malformed") !== "stash.malformed === true") violations.push("RestoreNotice malformed is not stash.malformed === true");
   }
 
   // The flag the notice waits on, and the two handlers that honor it when a
@@ -292,6 +293,13 @@ describe("EditScreen.tsx wires the unsaved-draft stash", () => {
     expect(scan(ignored)).toEqual(["RestoreNotice disabled is not requestRunning"]);
     const wrong = mutate(real, /disabled=\{requestRunning\}/, "disabled={actions.saving}");
     expect(scan(wrong)).toEqual(["RestoreNotice disabled is not requestRunning"]);
+  });
+
+  it("a RestoreNotice that ignores the copy's malformed flag is flagged", () => {
+    const ignored = mutate(real, /\s+malformed=\{stash\.malformed === true\}/, "");
+    expect(scan(ignored)).toEqual(["RestoreNotice malformed is not stash.malformed === true"]);
+    const wrong = mutate(real, /malformed=\{stash\.malformed === true\}/, "malformed={false}");
+    expect(scan(wrong)).toEqual(["RestoreNotice malformed is not stash.malformed === true"]);
   });
 
   it("a requestRunning that leaves out the publish is flagged", () => {

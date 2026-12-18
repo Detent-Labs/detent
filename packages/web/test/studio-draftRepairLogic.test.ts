@@ -6,6 +6,7 @@ import {
   applyOutcome,
   failureText,
   issueCountSentence,
+  malformedRecord,
   repairProcessLabel,
   repairText,
   runApply,
@@ -172,5 +173,24 @@ describe("the labels", () => {
   it("counts the remaining issues", () => {
     expect(issueCountSentence(1)).toBe("1 issue remains");
     expect(issueCountSentence(3)).toBe("3 issues remain");
+  });
+});
+
+describe("malformedRecord", () => {
+  const loaded: DraftRecord = { ...RECORD, canPublish: false, canPlanMigration: true, revision: 2 };
+  const { canPublish: _p, canPlanMigration: _m, ...restored } = { ...RECORD, revision: 9 };
+
+  it("keeps the permission flags of a save point restore answer, which carries none", () => {
+    const record = malformedRecord(loaded, true, restored);
+    expect(record.canPublish).toBe(true);
+    expect(record.canPlanMigration).toBe(true);
+    expect(record.revision).toBe(9);
+    expect(record.body).toBe(BAD_BODY);
+  });
+
+  it("takes the fresh flags of a reload record over the older ones", () => {
+    const record = malformedRecord(loaded, false, { ...RECORD, canPublish: true, canPlanMigration: false });
+    expect(record.canPublish).toBe(true);
+    expect(record.canPlanMigration).toBe(false);
   });
 });
