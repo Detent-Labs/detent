@@ -57,8 +57,8 @@ Declared directly in a `package.json` (root or a `packages/*` workspace).
 | `@marcbachmann/cel-js` | 8.0.0 | MIT |
 | `@panzoom/panzoom` | 4.6.2 | MIT |
 | `@playwright/test` | 1.64.1 | Apache-2.0 |
-| `@stylexjs/stylex` | 0.19.1 | MIT |
-| `@stylexjs/unplugin` | 0.19.1 | MIT |
+| `@stylexjs/stylex` | 0.19.2 | MIT |
+| `@stylexjs/unplugin` | 0.19.2 | MIT |
 | `@types/bun` | 1.4.5 | MIT |
 | `@types/react` | 19.3.0 | MIT |
 | `@types/react-dom` | 19.3.0 | MIT |
