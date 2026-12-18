@@ -29,8 +29,9 @@ export type Page<T> = { items: T[]; cursor?: string };
 
 /**
  * What a write call answers: the facts the call changed, never the instance.
- * `cancelInstance`, `claimStep`, `releaseClaim` and `delegateClaim` authorize
- * an actor to change an instance, not to read it, so none of them may hand
+ * `cancelInstance`, `claimStep`, `releaseClaim`, `delegateClaim` and
+ * `submitAndTransition` authorize an actor to change an instance, not to read
+ * it, so none of them may hand
  * back `data`, `startedBy` or any other member a read would refuse.
  * `assignment` is present only while the instance runs and holds one.
  */
@@ -56,6 +57,16 @@ export function toWriteResult(instance: Instance): InstanceWriteResult {
   };
   if (instance.status === "running" && instance.assignment) result.assignment = instance.assignment;
   return result;
+}
+
+/**
+ * Loads an instance and answers its write result. For a caller that holds no
+ * actor-scoped read, such as the HTTP answer to a cascade loop whose submission
+ * already committed. A failed load throws as `loadInstanceForRead` does.
+ */
+export async function readWriteResult(instanceId: InstanceId, db: SQL): Promise<InstanceWriteResult> {
+  const { instance } = await loadInstanceForRead(instanceId, db);
+  return toWriteResult(instance);
 }
 
 export const DEFAULT_LIST_LIMIT = 50;

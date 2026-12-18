@@ -10,6 +10,7 @@ import { publishBody } from "../src/engine/definitions.js";
 import { createRegistry, createDataSourceRegistry } from "../src/engine/registry.js";
 import { NotAssignedError, NotACandidateError, AlreadyClaimedError, NotClaimedError, NotClaimantError, UnknownDelegateError } from "../src/engine/transition.js";
 import { createProcessInstance, claimStep, releaseClaim, delegateClaim, submitAndTransition, cancelInstance, getInstanceView, InstanceNotRunningError } from "../src/runtime/api.js";
+import { submitAndLoad } from "./helpers/submit-and-load.js";
 import { AuthorizationError, ADMIN_ROLE } from "../src/auth/authorize.js";
 import type { ProcessBody, ProcessId, PathId, InstanceEvent } from "../src/schema/definition.js";
 import type { Actor } from "../src/cel/eval.js";
@@ -314,7 +315,7 @@ test.skipIf(!DB)("submitAndTransition succeeds for the claimant", async () => {
   await publishBody(PID, assignedBody(), reg, dataSourceReg);
   const inst = await createProcessInstance(PID, candidate, dataSourceReg);
   await claimStep(inst.instanceId, candidate);
-  const updated = await submitAndTransition(inst.instanceId, "path_ab" as PathId, {}, candidate, dataSourceReg);
+  const updated = await submitAndLoad(inst.instanceId, "path_ab" as PathId, {}, candidate, dataSourceReg);
   expect(updated.currentStepId as string).toBe("step_b");
   expect(updated.status).toBe("completed");
 });
@@ -325,7 +326,7 @@ test.skipIf(!DB)("a step with no assignment is unaffected by claim enforcement (
   // No claim taken at all — succeeds exactly as before this change. `candidate`
   // is the instance's starter here, so this pins the starter case of the
   // assignment-less floor, not "anyone authenticated."
-  const updated = await submitAndTransition(inst.instanceId, "path_ab" as PathId, {}, candidate, dataSourceReg);
+  const updated = await submitAndLoad(inst.instanceId, "path_ab" as PathId, {}, candidate, dataSourceReg);
   expect(updated.currentStepId as string).toBe("step_b");
 });
 
@@ -342,7 +343,7 @@ test.skipIf(!DB)("submitAndTransition succeeds for an ADMIN_ROLE actor on a step
   const inst = await createProcessInstance(PID, candidate, dataSourceReg);
   // operator did not start the instance, but carries ADMIN_ROLE — the floor's
   // second arm.
-  const updated = await submitAndTransition(inst.instanceId, "path_ab" as PathId, {}, operator, dataSourceReg);
+  const updated = await submitAndLoad(inst.instanceId, "path_ab" as PathId, {}, operator, dataSourceReg);
   expect(updated.currentStepId as string).toBe("step_b");
 });
 

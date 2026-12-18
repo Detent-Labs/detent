@@ -1,7 +1,7 @@
 /**
- * Write calls answer a write result, never the instance (runtime-api spec "A
- * write call answers a write result, never the instance"). The unit block
- * pins `toWriteResult`'s key set. The DB block drives `cancelInstance`,
+ * Write calls answer a write result, never the instance (runtime-api spec
+ * "Every write call answers a write result, never the instance"). The unit
+ * block pins `toWriteResult`'s key set. The DB block drives `cancelInstance`,
  * `claimStep`, `releaseClaim` and `delegateClaim` end to end and checks that
  * no instance member beyond the allowed four comes back. The reader blocks
  * pin the other half of the rule: a write call reports a non-running
@@ -32,6 +32,7 @@ import {
   previewReportDraft,
   InstanceNotRunningError,
 } from "../src/runtime/api.js";
+import { submitAndLoad } from "./helpers/submit-and-load.js";
 import { toWriteResult, refuseToNonReader, WRITE_REFUSALS, loadInstanceForActor } from "../src/runtime/internal.js";
 import { getInstanceDraft } from "../src/engine/instance-drafts.js";
 import { NotFoundError } from "../src/errors.js";
@@ -184,6 +185,19 @@ describe("write results over the Runtime API Layer", () => {
     const result = await cancelInstance(inst.instanceId, canceller);
     expect(result.status).toBe("completed");
     expect(result.transitionSeq).toBe(done.transitionSeq);
+    expect(result).not.toHaveProperty("assignment");
+    expectOnlyWriteResultMembers(result);
+  });
+
+  test.skipIf(!DB)("submitAndTransition answers the write result of a completed instance, without data or an assignment", async () => {
+    await publishBody(PID, assignedBody(), reg, dataSourceReg);
+    const inst = await createProcessInstance(PID, candidate, dataSourceReg);
+    await claimStep(inst.instanceId, candidate);
+
+    const result = await submitAndTransition(inst.instanceId, "path_ab" as PathId, {}, candidate, dataSourceReg);
+    expect(result.instanceId).toBe(inst.instanceId);
+    expect(result.status).toBe("completed");
+    expect(result.transitionSeq).toBeGreaterThan(0);
     expect(result).not.toHaveProperty("assignment");
     expectOnlyWriteResultMembers(result);
   });
@@ -834,7 +848,7 @@ async function completedWithAssignment(startedBy: Actor): Promise<InstanceId> {
   await publishBody(TERMINAL_PID, terminalAssignedBody(), reg, dataSourceReg);
   await writeGrant({ role: REPORT_ROLE, permission: "read", scope: { type: "process", config: { processId: TERMINAL_PID } } }, sql);
   const id = (await createProcessInstance(TERMINAL_PID, startedBy, dataSourceReg)).instanceId;
-  const done = await submitAndTransition(id, "path_ab" as PathId, {}, startedBy, dataSourceReg);
+  const done = await submitAndLoad(id, "path_ab" as PathId, {}, startedBy, dataSourceReg);
   expect(done.status).toBe("completed");
   expect(done.assignment?.candidates).toContain(candidate.id);
   return id;

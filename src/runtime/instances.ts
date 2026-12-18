@@ -332,6 +332,9 @@ function requireSubmitAuthority(instance: Instance, actor: Actor, instanceId: In
  * other automatic-cascade caller's transactional granularity. If that
  * cascade raises `AutomaticCascadeLoop`, the submitted data and manual
  * transition have already committed; this is not a rejected submission.
+ *
+ * Answers the write result (`toWriteResult`) of the state the cascade leaves,
+ * never the instance: a submission authorizes no read.
  */
 export async function submitAndTransition(
   instanceId: InstanceId,
@@ -341,7 +344,7 @@ export async function submitAndTransition(
   registry: DataSourceRegistry,
   db: SQL = sql,
   assignmentRegistry: AssignmentRegistry = createStaticAssignmentRegistry(),
-): Promise<Instance> {
+): Promise<InstanceWriteResult> {
   const store = getStore(db);
   const submitted = data as Record<string, Literal>;
 
@@ -387,7 +390,7 @@ export async function submitAndTransition(
 
   const body = await store.resolveBody(committed.processId, committed.version, committed.definitionHash);
   if (!body) throw new NotFoundError(`no published body for process ${committed.processId} version ${committed.version}`);
-  return resolveAutomatic(committed, body, actor, db, assignmentRegistry);
+  return toWriteResult(await resolveAutomatic(committed, body, actor, db, assignmentRegistry));
 }
 
 /**
