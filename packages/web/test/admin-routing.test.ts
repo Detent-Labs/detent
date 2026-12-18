@@ -97,3 +97,21 @@ describe("the admin area's malformed address", () => {
     expect(matchRoute("/instances/inst%201")).toEqual({ name: "instance", instanceId: "inst 1" });
   });
 });
+
+describe("the admin area's Users views", () => {
+  it("maps /users to Accounts and /users/password-policy to the policy view", () => {
+    expect(matchRoute("/users")).toEqual({ name: "users" });
+    expect(matchRoute("/users/password-policy")).toEqual({ name: "users", view: "passwordPolicy" });
+  });
+
+  it("round-trips both views", () => {
+    const routes: Route[] = [{ name: "users" }, { name: "users", view: "passwordPolicy" }];
+    for (const route of routes) expect(matchRoute(routePath(route))).toEqual(route);
+    expect(routePath({ name: "users", view: "passwordPolicy" })).toBe("/users/password-policy");
+    expect(routePath({ name: "users" })).toBe("/users");
+  });
+
+  it("falls back to the instances list for an unknown view", () => {
+    expect(matchRoute("/users/other")).toEqual({ name: "instances" });
+  });
+});

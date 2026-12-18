@@ -73,8 +73,8 @@ carry its own copy of either.
 
 A handler whose catch block does more than call `mapError` keeps its own
 explicit try/catch. `handleSubmit` is the only one today. On
-`AutomaticCascadeLoop` it re-fetches the view and returns a 200. It falls
-back to `mapError` for anything else.
+`AutomaticCascadeLoop` it loads the instance's write result and returns a 200.
+It falls back to `mapError` for anything else.
 
 #### Scenario: A handler's business logic throws
 
@@ -94,8 +94,8 @@ back to `mapError` for anything else.
 
 - **WHEN** `submitAndTransition` throws `AutomaticCascadeLoop` inside
   `handleSubmit`
-- **THEN** `handleSubmit`'s own try/catch re-fetches the instance view via
-  `getInstanceView` and returns it with status 200
+- **THEN** `handleSubmit`'s own try/catch loads the instance's write result
+  and returns it with status 200
 - **AND** the shared `guarded` wrapper plays no part in that branch
 
 #### Scenario: A sibling route module carries no copy

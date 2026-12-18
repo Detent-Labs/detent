@@ -5,6 +5,7 @@
  * terminal suppression. DB-backed parts skip when DATABASE_URL is unset — a skip
  * is visible, a false green is not.
  */
+import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach, spyOn } from "bun:test";
 import { sql, initSchema, createInstance } from "../src/engine/store.js";
 import { executeManualTransition, fireTimer, ConcurrencyConflict } from "../src/engine/transition.js";
@@ -232,7 +233,7 @@ beforeAll(async () => {
 // from an empty outbox to keep delivered-count assertions exact. auth_users is
 // included so the disabled-account test's fixed email survives a re-run.
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE outbox, auth_users`;
+  if (DB) await sql`TRUNCATE outbox, auth_users, auth_password_history, auth_password_state, password_policy`;
 });
 
 // --- enqueue in the commit tx ---
@@ -1389,7 +1390,7 @@ test.skipIf(!DB)("a mixed patch writes its conforming entries and drops only the
 // delivers" scenario: the delivery worker resolves no actor, so an account
 // disabled after its submission enqueued a row does not stop that row.
 test.skipIf(!DB)("a row enqueued by an account disabled before the worker runs still delivers", async () => {
-  const { userId } = await createUser("outbox-disable@example.com", "correct-horse", ["employee"]);
+  const { userId } = await createUser("outbox-disable@example.com", TEST_PASSWORD, ["employee"]);
   const body = threeActionBody();
   const inst = await create();
   await executeManualTransition(inst, "path_ab", body, { id: userId, roles: ["employee"] });

@@ -12,11 +12,16 @@ disabled account, a per-email, database-backed rate limiter on repeated login
 attempts, and the user-management CLI (`src/auth/cli.ts`). The engine does
 not become an identity provider: no registration, no self-service password
 reset, no MFA, no session store, no refresh tokens and no revocation list.
-Eight account-administration routes under `/admin/users` carry every account
-write. They list users, create one, toggle `disabled`, assign roles, a manager
-and a display name, and set a password, all through the `system:admin`-gated
+Nine account-administration routes under `/admin/users` carry every
+administrative write to an account. They list users, create one, toggle
+`disabled`, assign roles, a manager and a display name, set a password, and
+set the password state. All of them run through the `system:admin`-gated
 `admin-user-management` capability. The CLI keeps its own email-keyed commands
 beside them.
+
+A signed-in account holder changes their own password through
+`account-self-service`. The must-change mark, the exemption, expiry and the
+change a login can demand belong to `password-lifecycle`.
 
 ## Requirements
 
@@ -107,6 +112,63 @@ with `Bun.password.verify`. On success it SHALL return the user's
 - **THEN** the stored `password_hash` is an argon2id hash, and it does not
   equal the submitted password
 
+### Requirement: Every password write checks the policy before it hashes
+
+The functions `createUser`, `setPassword` and `setPasswordById` SHALL check
+the password before they hash it. They SHALL check it against the policy of the
+database they write to, as the `password-policy` capability states. A refused
+password SHALL raise the policy refusal and leave the database unchanged.
+
+#### Scenario: A refused password writes no account
+
+- **WHEN** `createUser` receives a password the tenant's policy refuses
+- **THEN** it raises the policy refusal, and `auth_users` has no row for that
+  email
+
+#### Scenario: A refused password keeps the old hash
+
+- **WHEN** `setPasswordById` receives a password the tenant's policy refuses
+- **THEN** it raises the policy refusal, and the account's stored hash stays
+  as it was
+
+### Requirement: Hashing and verification read the normalized password
+
+The functions `createUser`, `setPassword` and `setPasswordById` SHALL hash the
+NFKC-normalized password. The function `verifyLogin` SHALL verify the
+NFKC-normalized submitted password, on its dummy-hash path too. It therefore
+still performs exactly one verification on every path.
+
+#### Scenario: A composed and a decomposed umlaut verify alike
+
+- **WHEN** `createUser` stores a password holding a composed `ä` (U+00E4)
+- **AND** `verifyLogin` receives that password with `a` followed by U+0308
+- **THEN** verification succeeds
+
+#### Scenario: An unknown email still verifies once after normalization
+
+- **WHEN** `verifyLogin` receives an unknown email and a password holding a
+  decomposed umlaut
+- **THEN** it performs one verification against the dummy hash and returns no
+  identity
+
+### Requirement: The CLI refuses a password the policy rejects
+
+The CLI's `add-user` and `set-password` SHALL check the password against the
+policy of the database they write to. A refused password SHALL print one line
+per broken rule and exit with a non-zero status. No flag SHALL skip the check.
+
+#### Scenario: The CLI refuses a short password
+
+- **WHEN** the CLI's `set-password` runs with a password of 6 characters on a
+  tenant with no stored policy
+- **THEN** it prints the minimum-length rule, exits non-zero, and the stored
+  hash stays as it was
+
+#### Scenario: The CLI accepts a password the policy admits
+
+- **WHEN** the CLI's `add-user` runs with a password the tenant's policy admits
+- **THEN** the account exists and its password verifies
+
 ### Requirement: Unknown, wrong-password and disabled logins are indistinguishable
 
 `verifyLogin` SHALL reject a disabled user (`disabled = true`) even when the
@@ -147,14 +209,16 @@ email roughly two orders of magnitude faster than a known one.
 
 ### Requirement: POST /auth/login issues an 8-hour locally-signed token
 
-`src/auth/login.ts` SHALL provide a `POST /auth/login` handler in the existing
-`HttpResult` shape. It SHALL read a JSON body `{ email, password }` and call
-`verifyLogin`. On success it SHALL sign a JWT with `AUTH_JWT_SECRET` carrying
-`iss: "bps"`, `sub: <user_id>`, the user's roles, and an `exp` 8 hours ahead.
-It SHALL return `200` with `{ token, expiresAt, actor: { id, roles,
-displayName } }`. `displayName` SHALL equal the resolved value `verifyLogin`
-returns, never null or empty. A rejected login SHALL return `401`. No token
-refresh, rotation or revocation mechanism SHALL exist.
+`src/auth/login.ts` SHALL provide `POST /auth/login`. It SHALL read
+`{ email, password }` and call `verifyLogin`. A rejected login SHALL return
+`401`.
+A successful one SHALL return `200` with `{ token, expiresAt, actor: { id, roles, displayName } }`.
+The token SHALL carry `iss: "bps"`, `sub`, the
+roles and an `exp` 8 hours ahead, signed with `AUTH_JWT_SECRET`.
+`displayName` SHALL be the resolved value, never empty.
+
+Where `password-lifecycle` requires a change, the success SHALL return that
+capability's change answer instead. No refresh mechanism SHALL exist.
 
 #### Scenario: A valid login returns a usable token
 
@@ -174,6 +238,12 @@ refresh, rotation or revocation mechanism SHALL exist.
 - **WHEN** someone calls `POST /auth/login` with a valid email and an
   incorrect password
 - **THEN** the response is `401` and discloses nothing about the account
+
+#### Scenario: A required change replaces the token
+
+- **WHEN** an account carrying the must-change mark logs in correctly
+- **THEN** the response is `200` with `passwordChangeRequired: true` and no
+  `token`
 
 ### Requirement: The login route is not reachable without a signing key
 
@@ -402,18 +472,17 @@ SHALL NOT lapse.
 (`bun run src/auth/cli.ts add-user …`). It SHALL create a user, set that user's
 roles, change a user's password, and set that user's manager. It SHALL also set
 that user's display name. Each command SHALL keep its email key. A person at a
-terminal types an address, not a `user_id`.
+terminal types an address and never a `user_id`.
 
-`add-user` SHALL accept an optional trailing display-name argument.
-`createUser` trims that argument the same way for every caller, per the
-requirement above. A whitespace-only value from the CLI therefore leaves
-`display_name` `NULL`, the same as an omitted argument.
+`add-user` SHALL accept an optional trailing display-name argument. A
+whitespace-only value leaves `display_name` `NULL`, the same as an omitted
+argument.
 
-The engine SHALL provide no registration flow, no self-service password-reset
-flow and no MFA flow. No route SHALL let an unauthenticated caller create an
-account or set a password.
+The engine SHALL provide no registration flow, no password-reset flow by mail
+and no MFA flow. No route SHALL let a caller create an account. Only the
+account's own holder and the routes below SHALL set a password.
 
-Eight routes SHALL administer accounts over HTTP. The `admin-user-management`
+Nine routes SHALL administer accounts over HTTP. The `admin-user-management`
 capability defines them, and `system:admin` gates each one.
 
 - `GET /admin/users`
@@ -424,9 +493,10 @@ capability defines them, and `system:admin` gates each one.
 - `PATCH /admin/users/:id/manager`
 - `PATCH /admin/users/:id/name`
 - `POST /admin/users/:id/password`
+- `PATCH /admin/users/:id/password-state`
 
 The CLI SHALL stay the recovery path for a deployment where no account holds
-`system:admin`. That state locks all eight routes, and a shell is what remains.
+`system:admin`. That state locks all nine routes, and a shell is what remains.
 
 #### Scenario: The CLI creates a user
 
@@ -462,9 +532,9 @@ The CLI SHALL stay the recovery path for a deployment where no account holds
 #### Scenario: No route outside the admin gate creates an account
 
 - **WHEN** a reader walks the server's route table
-- **THEN** no route creates a user or sets a password outside the eight this
-  requirement lists
-- **AND** each of those eight refuses an actor whose roles omit `system:admin`
+- **THEN** no route creates a user outside the nine this requirement lists
+- **AND** only those nine and `POST /account/password` set a password
+- **AND** each of the nine refuses an actor whose roles omit `system:admin`
 
 #### Scenario: No route registers a caller
 
@@ -651,3 +721,29 @@ keep a line break or a typo out of it.
 
 - **WHEN** `createUser` receives the email `jane@co.com`
 - **THEN** the account exists and can log in
+
+### Requirement: The CLI sets the must-change mark and the exemption
+
+`add-user` and `set-password` SHALL accept a `--must-change` flag at any
+position. With the flag, the write sets the must-change mark. Without it, the
+write clears the mark.
+
+Two commands SHALL set the state without a new password: `must-change <email>
+on|off` and `exempt <email> on|off`. A refused state, an unknown email or a
+value other than `on` or `off` SHALL print one line and exit non-zero.
+
+#### Scenario: The flag marks a new account
+
+- **WHEN** `add-user` runs with `--must-change`
+- **THEN** the new account carries the must-change mark
+
+#### Scenario: The CLI exempts an account
+
+- **WHEN** `exempt <email> on` runs for an unmarked account
+- **THEN** the account is exempt, and the command exits 0
+
+#### Scenario: The CLI refuses to mark an exempt account
+
+- **WHEN** `must-change <email> on` runs for an exempt account
+- **THEN** the command prints one line and exits non-zero, and the account
+  stays unmarked

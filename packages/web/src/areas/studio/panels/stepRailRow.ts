@@ -1,6 +1,7 @@
 import type { Step } from "workflow-engine/schema";
 import type { DraftOf } from "../draft/types.js";
 import type { EditorIssue } from "../draft/issues.js";
+import type { StepKind } from "../draft/createStep.js";
 import { stepEntityIds } from "../draft/panel-rail.js";
 
 type DraftStep = DraftOf<Step>;
@@ -39,6 +40,14 @@ export function scrollCurrentRowIntoView(doc: Pick<Document, "getElementById">):
 /** The DOM id of the rail's first add control, the one `ADD_CONTROLS` lists
  * first. */
 export const STEPS_RAIL_ADD_FIRST_ID = "studio-steps-rail-add-first";
+
+/** The DOM ids of the three add controls, so Esc on a pending step's input
+ * returns focus to the control that opened it. The task control is the first. */
+export const STEPS_RAIL_ADD_IDS: Record<StepKind, string> = {
+  task: STEPS_RAIL_ADD_FIRST_ID,
+  subprocess: "studio-steps-rail-add-subprocess",
+  end: "studio-steps-rail-add-end",
+};
 
 /**
  * Where focus lands after the step page removes a step: the rail's current

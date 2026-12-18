@@ -23,7 +23,9 @@ server-side reads/routes and `admin-user-management` for the users routes
 this frontend calls, and the `authorization` capability for the
 `system:admin` role its shell checks (presentationally) and every `/admin/*`
 route enforces (authoritatively).
+
 ## Requirements
+
 ### Requirement: The admin area is its own workspace package
 
 The admin area SHALL live at `packages/web/src/areas/admin`, inside the one
@@ -646,7 +648,7 @@ The screen SHALL NOT show a partial set. The manager control and the manager
 column both read the full list. One page alone would drop accounts out of the
 choices. It would print a `user_id` where an email belongs. The `auth_users`
 table stays operator-scale, which is what keeps this walk a bounded read. A
-deployment that outgrows it needs a narrower candidates route, not a page
+deployment that outgrows it needs a narrower candidates route instead of a page
 control on this screen.
 
 The screen SHALL offer role editing per row, over `PATCH
@@ -668,14 +670,12 @@ roles it holds. The control is then usable without the surrounding row for
 context.
 
 A reload SHALL leave an open editor's pending text untouched. The refresh
-convention below fires on window focus, not only on the explicit control. A
+convention below fires on window focus as well as on the explicit control. A
 reload therefore arrives unasked.
 
 The disable action SHALL carry a confirmation. That confirmation SHALL state
-that the action blocks the account's *next* login. It SHALL state that the
-action does not end an already-active session. That token stays valid until it
-expires, per `admin-user-management`. An operator then does not read this as
-immediate revocation.
+that the action blocks the account's next login. It SHALL state that the
+account's open sessions end at their next request, per `jwt-authentication`.
 
 A role assignment SHALL carry the same caveat, for the same reason. The
 affected account's active token keeps the roles it carried at login.
@@ -715,9 +715,8 @@ input for the new password. A save control and a cancel control SHALL sit
 beside it. Cancelling SHALL leave the stored hash untouched.
 
 A password reset SHALL carry a caveat. That caveat SHALL state that the reset
-leaves a token already issued to that account working. Such a token keeps
-authenticating until it expires, or until an operator disables the account. The
-disable confirmation and the roles editor already set this pattern.
+ends every session the account holds. The disable confirmation and the roles
+editor already set this pattern.
 
 The screen SHALL follow the refresh convention Operations/Outbox/Timers
 follow. That is an explicit refresh control and a refetch on window focus. No
@@ -744,8 +743,8 @@ polling.
 #### Scenario: The disable confirmation names the session caveat
 
 - **WHEN** the operator triggers the disable action
-- **THEN** the confirmation states that the action leaves an already-active
-  session running
+- **THEN** the confirmation states that the account's open sessions end at
+  their next request
 
 #### Scenario: Editing an account's roles
 
@@ -796,7 +795,7 @@ polling.
 - **THEN** the choices hold every other account, including those the first
   request did not carry
 - **AND** a row whose manager is one of those accounts shows that account's
-  email, not its `user_id`
+  email in place of its `user_id`
 
 #### Scenario: A reload leaves a pending manager edit alone
 
@@ -843,8 +842,7 @@ polling.
 #### Scenario: The reset names the token caveat
 
 - **WHEN** the operator opens the reset control
-- **THEN** it states that a token already issued to that account keeps
-  authenticating
+- **THEN** it states that the reset ends every session the account holds
 
 #### Scenario: Cancelling a reset writes nothing
 
@@ -856,8 +854,114 @@ polling.
 - **WHEN** a reader looks over the Users screen for write actions
 - **THEN** the screen offers the disable/enable toggle, the roles editor and the
   manager control
-- **AND** it offers the creation form and the password reset
+- **AND** it offers the creation form, the password reset and the password
+  state save
 - **AND** no control deletes an account, which no route supports
+
+### Requirement: The Users screen holds an Accounts view and a Password policy view
+
+The Users screen SHALL carry a sub-row with two views, Accounts and Password
+policy. Accounts SHALL stand at `/users` and hold everything the screen held
+before. Password policy SHALL stand at `/users/password-policy`. The admin area
+nav SHALL keep its eight entries, and its Users entry SHALL stay current on
+both views. The sub-row SHALL be the component the studio's views use.
+
+#### Scenario: The policy view has its own address
+
+- **WHEN** an operator opens `/admin/users/password-policy`
+- **THEN** the Password policy view is open, and the sub-row marks it open
+
+#### Scenario: The nav keeps eight entries
+
+- **WHEN** an operator opens the Password policy view
+- **THEN** the admin area nav holds eight entries, and Users is current
+
+#### Scenario: The sub-row works by keyboard
+
+- **WHEN** focus stands on the sub-row's Accounts entry and the operator
+  presses the right arrow key
+- **THEN** focus moves to the Password policy entry
+
+### Requirement: The Password policy view edits the tenant's policy
+
+The view SHALL show the six settings as labelled controls, each with its
+bounds and its NIST default beside it. Expiry SHALL be a checkbox with a days
+input that only the checked state enables. One Save action SHALL write the
+whole policy. A Restore defaults action SHALL fill the controls with the
+defaults and SHALL store nothing until Save. The view SHALL name who last
+saved the policy and when, or say that the defaults apply.
+
+#### Scenario: A fresh tenant shows the defaults
+
+- **WHEN** an operator opens the view on a tenant with no stored policy
+- **THEN** the controls hold the NIST defaults, and the view says the
+  defaults apply
+
+#### Scenario: Saving stores the policy
+
+- **WHEN** an operator sets the minimum length to 20 and saves
+- **THEN** `GET /admin/password-policy` returns a minimum length of 20, and the
+  view names that operator and the time
+
+#### Scenario: Restore defaults needs a save
+
+- **WHEN** an operator presses Restore defaults on a stored policy and leaves
+  without saving
+- **THEN** the stored policy stays as it was
+
+#### Scenario: A refused save shows in place
+
+- **WHEN** the server refuses a save
+- **THEN** the view shows the refusal next to the controls, and keeps the
+  operator's input
+
+### Requirement: The Password policy view asks before a switch drops unsaved input
+
+The view can hold input that differs from the stored policy. A switch to the
+Accounts view SHALL then ask before it discards that input. Declining SHALL
+keep the view and its input. The admin area nav and a browser Back stay as
+UISTR-2 in `docs/decisions.md` records them, for every admin editor at once.
+
+#### Scenario: Switching views asks first
+
+- **WHEN** an operator changes the minimum length without saving
+- **AND** presses the Accounts entry
+- **THEN** the screen asks before it leaves, and declining keeps the input
+
+### Requirement: A password input names the policy's rules and each refusal
+
+The Users screen has a password input on account creation and on a password
+reset. Each SHALL state the effective rules under the input. A refused write
+SHALL list each broken rule next to that input, in the interface language, with
+its parameter. The list SHALL sit as a sibling of the label, and the input SHALL
+reference it as its description.
+
+#### Scenario: The rules show before typing
+
+- **WHEN** an operator opens the create-account row on a tenant with no stored
+  policy
+- **THEN** the password input's hint says the password needs at least 15
+  characters
+
+#### Scenario: A policy save updates the hint at once
+
+- **WHEN** an operator saves a minimum length of 20 on the Password policy view
+- **AND** switches to the Accounts view and opens the create-account row
+- **THEN** the password input's hint says at least 20 characters, with no
+  reload
+
+#### Scenario: The row lists each broken rule
+
+- **WHEN** an operator submits a password that breaks the minimum-length rule
+  and the class rule
+- **THEN** both rules appear next to the password input, each with its number
+- **AND** the row stays open with its input
+
+#### Scenario: The refusal reads in German
+
+- **WHEN** the interface language is German and a reset breaks the history
+  rule
+- **THEN** the refusal names the history rule in German
 
 ### Requirement: Data is refreshed on demand, not pushed
 
@@ -1192,6 +1296,134 @@ admin screen already requires.
 - **WHEN** an actor without `system:admin` opens the screen
 - **THEN** the area shows its explanatory empty state
 
+### Requirement: The UI-strings screen asks before a switch drops unsaved input
+
+The UI-strings screen edits one area and one locale at a time. When the operator holds unsaved overrides and picks another area or locale, the screen SHALL ask first. The question SHALL name the number of unsaved changes the switch drops. A confirm SHALL switch and drop the input. A cancel SHALL keep the area, the locale and every typed input as they were.
+
+A switch without unsaved input SHALL happen at once, with no question.
+
+#### Scenario: A cancelled switch keeps the input
+
+- **WHEN** the operator types overrides into two inputs
+- **AND** picks another locale and cancels the question
+- **THEN** the locale picker still shows the first locale
+- **AND** both inputs keep the typed text
+
+#### Scenario: A confirmed switch drops the input
+
+- **WHEN** the operator types an override into one input
+- **AND** picks another area and confirms the question
+- **THEN** the screen lists the other area's keys
+- **AND** the screen flags no unsaved input
+
+#### Scenario: The question names the count
+
+- **WHEN** the operator holds three unsaved changes and picks another area
+- **THEN** the question names the count 3
+
+#### Scenario: A switch without input asks nothing
+
+- **WHEN** the operator has no unsaved input and picks another locale
+- **THEN** the screen lists the other locale's keys without a question
+
+### Requirement: The UI-strings screen filters its rows
+
+The UI-strings screen SHALL offer a search field. A row SHALL stay listed when the search text occurs in its key or its shipped wording. A match in its stored override or its unsaved input SHALL count too. The match SHALL ignore letter case.
+
+The screen SHALL count the listed rows against the slice's total.
+
+#### Scenario: The search matches the shipped wording
+
+- **WHEN** the operator types `publish` into the search field on the `studio` slice
+- **THEN** every listed row contains `publish`, ignoring case, in its key, its shipped wording, its stored override or its unsaved input
+- **AND** the count reads the number of listed rows against the slice's total
+
+#### Scenario: A filter with no match says so
+
+- **WHEN** no row matches the search text
+- **THEN** the screen says in words that no key matches the filter
+- **AND** the screen shows no empty table
+- **AND** the screen offers a control that empties the search and unticks the checkbox
+
+#### Scenario: Hidden input still saves
+
+- **WHEN** the operator types into a key's input
+- **AND** changes the search so that the key's row no longer shows
+- **AND** saves
+- **THEN** the system stores the typed override for that key
+
+### Requirement: The UI-strings screen narrows its rows to changed keys
+
+The UI-strings screen SHALL offer a checkbox that narrows the list to rows holding a stored override. Rows the operator typed into since the drafts last cleared SHALL stay listed too. A save, a switch or a discard clears the drafts. The checkbox SHALL combine with the search text.
+
+#### Scenario: The checkbox lists overridden and edited rows
+
+- **WHEN** one key holds a stored override and the operator has typed into a second key
+- **AND** the operator ticks the checkbox
+- **THEN** the screen lists exactly those two rows
+
+#### Scenario: A typed row stays listed while its input empties
+
+- **WHEN** the operator has ticked the checkbox and types into a key with no stored override
+- **AND** the operator clears that input again
+- **THEN** the row stays listed and its input keeps the focus
+
+### Requirement: The UI-strings screen keeps its save action in view
+
+The UI-strings screen SHALL hold its save action and its unsaved count in a footer. The footer SHALL stay at the bottom edge of the window while the operator scrolls the rows. It SHALL leave the last row readable above it once the operator scrolls to the end.
+
+#### Scenario: The save action shows mid-list
+
+- **WHEN** the operator scrolls to the middle of the `studio` slice
+- **THEN** the save action and the unsaved count show at the window's bottom edge
+
+#### Scenario: The last row stays readable
+
+- **WHEN** the operator scrolls to the end of the list
+- **THEN** the footer covers no part of the last row
+
+#### Scenario: A focused input stays above the footer
+
+- **WHEN** the operator tabs down through the inputs of the `studio` slice
+- **THEN** each focused input and its focus ring show whole above the footer
+
+### Requirement: The UI-strings screen opens on the interface locale
+
+The UI-strings screen SHALL open on the locale of the interface. That holds when the first area ships a catalog for that locale. Otherwise it SHALL open on the first locale the area ships, in sorted order.
+
+#### Scenario: An English interface opens on English
+
+- **WHEN** an operator whose interface reads English opens the screen
+- **THEN** the locale picker shows `en`
+
+#### Scenario: A German interface opens on German
+
+- **WHEN** an operator whose interface reads German opens the screen
+- **THEN** the locale picker shows `de`
+
+### Requirement: The UI-strings screen fits a narrow window
+
+At a window 390px wide, the UI-strings screen's own content SHALL stay inside its `main` column. Below 40rem each row SHALL stand in one column. The key comes first, then the shipped wording, then the override input at full width. A screen reader SHALL still read the rows as a table, with each cell under its column header.
+
+#### Scenario: A phone-width window keeps the content in its column
+
+- **WHEN** an operator opens the `studio` slice in a window 390px wide
+- **THEN** the `scrollWidth` of the screen's `main` element equals its `clientWidth`
+
+#### Scenario: A stacked row keeps its table semantics
+
+- **WHEN** the window stands below 40rem wide
+- **THEN** the accessibility tree still exposes a table with rows and column headers
+
+### Requirement: The UI-strings screen marks the language of edited wording
+
+The shipped wording and the override input of each row SHALL carry the `lang` of the locale the operator edits. The locale of the interface SHALL NOT decide it.
+
+#### Scenario: German wording on an English interface
+
+- **WHEN** an operator with an English interface edits the `de` locale
+- **THEN** each row's shipped-wording text and override input carry `lang="de"`
+
 ### Requirement: The admin area renders its wording from a catalog
 
 Every string the admin area shows an operator SHALL come from the area's own
@@ -1390,3 +1622,73 @@ record.
   80rem
 - **THEN** the screen's content column renders at 80rem, centered in the
   available width
+
+### Requirement: The Users screen's password editor holds the mark and the exemption
+
+The row control "Password" SHALL open one editor row with two groups. The
+first sets a new password and holds a must-change checkbox. It starts
+ticked, except on the operator's own row. The second, "Without a new password", holds both flags as
+checkboxes, seeded from the account.
+
+A ticked flag SHALL disable the other flag's checkbox, and a line says why.
+A password set, a state save and a creation SHALL each refresh the row from
+the route's answer.
+
+#### Scenario: A reset sets the must-change mark by default
+
+- **WHEN** the operator opens the password editor and sets a password without
+  touching the checkbox
+- **THEN** the screen sends `mustChange: true`
+
+#### Scenario: The operator exempts an account
+
+- **WHEN** the operator ticks the exemption under "Without a new password"
+  and saves
+- **THEN** the screen sends `{ "exempt": true }` to `PATCH
+  /admin/users/:id/password-state`
+- **AND** the row's status column names the exemption without a reload
+
+#### Scenario: An exempt account offers no mark
+
+- **WHEN** the operator opens the password editor of an exempt account
+- **THEN** both must-change checkboxes stand unticked and disabled, and a
+  line says why
+- **AND** a password set there sends `mustChange: false`
+
+#### Scenario: The operator's own row names the session end
+
+- **WHEN** the operator opens the password editor on their own row
+- **THEN** the open row says that a password set there ends their own session,
+  and names the profile page
+
+### Requirement: The creation form ticks the must-change mark by default
+
+The creation form SHALL hold a must-change checkbox, ticked by default. The
+form SHALL send its value as `mustChange`.
+
+#### Scenario: A new account starts with the mark
+
+- **WHEN** the operator creates an account without touching the checkbox
+- **THEN** the screen sends `mustChange: true`
+
+### Requirement: The status column names the password state
+
+<!-- antislop: allow synonym-rotation - the paragraph quotes the UI label verbatim -->
+
+Under the row's one stamp, the status column SHALL show one plain line for the
+password state, or no line. A marked account shows "Must change password",
+even when its expiry has passed too. An exempt account shows "Exempt from the
+password check". Any other account whose expiry has passed shows "Password
+expired".
+
+#### Scenario: A marked account shows its line
+
+- **WHEN** an account carries the must-change mark
+- **THEN** its status column shows the stamp and the line "Must change
+  password"
+
+#### Scenario: An expired password shows its line
+
+- **WHEN** the policy sets an expiry of 30 days
+- **AND** an account changed its password 40 days ago
+- **THEN** its status column shows "Password expired"

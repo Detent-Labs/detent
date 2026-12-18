@@ -4,6 +4,7 @@
  * 404/400/409 mappings specific to drafts. DB-backed — skips when
  * DATABASE_URL is unset.
  */
+import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach } from "bun:test";
 import { sql, createInstance } from "../src/engine/store.js";
 import { DB, initDb, authedReq } from "./helpers/http-fixture.js";
@@ -183,7 +184,7 @@ async function listedEntry(savedBy: string, processId: string): Promise<{ update
 }
 
 test.skipIf(!DB)("GET /drafts names the saving account by its display name", async () => {
-  const { userId } = await createUser(`dev-${crypto.randomUUID()}@example.test`, "pw", [], "Demo Superuser");
+  const { userId } = await createUser(`dev-${crypto.randomUUID()}@example.test`, TEST_PASSWORD, [], "Demo Superuser");
   const entry = await listedEntry(userId, pid());
   expect(entry?.updatedBy).toBe(userId);
   expect(entry?.updatedByDisplayName).toBe("Demo Superuser");
@@ -191,7 +192,7 @@ test.skipIf(!DB)("GET /drafts names the saving account by its display name", asy
 
 test.skipIf(!DB)("GET /drafts falls back to the email for an account without a display name", async () => {
   const email = `dev-${crypto.randomUUID()}@example.test`;
-  const { userId } = await createUser(email, "pw", []);
+  const { userId } = await createUser(email, TEST_PASSWORD, []);
   const entry = await listedEntry(userId, pid());
   expect(entry?.updatedByDisplayName).toBe(email);
 });

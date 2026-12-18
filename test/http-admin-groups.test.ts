@@ -25,7 +25,7 @@ const fetch = createServer(dataSourceReg, reg, sql, devHeaderResolver);
 
 beforeAll(initDb);
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE outbox, instances, definitions, groups, auth_users`;
+  if (DB) await sql`TRUNCATE outbox, instances, definitions, groups, auth_users, auth_password_history, auth_password_state, password_policy`;
   if (DB) await clearInstanceAudit();
 });
 

@@ -5,7 +5,7 @@ import type { ValidationResult } from "../src/areas/studio/draft/validation.js";
 import { DraftContext, type DraftContextValue } from "../src/areas/studio/draft/store.js";
 import { SettingsTab } from "../src/areas/studio/panels/SettingsTab.js";
 import { SETTINGS_VIEWS } from "../src/areas/studio/routing.js";
-import { subTabDomId, subTabPanelDomId } from "../src/areas/studio/panels/SubRow.js";
+import { subTabDomId, subTabPanelDomId } from "../src/areas/studio/panels/subTabIds.js";
 
 /**
  * The Settings tab holds three views (`studio-process-tabs`: "The Settings tab

@@ -272,8 +272,8 @@ matters on its own. It starts from the zoom level the first one set. The old
 code read that state back through a transformed rect.
 
 Then drag a Step from the canvas bar onto empty canvas, twice. Do it once at
-the opening zoom level, and once after a fit has zoomed out. Pass: each drop
-adds a step.
+the opening zoom level, and once after a fit has zoomed out. Name each
+dropped step and press Enter. Pass: each drop adds a step.
 
 The second drop is the one that earns its place. Panzoom scales the SVG
 element itself, so a zoomed-out canvas leaves most of the wrap outside the
@@ -373,16 +373,18 @@ stroke instead: the targeted path draws at 3px in the accent.
 Drag a step from an add control and release it outside the canvas body.
 Pass: the drop adds nothing.
 
-Press Add step once. Pass, measured: the step lands at the visible canvas
-centre. Press it again, with no drag between the two presses. Pass,
-measured: the second step lands 200px right of the first, `NODE_WIDTH +
-GRID_STEP`.
+Press Add step once. Pass: a dashed pending step stands at the visible canvas
+centre, its name input focused. Type "First" and press Enter. Pass, measured:
+the step lands at that centre. Press Add step again, with no drag between the
+two presses, and name the step "Second". Pass, measured: the second step lands
+200px right of the first, `NODE_WIDTH + GRID_STEP`.
 
 Start a drag from an add control. Release the pointer off every drop
 target, so the click never lands. Press that control's keyboard activation
-once. Pass: the shared flag swallows that press, and adds nothing. Press it
-again. Pass:
-the second press adds a step.
+once. Pass: the shared flag swallows that press, and adds nothing.
+
+Press it again. Pass: the second press draws a pending step. Name it and press
+Enter. Pass: the step joins the draft.
 
 Two reviewers accepted that swallow as a narrow, acceptable cost of one
 shared flag. Confirm it reaches only that single press, never a second one.
@@ -934,6 +936,44 @@ playwright-cli -s=<worktree-name> run-code "async page => { await page.emulateMe
 
 Pass: the rule and the text keep readable contrast.
 
+### UI strings: footer, filter, narrow layout and language (`ui-strings-screen-fixes`)
+
+Source: `ui-strings-screen-fixes` task 5.5.
+
+`e2e/admin-edits.e2e.ts` covers the switch confirm and the 390px width. This
+walk covers what those flows cannot judge. Open Operations, then UI strings.
+
+With the `shell` area open, scroll to the middle of the list. Pass: the footer
+stands at the bottom edge, in the light and the dark scheme. Scroll to the end.
+Pass: the last row shows whole above the footer.
+
+Press Tab down the inputs, in Chromium and Firefox. Pass: each focused input
+and its ring show above the footer.
+
+Type into one key, then search for text that nothing matches. Pass: the
+no-match sentence shows, the count reads `0 of N keys`, and the footer reads
+1 unsaved. Save, then clear the search. Pass: the key's input holds the typed
+text.
+
+Switch to the `studio` area and type `publish` into the search. Pass: the
+count reads the listed rows against the area's total.
+
+Tick "Only changed keys". Type into a key with no stored override, then clear
+it again. Pass: the row stays listed, and its input keeps the focus.
+
+Narrow the window to 390px and open the DevTools Accessibility pane. Pass: it
+shows a table, rows and column headers. Each stacked row reads one rule, and
+the shipped wording and the input each carry a caption.
+
+On an English interface, edit the `de` locale. Pass: the shipped-wording span
+and the input carry `lang="de"`, and a German screen reader voice reads them.
+
+Open `studio` at a 768px window, then at 960px. Pass: the override column holds
+about 36% of the table, and a key breaks only after a dot.
+
+A switch raises a native confirm. In `playwright-cli`, answer it with
+`dialog-dismiss` or `dialog-accept` before the next read.
+
 ### The instance header and the Discard confirmation (`fix-admin-instance-and-outbox-screens`)
 
 Source: `fix-admin-instance-and-outbox-screens` task 5.2.
@@ -1024,8 +1064,8 @@ Pan the canvas, then drag a step. Pass: the dots travelled with the graph, and
 the step lands on one of them. The dots and the steps move together, never
 against each other.
 
-Drop a step from the canvas bar. Pass: it lands on a dot, at whatever zoom
-you are at.
+Drop a step from the canvas bar, name it and press Enter. Pass: it lands on a
+dot, at whatever zoom you are at.
 
 Open a draft nobody has dragged yet. Pass: every step already sits on a dot.
 Drag one by a whole number of dots. Pass: it moves by exactly that, with no
@@ -1125,7 +1165,8 @@ around an obstacle, by decision, and stage 33's control points are the answer.
 ### Canvas subprocess marker (`canvas-subprocess-step-shape`)
 
 Open Studio and a draft. Drag the canvas bar's Subprocess entry onto the
-canvas, beside an ordinary step. This entry is a visual judgment. No test in
+canvas, beside an ordinary step. Name the pending step and press Enter. This
+entry is a visual judgment. No test in
 this repository reads a rendered node.
 
 Read the two nodes. Pass: the subprocess step carries a second rule inside its
@@ -1665,7 +1706,8 @@ holds one `<button type="button">` carrying `aria-expanded="false"` and
 checks summary.
 
 Activate the control. Pass: the full canvas shows, with the palette. Drag a
-Step entry onto the canvas. Pass: a new step lands at the drop point.
+Step entry onto the canvas, name the pending step and press Enter. Pass: a new
+step lands at the drop point.
 
 Reload. Pass: the ribbon shows its band again. Expand it, wait until the header
 bar reads "Saved just now", then read the saved `layout` blob. Pass: it carries no key naming the ribbon.
@@ -1825,19 +1867,23 @@ Open a draft holding at least one path between two steps. Drag a Step from
 the expanded ribbon and hold it over that path before releasing.
 
 Pass: the path renders in a heavier, accent-colored stroke while the drag
-holds over it. No other path does. Release. Pass: a new step lands at the
-release point, selected. The source step's path now names the new step, with
-its guard and priority unchanged. The new step holds one path naming the old
-target.
+holds over it. No other path does. Release. Pass: a dashed pending step stands
+at the release point, and the path keeps its heavier stroke. Type "Check" and
+press Enter.
 
-Drag an End from the rail over the same kind of path and release. Pass: the
-end step drops free-standing, at the release point. The path it released over
+Pass: the step "Check" lands at the release point, selected. The source step's
+path now names the new step, with its guard and priority unchanged. The new
+step holds one path naming the old target.
+
+Drag an End from the rail over the same kind of path and release. Name the
+pending step and press Enter. Pass: the end step drops free-standing, at the
+release point. The path it released over
 still names its original target. No drop-target stroke drew during that drag
 either.
 
 Then collapse a group holding the source step, so its path renders to the
-group's box. Repeat the first drag over that path. Pass: the drop still
-inserts the new step. The new step joins no group and stays visible.
+group's box. Repeat the first drag over that path, and name the pending step.
+Pass: the drop still inserts the new step. The new step joins no group and stays visible.
 
 A synthetic `click` cannot drive this. The rail's drag reports its moving
 position through `onPointerMove`. Only a real pointer sequence fires that, a
@@ -2596,14 +2642,16 @@ Drag a docking point from one named step to another. Pass: the new path
 appears in the step page's Ways out section with a derived `label` reading
 `"<source step> → <target step>"`, and a non-empty `key`.
 
-Drag a docking point from a step to empty canvas. Pass: the gesture creates
-both a new step and a path to it. The new step carries no name yet. The new
-path's label names it with the "unnamed step" placeholder, on the target
-side.
+Drag a docking point from the step "Submit" to empty canvas. Pass: a dashed
+pending step stands at the drop point, and the draft has no new step yet.
+Type "Approve" and press Enter. Pass: the draft holds the step "Approve" and a
+path to it. The new path's label reads "Submit → Approve", and its key reads
+`submit-approve`.
 
-Drop a step from the expanded ribbon's palette onto an existing path. Pass: the
-retargeted path keeps its own `key`/`label` unchanged. The new path from
-the dropped step carries the "unnamed step" placeholder on its source side.
+Drop a step from the canvas bar onto an existing path. Name the pending step
+"Check" and press Enter. Pass: the retargeted path keeps its own `key`/`label`
+unchanged. The new path from the dropped step names "Check" on its source
+side.
 
 On the Steps tab, open a step's Ways out section. Use "add path" without
 choosing a target first. Pass: "add path" stays disabled, and clicking it creates no path
@@ -3167,7 +3215,7 @@ Sign in as `demo-developer@example.test`. That account holds
 `system:developer` and not `system:publish`, so it is the actor the gate
 catches. Open a draft.
 
-Pass: Publish still renders in the header bar, dimmed. One line of label text
+Pass: Publish still renders in the header bar, outlined and dimmed. One line of label text
 leads it on the same row, reading "Needs the publish permission for this
 process". Click it. Pass: nothing happens, and the network tab shows no
 request.
@@ -3246,11 +3294,11 @@ names another account.
 8. **The offer ends.** Change a label. Pass: the "Versions" button is gone.
    Wait until the line reads "Saved just now". Pass: it does not return. Reload the page. Pass: the line reads
    "Saved · v2 published" and the offer stays away.
-9. **A blocked draft.** Add a step no path reaches. Pass: "Blocked by an open
-   issue" leads Publish on the bar's row. Choose Publish. Pass: the dialog opens
-   and states the refusal. Sign in as `demo-developer@example.test`. Pass:
-   Publish reads dimmed and its reason reads "Needs the publish permission for
-   this process".
+9. **A blocked draft.** On this named draft, add a task step named "Loose" and leave it with no way out. Pass: "1 check blocks
+   publishing" leads Publish on the bar's row. Choose Publish. Pass: the Checks
+   tab opens and holds the focus, with no dialog. Sign in as
+   `demo-developer@example.test`. Pass: Publish reads outlined and dimmed, and
+   its reason reads "Needs the publish permission for this process".
 10. **A conflict.** Make `PUT /drafts/:id` answer 409 with a playwright
     route, then change a label. Pass: about a second later, the conflict banner shows
     below the bar, and the state line reads "Unsaved changes".
@@ -3472,8 +3520,9 @@ These two stay manual. A pointer press and a focus move are both invisible to
 
 The smoke flows in `e2e/canvas-keyboard.e2e.ts` cover what follows. At 200
 percent, Down leaves the frame's scroll offsets at 0. Enter and a double-click
-land on a Name input. The `c` key and Enter add a way out, and End then Enter adds a new step. After `+` the live
+land on a Name input. The `c` key and Enter add a way out. End then Enter asks the new step's name, and "Approve" adds it. After `+` the live
 region reads "Map at 125 percent", and Escape in the menu returns to the step.
+
 The entry for `studio-map-labels` walks each double-click.
 
 Pan the canvas with a drag on its background, or zoom in. A step then sits past the frame's edge. Tab onto the
@@ -4231,7 +4280,8 @@ class hashes, so no markup assertion can name a weight. An announcement needs
 a real assistive technology to judge.
 
 Open a draft with no open issue, on the Map tab. Add a step from the canvas
-bar. Leave it unconnected, so it leads nowhere.
+bar. Type the name "Loose" in its input and press Enter. Leave it unconnected,
+so it leads nowhere.
 
 Pass: the Checks count turns bold as well as red, while the Map tab stays
 open. Every other tab's count keeps its ordinary weight. Switch to the dark
@@ -4280,7 +4330,7 @@ Open a draft holding a blocker, as an actor with the publish permission.
 Pass: the reason reads on the row itself, in the refusal color, on the state
 line's baseline. Nothing renders beneath the buttons. The bar's bottom border runs
 unbroken. The Checks tab's count reads in the refusal color,
-bold. Publish stays enabled, and a click still opens the confirmation dialog.
+bold. Publish draws outlined at full strength, and a click opens the Checks tab.
 
 Watch the buttons while the blocker appears. Pass: Publish and every button
 beside it hold the position they held, and the bar keeps its height. An
@@ -4288,8 +4338,8 @@ in-cluster placement measured a 167-pixel shift. That is why the line carries
 the row's auto-margin instead.
 
 Open the same draft as an actor lacking the permission. Pass: that reason
-reads in the same place, in the muted tone, and Publish reports itself
-disabled.
+reads in the same place, in the muted tone. Publish draws outlined and dimmed,
+and reports itself disabled.
 
 Narrow the window until the header wraps, and keep narrowing to 375. Pass: at
 every width the action cluster stays right-aligned and the reason wraps with
@@ -4306,9 +4356,10 @@ The banner for a draft that fails structural validation now reads in the
 refusal color. It read as plain text before. Whether it reads as a warning
 without a border or a stamp is a visual judgment.
 
-Open a draft whose body fails Zod validation. Pass: the banner text reads in
-the refusal color, with no border and no rotated stamp around it. Switch to
-the dark scheme. Pass: the color still reads against the screen's ground.
+Open a draft with two fields sharing one id, written on the JSON surface.
+No surface places that check. Pass: the banner text reads in the refusal
+color, with no border and no rotated stamp around it. Switch to the dark
+scheme. Pass: the color still reads against the screen's ground.
 
 ### An issue's source as a label (`studio-checks-signal-reach`)
 
@@ -4690,7 +4741,7 @@ Pass: each row shows its number, label and grip, with no summary line
 under it.
 
 In the rail's foot, under "Add", choose "Add a call to another process".
-Pass: the new row's issue badge sits at its trailing edge, showing a
+Type "Call" and press Enter. Pass: the new row's issue badge sits at its trailing edge, showing a
 number. Read its `aria-label` in the inspector: pass if it reads that same
 number with "open issue" or "open issues".
 
@@ -5199,9 +5250,10 @@ See this file's "Before you start" section for the build and the address.
 Seed the database and sign in as `demo-superuser@example.test`, password
 `seed-demo-password`.
 
-Open the IT Offboarding draft on the Map tab. Add a step from the canvas bar. Leave it
-unconnected, so the Checks tab counts a blocker. Narrow the window to
-400px. Run the probe on every tab in turn. Autosave stores the step about a
+Open the IT Offboarding draft on the Map tab. Add a step from the canvas bar. Type the
+name "Loose" in its input and press Enter. Leave it unconnected, so the Checks tab counts a blocker.
+
+Narrow the window to 400px. Run the probe on every tab in turn. Autosave stores the step about a
 second after you add it, so a reload keeps it.
 
 Pass: `scrollWidth` equals `clientWidth` on every tab. The Checks tab's
@@ -6479,8 +6531,8 @@ Open Studio at `/studio`. Seed the examples first, so the process list holds
 Start a new draft. Give it a task step as its initial step. On the Fields tab,
 add a text field `applicant_name` and a number field `requested_amount`.
 
-On the Map tab, add a subprocess step from the canvas bar. Add a path from
-the initial step to it. Select the subprocess step on the Steps tab. Open
+On the Map tab, add a subprocess step from the canvas bar's menu. Name it
+"Credit check" and press Enter. Add a path from the initial step to it. Select the subprocess step on the Steps tab. Open
 "Which process it calls".
 
 Pass: the section shows the process select alone. The binding select, the
@@ -6505,7 +6557,8 @@ Give the row the CEL text `data.requested_amount`.
 
 Pass: the Checks tab lists no row for the step's spec.
 
-Add an end step. Add a path from the subprocess step to it. Publish the draft.
+Add an end step. Type the name "Done" in its input and press Enter. Add a path
+from the subprocess step to it. Publish the draft.
 
 Pass: the publish succeeds.
 
@@ -6795,19 +6848,107 @@ position and the look of the sentences. Use the production bundle.
 and choose **Empty process**. Pass: no banner stands above the tabs. No text
 on the page reads "zod". The Checks tab's count reads 0.
 
-The reason line beside Publish states "Publish needs a first step". The Checks
-tab body shows "No step yet. Add the first
-step on the Map tab or the Steps tab."
+The reason line beside Publish states "Publish needs a first step". Publish
+draws outlined, and a press opens the Checks tab. That body shows "No step
+yet. Add the first step on the Map tab or the Steps tab."
 
-**2. A name sentence stands beside the name.** Add an end step and give it a
-name. Leave the process unnamed. Pass: "The process needs a name. Type it in the name field
-at the top of the page." stands beside the name field. No banner appears.
+**2. A name sentence stands under the name.** Add an end step and give it a
+name. Leave the process unnamed. Pass: "The process needs a name in English.
+Type it in the name box at the top of the page." stands under the name,
+inside the bar. No banner appears.
+
+At 1024 px the bar's controls keep the first row. At 375 px the cluster wraps
+and stays right-aligned. The sentence block stands under it, inside the bar.
 
 **3. The sentence leaves with the name.** Type a process name. Pass: the
 sentence leaves.
 
-**4. The banner returns with a task step.** Add a task step. Pass: the
-banner returns. The change's design expects this.
+**4. A named task step keeps the banner away.** Add a task step and give it
+a name. Pass: the banner stays away.
+
+### Publish's three looks (`studio-first-steps-stay-calm`)
+
+Source: `studio-first-steps-stay-calm` group 4. The bun tests assert the gate and
+the markup. This walk reads what they cannot: the computed fill and opacity.
+Use the production bundle at 1440 px.
+
+Open each draft below. In the browser, read Publish's computed `opacity` and
+`background-color`.
+
+**1. Fresh.** Open an empty process, as an actor with the publish permission.
+Pass: Publish draws outlined, opacity 1, with no `aria-disabled`. The reason
+reads "Publish needs a first step". A press opens the Checks tab.
+
+**2. Blocked.** Give the draft a name if it has none. Add a first task step
+named "Loose", with no way out yet. Pass: Publish draws outlined, opacity 1. The reason reads "1 check blocks publishing" in the refusal tone. A
+press opens the Checks tab, with no dialog and no request.
+
+**3. Ready.** Fix every blocking row. Pass: Publish takes the accent fill,
+opacity 1, with no reason. A press opens the dialog.
+
+**4. Permission denied.** Sign in as `demo-developer@example.test`. Pass:
+Publish draws outlined, dimmed to opacity 0.45, with `aria-disabled="true"`.
+Its reason reads "Needs the publish permission for this process". A press does
+nothing.
+
+Pass: of the four, only the ready state reads the accent fill.
+
+### Studio: a new step takes its name first (`studio-first-steps-stay-calm`)
+
+Source: `studio-first-steps-stay-calm` group 6. The bun tests assert the pending
+node's markup and the 2.5 scale of its input at a zoom of 0.4. This walk reads
+what they cannot: the dashed border, each focus move, the pan and the input's
+size on screen.
+
+Use the production bundle. Run every step at 1440 and at 1024 px wide, first in
+the light scheme, then in the dark scheme.
+
+**1. The dashed node.** On the Map tab, press Add step in the canvas bar. Pass:
+a node with a dashed slate border stands at the visible canvas centre. Its
+border shows no accent. Its input holds focus and reads "New step". The draft
+has no new step yet.
+
+**2. Esc returns focus.** Press Esc. Pass: the dashed node leaves, the draft
+has no new step, and focus stands on Add step. Open the caret's menu and choose
+an end. Press Esc. Pass: focus stands on the caret.
+
+Drag Add step onto the canvas. Press Esc. Pass: focus stands on the canvas.
+Drag from a step's docking point to empty canvas. Press Esc. Pass: focus stands
+on that step.
+
+**3. Enter focuses the new node.** Press Add step. Type "Approve" and press
+Enter. Pass: the step "Approve" stands where the dashed node stood, selected.
+Focus and the roving stop stand on its node. No structural banner stands.
+
+**4. A press on empty canvas keeps a typed name.** Press Add step and type
+"Review". Press empty canvas. Pass: the step "Review" exists. Pass: focus
+stands on the canvas, and `document.activeElement` is never the page body.
+
+**5. The menu's new step comes into view.** Pan until a step stands at the
+frame's right edge. Focus that step. Press C, then End, then Enter. Pass: the
+dashed node stands whole in the frame.
+
+Type "Next" and press Enter. Pass: the new way out holds focus.
+
+Zoom with the wheel, then repeat C, End and Enter on a step at the right edge.
+Pass: the dashed node stands whole in the frame. Its name reads at its usual size, and the caret shows.
+The pan and the scale share one layout effect, and a scale change defers the
+pan by one render. The input's own focus on mount can land in that gap.
+
+**6. The input keeps its size at a small zoom.** Fit the canvas. Zoom out until
+the zoom announcement reads about 40 percent. Press Add step. Pass: the input's
+text reads at 14px on screen. Its box measures the same height as at
+100 percent.
+
+Pass: the dashed node draws at the canvas scale, and the zoom stays where it
+was.
+
+**7. The Steps tab.** On the Steps tab, press Add a step at the rail's foot.
+Pass: the foot's name input holds focus. Press Esc. Pass: focus returns to Add
+a step.
+
+Press Add a step again. Type "Review" and press Enter. Pass: focus stands on the
+row of "Review".
 
 ### Studio: no key beside a caption (`studio-vocabulary-no-key-echo`)
 
@@ -7021,7 +7162,7 @@ it when one exists. Pass: the control reads "Open the form".
 Pass: neither "Build the form" nor an "N / M fields configured" sentence
 stands there.
 
-Add a step in the steps rail and select it. Pass: its Form section reads "No
+Add a step in the steps rail: type "Review", then press Enter. Pass: its Form section reads "No
 fields yet", and the control reads "Start the form".
 
 **2. The editor under the tab row.** Select "Confirm the Deactivation Date"
@@ -7140,8 +7281,8 @@ rail.
 Read the heading of the way out that leads to the second step. Pass: it ends
 in "→ Review (step N)" with that step's rail number.
 
-**3. A step with no label reads as unnamed.** Drop a new step on the canvas
-and clear its label. Open "Leads to" on another step. Pass: the new step's
+**3. A step with no label reads as unnamed.** Drop a new step on the canvas.
+Name it "Draft" and press Enter. Then clear its label on the step page. Open "Leads to" on another step. Pass: the new step's
 option reads "(unnamed step)".
 
 **4. The time limit lists way-out headings.** Name a way out "Approve". Point
@@ -7160,10 +7301,10 @@ options read the child process's field labels, and none shows a key.
 Open a target select in "Values copied back from the child". Pass: the
 options read this process's field labels.
 
-**7. A derived key transliterates.** Add a step and name it "Prüfung". Open
+**7. A derived key transliterates.** Add a step in the steps rail, type "Prüfung" and press Enter. Open
 the step's Developer view. Pass: the key reads `pruefung`.
 
-Add a step named "Abschluss". Add a way out from "Prüfung" to "Abschluss".
+Add a step in the steps rail named "Abschluss", then press Enter. Add a way out from "Prüfung" to "Abschluss".
 Open that way out's Developer view. Pass: the key reads `pruefung-abschluss`.
 
 **8. A field-map row names its controls.** Add a row under "Values it writes
@@ -7222,13 +7363,13 @@ Choose "Closed", an end step. Pass: its headers read Who acts, Form, How the
 case ends, When entered and More. Pass: its More holds Comment and
 Attachments, then the Developer view, and no cancelling control.
 
-Press "Add a call to another process" at the foot of the steps rail. Pass: the
-new step's headers read Which process it calls, Ways out, Time limit, When
+Press "Add a call to another process" at the foot of the steps rail. Type
+"Call" and press Enter. Pass: the new step's headers read Which process it calls, Ways out, Time limit, When
 entered or left and More. Pass: its More holds the cancelling control and the
 Developer view, and no Comment or Attachments control.
 
-**4. A fresh task step.** Press "Add a step" at the foot of the steps rail.
-Pass: Ways out stands open. Its header reads "No way out yet" and carries a
+**4. A fresh task step.** Press "Add a step" at the foot of the steps rail. Type
+"Review" and press Enter. Pass: Ways out stands open. Its header reads "No way out yet" and carries a
 check badge reading 1. Who acts reads "Nobody in particular" in slate,
 carries the word To do and has no Done mark.
 
@@ -7490,8 +7631,9 @@ view. Clear another step's name. Remove the step a way out leads to, so its row
 reads "(step removed)". On the Fields tab, clear a field's name, and add a data
 source with no name.
 
-On the JSON surface, delete the process's `key` line, and give a time limit the
-length `P1X`. Press Apply, then press the Checks tab.
+On the JSON surface, add two fields sharing one id. Delete the process's `key`
+line, and give a time limit the length `P1X`. Press Apply, then press the
+Checks tab.
 
 Pass: the tab press leaves the JSON surface and opens Checks. Pass: at 1024px and 420px nothing scrolls sideways.
 
@@ -7501,7 +7643,8 @@ hairline. Pass: the first two list rows, and the third holds the line.
 
 Pass: a subject with no row prints no heading. Before publishing is the one
 exception, since it holds the line. Pass: the steps follow the draft's own order.
-Pass: the structural banner stands on every tab but Checks.
+Pass: the structural banner stands on every tab but Checks, only because of
+the duplicate id.
 
 **3. The words.** Pass: each row opens with the word Must fix in the refusal
 color. Add a view flag finding through the JSON surface, for example a field
@@ -7578,9 +7721,16 @@ Press the Forms tab's check badge on a step. Pass: the rail narrows to that
 step and prints "Showing the checks on" with its name. Pass: the line stands in
 the narrowed list too. Press "Show every check".
 
-**10. The blocked Publish dialog.** Break the draft again and press Publish.
-Pass: the dialog reads "This draft cannot go out yet. Open Checks and fix what
-it marks Must fix." Pass: no text in it reads "the engine".
+**10. The blocked Publish.** Break the draft again and press Publish. Pass:
+the Checks tab opens and holds the focus, with no dialog.
+
+The dialog's warning appears another way. The modal dialog holds the keyboard
+and the pointer. The registry has to raise the blocker while the dialog stands.
+
+On a draft with an unknown action type, hold the registry request with a
+playwright route. Open Publish. Release the request. Pass: the dialog reads
+"This draft cannot go out yet. Open Checks and fix what it marks Must fix."
+while it stands. Pass: no text in it reads "the engine".
 
 **11. A refusal.** Give the draft a plugin action whose settings pass the
 studio and fail the server. Press Publish and confirm. Pass: the dialog stays
@@ -7590,8 +7740,10 @@ sentence per located issue.
 Pass: the server's own text stands in a closed Developer view under them.
 Close the dialog. Pass: the banner holds the same sentences.
 
-**12. A new step takes the name.** Press Add a step on the Steps tab. Pass:
-focus stands on the new step's Name input.
+**12. A new step asks its name first.** Press Add a step on the Steps tab. Pass:
+focus stands on the foot's name input, and the draft has no new step. Type
+"Review" and press Enter. Pass: focus stands on the new step's row in the steps
+rail.
 
 **13. The rail at 900px.** Resize to 900x800 with thirty rows open. Scroll the
 rail partway. Pass: the ring on a row's Fix control stays whole at the top and
@@ -7716,8 +7868,113 @@ audit` on the route.
   field, and focus returns to "Add a person field".
 - **A person field nothing writes**: after "Add a person field", look at the
   header. Pass: it reads To do with no Done mark.
-- **A fresh fixed list**: add a step and pick the fixed list. Pass: the
+- **A fresh fixed list**: add a step, name it and press Enter. Pick the fixed list. Pass: the
   `required` line reads on the empty list.
 - **Styling in the unstyled envelope**: view the section at 1280px and 1440px,
   in light and dark. Pass: each label and select reads like the rest of the
   section.
+
+### Password policy: German hints, 390px and focus after a save (`password-policy`)
+
+Source: `password-policy` task 6.7.
+
+`e2e/password-policy.e2e.ts` covers the save, the hint's number and the
+refusal in English. It cannot judge wording in German, a narrow layout or where
+focus lands. Open `/admin/users` as an operator, on a tenant with no stored
+policy.
+
+Switch the interface language to German. Open "New user". Pass: the line under
+the password input starts "Mindestens 15 Zeichen." and reads as plain German.
+Open the "Passwortrichtlinie" view. Pass: each setting prints its range and
+"NIST-Standard". The status line reads "Es gelten die Standardwerte (NIST SP
+800-63B)."
+
+Set the window to 390px wide. Pass on the policy view: the form stays in one
+column with no sideways scroll. Each hint wraps under its control, and Save and
+Restore stay reachable. Pass on the create row: the password input and its
+hint stay readable. The refusal list wraps inside the row.
+
+Change the minimum length and press Save. Pass: the status line takes focus,
+is the active element, and a screen reader reads "Richtlinie gespeichert."
+Read `document.activeElement` in the dev tools. The status line is no control, so no ring shows.
+Press Tab. Pass: focus moves to the first control and does not jump to the page
+top.
+
+### Password change at login: German wording, focus, 390px and two tabs (`password-change-at-login`)
+
+Source: `password-change-at-login` task 9.2.
+
+`e2e/password-change.e2e.ts` covers the step in English: sign-in, the new
+password, the area and a second sign-in. It cannot judge wording in German,
+focus, a narrow layout or a second tab. Open `/login` and sign in as an account
+an operator marked "Must change the password at next login".
+
+Switch the interface language to German. Pass: the step's heading, reason
+sentence and both field labels read as plain German. The button reads as one
+action.
+
+Pass on focus: the step's heading is the active element when the step opens.
+Read `document.activeElement` in the dev tools. Press Tab. Pass: focus moves to
+the first password field.
+
+Set the window to 390px wide. Pass: the step stays in one column with no
+sideways scroll. The rule hint wraps under its field, and both buttons stay
+reachable.
+
+Open the profile page as an account with a local password. Pass: the Password
+section stands below the form with three fields. A federated account shows no
+section. Change the password with a wrong current one. Pass: the first field
+names the error.
+
+Sign in as an operator and go to `/admin/users`. Press "Password" on an exempt account.
+Pass: the must-change box in the first group starts unticked and disabled. A
+line says why, and a screen reader reads that line with the box. Set a
+password without touching the box. Pass: the set password sends no mark.
+
+Open the studio edit screen in tab A and type into a field without waiting for
+the autosave. Open the profile page in tab B and change the password. Pass in
+tab A: the screen stays open, the unsaved input stays in place, and the next
+save succeeds. Pass in tab B: the status line says the other sessions ended.
+Reload tab A. Pass: the page loads signed in.
+
+Change the password in tab A. In tab B, act before its screen refreshes, so
+the request from tab B carries the old token. Pass: tab B stays signed in and
+its next action works.
+
+### Page language (`page-language-follows-locale`)
+
+Source: `page-language-follows-locale` task 3.2.
+
+The `e2e/page-language.e2e.ts` flows read the `lang` attributes. They cannot
+hear a screen reader. This check covers what only a person hears.
+
+Open the studio with the interface set to German. Open a dialog, such as
+Publish. Pass: the dialog's nearest `[lang]` reads `en`. Read it in the
+element inspector: select the dialog, then walk up to the first `lang`.
+
+Start a screen reader with a German voice installed. Open the admin area in
+German. Pass: the screen reads in the German voice.
+
+Open a studio screen in the same session. Pass: the screen's text reads in the
+English voice. The register tab and the account menu still read in the German voice.
+
+### Write results on the task screen and the Player (`close-write-path-authorization-gaps`)
+
+Source: `close-write-path-authorization-gaps` task 5.3.
+
+Submit answers a write result, never the instance, as claim and release already did. The
+screens must read the instance again after each call. This check covers what
+a stale screen would hide.
+
+Open a task as a candidate on a published process. Claim it. Release it. Claim
+it again. Fill the form and submit. Pass: the screen shows the new state after
+each press, and the submit moves the task on.
+
+Open the same step as a second candidate in another browser and claim it
+there first. Press Claim in the first browser. Pass: the claim request answers
+403 with type `already-claimed`, and the screen returns to the task list. A
+reader keeps the typed refusal. A caller who may not read gets `authorization`.
+
+Open the studio Player on a draft. Start a test case as its author. Claim
+the first step. Submit it. Pass: the Player shows the next step, and no
+error appears.

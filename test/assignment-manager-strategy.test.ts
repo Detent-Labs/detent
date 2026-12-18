@@ -4,6 +4,7 @@
  * (`src/engine/registry.ts`) applies to every strategy. DB-backed, skips when
  * DATABASE_URL is unset.
  */
+import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach, afterEach } from "bun:test";
 import { sql, initSchema } from "../src/engine/store.js";
 import { createUser, setManagerById } from "../src/auth/users.js";
@@ -28,7 +29,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE auth_users`;
+  if (DB) await sql`TRUNCATE auth_users, auth_password_history, auth_password_state, password_policy`;
 });
 
 /** A step declaring `type`, so resolveStepAssignment runs a resolver at all. */
@@ -48,8 +49,8 @@ const ctx = (startedBy: string | undefined) => ({ id: "inst_1", startedBy, data:
 // ============================================================
 
 test.skipIf(!DB)("the strategy resolves the starter's manager as the single candidate", async () => {
-  const boss = await createUser("boss@example.com", "pw", []);
-  const anna = await createUser("anna@example.com", "pw", []);
+  const boss = await createUser("boss@example.com", TEST_PASSWORD, []);
+  const anna = await createUser("anna@example.com", TEST_PASSWORD, []);
   await setManagerById(anna.userId, boss.userId);
 
   const got = await resolveStepAssignment(stepWith(MANAGER_OF_STARTER_STRATEGY_TYPE), createDefaultAssignmentRegistry(), ctx(anna.userId), sql);
@@ -60,10 +61,10 @@ test.skipIf(!DB)("the strategy resolves the starter's manager as the single cand
 test.skipIf(!DB)("two starters with different managers resolve to different candidates", async () => {
   // The load-bearing case: one shared definition, and B's manager must not be
   // eligible for A's instance.
-  const bossA = await createUser("boss-a@example.com", "pw", []);
-  const bossB = await createUser("boss-b@example.com", "pw", []);
-  const anna = await createUser("anna2@example.com", "pw", []);
-  const bernd = await createUser("bernd@example.com", "pw", []);
+  const bossA = await createUser("boss-a@example.com", TEST_PASSWORD, []);
+  const bossB = await createUser("boss-b@example.com", TEST_PASSWORD, []);
+  const anna = await createUser("anna2@example.com", TEST_PASSWORD, []);
+  const bernd = await createUser("bernd@example.com", TEST_PASSWORD, []);
   await setManagerById(anna.userId, bossA.userId);
   await setManagerById(bernd.userId, bossB.userId);
 
@@ -79,7 +80,7 @@ test.skipIf(!DB)("two starters with different managers resolve to different cand
 });
 
 test.skipIf(!DB)("a starter with no manager resolves to nobody, classified no-candidates", async () => {
-  const anna = await createUser("anna3@example.com", "pw", []);
+  const anna = await createUser("anna3@example.com", TEST_PASSWORD, []);
   const got = await resolveStepAssignment(stepWith(MANAGER_OF_STARTER_STRATEGY_TYPE), createDefaultAssignmentRegistry(), ctx(anna.userId), sql);
   expect(got.assignment!.candidates).toEqual([]);
   expect(got.unresolved).toBe("no-candidates");
@@ -97,9 +98,9 @@ test.skipIf(!DB)("an absent or unknown startedBy resolves to nobody", async () =
 });
 
 test.skipIf(!DB)("the strategy reads one hop and does not walk a chain", async () => {
-  const top = await createUser("top@example.com", "pw", []);
-  const mid = await createUser("mid@example.com", "pw", []);
-  const low = await createUser("low@example.com", "pw", []);
+  const top = await createUser("top@example.com", TEST_PASSWORD, []);
+  const mid = await createUser("mid@example.com", TEST_PASSWORD, []);
+  const low = await createUser("low@example.com", TEST_PASSWORD, []);
   await setManagerById(mid.userId, top.userId);
   await setManagerById(low.userId, mid.userId);
 
@@ -109,9 +110,9 @@ test.skipIf(!DB)("the strategy reads one hop and does not walk a chain", async (
 });
 
 test.skipIf(!DB)("a resolved list does not change when the manager changes afterwards", async () => {
-  const boss = await createUser("boss4@example.com", "pw", []);
-  const other = await createUser("other@example.com", "pw", []);
-  const anna = await createUser("anna4@example.com", "pw", []);
+  const boss = await createUser("boss4@example.com", TEST_PASSWORD, []);
+  const other = await createUser("other@example.com", TEST_PASSWORD, []);
+  const anna = await createUser("anna4@example.com", TEST_PASSWORD, []);
   await setManagerById(anna.userId, boss.userId);
 
   const step = stepWith(MANAGER_OF_STARTER_STRATEGY_TYPE);
@@ -236,8 +237,8 @@ test("a resolver answering within the configured deadline is not abandoned", asy
 });
 
 test.skipIf(!DB)("the org strategy accepts an injected db, so a test never reaches the shared pool by accident", async () => {
-  const boss = await createUser("boss5@example.com", "pw", []);
-  const anna = await createUser("anna5@example.com", "pw", []);
+  const boss = await createUser("boss5@example.com", TEST_PASSWORD, []);
+  const anna = await createUser("anna5@example.com", TEST_PASSWORD, []);
   await setManagerById(anna.userId, boss.userId);
   const def = managerOfStarterStrategyDef;
   expect(await def.resolve({ config: {}, stepId: "step_approve", instance: ctx(anna.userId), db: sql })).toEqual([boss.userId]);

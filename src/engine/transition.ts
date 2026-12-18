@@ -1141,11 +1141,12 @@ async function updateAssignment(
 }
 
 /**
- * On a test instance, a claim also admits the instance's own `startedBy`
- * actor and any `system:admin` holder, beside an eligible candidate —
- * the same two actors the single-instance read rule admits
- * (`runtime/internal.ts::loadInstanceForActor`). An ordinary (`"published"`)
- * instance admits no actor outside `isEligibleCandidate` (draft-test-instances).
+ * On a test instance, a claim admits only the instance's own `startedBy`
+ * actor and a `system:admin` holder: the two actors the single-instance read
+ * rule admits (`runtime/internal.ts::loadInstanceForActor`). An eligible
+ * candidate who is neither meets `NotACandidateError`, since the claim would
+ * hand over a task the candidate cannot open. An ordinary (`"published"`)
+ * instance admits an eligible candidate alone (draft-test-instances).
  */
 export async function claimStep(instanceId: string, actor: Actor, db: SQL = sql): Promise<Instance> {
   return updateAssignment(
@@ -1154,10 +1155,11 @@ export async function claimStep(instanceId: string, actor: Actor, db: SQL = sql)
     (assignment, inst) => {
       if (!assignment) throw new NotAssignedError(instanceId);
       if (assignment.claimedBy !== undefined) throw new AlreadyClaimedError(instanceId);
-      const admittedOnTest = inst.kind === "test" && (actor.id === inst.startedBy || actor.roles.includes(ADMIN_ROLE));
-      if (!isEligibleCandidate(actor, assignment.candidates) && !admittedOnTest) {
-        throw new NotACandidateError(instanceId, actor.id);
-      }
+      const admitted =
+        inst.kind === "test"
+          ? actor.id === inst.startedBy || actor.roles.includes(ADMIN_ROLE)
+          : isEligibleCandidate(actor, assignment.candidates);
+      if (!admitted) throw new NotACandidateError(instanceId, actor.id);
     },
     (assignment, at) => ({ candidates: assignment.candidates, claimedBy: actor.id, claimedAt: at }),
     { kind: "assignment.claimed", payload: { actorId: actor.id } },
@@ -1195,21 +1197,22 @@ export async function releaseClaim(instanceId: string, actor: Actor, db: SQL = s
  * the two errors deliberately: a caller who does not hold the claim meets
  * `NotClaimantError` whatever target it names, so this route never answers
  * whether an arbitrary account exists. Omitted, the target is unchecked, which
- * is the behavior every caller had before.
+ * is the behavior every caller had before. The callback also receives the
+ * locked instance, so a check can depend on its kind and starter.
  */
 export async function delegateClaim(
   instanceId: string,
   actor: Actor,
   toActorId: string,
   db: SQL = sql,
-  validateTarget?: (toActorId: string) => Promise<void>,
+  validateTarget?: (toActorId: string, inst: Instance) => Promise<void>,
 ): Promise<Instance> {
   return updateAssignment(
     instanceId,
     db,
-    async (assignment) => {
+    async (assignment, inst) => {
       if (!assignment || assignment.claimedBy !== actor.id) throw new NotClaimantError(instanceId, actor.id);
-      if (validateTarget) await validateTarget(toActorId);
+      if (validateTarget) await validateTarget(toActorId, inst);
     },
     (assignment, at) => ({ candidates: assignment.candidates, claimedBy: toActorId, claimedAt: at }),
     { kind: "assignment.delegated", payload: { fromActorId: actor.id, toActorId } },

@@ -6,6 +6,7 @@ import type { EditorIssue } from "../src/areas/studio/draft/issues.js";
 import { DraftContext, type DraftContextValue } from "../src/areas/studio/draft/store.js";
 import { StepsRail } from "../src/areas/studio/panels/StepsRail.js";
 import { stepText } from "../src/areas/studio/panels/shared/optionText.js";
+import type { PendingStep } from "../src/areas/studio/draft/pendingStep.js";
 import type { DraftStep } from "../src/areas/studio/draft/createStep.js";
 
 /**
@@ -121,7 +122,7 @@ const ORDER_DRAFT = {
   },
 } as unknown as Draft;
 
-function render(over: { current?: string; issues?: EditorIssue[]; draft?: Draft } = {}): string {
+function render(over: { current?: string; issues?: EditorIssue[]; draft?: Draft; pending?: PendingStep } = {}): string {
   return renderToStaticMarkup(
     <DraftContext.Provider value={contextValue(over.draft ?? DRAFT, over.issues ?? [])}>
       <StepsRail
@@ -129,6 +130,9 @@ function render(over: { current?: string; issues?: EditorIssue[]; draft?: Draft 
         onSelectStep={() => {}}
         onMove={() => {}}
         onAddStep={() => {}}
+        pendingStep={over.pending}
+        onPendingCommit={() => undefined}
+        onPendingClear={() => {}}
       />
     </DraftContext.Provider>,
   );
@@ -350,5 +354,35 @@ describe("The steps rail's foot", () => {
 
     expect(html).toContain("This process carries no step yet.");
     expect(html).toContain("Add an end");
+  });
+});
+
+describe("The steps rail's pending step", () => {
+  it("draws one input labelled New step, with its hint", () => {
+    const html = render({ pending: { origin: "rail", kind: "task" } });
+
+    expect(html.match(/<input[^>]*type="text"/g)?.length).toBe(1);
+    expect(html).toContain(">New step</label>");
+    const inputId = html.match(/<input[^>]*id="([^"]+)"/)?.[1];
+    expect(inputId).toBeDefined();
+    expect(html).toContain(`for="${inputId}"`);
+    expect(html).toContain("Enter or leaving the box adds the step, and Esc cancels.");
+    const describedBy = html.match(/<input[^>]*aria-describedby="([^"]+)"/)?.[1];
+    expect(describedBy).toBeDefined();
+    expect(html).toContain(`id="${describedBy}"`);
+  });
+
+  it("labels the end control's input New end, and keeps the three control ids", () => {
+    const html = render({ pending: { origin: "rail", kind: "end" } });
+
+    expect(html).toContain(">New end</label>");
+    expect(html).toContain('id="studio-steps-rail-add-first"');
+    expect(html).toContain('id="studio-steps-rail-add-subprocess"');
+    expect(html).toContain('id="studio-steps-rail-add-end"');
+  });
+
+  it("draws no input without a pending step, or for a canvas origin", () => {
+    expect(render()).not.toContain('type="text"');
+    expect(render({ pending: { origin: "menu", at: { x: 0, y: 0 }, sourceStepId: "step_a" } })).not.toContain('type="text"');
   });
 });

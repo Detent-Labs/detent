@@ -11,7 +11,7 @@
  */
 import { readFileSync } from "node:fs";
 import { test, expect, beforeAll, beforeEach, spyOn } from "bun:test";
-import { sql, createInstance } from "../src/engine/store.js";
+import { sql, createInstance, loadInstance } from "../src/engine/store.js";
 import { DB, initDb, authHeaders, authedReq } from "./helpers/http-fixture.js";
 import { clearInstanceAudit } from "./audit-cleanup.js";
 import { publishBody, createDefinitionStore } from "../src/engine/definitions.js";
@@ -293,10 +293,10 @@ const publisherNoRead: Actor = { id: "user_publisher_no_read", roles: [PUBLISH_R
 /** system:cancel-any alone: no ADMIN_ROLE, and in these tests never the instance's starter, so it holds no read right. */
 const cancelAnyOnly: Actor = { id: "user_cancel_any_only", roles: [CANCEL_ANY_ROLE] };
 
-/** The write routes' whole key set (runtime-api "A write call answers a write result, never the instance"). */
+/** The write routes' whole key set (runtime-api "Every write call answers a write result, never the instance"). */
 const WRITE_RESULT_KEYS = ["assignment", "instanceId", "status", "transitionSeq"];
 
-/** A claim, release, delegate or cancel 200 body carries write-result members only, and neither `data` nor `startedBy`, the two `Instance` members a read rule guards. */
+/** A claim, release, delegate, submit or cancel 200 body carries write-result members only, and neither `data` nor `startedBy`, the two `Instance` members a read rule guards. */
 const expectWriteResultBody = (body: object): void => {
   for (const key of Object.keys(body)) expect(WRITE_RESULT_KEYS).toContain(key);
   expect(body).not.toHaveProperty("data");
@@ -388,9 +388,13 @@ test.skipIf(!DB)("POST /instances/:instanceId/submit commits a transition and re
     jsonReq(`http://x/instances/${created.instanceId}/submit`, "POST", user1, { pathId: "path_ab", data: { field_amount: 10 } }),
   );
   expect(res.status).toBe(200);
-  const body = (await res.json()) as { currentStepId: string; status: string };
-  expect(body.currentStepId).toBe("step_b");
+  const body = (await res.json()) as { instanceId: string; status: string; transitionSeq: number };
+  expect(body.instanceId).toBe(created.instanceId);
   expect(body.status).toBe("completed");
+  expect(body.transitionSeq).toBeGreaterThan(0);
+  expectWriteResultBody(body);
+  expect(body).not.toHaveProperty("currentStepId");
+  expect(body).not.toHaveProperty("assignment");
 });
 
 // ============================================================
@@ -647,8 +651,10 @@ test.skipIf(!DB)("POST /instances/:instanceId/submit with a pathId but no data i
 
   const res = await fetch(jsonReq(`http://x/instances/${created.instanceId}/submit`, "POST", user1, { pathId: "path_x" }));
   expect(res.status).toBe(200); // not 500 (the pre-fix Object.keys(undefined) TypeError) and not 400
-  const body = (await res.json()) as { currentStepId: string };
-  expect(body.currentStepId).toBe("step_x");
+  const body = (await res.json()) as { status: string };
+  expect(body.status).toBe("completed");
+  const view = (await (await fetch(authedReq(`http://x/instances/${created.instanceId}`, "GET", user1))).json()) as { step: { key: string } };
+  expect(view.step.key).toBe("x_step");
 });
 
 test.skipIf(!DB)("POST /instances/:instanceId/submit with malformed JSON is a 400 request-shape, not a 500", async () => {
@@ -705,10 +711,11 @@ test.skipIf(!DB)("POST /processes/:processId/instances with version as a string 
 });
 
 // ============================================================
-// AutomaticCascadeLoop -> 200 with faulted view
+// AutomaticCascadeLoop -> 200 with the faulted write result
 // ============================================================
 
-test.skipIf(!DB)("a post-commit cascade loop surfaces as 200 with a faulted view, not an error", async () => {
+// runtime-api "Submit answers the state its cascade leaves"; http-wrapper "A cascade loop after a committed submission answers the faulted write result".
+test.skipIf(!DB)("a post-commit cascade loop surfaces as 200 with a faulted write result, not an error", async () => {
   const PID = pid("proc_http_cascade_loop");
   await publishBody(PID, cascadeLoopBody(), reg, dataSourceReg);
   const created = (await (await fetch(jsonReq(`http://x/processes/${PID}/instances`, "POST", user1))).json()) as { instanceId: string };
@@ -720,25 +727,58 @@ test.skipIf(!DB)("a post-commit cascade loop surfaces as 200 with a faulted view
     }),
   );
   expect(res.status).toBe(200);
-  const view = (await res.json()) as { status: string };
-  expect(view.status).toBe("faulted");
+  const body = (await res.json()) as { status: string; instanceId: string; transitionSeq: number };
+  expect(body.status).toBe("faulted");
+  expect(body.instanceId).toBe(created.instanceId);
+  expectWriteResultBody(body);
+  expect(body).not.toHaveProperty("assignment");
+});
+
+// http-wrapper: the cascade-loop load applies no read rule, so a revoked starter still gets the faulted write result.
+test.skipIf(!DB)("a caller who may not read the instance still gets 200 with the faulted write result when the cascade loops", async () => {
+  const PID = pid("proc_http_cascade_loop_revoked");
+  await publishBody(PID, cascadeLoopBody(), reg, dataSourceReg);
+  const created = (await (await fetch(jsonReq(`http://x/processes/${PID}/instances`, "POST", user1))).json()) as { instanceId: string };
+  await revokeVisibility(created.instanceId as InstanceId, user1.id, admin, sql);
+  expect((await fetch(authedReq(`http://x/instances/${created.instanceId}`, "GET", user1))).status).toBe(403);
+
+  const res = await fetch(
+    jsonReq(`http://x/instances/${created.instanceId}/submit`, "POST", user1, { pathId: "path_ag", data: { field_marker: "x" } }),
+  );
+  expect(res.status).toBe(200);
+  const body = (await res.json()) as { status: string; instanceId: string; transitionSeq: number };
+  expect(body.status).toBe("faulted");
+  expect(body.instanceId).toBe(created.instanceId);
+  expectWriteResultBody(body);
 });
 
 // Calls `handleSubmit` directly, never through `createServer`: the dispatcher
 // catch would map the same throw and hide a missing local try.
-test.skipIf(!DB)("a failed view read after a cascade-loop submission is the mapped 500, from handleSubmit itself", async () => {
+test.skipIf(!DB)("a failed load after a cascade-loop submission is the mapped 500, from handleSubmit itself", async () => {
   const PID = pid("proc_http_cascade_view_read_fails");
   await publishBody(PID, cascadeLoopBody(), reg, dataSourceReg);
   const created = (await (await fetch(jsonReq(`http://x/processes/${PID}/instances`, "POST", user1))).json()) as { instanceId: string };
 
-  // Only `getInstanceView` selects from instance_drafts on this path (via
-  // `getInstanceDraft`); the submit transaction deletes the row through `tx`,
-  // a handle this Proxy never sees. `begin` and every other member forward to
-  // the real handle.
-  const failingViewDb = new Proxy(sql, {
+  // The write-result load (`readWriteResult`, through `loadInstanceForRead`) is
+  // the one `SELECT body FROM instances` with neither `FOR UPDATE` nor `LIMIT`
+  // that reaches this handle once the submit transaction has committed; the
+  // transaction itself runs on `tx`, a handle this Proxy never sees. The get
+  // trap on `begin` marks that commit. Every other member forwards to the real
+  // handle.
+  let committed = false;
+  const failingLoadDb = new Proxy(sql, {
+    get(target, prop, receiver) {
+      const member = Reflect.get(target, prop, receiver);
+      if (prop !== "begin") return member;
+      return async (...args: unknown[]) => {
+        const out = await (member as (...a: unknown[]) => Promise<unknown>).apply(target, args);
+        committed = true;
+        return out;
+      };
+    },
     apply(target, thisArg, args) {
       const text = Array.isArray(args[0]) ? (args[0] as string[]).join(" ") : "";
-      if (/select[\s\S]*from\s+instance_drafts/i.test(text)) throw new Error("relation instance_drafts_secret");
+      if (committed && /select\s+body\s+from\s+instances\s+where\s+instance_id\s*=$/i.test(text.trim())) throw new Error("relation instances_secret");
       return Reflect.apply(target as unknown as (...a: unknown[]) => unknown, thisArg, args);
     },
   });
@@ -750,7 +790,7 @@ test.skipIf(!DB)("a failed view read after a cascade-loop submission is the mapp
       jsonReq(`http://x/instances/${created.instanceId}/submit`, "POST", user1, { pathId: "path_ag", data: { field_marker: "x" } }),
       devHeaderResolver,
       dataSourceReg,
-      failingViewDb,
+      failingLoadDb,
     );
     expect(result.status).toBe(500);
     const body = result.body as { error: { type: string; message?: string } };
@@ -759,12 +799,12 @@ test.skipIf(!DB)("a failed view read after a cascade-loop submission is the mapp
     const logged = errorSpy.mock.calls.map((c) => c.join(" ")).join("\n");
     expect(logged).toContain("POST");
     expect(logged).toContain(`/instances/${created.instanceId}/submit`);
-    expect(logged).toContain("instance_drafts_secret");
+    expect(logged).toContain("instances_secret");
   } finally {
     errorSpy.mockRestore();
   }
 
-  // The write committed before the view read failed: the instance is faulted.
+  // The write committed before the load failed: the instance is faulted.
   const view = (await (await fetch(authedReq(`http://x/instances/${created.instanceId}`, "GET", user1))).json()) as { status: string };
   expect(view.status).toBe("faulted");
 });
@@ -1023,7 +1063,7 @@ test.skipIf(!DB)("POST /instances/:instanceId/claim succeeds for an eligible can
   expect(body.assignment.claimedBy).toBe("user_1");
 });
 
-test.skipIf(!DB)("POST /instances/:instanceId/claim by a non-candidate maps to 403 not-a-candidate", async () => {
+test.skipIf(!DB)("POST /instances/:instanceId/claim by a non-candidate who may not read it maps to the opaque 403 authorization", async () => {
   const PID = pid("proc_http_claim_403a");
   await publishBody(PID, assignedBody(), reg, dataSourceReg);
   const created = (await (await fetch(jsonReq(`http://x/processes/${PID}/instances`, "POST", user1))).json()) as { instanceId: string };
@@ -1031,7 +1071,7 @@ test.skipIf(!DB)("POST /instances/:instanceId/claim by a non-candidate maps to 4
   const res = await fetch(authedReq(`http://x/instances/${created.instanceId}/claim`, "POST", { id: "outsider", roles: [] }));
   expect(res.status).toBe(403);
   const body = (await res.json()) as { error: { type: string } };
-  expect(body.error.type).toBe("not-a-candidate");
+  expect(body.error.type).toBe("authorization");
 });
 
 test.skipIf(!DB)("POST /instances/:instanceId/claim on an already-claimed step maps to 403 already-claimed", async () => {
@@ -1176,12 +1216,7 @@ test.skipIf(!DB)("POST /instances/:instanceId/delegate answers the write result:
   expect(body.assignment?.claimedBy).toBe("outsider");
 });
 
-// CLAIM-1 (docs/decisions.md, "Open from test-instance-claim-bypass"): a
-// candidate who did not start a test instance can claim its step, although
-// `loadInstanceForActor` refuses that candidate a read. This test pins the
-// response shape only: the claim answers the new assignment and no `data`. It
-// takes no position on the admission itself, which CLAIM-1 leaves open.
-test.skipIf(!DB)("POST /instances/:instanceId/claim by a candidate who did not start a test instance answers the new assignment and no data", async () => {
+test.skipIf(!DB)("POST /instances/:instanceId/claim by a candidate who did not start a test instance answers 403", async () => {
   const PID = pid("proc_http_claim_test_instance");
   const v = await publishBody(PID, assignedBody(), reg, dataSourceReg);
   const testInst = await createInstance(v.definition, {
@@ -1194,12 +1229,10 @@ test.skipIf(!DB)("POST /instances/:instanceId/claim by a candidate who did not s
   });
 
   const res = await fetch(authedReq(`http://x/instances/${testInst.instanceId}/claim`, "POST", user1));
-  expect(res.status).toBe(200);
-  const body = (await res.json()) as { instanceId: string; status: string; assignment?: { candidates: string[]; claimedBy?: string } };
-  expectWriteResultBody(body);
-  expect(body.instanceId).toBe(testInst.instanceId);
-  expect(body.assignment?.claimedBy).toBe("user_1");
-  expect(body.assignment?.candidates).toEqual(["approver", "user_1"]);
+  expect(res.status).toBe(403);
+  expect(((await res.json()) as { error: { type: string } }).error.type).toBe("authorization");
+  const reloaded = await loadInstance(sql, testInst.instanceId);
+  expect(reloaded?.assignment?.claimedBy).toBeUndefined();
 });
 
 // ============================================================
@@ -1544,7 +1577,7 @@ test.skipIf(!DB)("submitting to a faulted instance maps to 409 instance-not-runn
   const first = await fetch(
     jsonReq(`http://x/instances/${created.instanceId}/submit`, "POST", user1, { pathId: "path_ag", data: { field_marker: "x" } }),
   );
-  expect(first.status).toBe(200); // AutomaticCascadeLoop -> faulted view, not an error response
+  expect(first.status).toBe(200); // AutomaticCascadeLoop -> faulted write result, not an error response
   const view = (await first.json()) as { status: string };
   expect(view.status).toBe("faulted");
 
@@ -2042,6 +2075,61 @@ test.skipIf(!DB)("GET /instances?scope=started keeps a revoked case whose unclai
   await revokeVisibility(candidateCase as InstanceId, approverStarter.id, admin, sql);
 
   expect(await startedIds(approverStarter)).toEqual([candidateCase]);
+});
+
+// instance-visibility-set, "A revocation holds on the mine scope". The term lives in
+// handleListInstances, so only a request observes it.
+
+const mineIds = async (actor: Actor): Promise<string[]> => {
+  const res = await fetch(authedReq(`http://x/instances?scope=mine`, "GET", actor));
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { items: { instanceId: string }[] }).items.map((i) => i.instanceId);
+};
+
+/** Starts the case as `bystander` and submits it to the terminal step, which keeps an assignment naming user_1 and "approver". */
+const completeTerminalAssigned = async (processId: ProcessId): Promise<string> => {
+  const id = await startAs(processId, bystander);
+  const res = await fetch(jsonReq(`http://x/instances/${id}/submit`, "POST", bystander, { pathId: "path_ab", data: { field_amount: 10 } }));
+  expect(res.status).toBe(200);
+  expect(((await res.json()) as { status: string }).status).toBe("completed");
+  return id;
+};
+
+test.skipIf(!DB)("GET /instances?scope=mine withholds a completed case a revocation names, and returns it again without one", async () => {
+  const PID = pid("proc_http_scope_mine_revoked");
+  await publishBody(PID, terminalAssignedBody(), reg, dataSourceReg);
+  const completed = await completeTerminalAssigned(PID);
+
+  // The control: unrevoked, the terminal step's assignment still lists user_1.
+  expect(await mineIds(user1)).toEqual([completed]);
+
+  await revokeVisibility(completed as InstanceId, user1.id, admin, sql);
+  expect(await mineIds(user1)).toEqual([]);
+
+  await restoreVisibility(completed as InstanceId, user1.id, admin, sql);
+  expect(await mineIds(user1)).toEqual([completed]);
+});
+
+test.skipIf(!DB)("GET /instances?scope=mine keeps a running case whose unclaimed step names a revoked caller", async () => {
+  const PID = pid("proc_http_scope_mine_revoked_running");
+  await publishBody(PID, assignedBody(), reg, dataSourceReg);
+  const running = await startAs(PID, bystander);
+  await revokeVisibility(running as InstanceId, user1.id, admin, sql);
+
+  expect(await mineIds(user1)).toEqual([running]);
+});
+
+test.skipIf(!DB)("GET /instances?scope=mine lets an administrator keep a completed case a revocation names", async () => {
+  const PID = pid("proc_http_scope_mine_revoked_admin");
+  await publishBody(PID, terminalAssignedBody(), reg, dataSourceReg);
+  const completed = await completeTerminalAssigned(PID);
+  // Candidate by id (user_1) and holder of ADMIN_ROLE.
+  const adminCandidate: Actor = { id: user1.id, roles: [ADMIN_ROLE] };
+  await revokeVisibility(completed as InstanceId, user1.id, admin, sql);
+
+  // The control: the same revocation withholds the row from a caller without ADMIN_ROLE.
+  expect(await mineIds(user1)).toEqual([]);
+  expect(await mineIds(adminCandidate)).toEqual([completed]);
 });
 
 test.skipIf(!DB)("GET /instances?scope=started&startedBy=<id> is a 400 request error", async () => {
@@ -2545,8 +2633,8 @@ test.skipIf(!DB)("POST /instances/:instanceId/cancel by the starter answers the 
 /**
  * Runs `body` to completion as `user1`, then has `cancelAnyOnly` cancel it. The
  * holder neither started the instance nor holds ADMIN_ROLE, so it may not read
- * the instance. Returns the cancel response body and the completing submit's
- * Instance, after checking the cancel left the instance as it was.
+ * the instance. Returns the cancel response body and the completed
+ * instance as its starter reads it, after checking the cancel left the instance as it was.
  */
 const cancelCompletedAsCancelAny = async (
   processId: string,
@@ -2556,7 +2644,9 @@ const cancelCompletedAsCancelAny = async (
   const created = (await (await fetch(jsonReq(`http://x/processes/${processId}/instances`, "POST", user1, { data: { field_amount: 7 } }))).json()) as { instanceId: string };
   const submitted = await fetch(jsonReq(`http://x/instances/${created.instanceId}/submit`, "POST", user1, { pathId: "path_ab", data: { field_amount: 10 } }));
   expect(submitted.status).toBe(200);
-  const completed = (await submitted.json()) as { status: string; transitionSeq: number; assignment?: { candidates: string[] } | null };
+  // The submit answers a write result with no assignment; the stored one comes from a read by the starter.
+  expect(((await submitted.json()) as { status: string }).status).toBe("completed");
+  const completed = (await (await fetch(authedReq(`http://x/instances/${created.instanceId}`, "GET", user1))).json()) as { status: string; transitionSeq: number; assignment?: { candidates: string[] } | null };
   expect(completed.status).toBe("completed");
 
   // Pins the premise: the holder may not read this instance, so the cancel's

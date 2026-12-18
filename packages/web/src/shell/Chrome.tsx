@@ -158,6 +158,12 @@ interface ChromeProps {
   /** The area's own navigation, rendered after the register tab. Its buttons
    * keep one line while the header around them wraps. */
   nav?: ReactNode;
+  /**
+   * The language of the area's own text, when the area states its own language. With it,
+   * `.shell` carries `lang={contentLang}` and the header carries
+   * `lang={locale}`. Without it, neither element carries a `lang`.
+   */
+  contentLang?: string;
   children: ReactNode;
 }
 
@@ -184,7 +190,7 @@ const MENU_GAP_PX = 4;
  * `popoverTarget` trigger needs its target present in the DOM at all times to
  * resolve it.
  */
-export function Chrome({ area, roles, session, locale, onLocaleChange, onLogout, onGoToArea, onGoToProfile, nav, children }: ChromeProps) {
+export function Chrome({ area, roles, session, locale, onLocaleChange, onLogout, onGoToArea, onGoToProfile, nav, contentLang, children }: ChromeProps) {
   const menuId = useId();
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -209,8 +215,8 @@ export function Chrome({ area, roles, session, locale, onLocaleChange, onLogout,
   };
 
   return (
-    <div className="shell">
-      <header {...stylex.props(styles.header)}>
+    <div className="shell" lang={contentLang}>
+      <header lang={contentLang === undefined ? undefined : locale} {...stylex.props(styles.header)}>
         <span {...stylex.props(styles.tab)}>{t(locale, `area.${area}`)}</span>
         {nav}
         <div {...stylex.props(styles.accountGroup)}>

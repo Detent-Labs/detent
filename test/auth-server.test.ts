@@ -5,7 +5,8 @@
  * behavior (401 without a token, 200 with one, legacy headers no longer
  * accepted, /auth/login 404 without a signing key).
  */
-import { test, expect, beforeAll, beforeEach } from "bun:test";
+import { TEST_PASSWORD, TEST_PASSWORD_2 } from "./helpers/passwords.js";
+import { test, expect, beforeAll, beforeEach, afterEach, setSystemTime } from "bun:test";
 import { sql, initSchema } from "../src/engine/store.js";
 import { createUser, setRolesById, setPasswordById } from "../src/auth/users.js";
 import { devHeaderResolver } from "../src/auth/resolve.js";
@@ -22,8 +23,9 @@ const dataSourceReg = createDataSourceRegistry();
 beforeAll(async () => {
   if (DB) await initSchema();
 });
+afterEach(() => setSystemTime());
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE auth_users, login_attempts, outbox, instances, history_entries, instance_events, definitions`;
+  if (DB) await sql`TRUNCATE auth_users, auth_password_history, auth_password_state, password_policy, login_attempts, outbox, instances, history_entries, instance_events, definitions`;
   if (DB) await clearInstanceAudit();
 });
 
@@ -106,12 +108,12 @@ test.skipIf(!DB)("/auth/login exists and answers preflight when a signing key is
   expect(preflight.status).toBe(204);
   expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe("*");
 
-  await createUser("server-test@example.com", "correct-horse", []);
+  await createUser("server-test@example.com", TEST_PASSWORD, []);
   const res = await fetch(
     new Request("http://x/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: "server-test@example.com", password: "correct-horse" }),
+      body: JSON.stringify({ email: "server-test@example.com", password: TEST_PASSWORD }),
     }),
   );
   expect(res.status).toBe(200);
@@ -140,12 +142,12 @@ test.skipIf(!DB)("with the JWT resolver active, X-Actor-Id alone is 401", async 
 test.skipIf(!DB)("with the JWT resolver active, a valid token reaches the route (200)", async () => {
   const resolver = resolveAuthResolver({ AUTH_JWT_SECRET: SECRET });
   const fetch = createServer(dataSourceReg, reg, sql, resolver, undefined, SECRET);
-  await createUser("route-test@example.com", "correct-horse", [PUBLISH_ROLE]);
+  await createUser("route-test@example.com", TEST_PASSWORD, [PUBLISH_ROLE]);
   const loginRes = await fetch(
     new Request("http://x/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: "route-test@example.com", password: "correct-horse" }),
+      body: JSON.stringify({ email: "route-test@example.com", password: TEST_PASSWORD }),
     }),
   );
   const { token } = (await loginRes.json()) as { token: string };
@@ -182,13 +184,13 @@ test.skipIf(!DB)("a token issued before a grant keeps its old roles, and the nex
       new Request("http://x/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: "grantee@example.com", password: "correct-horse" }),
+        body: JSON.stringify({ email: "grantee@example.com", password: TEST_PASSWORD }),
       }),
     );
     return ((await res.json()) as { token: string }).token;
   };
 
-  const { userId } = await createUser("grantee@example.com", "correct-horse", []);
+  const { userId } = await createUser("grantee@example.com", TEST_PASSWORD, []);
   const staleToken = await login();
 
   await setRolesById(userId, [ADMIN_ROLE]);
@@ -201,11 +203,10 @@ test.skipIf(!DB)("a token issued before a grant keeps its old roles, and the nex
   expect(fresh.status).toBe(200);
 });
 
-// A password reset does not reach a token already issued to that account: no
-// JWT claim derives from the password, and verification reads only whether the
-// account is still live. Disable is the control that ends a session at once —
-// the test above it proves that one, this proves the reset does not.
-test.skipIf(!DB)("a token issued before a password reset keeps authenticating, and the old password stops", async () => {
+// A password write ends every session token issued before it, through the
+// account's `sessions_after` cutoff. The write lands a second after the login
+// on a mocked clock, since the cutoff and `iat` both read whole seconds.
+test.skipIf(!DB)("a token issued before a password reset stops authenticating, and so does the old password", async () => {
   const resolver = resolveAuthResolver({ AUTH_JWT_SECRET: SECRET });
   const fetch = createServer(dataSourceReg, reg, sql, resolver, undefined, SECRET);
   const login = async (password: string): Promise<Response> =>
@@ -216,17 +217,25 @@ test.skipIf(!DB)("a token issued before a password reset keeps authenticating, a
         body: JSON.stringify({ email: "resettee@example.com", password }),
       }),
     );
+  const list = async (token: string): Promise<Response> =>
+    fetch(new Request("http://x/admin/users", { headers: { Authorization: `Bearer ${token}` } }));
 
-  const { userId } = await createUser("resettee@example.com", "old-pw", [ADMIN_ROLE]);
-  const staleToken = ((await (await login("old-pw")).json()) as { token: string }).token;
+  const { userId } = await createUser("resettee@example.com", TEST_PASSWORD, [ADMIN_ROLE]);
+  const t0 = Math.floor(Date.now() / 1000) * 1000;
+  setSystemTime(new Date(t0));
+  const staleToken = ((await (await login(TEST_PASSWORD)).json()) as { token: string }).token;
+  expect((await list(staleToken)).status).toBe(200);
 
-  await setPasswordById(userId, "new-pw");
+  setSystemTime(new Date(t0 + 1000));
+  await setPasswordById(userId, TEST_PASSWORD_2);
 
-  const stale = await fetch(new Request("http://x/admin/users", { headers: { Authorization: `Bearer ${staleToken}` } }));
-  expect(stale.status).toBe(200);
+  expect((await list(staleToken)).status).toBe(401);
 
-  expect((await login("old-pw")).status).toBe(401);
-  expect((await login("new-pw")).status).toBe(200);
+  expect((await login(TEST_PASSWORD)).status).toBe(401);
+  const freshResponse = await login(TEST_PASSWORD_2);
+  expect(freshResponse.status).toBe(200);
+  const freshToken = ((await freshResponse.json()) as { token: string }).token;
+  expect((await list(freshToken)).status).toBe(200);
 });
 
 // GET /instances, GET /instances/:id/record, GET /processes and GET
@@ -251,12 +260,12 @@ test.skipIf(!DB)("with the JWT resolver active, the four list/record routes succ
   const fetch = createServer(dataSourceReg, reg, sql, resolver, undefined, SECRET);
   // system:admin is required for /instances (omitted scope) and /instances/:id/record
   // since admin-shell-and-ops; this test is about the resolver/route wiring, not scope.
-  await createUser("list-routes-test@example.com", "correct-horse", [ADMIN_ROLE]);
+  await createUser("list-routes-test@example.com", TEST_PASSWORD, [ADMIN_ROLE]);
   const loginRes = await fetch(
     new Request("http://x/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: "list-routes-test@example.com", password: "correct-horse" }),
+      body: JSON.stringify({ email: "list-routes-test@example.com", password: TEST_PASSWORD }),
     }),
   );
   const { token } = (await loginRes.json()) as { token: string };

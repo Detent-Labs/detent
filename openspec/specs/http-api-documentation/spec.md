@@ -15,7 +15,9 @@ This spec is the contract for `docs/openapi.yaml`, a valid OpenAPI 3.0
 document. It covers exactly the customer-facing routes and none of the
 internal-only ones (`admin/*`, `drafts/*`, `migration-plans/*`, `registry`).
 No engine code changes. This is documentation of the existing HTTP surface.
+
 ## Requirements
+
 ### Requirement: OpenAPI document exists and covers the customer-facing surface
 
 The repository SHALL contain `docs/openapi.yaml`, a valid OpenAPI 3.0
@@ -152,8 +154,9 @@ status. A not-found instance or process returns 500 by design.
 
 - **WHEN** a reader looks up the 429 status on `POST /auth/login`
 - **THEN** the entry gives a one-line trigger matching
-  `checkAndRecordAttempt`'s per-email rate limit in `src/auth/login.ts`,
-  and no other documented route lists 429
+  `checkAndRecordAttempt`'s per-email rate limit in `src/auth/login.ts`
+- **AND** `POST /account/password` is the one other route that lists 429,
+  for the same per-email window
 
 ### Requirement: A test holds the document to the required route list
 
@@ -227,3 +230,22 @@ either status.
 - **WHEN** a reader reads the document header
 - **THEN** it names the 401 for an unknown tenant and the 503 for an
   unreachable tenant database
+
+### Requirement: The document covers the account password routes
+
+`docs/openapi.yaml` SHALL describe `POST /account/password` and `GET
+/account/password-policy`. The test that holds the document to its required
+routes SHALL check both, by method and path. The entry for `POST /auth/login`
+SHALL describe both of its `200` answers: the session answer and the change
+answer.
+
+#### Scenario: The test names a missing password route
+
+- **WHEN** `POST /account/password` leaves the document
+- **THEN** the route-list test fails and names that route
+
+#### Scenario: A reader finds the change answer
+
+- **WHEN** a reader looks up the `200` answer of `POST /auth/login`
+- **THEN** the entry describes the session answer and the answer carrying
+  `passwordChangeRequired: true`

@@ -167,10 +167,11 @@ taken, `status !== "running"` short-circuits to a silent no-op, and the
 instance is returned unchanged (see `assignment-claim-release-consolidation`)
 — not a rejection, since there is no assignment state to reject a change to.
 
-A test instance widens the candidate requirement alone. There, the claim also
-admits the instance's starter and any `system:admin` holder, per the
-`draft-test-instances` capability. The assignment and exclusivity checks stay
-as stated above.
+A test instance replaces the candidate requirement. There, the claim admits
+the instance's starter and any `system:admin` holder, and no candidate. The
+`draft-test-instances` requirement "A test instance admits its starter and an
+administrator to a claim" states it. The assignment and exclusivity checks
+stay as stated above.
 
 #### Scenario: An eligible candidate claims an unclaimed step
 
@@ -257,9 +258,13 @@ same mechanism claim and release already use.
 The candidate list SHALL NOT change: the delegate does not join
 `assignment.candidates`. If the delegate later releases the claim, the
 step returns to the original candidate pool, not to the delegate alone.
-No check SHALL validate a target actor id against an account directory.
-The fields `assignedTo`, `startedBy`, and `claimedBy` already carry
-unchecked opaque ids the same way.
+
+A target meets two checks and no third, both after the claimant check. The
+`runtime-api` requirement "Delegate the claim on the current step of a running
+instance" states the local account directory check. The `draft-test-instances`
+requirement "A delegation on a test instance names an actor who may open it"
+states the test-instance check. Outside those two, a target id stays an
+unchecked opaque id, as `assignedTo`, `startedBy` and `claimedBy` are.
 
 #### Scenario: The claimant delegates to a named actor
 
@@ -277,8 +282,8 @@ unchecked opaque ids the same way.
 
 #### Scenario: A delegate target need not be an eligible candidate
 
-- **WHEN** the current claimant delegates to an actor id absent from
-  `assignment.candidates`
+- **WHEN** the current claimant of an ordinary instance's step delegates to
+  an actor id absent from `assignment.candidates`
 - **THEN** the delegation succeeds and that actor becomes the claimant
 
 #### Scenario: A delegate does not join the candidate pool

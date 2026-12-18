@@ -166,9 +166,11 @@ function scan({ toolbar, screen, header }: Sources): string[] {
   flag(/\bif\s*\(\s*!dirty && !saving\s*\)\s*void runPublish\(\)/.test(bodyAfter(toolbar, "resolveDialog")), "a press on a waiting confirm publishes");
 
   // Publish under a conflict (4.4): no dialog, and the focus lands on what resolves it.
-  flag(/^\s*if\s*\(\s*saveState\.conflict\s*\)\s*return "conflict";/.test(publish), "publish under a conflict opens the dialog");
-  const publishControl = /<PublishNavControl\b[\s\S]*?onPublish=\{\(\) => \{([^}]*)\}\}/.exec(header)?.[1] ?? "";
-  flag(/\bif\s*\(\s*actions\.publish\(\) === "conflict"\s*\)\s*reloadRef\.current\?\.focus\(\);/.test(publishControl), "Publish under a conflict does not move the focus to Reload");
+  flag(/\bif\s*\(\s*press === "conflict"\s*\)\s*return "conflict";/.test(publish), "publish under a conflict opens the dialog");
+  const publishAt = /<PublishNavControl\b[\s\S]*?onPublish=\{\(\) => \{/.exec(header);
+  const publishControl = publishAt ? (braced(header, publishAt.index + publishAt[0].length - 1) ?? "") : "";
+  flag(/answer === "conflict"\)\s*reloadRef\.current\?\.focus\(\)/.test(publishControl), "Publish under a conflict does not move the focus to Reload");
+  flag(/answer === "checks"\)\s*onOpenChecks\(\)/.test(publishControl), "a Publish that opens Checks does not call onOpenChecks");
   flag(/<button ref=\{reloadRef\}[^>]*onClick=\{actions\.reload\}/.test(header), "the focus target is not the conflict banner's Reload");
 
   // The state line (4.2): one re-render at the minute, armed once per save.
@@ -450,11 +452,15 @@ describe("the autosave's wiring", () => {
   });
 
   it("a Publish under a standing conflict that opens the dialog is flagged", () => {
-    expect(scan(mutate("toolbar", /if \(saveState\.conflict\) return "conflict";/, ""))).toEqual(["publish under a conflict opens the dialog"]);
+    expect(scan(mutate("toolbar", /if \(press === "conflict"\) return "conflict";/, ""))).toEqual(["publish under a conflict opens the dialog"]);
   });
 
   it("a Publish under a standing conflict that leaves the focus behind is flagged", () => {
-    expect(scan(mutate("header", /if \(actions\.publish\(\) === "conflict"\) reloadRef\.current\?\.focus\(\);/, "actions.publish();"))).toEqual(["Publish under a conflict does not move the focus to Reload"]);
+    expect(scan(mutate("header", /if \(answer === "conflict"\) reloadRef\.current\?\.focus\(\);/, ""))).toEqual(["Publish under a conflict does not move the focus to Reload"]);
+  });
+
+  it("a Publish that drops the Checks press is flagged", () => {
+    expect(scan(mutate("header", /else if \(answer === "checks"\) onOpenChecks\(\);/, ""))).toEqual(["a Publish that opens Checks does not call onOpenChecks"]);
   });
 
   it("a focus target other than the conflict banner's Reload is flagged", () => {

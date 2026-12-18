@@ -5,7 +5,7 @@ export type Route =
   | { name: "instance"; instanceId: string }
   | { name: "outbox" }
   | { name: "timers" }
-  | { name: "users" }
+  | { name: "users"; view?: "passwordPolicy" }
   | { name: "migrations" }
   | { name: "groups"; processId?: string }
   | { name: "dataLists" }
@@ -28,6 +28,7 @@ function matchPath(path: string): Route {
   if (path === "/outbox") return { name: "outbox" };
   if (path === "/timers") return { name: "timers" };
   if (path === "/users") return { name: "users" };
+  if (path === "/users/password-policy") return { name: "users", view: "passwordPolicy" };
   if (path === "/migrations") return { name: "migrations" };
   if (path === "/data-lists") return { name: "dataLists" };
   if (path === "/ui-strings") return { name: "uiStrings" };
@@ -77,7 +78,7 @@ export function routePath(route: Route): string {
     case "timers":
       return "/timers";
     case "users":
-      return "/users";
+      return route.view === "passwordPolicy" ? "/users/password-policy" : "/users";
     case "migrations":
       return "/migrations";
     case "groups":

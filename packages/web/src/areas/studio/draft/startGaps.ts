@@ -25,14 +25,11 @@ export function isStartGap(draft: Draft, issue: ZodIssueShape): boolean {
   return hasNoSteps(draft) && pathIs(issue, "workflow", "initialStep");
 }
 
-/** The process's own `label` lacks its base-locale entry: the process has no name. */
-export function isProcessNameGap(issue: ZodIssueShape): boolean {
-  return issue.code === "custom" && pathIs(issue, "label");
-}
-
-/** The structural banner stands for a Zod issue that is no plain sentence. */
+/** The structural banner stands for a Zod issue whose check has no place of its
+ * own: `checkPlace` answered the JSON surface or nothing, so no other surface
+ * prints it. A placed gap, such as a step's name, shows where it lives. */
 export function showsStructuralBanner(validation: Pick<ValidationResult, "issues">): boolean {
-  return validation.issues.some((i) => i.source === "zod" && !i.plain);
+  return validation.issues.some((i) => i.source === "zod" && !i.placed);
 }
 
 /** The banner names Checks, so it stands everywhere the Checks list does not:
