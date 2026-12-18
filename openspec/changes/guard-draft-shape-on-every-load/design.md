@@ -211,9 +211,9 @@ The design brief, from `/impeccable shape`:
      The answer merges over the record, and the process surface mounts clean.
    - A 409 prints the conflict sentence under the controls, with Reload. Reload
      runs the first load again.
-   - Every server answer that prints a message focuses that message, which
-     carries `tabIndex={-1}`. Apply is disabled while saving and has lost focus
-     by then. The message has no `role="alert"`, since focus announces it.
+   - While a save runs, Apply carries `aria-disabled="true"` and ignores
+     presses, so it keeps focus and the keyboard user stays on it. The failure
+     message carries `role="alert"`.
    - A 400 prints the server's message under the controls. The shared check
      makes it rare.
    - A 401 ends the session through `useFail`, as every studio request does.

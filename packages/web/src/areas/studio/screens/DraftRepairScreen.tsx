@@ -155,16 +155,12 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
   const [refusal, setRefusal] = useState<{ message: string; detail: string | null } | null>(null);
   const discardRef = useRef<HTMLButtonElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
-  const failureRef = useRef<HTMLParagraphElement>(null);
   // The screen replaces the process surface, whose focused element unmounts with it.
   // The banner is the first thing to read, so focus lands there.
   useEffect(() => bannerRef.current?.focus(), []);
-  // Apply is disabled while saving, so it loses focus. The answer prints under the controls and takes focus.
-  useEffect(() => {
-    if (failure) failureRef.current?.focus();
-  }, [failure]);
 
   const apply = async () => {
+    if (saving) return;
     setFailure(null);
     const result = await runApply(text, record, (id, input) => saveDraft(id, input, token), () => {
       setSaving(true);
@@ -234,7 +230,7 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
         {count.text}
       </p>
       <div {...stylex.props(styles.controls)}>
-        <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void apply()}>
+        <button type="button" className="btn btn-primary" aria-disabled={saving ? "true" : undefined} onClick={() => void apply()}>
           {saving ? t("draftRepair.saving") : t("draftRepair.apply")}
         </button>
         <button
@@ -251,7 +247,7 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
         </button>
       </div>
       {failure && (
-        <p ref={failureRef} tabIndex={-1} {...stylex.props(styles.failure)}>
+        <p role="alert" {...stylex.props(styles.failure)}>
           {failure.kind === "conflict" ? (
             <>
               <span>{t("draftRepair.conflict")}</span>

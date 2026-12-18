@@ -75,21 +75,25 @@ describe("the process name heading", () => {
 
 const SOURCE = readFileSync(new URL("../src/areas/studio/screens/DraftRepairScreen.tsx", import.meta.url), "utf8");
 
-/** True when a server answer moves focus to the focusable message under the controls. */
-function movesFocusToAnswer(src: string): boolean {
+/** True when Apply keeps focus while saving (aria-disabled, no disabled attribute) and the failure message is a live alert. */
+function keepsFocusOnApply(src: string): boolean {
+  const apply = /className="btn btn-primary"(.*)$/m.exec(src)?.[1] ?? "";
   return (
-    /<p ref=\{failureRef\} tabIndex=\{-1\}/.test(src) &&
-    /useEffect\(\(\) => \{\s*if \(failure\) failureRef\.current\?\.focus\(\);\s*\}, \[failure\]\)/.test(src)
+    /aria-disabled=\{saving \? "true" : undefined\}/.test(apply) &&
+    !/(?<![-\w])disabled=\{/.test(apply) &&
+    /if \(saving\) return;/.test(src) &&
+    /<p role="alert" \{\.\.\.stylex\.props\(styles\.failure\)\}>/.test(src)
   );
 }
 
-describe("focus after a server answer", () => {
-  it("focuses the failure message when it renders", () => {
-    expect(movesFocusToAnswer(SOURCE)).toBe(true);
+describe("focus while a save runs", () => {
+  it("keeps Apply focusable and prints the failure as an alert", () => {
+    expect(keepsFocusOnApply(SOURCE)).toBe(true);
   });
 
-  it("rejects a source without the focus effect or without tabIndex", () => {
-    expect(movesFocusToAnswer(SOURCE.replace("failureRef.current?.focus()", "void 0"))).toBe(false);
-    expect(movesFocusToAnswer(SOURCE.replace("tabIndex={-1} {...stylex.props(styles.failure)}", "{...stylex.props(styles.failure)}"))).toBe(false);
+  it("rejects a source with the disabled attribute, no press guard or no alert", () => {
+    expect(keepsFocusOnApply(SOURCE.replace('aria-disabled={saving ? "true" : undefined}', "disabled={saving}"))).toBe(false);
+    expect(keepsFocusOnApply(SOURCE.replace("if (saving) return;", ""))).toBe(false);
+    expect(keepsFocusOnApply(SOURCE.replace('<p role="alert" {...stylex.props(styles.failure)}>', "<p {...stylex.props(styles.failure)}>"))).toBe(false);
   });
 });
