@@ -2632,6 +2632,26 @@ section.
 
   Upgrade entry: commit a typed, unsettled name in the unmount cleanup of
   `panels/shared/usePendingInput.ts`, by the blur rule of design decision D3.
+- **FIRSTSTEP-3: Publish moves where its reason wraps the row.** The reason
+  beside Publish keeps one line. At some widths it pushes the trailing cluster
+  onto a second row, so Publish moves when the reason appears or clears.
+  Measured 2026-12-18: Publish's top goes from 71 to 114 between 760 and 900px
+  wide, and moves by 25 to 47px at 320 to 430px. From 480 to 700px and from
+  1024px up it holds still. The move predates this change. Risk (Low): a
+  pointer aimed at Publish can miss it as a check opens or clears.
+
+  Upgrade entry: place the reason after the buttons below a width, or on its
+  own line under the cluster (`panels/ProcessHeaderBar.tsx`, `publishReason`).
+- **FIRSTSTEP-4: the permission reason scrolls the page sideways at 375px.**
+  The reason "Needs the publish permission for this process" keeps one line
+  (`whiteSpace: "nowrap"` in `publishReason`). At 375px it reaches 444px, and
+  Test, Publish and the `⋮` trigger pass the viewport edge. Measured
+  2026-12-18 for a developer without the publish permission. The style
+  predates this change. Risk (Medium): on a phone the `⋮` menu sits off
+  screen.
+
+  Upgrade entry: let the reason wrap below a width, with the fix for
+  FIRSTSTEP-3.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 
