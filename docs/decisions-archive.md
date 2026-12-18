@@ -1688,4 +1688,5 @@ system that resulted; this file explains why it took that shape.
   Upgrade entry: the shell sets `document.documentElement.lang` on boot and on
   each language change. The fix belongs to `unified-shell`.
 
-  Closed by `page-language-follows-locale`: the shell writes the interface language to the root element's `lang` on every change, and the studio marks its English text.
+  Moved 2026-12-18: the shell writes the interface language to the root
+  element's `lang` on every change, and the studio marks its English text.

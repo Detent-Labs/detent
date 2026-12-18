@@ -7956,4 +7956,4 @@ Start a screen reader with a German voice installed. Open the admin area in
 German. Pass: the screen reads in the German voice.
 
 Open a studio screen in the same session. Pass: the screen's text reads in the
-English voice. The header and the account menu still read in the German voice.
+English voice. The register tab and the account menu still read in the German voice.

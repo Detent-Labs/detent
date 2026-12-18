@@ -2,10 +2,11 @@
 
 ### Requirement: Text in another language than the page sits in a region marked with it
 
-Some text on a screen reads in a language other than the one the root element
-states. The nearest element with a `lang` attribute around that text SHALL
-carry the text's own language. A screen reader then switches its voice for
-that region and back after it.
+Some interface text on a screen reads in a language other than the one the
+root element states. The nearest element with a `lang` attribute around that
+text SHALL carry the text's own language. A screen reader then switches its
+voice for that region and back after it. Authored and template text stay
+outside this rule for now (`PAGELANG-1` in `docs/decisions.md`).
 
 #### Scenario: A region in another language carries its own lang
 
