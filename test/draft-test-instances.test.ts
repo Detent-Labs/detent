@@ -570,10 +570,36 @@ test.skipIf(!DB)("the admission does not override an existing claim on a test in
   expect(reloaded.assignment?.claimedBy).toBe(claimant.id);
 });
 
-test.skipIf(!DB)("a plain candidate still claims a test instance's step", async () => {
+test.skipIf(!DB)("a plain candidate cannot claim a test instance's step", async () => {
   const testInst = await unclaimedTestInstance();
-  const claimed = await claimStep(testInst.instanceId, claimant, sql);
-  expect(claimed.assignment?.claimedBy).toBe(claimant.id);
+  let caught: unknown;
+  try {
+    await claimStep(testInst.instanceId, claimant, sql);
+  } catch (e) {
+    caught = e;
+  }
+  expect(caught).toBeInstanceOf(NotACandidateError);
+  const reloaded = await reloadInstance(testInst.instanceId);
+  expect(reloaded.assignment?.claimedBy).toBeUndefined();
+});
+
+test.skipIf(!DB)("a candidate who matches by role cannot claim a test instance's step", async () => {
+  const v = await publishBody(PID, runningBody("A"), reg, dataSourceReg);
+  const testInst = await createInstance(v.definition, {
+    processId: PID,
+    version: v.version,
+    kind: "test",
+    startedBy: starter.id,
+    assignment: { candidates: ["approver"] },
+  });
+  const byRole: Actor = { id: "role_holder", roles: ["approver"] };
+  let caught: unknown;
+  try {
+    await claimStep(testInst.instanceId, byRole, sql);
+  } catch (e) {
+    caught = e;
+  }
+  expect(caught).toBeInstanceOf(NotACandidateError);
 });
 
 test.skipIf(!DB)("the starter and an administrator still need a declared assignment to claim a test instance", async () => {
