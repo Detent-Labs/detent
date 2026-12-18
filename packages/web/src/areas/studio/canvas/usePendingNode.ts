@@ -71,6 +71,16 @@ export function usePendingNode({
   const noteScale = useCallback((scale: number) => {
     if (standsRef.current) setZoom(scale);
   }, []);
+  // The scale is read again in the render that opens a pending step, so its
+  // first commit draws the input at its final size. The reveal effect below
+  // then pans and focuses in that same commit, before the input's own mount
+  // focus (design D2). A stale copy would cost one render, and the mount focus
+  // would land before the pan.
+  const [openedFor, setOpenedFor] = useState<MapPendingStep | undefined>(undefined);
+  if (pending !== openedFor) {
+    setOpenedFor(pending);
+    if (pending) setZoom(panzoomRef.current?.getScale() ?? 1);
+  }
 
   // A step an Enter commit added from the bar or a connect drop, waiting for
   // its node to draw (design D14). The input that held focus leaves the DOM on
@@ -130,8 +140,8 @@ export function usePendingNode({
   // distance that shows the pending node whole (design D2). Layout, not
   // passive, as the `pendingPath` effect is: a passive effect loses a race
   // with the way-out menu's own focus return, and the input would blur empty.
-  // The scale is read first, so the reveal measures the input at its final
-  // size.
+  // The scale check stays as a guard: a scale that still differs costs one
+  // render, so the reveal measures the input at its final size.
   const revealed = useRef<MapPendingStep | undefined>(undefined);
   useLayoutEffect(() => {
     standsRef.current = pending !== undefined;

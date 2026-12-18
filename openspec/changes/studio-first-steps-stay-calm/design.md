@@ -163,6 +163,11 @@ edge, so this pan matters most there.
 On a phone the frame runs past the Map tab's own scroll box. That box then
 scrolls the least distance that shows the node.
 
+`usePendingNode` reads the canvas scale as the pending step opens. The first
+layout effect then reveals and focuses at once, with the input at its final size.
+Panzoom paints a pan on the next animation frame. So the effect asks for the pan
+before the focus, and the pan paints after it.
+
 | Gesture | Spot | Esc returns focus to |
 |---|---|---|
 | Canvas bar press | the free lattice point at the canvas centre, as today | the pressed control |
@@ -394,7 +399,7 @@ sentences follow in a second list. `LocalizedTextInput` gains `ariaInvalid` and
 | `checks.step.name` | “{step}” needs a name in {language}. Type it under Name at the top of its page. |
 
 `{language}` reads the base locale's English name through
-`screens/draftToolbarState.ts::languageName`. The function `settle` in
+`draft/localized-text.ts::languageName`. The function `settle` in
 `draft/checkSentence.ts` gains the `language` slot. It fills from
 `site.body.baseLocale`, with `en` when the body names none.
 

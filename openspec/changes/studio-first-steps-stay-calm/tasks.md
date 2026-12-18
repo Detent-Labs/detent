@@ -11,9 +11,9 @@ decision named D1 to D19 lives in `design.md`. Each group ends green: typecheck,
 ## 2. Name sentences name the base language, and the banner reads the place (studio-checks-rail, studio-process-tabs)
 
 - [x] 2.1 In `packages/web/src/i18n/catalogs/studio.ts`, set the two D13 texts for `issues.processNeedsName` and `checks.step.name`.
-- [x] 2.2 In `studio/draft/checkSentence.ts::settle`, add the `language` slot of D13. Import `languageName` from `screens/draftToolbarState.ts`.
+- [x] 2.2 In `studio/draft/checkSentence.ts::settle`, add the `language` slot of D13. Import `languageName` from `draft/localized-text.ts`.
 - [x] 2.3 In `studio-checkSentence.test.ts`, pin the two new catalog texts at `:252`.
-- [x] 2.4 At `:711`, expect "“Step 1” needs a name in English. Type it in the Name box at the top of its page."
+- [x] 2.4 At `:711`, expect "“Step 1” needs a name in English. Type it under Name at the top of its page."
 - [x] 2.5 In "the process's name" (`:672-679`), drop the swapped-message case. Expect the sentence with "English" filled.
 - [x] 2.6 In "reads the process's name gap" (`:733-739`), drop `issue.plain`. Expect the raw `missing baseLocale` message.
 - [x] 2.7 In the same test, expect the sentence with "English" filled.
@@ -32,7 +32,7 @@ decision named D1 to D19 lives in `design.md`. Each group ends green: typecheck,
 - [x] 2.20 Add a test: a step named under `de` alone, on an `en` base, raises no banner.
 - [x] 2.21 In `docs/browser-checks.md` "The structurally-invalid banner's color" (`:4341`), open a draft with two fields sharing one id.
 - [x] 2.22 In the same file's fresh-draft walk (`:6826`), step 4 adds a named task step. The banner stays away.
-- [x] 2.23 In the same walk's step 2 (`:6841`), quote "The process needs a name in English. Type it in the name field at the top of the page."
+- [x] 2.23 In the same walk's step 2 (`:6841`), quote "The process needs a name in English. Type it in the name box at the top of the page."
 - [x] 2.24 In "Checks by subject" step 1 (`:7528`), add two fields sharing one id, written on the JSON surface.
 - [x] 2.25 In its step 2 (`:7542`), the banner stands on every tab but Checks only because of that duplicate id.
 - [x] 2.26 In `docs/decisions.md`, close START-3. Move it word for word to `docs/decisions-archive.md`.
@@ -118,7 +118,7 @@ decision named D1 to D19 lives in `design.md`. Each group ends green: typecheck,
 - [x] 5.1 Add `studio/draft/pendingStep.ts` with the D1 type `PendingStep`, `PendingReturn`, `pendingName` and `pendingLabelKey`.
 - [x] 5.2 Add `newNamedStep` of D4 to `studio/draft/createStep.ts`. It derives the key through `nextStepKey`, deduped.
 - [x] 5.3 Add `pendingStep.task` "New step", `pendingStep.subprocess` "New call to another process" and `pendingStep.end` "New end" to the catalog.
-- [x] 5.4 Add `pendingStep.hint` "Enter adds the step · Esc cancels" to the catalog.
+- [x] 5.4 Add `pendingStep.hint` "Enter or leaving the box adds the step, and Esc cancels." to the catalog.
 - [x] 5.5 Add `studio-pendingStep.test.ts`. Test `pendingName` on "  Review ", on "" and on spaces alone.
 - [x] 5.6 In the same file, test that `pendingLabelKey` answers one key per kind.
 - [x] 5.7 Add `settleOnBlur` of D1 to `studio/draft/pendingStep.ts`. Test it there: text commits, blank cancels, no window focus waits.
