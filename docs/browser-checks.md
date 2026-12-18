@@ -7975,5 +7975,5 @@ the first tab. Pass: the first tab shows the refusal "already claimed". A
 reader still sees the typed refusal.
 
 Open the studio Player on a draft and start a test case as its author. Claim
-the first step and submit it. Pass: the Player shows the next step, and no
+the first step. Submit it. Pass: the Player shows the next step, and no
 error appears.
