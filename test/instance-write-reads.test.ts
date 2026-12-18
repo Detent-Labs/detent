@@ -333,41 +333,26 @@ describe("submit and draft save report a non-running instance to readers only", 
     expect(draft).toBeInstanceOf(InstanceNotRunningError);
   });
 
-  // docs/decisions.md CLAIM-1: a candidate can claim a test instance, but only its starter can open it.
-  test.skipIf(!DB)("a candidate who claimed a test instance it cannot open loses a double submit with AuthorizationError, not InstanceNotRunningError", async () => {
+  test.skipIf(!DB)("the starter who claimed a test instance learns the status when it loses a double submit", async () => {
     const published = await publishBody(PID, assignedBody(), reg, dataSourceReg);
-    const submit = (id: InstanceId) => submitAndTransition(id, "path_ab" as PathId, {}, candidate, dataSourceReg);
-    /** Two concurrent submits by the claimant: one wins and completes the instance, the other is the loser this returns. */
-    const loserOfDoubleSubmit = async (id: InstanceId): Promise<unknown> => {
-      const outcomes = await Promise.allSettled([submit(id), submit(id)]);
-      expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
-      const rejected = outcomes.filter((o): o is PromiseRejectedResult => o.status === "rejected");
-      expect(rejected).toHaveLength(1);
-      return rejected[0]!.reason;
-    };
-
-    // Control: on an ordinary instance the claimant is a reader, so the loser learns the status.
-    const ordinary = await startAssignedBy(starter);
-    await claimStep(ordinary, candidate);
-    const ordinaryLoser = await loserOfDoubleSubmit(ordinary);
-    expect(ordinaryLoser).toBeInstanceOf(InstanceNotRunningError);
-    expect((ordinaryLoser as InstanceNotRunningError).status).toBe("completed");
-
     const testInstance = await createInstance(published.definition, {
       processId: PID,
       version: published.version,
       kind: "test",
       startedBy: starter.id,
-      assignment: { candidates: ["approver", candidate.id] },
+      assignment: { candidates: ["approver", starter.id] },
     });
-    // Pins the fixture: the candidate is not the test instance's starter, so the read rule refuses it.
-    expect(await rejection(loadInstanceForActor(testInstance.instanceId, candidate, sql))).toBeInstanceOf(AuthorizationError);
-    await claimStep(testInstance.instanceId, candidate);
+    // The read rule admits the starter of a test instance, so the starter may claim and read it.
+    await loadInstanceForActor(testInstance.instanceId, starter, sql);
+    await claimStep(testInstance.instanceId, starter);
 
-    const loser = await loserOfDoubleSubmit(testInstance.instanceId);
-    expect(loser).toBeInstanceOf(AuthorizationError);
-    expect(loser).not.toBeInstanceOf(InstanceNotRunningError);
-    expect((loser as AuthorizationError).message).toBe(`actor '${candidate.id}' may not submit instance '${testInstance.instanceId}'`);
+    const submit = () => submitAndTransition(testInstance.instanceId, "path_ab" as PathId, {}, starter, dataSourceReg);
+    const outcomes = await Promise.allSettled([submit(), submit()]);
+    expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
+    const rejected = outcomes.filter((o): o is PromiseRejectedResult => o.status === "rejected");
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]!.reason).toBeInstanceOf(InstanceNotRunningError);
+    expect((rejected[0]!.reason as InstanceNotRunningError).status).toBe("completed");
   });
 });
 

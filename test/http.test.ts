@@ -11,7 +11,7 @@
  */
 import { readFileSync } from "node:fs";
 import { test, expect, beforeAll, beforeEach, spyOn } from "bun:test";
-import { sql, createInstance } from "../src/engine/store.js";
+import { sql, createInstance, loadInstance } from "../src/engine/store.js";
 import { DB, initDb, authHeaders, authedReq } from "./helpers/http-fixture.js";
 import { clearInstanceAudit } from "./audit-cleanup.js";
 import { publishBody, createDefinitionStore } from "../src/engine/definitions.js";
@@ -1176,12 +1176,7 @@ test.skipIf(!DB)("POST /instances/:instanceId/delegate answers the write result:
   expect(body.assignment?.claimedBy).toBe("outsider");
 });
 
-// CLAIM-1 (docs/decisions.md, "Open from test-instance-claim-bypass"): a
-// candidate who did not start a test instance can claim its step, although
-// `loadInstanceForActor` refuses that candidate a read. This test pins the
-// response shape only: the claim answers the new assignment and no `data`. It
-// takes no position on the admission itself, which CLAIM-1 leaves open.
-test.skipIf(!DB)("POST /instances/:instanceId/claim by a candidate who did not start a test instance answers the new assignment and no data", async () => {
+test.skipIf(!DB)("POST /instances/:instanceId/claim by a candidate who did not start a test instance answers 403", async () => {
   const PID = pid("proc_http_claim_test_instance");
   const v = await publishBody(PID, assignedBody(), reg, dataSourceReg);
   const testInst = await createInstance(v.definition, {
@@ -1194,12 +1189,9 @@ test.skipIf(!DB)("POST /instances/:instanceId/claim by a candidate who did not s
   });
 
   const res = await fetch(authedReq(`http://x/instances/${testInst.instanceId}/claim`, "POST", user1));
-  expect(res.status).toBe(200);
-  const body = (await res.json()) as { instanceId: string; status: string; assignment?: { candidates: string[]; claimedBy?: string } };
-  expectWriteResultBody(body);
-  expect(body.instanceId).toBe(testInst.instanceId);
-  expect(body.assignment?.claimedBy).toBe("user_1");
-  expect(body.assignment?.candidates).toEqual(["approver", "user_1"]);
+  expect(res.status).toBe(403);
+  const reloaded = await loadInstance(sql, testInst.instanceId);
+  expect(reloaded?.assignment?.claimedBy).toBeUndefined();
 });
 
 // ============================================================
