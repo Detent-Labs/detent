@@ -1058,7 +1058,8 @@ snapshot taken when somebody created it. Editing the template later changes
 nothing you already started from it.
 
 A new draft opens with no warning. Its Checks tab says where to add the first
-step, and Publish waits until the draft holds one.
+step. Publish opens that tab until the draft holds one. It does the same while
+a check blocks publishing.
 
 Your installation may list no template. Somebody holding `system:templates`
 creates them on Studio's **Templates** screen, from a published version of a
@@ -1104,9 +1105,13 @@ holds standing on the process, a `process-access-roles` concern outside what thi
 On the Map, double-click a step to open it on the Steps tab. Double-click a
 way out to open its step with **Ways out** unfolded. To add a way out, drag
 from the dot on a step's right edge to another step. Drop it on empty space
-and Studio adds a new step there. From the keyboard, focus a step and press
-`C`. The menu "Way out to …" lists the steps, then "A new step". Press Enter on
-one to add the way out. The keys `+`, `-` and `0` zoom the map and fit it.
+and Studio draws a dashed step there that asks its name first. Type the name and
+press Enter to add the step and its way out. Esc adds nothing.
+
+From the keyboard, focus a step and press `C`. The menu "Way out to …" lists the steps,
+then "A new step". Press Enter on a step to add the way out. On "A new step",
+Enter asks the name first, as a drop does. The keys `+`, `-` and `0` zoom the
+map and fit it.
 
 Checks reads as a plain count, like any other tab, until something blocks a
 publish. Then the count itself turns red. Open the tab to see what Studio
@@ -1369,6 +1374,7 @@ see it, the same stall any empty resolution leaves.
 Whoever holds the claim delegates it. The target need not be a candidate.
 Delegation is the escape hatch from a frozen list. A rule tying it to that
 same list would defeat it.
+On a test case, the target must be its starter or an administrator.
 
 The target must name an account the deployment knows. On a deployment
 running local accounts, the engine refuses a target its directory does not
@@ -1407,12 +1413,17 @@ Fill in the forms as a participant would, and walk the process to an end step.
 Walk it again down a different path. A test case is a real case, and its
 actions run.
 
+A test case belongs to the author who started it. Only that author and an
+administrator can claim its steps.
+
 Find the mistakes here, where a fix costs one change. After you publish, a fix
 costs a new version and a migration.
 
 ### 10. Publish
 
-Press **Publish**. Studio verifies the whole body first. It refuses anything
+Press **Publish**. While a check blocks publishing, Publish draws outlined and
+the press opens the Checks tab. Fix what the tab lists, and Publish takes the
+accent fill again. Studio verifies the whole body first. It refuses anything
 that breaks a rule. Four examples:
 
 - a guard that does not parse

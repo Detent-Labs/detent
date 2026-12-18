@@ -106,8 +106,10 @@ describe("useDraftToolbarActions' discarding flag", () => {
     expect(run).toMatch(/finally\s*\{\s*setDiscarding\(false\)/);
   });
 
-  it("is returned beside saving and publishing", () => {
-    expect(code).toMatch(/return \{\s*saving,\s*publishing,\s*discarding,/);
+  it("is returned beside saving, publishing and the publish gate", () => {
+    const returned = code.slice(code.indexOf("return {\n    saving,"));
+    const keys = returned.slice(0, returned.indexOf("};"));
+    for (const key of ["saving,", "publishing,", "discarding,", "publishGate,"]) expect(keys).toContain(key);
   });
 });
 

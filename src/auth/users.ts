@@ -11,7 +11,9 @@
  */
 import { SQL } from "bun";
 import { z } from "zod";
-import { sql } from "../engine/store.js";
+import { sql, withTransaction } from "../engine/store.js";
+import { checkAgainstStoredHashes, checkPassword, normalizePassword, PASSWORD_POLICY_BOUNDS, PasswordPolicyError, readPasswordPolicy } from "./password-policy.js";
+import { ActorResolutionError } from "./resolve.js";
 import { encodeCursor, decodeCursor } from "../pagination.js";
 import { MAX_LIST_LIMIT, type Page } from "../engine/admin-queries.js";
 
@@ -71,14 +73,143 @@ export function validateDisplayName(value: string | null): DisplayNameValidation
  */
 export const emailAddressSchema = z.string().email();
 
-export async function createUser(email: string, password: string, roles: string[] = [], displayName?: string | null, db: SQL = sql): Promise<{ userId: string }> {
+/** The password state of one account (`auth_password_state`); a missing row reads as the defaults below. */
+export interface PasswordState {
+  mustChange: boolean;
+  exempt: boolean;
+  changedAt: Date | null;
+  sessionsAfter: Date | null;
+}
+
+/** Thrown when a write would leave one account both marked for a change and exempt from it. */
+export class PasswordStateConflictError extends Error {
+  constructor() {
+    super("an account cannot both need a password change and be exempt from it");
+    this.name = "PasswordStateConflictError";
+  }
+}
+
+/** The engine clock truncated to whole seconds, the precision of a token's `iat`. Never the database's `now()`. */
+function writeTime(): Date {
+  return new Date(Math.floor(Date.now() / 1000) * 1000);
+}
+
+/** Rethrows the database's refusal of a marked exempt row as `PasswordStateConflictError`; any other error passes through. */
+function rethrowStateConflict(e: unknown): never {
+  if (typeof e === "object" && e !== null) {
+    const err = e as { errno?: unknown; constraint?: unknown };
+    if (err.errno === "23514" && err.constraint === "auth_password_state_mark_or_exempt") throw new PasswordStateConflictError();
+  }
+  throw e;
+}
+
+/** Thrown when a signed-in account sends a current password that does not match its stored hash. */
+export class CurrentPasswordError extends Error {
+  constructor() {
+    super("the current password is incorrect");
+    this.name = "CurrentPasswordError";
+  }
+}
+
+/**
+ * What a password write may carry beyond the password. `mustChange` is the mark
+ * to store. `changeTokenIssuedAt` (seconds) is the `iat` of the change token
+ * the write answers: the write re-checks it against the account's session
+ * cutoff inside its lock and raises `ActorResolutionError` when the token is
+ * spent, so one token cannot write twice.
+ */
+export interface PasswordWriteOptions {
+  mustChange?: boolean;
+  changeTokenIssuedAt?: number;
+}
+
+/**
+ * The password state of `userId`. An account with no row, or no account, reads
+ * as unmarked, not exempt, never changed and with no session cutoff.
+ */
+export async function readPasswordState(userId: string, db: SQL = sql): Promise<PasswordState> {
+  const rows = (await db`SELECT must_change, exempt, changed_at, sessions_after FROM auth_password_state WHERE user_id = ${userId}`) as {
+    must_change: boolean;
+    exempt: boolean;
+    changed_at: Date;
+    sessions_after: Date | null;
+  }[];
+  const r = rows[0];
+  if (!r) return { mustChange: false, exempt: false, changedAt: null, sessionsAfter: null };
+  return { mustChange: r.must_change, exempt: r.exempt, changedAt: new Date(r.changed_at), sessionsAfter: r.sessions_after ? new Date(r.sessions_after) : null };
+}
+
+/**
+ * Writes the must-change mark and the exemption, each only when given, and
+ * nothing else: it ends no session and leaves an existing `changed_at` alone.
+ * A row it creates takes the write time as `changed_at`. Returns the new state,
+ * or `undefined` for an unknown account. A resulting state with both flags
+ * raises `PasswordStateConflictError`.
+ */
+export async function setPasswordState(
+  userId: string,
+  changes: { mustChange?: boolean; exempt?: boolean },
+  db: SQL = sql,
+): Promise<PasswordState | undefined> {
+  if (changes.mustChange === undefined && changes.exempt === undefined) {
+    return (await accountExists(userId, db)) ? await readPasswordState(userId, db) : undefined;
+  }
+  try {
+    return await withTransaction(db, async (tx) => {
+      const locked = (await tx`SELECT user_id FROM auth_users WHERE user_id = ${userId} FOR UPDATE`) as unknown[];
+      if (locked.length === 0) return undefined;
+      const current = await readPasswordState(userId, tx);
+      const mustChange = changes.mustChange ?? current.mustChange;
+      const exempt = changes.exempt ?? current.exempt;
+      if (mustChange && exempt) throw new PasswordStateConflictError();
+      await tx`INSERT INTO auth_password_state (user_id, changed_at, must_change, exempt) VALUES (${userId}, ${writeTime()}, ${mustChange}, ${exempt})
+        ON CONFLICT (user_id) DO UPDATE SET must_change = EXCLUDED.must_change, exempt = EXCLUDED.exempt`;
+      return await readPasswordState(userId, tx);
+    });
+  } catch (e) {
+    return rethrowStateConflict(e);
+  }
+}
+
+/** The email-keyed sibling of `setPasswordState`, for `src/auth/cli.ts`. Throws when the email names no account. */
+export async function setPasswordStateByEmail(
+  email: string,
+  changes: { mustChange?: boolean; exempt?: boolean },
+  db: SQL = sql,
+): Promise<PasswordState> {
+  const userId = await userIdForEmail(email, db);
+  if (!userId) throw new Error(`no such user: ${email}`);
+  const state = await setPasswordState(userId, changes, db);
+  if (!state) throw new Error(`no such user: ${email}`);
+  return state;
+}
+
+export async function createUser(
+  email: string,
+  password: string,
+  roles: string[] = [],
+  displayName?: string | null,
+  db: SQL = sql,
+  options: PasswordWriteOptions = {},
+): Promise<UserSummary> {
   // Checked before the hash so a refused address costs no argon2 work. A plain
   // `Error`, for the reason `normalizeDisplayName` states; the HTTP route checks first.
   if (!emailAddressSchema.safeParse(email).success) throw new Error("email is not a valid address");
   const userId = `user_${crypto.randomUUID()}`;
-  const passwordHash = await Bun.password.hash(password);
-  await db`INSERT INTO auth_users (user_id, email, password_hash, roles, display_name) VALUES (${userId}, ${email}, ${passwordHash}, ${db.array(roles, "TEXT")}, ${normalizeDisplayName(displayName)})`;
-  return { userId };
+  // The account does not exist yet, so the name rule reads the email and display name about to be stored.
+  const storedName = normalizeDisplayName(displayName);
+  const candidate = normalizePassword(password);
+  const { policy } = await readPasswordPolicy(db);
+  const issues = checkPassword(candidate, policy, { email, displayName: storedName });
+  if (issues.length > 0) throw new PasswordPolicyError(issues);
+  const passwordHash = await Bun.password.hash(candidate);
+  const at = writeTime();
+  const row = await withTransaction(db, async (tx) => {
+    await tx`INSERT INTO auth_users (user_id, email, password_hash, roles, display_name) VALUES (${userId}, ${email}, ${passwordHash}, ${db.array(roles, "TEXT")}, ${storedName})`;
+    await tx`INSERT INTO auth_password_state (user_id, changed_at, must_change) VALUES (${userId}, ${at}, ${options.mustChange ?? false})`;
+    return (await selectSummaryRow(userId, tx))!;
+  });
+  return toSummary(row);
 }
 
 /**
@@ -99,7 +230,11 @@ const DUMMY_HASH = Bun.password.hash(crypto.randomUUID());
  * `return` before verifying (the no-such-row shape) would make the unknown-
  * email path roughly two orders of magnitude faster than a known one.
  */
-export async function verifyLogin(email: string, password: string, db: SQL = sql): Promise<{ userId: string; roles: string[]; displayName: string } | undefined> {
+export async function verifyLogin(
+  email: string,
+  password: string,
+  db: SQL = sql,
+): Promise<{ userId: string; roles: string[]; displayName: string; email: string; storedDisplayName: string | null } | undefined> {
   const rows = (await db`SELECT user_id, email, password_hash, roles, disabled, display_name FROM auth_users WHERE email = ${email}`) as {
     user_id: string;
     email: string;
@@ -109,23 +244,48 @@ export async function verifyLogin(email: string, password: string, db: SQL = sql
     display_name: string | null;
   }[];
   const row = rows[0];
-  const valid = await Bun.password.verify(password, row?.password_hash ?? (await DUMMY_HASH));
+  const valid = await Bun.password.verify(normalizePassword(password), row?.password_hash ?? (await DUMMY_HASH));
   if (!row || !valid || row.disabled) return undefined;
-  return { userId: row.user_id, roles: row.roles, displayName: resolveDisplayName(row.display_name, row.email) };
+  return { userId: row.user_id, roles: row.roles, displayName: resolveDisplayName(row.display_name, row.email), email: row.email, storedDisplayName: row.display_name };
 }
 
 /**
- * True when `userId` names a row this directory holds and does not hold as
- * disabled. Read by the JWT resolver behind every locally issued token, so it
- * is one lookup on the primary key that selects no column: a deleted account
- * and a disabled one are the same answer, and neither needs a row's contents.
- *
- * A `false` therefore covers both, which is what the caller acts on. Nothing
- * here caches: a cached answer would hold open the gap the per-request read
- * exists to close, for as long as the entry lives.
+ * Checks a signed-in account's current password. Returns `undefined` when
+ * `userId` names no account, otherwise whether the password matches. Exactly
+ * one `Bun.password.verify` runs on both paths, as in `verifyLogin`.
  */
-export async function isActiveUser(userId: string, db: SQL = sql): Promise<boolean> {
-  const rows = (await db`SELECT 1 FROM auth_users WHERE user_id = ${userId} AND NOT disabled`) as unknown[];
+export async function verifyCurrentPassword(userId: string, password: string, db: SQL = sql): Promise<boolean | undefined> {
+  const rows = (await db`SELECT password_hash FROM auth_users WHERE user_id = ${userId}`) as { password_hash: string }[];
+  const hash = rows[0]?.password_hash;
+  const valid = await Bun.password.verify(normalizePassword(password), hash ?? (await DUMMY_HASH));
+  return hash === undefined ? undefined : valid;
+}
+
+/**
+ * Writes the state row of an account that has none: the login time as
+ * `changed_at`, no session cutoff, no mark. An existing row stays as it is.
+ * Ends no session.
+ */
+export async function recordFirstLogin(userId: string, db: SQL = sql): Promise<void> {
+  await db`INSERT INTO auth_password_state (user_id, changed_at) VALUES (${userId}, ${writeTime()}) ON CONFLICT (user_id) DO NOTHING`;
+}
+
+/**
+ * True when `userId` names an enabled account and a token issued at `issuedAt`
+ * (seconds, `0` when the token carries no `iat`) is not older than the
+ * account's session cutoff (`auth_password_state.sessions_after`). A deleted
+ * account, a disabled one and a token issued before the cutoff all answer
+ * `false`. An account with no state row or no cutoff accepts every token.
+ *
+ * Read by the JWT resolver behind every locally issued token: one indexed
+ * lookup, no cache, since a cached answer would hold open the gap the
+ * per-request read exists to close. The cutoff is whole seconds, so a token
+ * issued in the cutoff's own second passes.
+ */
+export async function isLiveSession(userId: string, issuedAt: number, db: SQL = sql): Promise<boolean> {
+  const rows = (await db`SELECT 1 FROM auth_users u LEFT JOIN auth_password_state s ON s.user_id = u.user_id
+    WHERE u.user_id = ${userId} AND NOT u.disabled
+      AND (s.sessions_after IS NULL OR s.sessions_after <= to_timestamp(${issuedAt}))`) as unknown[];
   return rows.length > 0;
 }
 
@@ -148,9 +308,88 @@ export async function setRoles(email: string, roles: string[], db: SQL = sql): P
   await db`UPDATE auth_users SET roles = ${db.array(roles, "TEXT")} WHERE email = ${email}`;
 }
 
-export async function setPassword(email: string, password: string, db: SQL = sql): Promise<void> {
-  const passwordHash = await Bun.password.hash(password);
-  await db`UPDATE auth_users SET password_hash = ${passwordHash} WHERE email = ${email}`;
+/**
+ * Sets the password of the account holding `email`. An unknown email changes
+ * nothing and raises nothing, as it always has. A password the tenant's policy
+ * refuses raises `PasswordPolicyError` and leaves the stored hash as it was.
+ */
+export async function setPassword(email: string, password: string, db: SQL = sql, options: PasswordWriteOptions = {}): Promise<void> {
+  const rows = (await db`SELECT user_id FROM auth_users WHERE email = ${email}`) as { user_id: string }[];
+  const row = rows[0];
+  if (!row) return;
+  await replacePassword(row.user_id, password, db, options);
+}
+
+/** The most re-checks a write makes when concurrent writes keep replacing the hash it checked against. */
+const MAX_PASSWORD_WRITE_ATTEMPTS = 3;
+
+/**
+ * The one password replacement behind `setPassword` and `setPasswordById`:
+ * normalize, check every rule, hash, then replace under a row lock. Returns the
+ * updated row, or `undefined` when the account does not exist.
+ *
+ * The argon2 work (same-as-current, history, the new hash) runs before the
+ * transaction opens, so no verify holds the lock. The transaction locks the
+ * account row and re-reads its hash. If another write replaced it since the
+ * checks, they run again against the new hash, so two concurrent resets cannot
+ * both pass on a stale read. A third replacement in a row raises a plain
+ * `Error`, which the HTTP layer maps to a 500: sustained contention on one
+ * account's password is not a state a caller can act on.
+ *
+ * The transaction also upserts the account's `auth_password_state` row:
+ * `changed_at` and `sessions_after` take the write time, `must_change` takes
+ * `options.mustChange`, and `exempt` stays. `mustChange: true` on an exempt
+ * account raises `PasswordStateConflictError` before any policy or argon2 work.
+ */
+async function replacePassword(userId: string, password: string, db: SQL, options: PasswordWriteOptions = {}): Promise<UserRow | undefined> {
+  const mustChange = options.mustChange ?? false;
+  const candidate = normalizePassword(password);
+  const { policy } = await readPasswordPolicy(db);
+  let newHash: string | undefined;
+  for (let attempt = 0; attempt < MAX_PASSWORD_WRITE_ATTEMPTS; attempt++) {
+    const found = (await db`SELECT email, display_name, password_hash FROM auth_users WHERE user_id = ${userId}`) as {
+      email: string;
+      display_name: string | null;
+      password_hash: string;
+    }[];
+    const account = found[0];
+    if (!account) return undefined;
+    if (mustChange && (await readPasswordState(userId, db)).exempt) throw new PasswordStateConflictError();
+    const issues = [
+      ...checkPassword(candidate, policy, { email: account.email, displayName: account.display_name }),
+      ...(await checkAgainstStoredHashes(db, candidate, account.password_hash, userId, policy)),
+    ];
+    if (issues.length > 0) throw new PasswordPolicyError(issues);
+    newHash ??= await Bun.password.hash(candidate);
+    const hash = newHash;
+    let result;
+    try {
+      result = await withTransaction(db, async (tx) => {
+        const locked = (await tx`SELECT password_hash FROM auth_users WHERE user_id = ${userId} FOR UPDATE`) as { password_hash: string }[];
+        const current = locked[0];
+        if (!current) return { kind: "gone" as const };
+        if (options.changeTokenIssuedAt !== undefined) {
+          const cutoff = (await readPasswordState(userId, tx)).sessionsAfter;
+          if (cutoff !== null && options.changeTokenIssuedAt <= Math.floor(cutoff.getTime() / 1000)) {
+            throw new ActorResolutionError("change token already used");
+          }
+        }
+        if (current.password_hash !== account.password_hash) return { kind: "changed" as const };
+        await tx`INSERT INTO auth_password_history (user_id, password_hash) VALUES (${userId}, ${current.password_hash})`;
+        await tx`DELETE FROM auth_password_history WHERE user_id = ${userId} AND ctid NOT IN (SELECT ctid FROM auth_password_history WHERE user_id = ${userId} ORDER BY set_at DESC LIMIT ${PASSWORD_POLICY_BOUNDS.historyCount.max})`;
+        await tx`UPDATE auth_users SET password_hash = ${hash} WHERE user_id = ${userId}`;
+        const at = writeTime();
+        await tx`INSERT INTO auth_password_state (user_id, changed_at, sessions_after, must_change) VALUES (${userId}, ${at}, ${at}, ${mustChange})
+          ON CONFLICT (user_id) DO UPDATE SET changed_at = EXCLUDED.changed_at, sessions_after = EXCLUDED.sessions_after, must_change = EXCLUDED.must_change`;
+        return { kind: "written" as const, row: (await selectSummaryRow(userId, tx))! };
+      });
+    } catch (e) {
+      rethrowStateConflict(e);
+    }
+    if (result.kind === "gone") return undefined;
+    if (result.kind === "written") return result.row;
+  }
+  throw new Error("password changed concurrently; retry");
 }
 
 export interface UserSummary {
@@ -162,6 +401,12 @@ export interface UserSummary {
   managerUserId: string | undefined;
   /** The resolved display name (`resolveDisplayName`), never null and never empty. The stored `display_name`, or the email when that column is `NULL`. */
   displayName: string;
+  /** The account must change its password at its next login. `false` for an account with no state row. */
+  mustChangePassword: boolean;
+  /** The account is exempt from the whole login check: the must-change mark, the expiry and the policy. `false` for an account with no state row. */
+  passwordExempt: boolean;
+  /** When the password was last written (ISO 8601), or `null` for an account with no state row. */
+  passwordChangedAt: string | null;
 }
 
 /** The column list every user-returning query below selects, so one mapper serves them all. */
@@ -180,9 +425,13 @@ interface UserRow {
    * `/admin/users/:id/*` routes keep the body `admin-user-management` pins.
    */
   locale: string | null;
+  /** The `auth_password_state` columns, `NULL` through the `LEFT JOIN` where the account has no row. */
+  must_change: boolean | null;
+  exempt: boolean | null;
+  changed_at: Date | null;
 }
 
-const toSummary = (r: UserRow): UserSummary => ({
+const toBase = (r: UserRow): Omit<UserSummary, "mustChangePassword" | "passwordExempt" | "passwordChangedAt"> => ({
   userId: r.user_id,
   email: r.email,
   roles: r.roles,
@@ -190,6 +439,26 @@ const toSummary = (r: UserRow): UserSummary => ({
   managerUserId: r.manager_user_id ?? undefined,
   displayName: resolveDisplayName(r.display_name, r.email),
 });
+
+const toSummary = (r: UserRow): UserSummary => ({
+  ...toBase(r),
+  mustChangePassword: r.must_change ?? false,
+  passwordExempt: r.exempt ?? false,
+  passwordChangedAt: r.changed_at ? new Date(r.changed_at).toISOString() : null,
+});
+
+/** One account's summary columns joined with its password state; `undefined` for an unknown account. */
+async function selectSummaryRow(userId: string, db: SQL): Promise<UserRow | undefined> {
+  const rows = (await db`SELECT u.user_id, u.email, u.roles, u.disabled, u.manager_user_id, u.display_name, s.must_change, s.exempt, s.changed_at
+    FROM auth_users u LEFT JOIN auth_password_state s ON s.user_id = u.user_id WHERE u.user_id = ${userId}`) as UserRow[];
+  return rows[0];
+}
+
+/** The summary of one account, or `undefined` for an unknown account. */
+export async function getUserSummary(userId: string, db: SQL = sql): Promise<UserSummary | undefined> {
+  const row = await selectSummaryRow(userId, db);
+  return row ? toSummary(row) : undefined;
+}
 
 /**
  * Its own copy of the constant `admin-queries.ts` keeps private, for the same
@@ -208,13 +477,13 @@ export async function listUsers(page: { limit?: number; cursor?: string } = {}, 
   const limit = Math.min(page.limit ?? DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT);
   const [cursorEmail, cursorUserId] = page.cursor ? decodeCursor(page.cursor, ["text", "text"]) : [undefined, undefined];
   const rows = (await db`
-    SELECT user_id, email, roles, disabled, manager_user_id, display_name
-    FROM auth_users
+    SELECT u.user_id, u.email, u.roles, u.disabled, u.manager_user_id, u.display_name, s.must_change, s.exempt, s.changed_at
+    FROM auth_users u LEFT JOIN auth_password_state s ON s.user_id = u.user_id
     WHERE (
       ${cursorEmail ?? null}::text IS NULL
-      OR (email, user_id) > (${cursorEmail ?? null}::text, ${cursorUserId ?? null}::text)
+      OR (u.email, u.user_id) > (${cursorEmail ?? null}::text, ${cursorUserId ?? null}::text)
     )
-    ORDER BY email, user_id
+    ORDER BY u.email, u.user_id
     LIMIT ${limit + 1}
   `) as UserRow[];
 
@@ -231,7 +500,9 @@ export async function listUsers(page: { limit?: number; cursor?: string } = {}, 
  * updated row, or `undefined` if no such `userId` exists.
  */
 export async function setRolesById(userId: string, roles: string[], db: SQL = sql): Promise<UserSummary | undefined> {
-  const rows = (await db`UPDATE auth_users SET roles = ${db.array(roles, "TEXT")} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name`) as UserRow[];
+  const rows = (await db`WITH u AS (UPDATE auth_users SET roles = ${db.array(roles, "TEXT")} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name)
+    SELECT u.user_id, u.email, u.roles, u.disabled, u.manager_user_id, u.display_name, s.must_change, s.exempt, s.changed_at
+    FROM u LEFT JOIN auth_password_state s ON s.user_id = u.user_id`) as UserRow[];
   const row = rows[0];
   return row ? toSummary(row) : undefined;
 }
@@ -239,21 +510,27 @@ export async function setRolesById(userId: string, roles: string[], db: SQL = sq
 /**
  * Keyed by `userId`, unlike `setPassword` — the browser holds ids, never
  * emails. Returns the updated row, or `undefined` if no such `userId` exists.
+ * An unknown id answers `undefined` before any rule runs. A password the
+ * tenant's policy refuses raises `PasswordPolicyError` and leaves the hash as
+ * it was.
  *
- * Writes `password_hash` alone. A reset does not touch `disabled`, and it does
- * not reach a JWT already issued to the account: no token claim derives from
- * the password, so an outstanding one keeps authenticating until it expires.
+ * Writes `password_hash`, files the replaced hash in `auth_password_history`
+ * and writes the account's `auth_password_state` row (`changed_at`,
+ * `sessions_after` and `must_change`). Raises `PasswordStateConflictError` for
+ * `mustChange: true` on an exempt account. A reset does not touch `disabled`. It ends every session
+ * token issued before the write, through the `sessions_after` cutoff
+ * (`isLiveSession`).
  */
-export async function setPasswordById(userId: string, password: string, db: SQL = sql): Promise<UserSummary | undefined> {
-  const passwordHash = await Bun.password.hash(password);
-  const rows = (await db`UPDATE auth_users SET password_hash = ${passwordHash} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name`) as UserRow[];
-  const row = rows[0];
+export async function setPasswordById(userId: string, password: string, db: SQL = sql, options: PasswordWriteOptions = {}): Promise<UserSummary | undefined> {
+  const row = await replacePassword(userId, password, db, options);
   return row ? toSummary(row) : undefined;
 }
 
 /** Keyed by `userId`, unlike `setRoles`/`setPassword` — see design.md. Returns the updated row, or `undefined` if no such `userId` exists. */
 export async function setDisabled(userId: string, disabled: boolean, db: SQL = sql): Promise<UserSummary | undefined> {
-  const rows = (await db`UPDATE auth_users SET disabled = ${disabled} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name`) as UserRow[];
+  const rows = (await db`WITH u AS (UPDATE auth_users SET disabled = ${disabled} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name)
+    SELECT u.user_id, u.email, u.roles, u.disabled, u.manager_user_id, u.display_name, s.must_change, s.exempt, s.changed_at
+    FROM u LEFT JOIN auth_password_state s ON s.user_id = u.user_id`) as UserRow[];
   const row = rows[0];
   return row ? toSummary(row) : undefined;
 }
@@ -272,7 +549,9 @@ export async function setDisabled(userId: string, disabled: boolean, db: SQL = s
  */
 export async function setManagerById(userId: string, managerUserId: string | null, db: SQL = sql): Promise<UserSummary | undefined> {
   if (managerUserId !== null && managerUserId === userId) throw new SelfManagerError(userId);
-  const rows = (await db`UPDATE auth_users SET manager_user_id = ${managerUserId} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name`) as UserRow[];
+  const rows = (await db`WITH u AS (UPDATE auth_users SET manager_user_id = ${managerUserId} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name)
+    SELECT u.user_id, u.email, u.roles, u.disabled, u.manager_user_id, u.display_name, s.must_change, s.exempt, s.changed_at
+    FROM u LEFT JOIN auth_password_state s ON s.user_id = u.user_id`) as UserRow[];
   const row = rows[0];
   return row ? toSummary(row) : undefined;
 }
@@ -313,7 +592,9 @@ export async function setManagerByEmail(email: string, managerEmail: string | nu
  */
 export async function setDisplayName(userId: string, displayName: string | null, db: SQL = sql): Promise<UserSummary | undefined> {
   const value = normalizeDisplayName(displayName);
-  const rows = (await db`UPDATE auth_users SET display_name = ${value} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name`) as UserRow[];
+  const rows = (await db`WITH u AS (UPDATE auth_users SET display_name = ${value} WHERE user_id = ${userId} RETURNING user_id, email, roles, disabled, manager_user_id, display_name)
+    SELECT u.user_id, u.email, u.roles, u.disabled, u.manager_user_id, u.display_name, s.must_change, s.exempt, s.changed_at
+    FROM u LEFT JOIN auth_password_state s ON s.user_id = u.user_id`) as UserRow[];
   const row = rows[0];
   return row ? toSummary(row) : undefined;
 }
@@ -335,7 +616,7 @@ export async function setDisplayNameByEmail(email: string, displayName: string |
  * UI locale. The admin listing carries no locale (see `UserRow`), so the extra
  * field lives on its own type rather than widening `UserSummary`.
  */
-export interface AccountRecord extends UserSummary {
+export interface AccountRecord extends Omit<UserSummary, "mustChangePassword" | "passwordExempt" | "passwordChangedAt"> {
   /** The stored UI locale, or `undefined` where the account never set one. `account-self-service` bounds the accepted value set; this column stores whatever the route accepted. */
   locale: string | undefined;
   /**
@@ -348,7 +629,7 @@ export interface AccountRecord extends UserSummary {
   storedDisplayName: string | null;
 }
 
-const toAccount = (r: UserRow): AccountRecord => ({ ...toSummary(r), locale: r.locale ?? undefined, storedDisplayName: r.display_name });
+const toAccount = (r: UserRow): AccountRecord => ({ ...toBase(r), locale: r.locale ?? undefined, storedDisplayName: r.display_name });
 
 /**
  * One account by `user_id`, for the self-scoped read. Deliberately not a filter
@@ -433,6 +714,10 @@ export async function displayNamesForUserIds(userIds: string[], db: SQL = sql): 
   const rows = (await db`SELECT user_id, email, display_name FROM auth_users
     WHERE user_id = ANY(${db.array(userIds, "TEXT")})`) as { user_id: string; email: string; display_name: string | null }[];
   return new Map(rows.map((r) => [r.user_id, resolveDisplayName(r.display_name, r.email)]));
+}
+
+async function accountExists(userId: string, db: SQL): Promise<boolean> {
+  return ((await db`SELECT 1 FROM auth_users WHERE user_id = ${userId}`) as unknown[]).length > 0;
 }
 
 async function userIdForEmail(email: string, db: SQL): Promise<string | undefined> {

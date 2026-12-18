@@ -4,6 +4,7 @@
  * createProcessInstance (membership validation). DB-backed; skips when
  * DATABASE_URL is unset. Mirrors runtime-api.test.ts's style.
  */
+import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach } from "bun:test";
 import { sql, initSchema } from "../src/engine/store.js";
 import { publishBody } from "../src/engine/definitions.js";
@@ -11,6 +12,7 @@ import { createRegistry } from "../src/engine/registry.js";
 import { createDataSourceRegistry, type DataSourceHandlerDef } from "../src/engine/registry.js";
 import { createDefaultDataSourceRegistry } from "../src/engine/host.js";
 import { createProcessInstance, getInstanceView, submitAndTransition, SubmissionValidationError, isResolvedViewField } from "../src/runtime/api.js";
+import { submitAndLoad } from "./helpers/submit-and-load.js";
 import { createUser, setDisplayName } from "../src/auth/users.js";
 import { createGroup, setGroupMembers } from "../src/auth/groups.js";
 import type { ProcessBody, ProcessId, PathId, Instance, FieldId } from "../src/schema/definition.js";
@@ -127,7 +129,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 beforeEach(async () => {
-  if (DB) await sql`TRUNCATE outbox, instances, history_entries, instance_events, definitions, auth_users, groups`;
+  if (DB) await sql`TRUNCATE outbox, instances, history_entries, instance_events, definitions, auth_users, auth_password_history, auth_password_state, password_policy, groups`;
   if (DB) await clearInstanceAudit();
 });
 
@@ -161,7 +163,7 @@ test.skipIf(!DB)("submitAndTransition accepts a value within the resolved option
   dsReg.set("static", { resolve: async (ctx) => (ctx.config as { options: typeof COUNTRY_OPTIONS }).options });
   await publishBody(PID, dsBody(), reg, dsReg);
   const created = await createProcessInstance(PID, actor, dsReg);
-  const updated = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_country: "us" } as unknown as Instance["data"], actor, dsReg);
+  const updated = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_country: "us" } as unknown as Instance["data"], actor, dsReg);
   expect(updated.currentStepId as string).toBe("step_b");
 });
 
@@ -254,7 +256,7 @@ test.skipIf(!DB)("a retired value the instance holds stays visible and stays sub
 
   // Resubmitting the unchanged value passes membership validation, which reads
   // the resolved options — optionValuesValid needs no change of its own.
-  const updated = await submitAndTransition(created.instanceId, "path_ab" as PathId, { field_country: "cc_old" } as unknown as Instance["data"], actor, dsReg);
+  const updated = await submitAndLoad(created.instanceId, "path_ab" as PathId, { field_country: "cc_old" } as unknown as Instance["data"], actor, dsReg);
   expect(updated.currentStepId as string).toBe("step_b");
 });
 
@@ -349,7 +351,7 @@ test.skipIf(!DB)("an instance.query-bound field resolves through resolveFields/g
   const deviceField = view.fields.filter(isResolvedViewField).find((f) => f.field.key === "device")!;
   expect(deviceField.options).toEqual([{ value: device.instanceId, label: { en: "Widget" } }]);
 
-  const updated = await submitAndTransition(created.instanceId, "path_r_done" as PathId, { field_device: device.instanceId } as unknown as Instance["data"], actor, dsReg);
+  const updated = await submitAndLoad(created.instanceId, "path_r_done" as PathId, { field_device: device.instanceId } as unknown as Instance["data"], actor, dsReg);
   expect(updated.currentStepId as string).toBe("step_done");
 });
 
@@ -412,7 +414,7 @@ const personBody = (allowedGroups: string[], over: Record<string, unknown> = {})
 
 async function seedGroup(name: string, memberEmails: string[]): Promise<{ groupId: string; userIds: string[] }> {
   const userIds: string[] = [];
-  for (const email of memberEmails) userIds.push((await createUser(email, "pw", [])).userId);
+  for (const email of memberEmails) userIds.push((await createUser(email, TEST_PASSWORD, [])).userId);
   const group = await createGroup(name, { type: "global" });
   await setGroupMembers(group.groupId, userIds);
   return { groupId: group.groupId, userIds };
@@ -486,7 +488,7 @@ test.skipIf(!DB)("a submitted person option is stored as the bare id string, wit
   const dsReg = createDefaultDataSourceRegistry();
   await publishBody(PERSON_PID, personBody([groupId]), reg, dsReg);
   const created = await createProcessInstance(PERSON_PID, actor, dsReg);
-  const updated = await submitAndTransition(
+  const updated = await submitAndLoad(
     created.instanceId,
     "path_ab" as PathId,
     { field_approver: userIds[0], field_reviewers: [groupId] } as unknown as Instance["data"],
@@ -503,7 +505,7 @@ test.skipIf(!DB)("a group_ value from allowedGroups submits, since the group ent
   const dsReg = createDefaultDataSourceRegistry();
   await publishBody(PERSON_PID, personBody([groupId]), reg, dsReg);
   const created = await createProcessInstance(PERSON_PID, actor, dsReg);
-  const updated = await submitAndTransition(
+  const updated = await submitAndLoad(
     created.instanceId,
     "path_ab" as PathId,
     { field_approver: groupId } as unknown as Instance["data"],
@@ -515,7 +517,7 @@ test.skipIf(!DB)("a group_ value from allowedGroups submits, since the group ent
 
 test.skipIf(!DB)("a user_ id outside the expansion draws invalid-option", async () => {
   const { groupId } = await seedGroup("Finance", ["p8@example.com"]);
-  const outsider = await createUser("p9@example.com", "pw", []);
+  const outsider = await createUser("p9@example.com", TEST_PASSWORD, []);
   const dsReg = createDefaultDataSourceRegistry();
   await publishBody(PERSON_PID, personBody([groupId]), reg, dsReg);
   const created = await createProcessInstance(PERSON_PID, actor, dsReg);
@@ -537,7 +539,7 @@ test.skipIf(!DB)("a user_ id outside the expansion draws invalid-option", async 
 
 test.skipIf(!DB)("a literal person default outside the expansion fails createProcessInstance on a shown field", async () => {
   const { groupId } = await seedGroup("Finance", ["pa@example.com"]);
-  const outsider = await createUser("pb@example.com", "pw", []);
+  const outsider = await createUser("pb@example.com", TEST_PASSWORD, []);
   const dsReg = createDefaultDataSourceRegistry();
   await publishBody(PERSON_PID, personBody([groupId], { default: outsider.userId }), reg, dsReg);
   let raised: unknown;
@@ -554,7 +556,7 @@ test.skipIf(!DB)("the same default on a field the initial view does NOT show cre
   // The off-view arm reads the catalog entry's own `options`, absent on a bare
   // person field, so no membership check runs there (design.md Decision 8).
   const { groupId } = await seedGroup("Finance", ["pc@example.com"]);
-  const outsider = await createUser("pd@example.com", "pw", []);
+  const outsider = await createUser("pd@example.com", TEST_PASSWORD, []);
   const body = personBody([groupId]) as any;
   body.fields[2].default = outsider.userId; // field_hidden, absent from step_a's view
   const dsReg = createDefaultDataSourceRegistry();
@@ -569,7 +571,7 @@ test.skipIf(!DB)("an empty resolved list places no membership bound, leaving the
   const dsReg = createDefaultDataSourceRegistry();
   await publishBody(PERSON_PID, personBody([]), reg, dsReg);
   const created = await createProcessInstance(PERSON_PID, actor, dsReg);
-  const updated = await submitAndTransition(
+  const updated = await submitAndLoad(
     created.instanceId,
     "path_ab" as PathId,
     { field_approver: "user_a" } as unknown as Instance["data"],

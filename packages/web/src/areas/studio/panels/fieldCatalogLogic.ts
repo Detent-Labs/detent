@@ -9,7 +9,7 @@ import type { Draft } from "../draft/types.js";
 
 /**
  * A field's label edit's whole key decision (design.md: "Extract the
- * field-key decision"), the same shape as `stepsPanelLogic.ts::nextStepKey`
+ * field-key decision"), the same shape as `draft/deriveKey.ts::nextStepKey`
  * and for the same reason — base-locale resolution, the lock check against
  * the prior derivation, and catalog-wide dedup all compose in one function.
  * Called from `labelChangePatch` and `view-group-sync.ts::writeGroupLabel`,

@@ -39,7 +39,9 @@ leaving them open even with the JWT resolver active).
 the `local-user-accounts` capability) is the one route that does not resolve
 an actor — it is what issues the credential every other route consumes — and
 is registered only when a local signing key is configured.
+
 ## Requirements
+
 ### Requirement: Create a process instance over HTTP
 
 `POST /processes/:processId/instances` SHALL resolve the actor via the
@@ -99,20 +101,23 @@ the JSON body, with no response envelope. Any resolved field carrying a
 - **THEN** the response body's corresponding `ResolvedViewField` carries that
   data source's resolved `options`
 
-### Requirement: Submit data and trigger a manual transition over HTTP
+### Requirement: Submit over HTTP answers the write result
 
-`POST /instances/:instanceId/submit` SHALL resolve the actor via the
-injected `ActorResolver`, accept a JSON body `{ pathId, data }`, call
-`submitAndTransition(instanceId, pathId, data, actor, dataSourceRegistry)`
-using the `DataSourceRegistry` injected at server startup, and on success
-return `200 OK` with the resulting `Instance` as the JSON body, with no
-response envelope.
+`POST /instances/:instanceId/submit` SHALL call `submitAndTransition` with
+the resolved actor, the body's `pathId` and `data`, and the injected
+`DataSourceRegistry`. On success it SHALL return `200 OK` with the write
+result as the JSON body, with no envelope.
 
-#### Scenario: A valid submission commits and returns the updated instance
+The write result is the `runtime-api` shape, and it has no `data`. A
+caller who needs the instance reads `GET /instances/:instanceId`, which
+applies the read rule.
+
+#### Scenario: A valid submission commits and answers the write result
 - **WHEN** a `POST /instances/:instanceId/submit` request carries `data`
   that passes validation and a `pathId` whose guard holds
-- **THEN** the response is `200` and the body is the `Instance` reflecting
-  the committed data and the new step
+- **THEN** the response is `200` and the body carries `instanceId`, `status`
+  and the new `transitionSeq`
+- **AND** the body has no `data` member and no `currentStepId` member
 
 ### Requirement: Save an instance form draft over HTTP
 
@@ -223,6 +228,12 @@ absence of a mapping.
 | `NotClaimedError` | `403` | `{ error: { type: "not-claimed", message } }` |
 | `NotClaimantError` | `403` | `{ error: { type: "not-claimant", message } }` |
 
+The Runtime API Layer throws `InstanceNotRunningError` and the five claim
+errors above to a caller who may read the instance. A caller who may not read
+it gets `AuthorizationError` instead, per the `instance-visibility-set`
+requirement "A typed write refusal reaches readers only". The mapping itself
+does not change.
+
 #### Scenario: A submission validation failure maps to 422
 - **WHEN** `POST /instances/:instanceId/submit` data fails field validation
 - **THEN** the response is `422` with `error.type` equal to `"validation"`
@@ -254,8 +265,8 @@ absence of a mapping.
   request's method and path
 
 #### Scenario: An operation against a non-running instance maps to 409
-- **WHEN** a submit, claim or release targets an instance whose status is not
-  `running`
+- **WHEN** a caller who may read an instance whose status is not `running`
+  submits to it, claims its step or releases its claim
 - **THEN** the response is `409` with `error.type` equal to
   `"instance-not-running"`, and nothing is written
 
@@ -271,55 +282,70 @@ absence of a mapping.
 - **THEN** the response is `403` with `error.type` equal to `"authorization"`
 
 #### Scenario: A claim attempt on a step with no declared assignment maps to 403
-- **WHEN** `POST /instances/:instanceId/claim` targets a step with no
-  declared `assignment`
+- **WHEN** a caller who may read the instance calls
+  `POST /instances/:instanceId/claim` on a step with no declared `assignment`
 - **THEN** the response is `403` with `error.type` equal to `"not-assigned"`
 
 #### Scenario: A claim attempt by a non-candidate maps to 403
-- **WHEN** `POST /instances/:instanceId/claim` is called by an actor who is
-  not an eligible candidate
-- **AND** on a test instance, that actor is neither its starter nor a
-  `system:admin` holder
+- **WHEN** `POST /instances/:instanceId/claim` on a published instance is
+  called by an actor who is not an eligible candidate
+- **AND** that actor may read the instance, as its starter or a past
+  participant
 - **THEN** the response is `403` with `error.type` equal to
   `"not-a-candidate"`
 
 #### Scenario: A claim attempt on an already-claimed step maps to 403
-- **WHEN** `POST /instances/:instanceId/claim` targets a step already
-  claimed by a different actor
+- **WHEN** a caller who may read the instance calls
+  `POST /instances/:instanceId/claim` on a step another actor already claimed
 - **THEN** the response is `403` with `error.type` equal to
   `"already-claimed"`
 
 #### Scenario: A submission to an unclaimed assigned step maps to 403
-- **WHEN** `POST /instances/:instanceId/submit` targets a step with a
-  declared assignment and no current claim
+- **WHEN** a caller who may read the instance calls
+  `POST /instances/:instanceId/submit` on a step with a declared assignment
+  and no current claim
 - **THEN** the response is `403` with `error.type` equal to `"not-claimed"`
 
 #### Scenario: A submission by a non-claimant maps to 403
-- **WHEN** `POST /instances/:instanceId/submit` targets a step claimed by a
-  different actor
+- **WHEN** a caller who may read the instance calls
+  `POST /instances/:instanceId/submit` on a step another actor claimed
 - **THEN** the response is `403` with `error.type` equal to
   `"not-claimant"`
 
 #### Scenario: A release attempt by a non-claimant maps to 403
 - **WHEN** `POST /instances/:instanceId/release` is called by an actor who
-  does not hold the current claim
+  may read the instance and does not hold the current claim
 - **THEN** the response is `403` with `error.type` equal to
   `"not-claimant"`
 
-### Requirement: A cascade loop after a committed submission returns the resulting faulted view, not an error
+#### Scenario: A stranger's claim maps to the opaque 403
+- **WHEN** an actor who may not read a running instance calls
+  `POST /instances/:instanceId/claim` on its assignment-bearing current step
+- **THEN** the response is `403` with `error.type` equal to `"authorization"`,
+  not `"not-a-candidate"`
 
-When `submitAndTransition`'s post-commit automatic cascade raises the
-engine's `AutomaticCascadeLoop`, the submit route SHALL NOT return an error
-response. The submitted data and manual transition have already committed.
-The route SHALL instead call `getInstanceView` for the current state and
-return `200 OK` with that view, whose `status` field reflects `"faulted"`.
+#### Scenario: A stranger's claim on a finished instance maps to the opaque 403
+- **WHEN** an actor who may not read a completed instance calls
+  `POST /instances/:instanceId/claim` on it
+- **THEN** the response is `403` with `error.type` equal to `"authorization"`,
+  not `409`
 
-#### Scenario: A cascade loop surfaces as a 200 with a faulted view
-- **WHEN** a submission's own commit succeeds but the subsequent automatic
-  cascade re-enters a step already seen in the same advance, raising
-  `AutomaticCascadeLoop`
-- **THEN** the response is `200` and the body is the resulting
-  `InstanceView` with `status` equal to `"faulted"` — not an error response
+### Requirement: A cascade loop after a committed submission answers the faulted write result
+
+When the post-commit cascade of `submitAndTransition` raises
+`AutomaticCascadeLoop`, the submit route SHALL NOT answer an error. The
+transition has committed. The route SHALL load the instance's state and return
+`200 OK` with its write result, whose `status` reads `"faulted"`.
+
+That load applies no read rule. A failure of the load SHALL map through the
+ordinary error mapping.
+
+#### Scenario: A cascade loop surfaces as a 200 with a faulted write result
+- **WHEN** a submission commits, and the automatic cascade after it
+  re-enters a step it already passed, raising `AutomaticCascadeLoop`
+- **THEN** the response is `200`, and the body is the write result with
+  `status` equal to `"faulted"`
+- **AND** the body has no `data` member
 
 ### Requirement: The HTTP server keeps the engine's background workers running
 
@@ -607,12 +633,13 @@ existing treatment of `/submit`.
 
 `NotClaimantError` thrown by `delegateClaim` SHALL map to `403` with
 `error.type` equal to `"not-claimant"`, the same mapping `/release`
-already uses for the same error.
+already uses for the same error. A caller who may not read the instance gets
+`403` with `error.type` equal to `"authorization"` instead.
 
 #### Scenario: A non-claimant's delegation try maps to 403
 
-- **WHEN** a caller who does not hold the current claim calls
-  `POST /instances/:instanceId/delegate`
+- **WHEN** a caller who may read the instance and does not hold the current
+  claim calls `POST /instances/:instanceId/delegate`
 - **THEN** the response is `403` with `error.type` equal to
   `"not-claimant"`
 
@@ -633,12 +660,15 @@ without invoking `delegateClaim`.
 
 A delegation try against an instance whose status is not `running` SHALL
 map to `409`, with `error.type` equal to `"instance-not-running"`. This
-matches submit, claim, and release.
+matches submit, claim, and release. The `409` reaches a caller who may read
+the instance. Any other caller gets `403` with `error.type` equal to
+`"authorization"`.
 
 #### Scenario: A delegation against a non-running instance maps to 409
 
-- **WHEN** `POST /instances/:instanceId/delegate` targets an instance
-  whose status is not `running`
+- **WHEN** a caller who may read the instance calls
+  `POST /instances/:instanceId/delegate` on an instance whose status is not
+  `running`
 - **THEN** the response is `409` with `error.type` equal to
   `"instance-not-running"`
 
@@ -707,9 +737,14 @@ the resolved actor rather than from a query parameter. It SHALL reject a
 request combining `scope=started` with an explicit `startedBy` value as a
 request error. That is the rule `scope=mine` already carries for `assignedTo`.
 
+Under `scope=mine` the route SHALL also withhold an instance from a caller
+whom a revocation names on it. A live assignment on a running instance keeps
+the row. The route sets that term for non-administrators only, per "A
+revocation holds on the mine scope" in `instance-visibility-set`.
+
 Under `scope=started` the route SHALL withhold an instance from its starter
-while a revocation names that starter. A claim the actor holds, or a candidacy
-on an unclaimed step, outranks the revocation. The route sets that term for
+while a revocation names that starter. On a running instance, a claim the
+actor holds, or a candidacy on an unclaimed step, outranks the revocation. The route sets that term for
 non-administrators only, so an `ADMIN_ROLE` holder keeps every instance they
 started. Beyond it the scope does not add an assignment predicate, per "A
 revocation holds on the started scope" in `instance-visibility-set`. So the
@@ -1941,9 +1976,9 @@ generic internal error.
 
 #### Scenario: A non-claimant still gets 403
 
-- **WHEN** a caller who does not hold the claim calls
-  `POST /instances/:instanceId/delegate` with a `toActorId` the directory
-  does not hold
+- **WHEN** a caller who may read the instance and does not hold the claim
+  calls `POST /instances/:instanceId/delegate` with a `toActorId` the
+  directory does not hold
 - **THEN** the response is `403` with `error.type` equal to
   `"not-claimant"`, unchanged by the target
 

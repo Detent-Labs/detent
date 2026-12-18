@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Workflow, LayoutTemplate } from "lucide-react";
 import { matchRoute, routePath, ROUTE_ROLE, type Route } from "./routing.js";
 import { useAreaRoute, PROFILE_PATH, type NavigateOptions } from "../../shell/routing.js";
-import { t } from "./catalog.js";
+import { t, STUDIO_LOCALE } from "./catalog.js";
 import { Chrome } from "../../shell/Chrome.js";
 import { navStyles } from "../../shell/navStyles.js";
 import { colors, layout, space } from "form-ui/tokens.stylex";
@@ -185,7 +185,7 @@ export function StudioArea({ session, locale, localPath, go, onUnauthorized, onL
   const templatesProps = stylex.props(route.name === "templates" && navStyles.navCurrent);
 
   const nav = (
-    <nav {...stylex.props(navStyles.nav)}>
+    <nav lang={STUDIO_LOCALE} {...stylex.props(navStyles.nav)}>
       {may(ROUTE_ROLE.processes) && (
         <button
           type="button"
@@ -237,6 +237,7 @@ export function StudioArea({ session, locale, localPath, go, onUnauthorized, onL
       onGoToArea={(a) => guardedGo(`/${a}`)}
       onGoToProfile={() => guardedGo(PROFILE_PATH)}
       nav={nav}
+      contentLang={STUDIO_LOCALE}
     >
       {/* Wrapped: `.shell > *` sets every direct child's width, a dialog's too. */}
       {leaving !== undefined && (

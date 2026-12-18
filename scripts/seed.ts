@@ -26,6 +26,7 @@ import { publishBody, listProcesses, listVersions } from "../src/engine/definiti
 import { createDefaultRegistry, createDefaultDataSourceRegistry } from "../src/engine/host.js";
 import { createDefaultAssignmentRegistry } from "../src/engine/assignment-strategies.js";
 import { createUser, listUsers, setRoles, setPassword } from "../src/auth/users.js";
+import { normalizePassword } from "../src/auth/password-policy.js";
 import type { GroupScope } from "../src/auth/groups.js";
 import {
   PUBLISH_ROLE,
@@ -127,7 +128,12 @@ async function seedUser(demo: { role: string; emailSuffix: string }): Promise<vo
   const existing = users.find((u) => u.email === email);
   if (existing) {
     await setRoles(email, [demo.role], sql);
-    await setPassword(email, DEMO_PASSWORD, sql);
+    // setPassword would refuse the unchanged password as same-as-current, and
+    // dev-up runs the seed on every start. A changed demo password does not verify, so it still resets.
+    const stored = (await sql`SELECT password_hash FROM auth_users WHERE email = ${email}`) as { password_hash: string }[];
+    if (!(await Bun.password.verify(normalizePassword(DEMO_PASSWORD), stored[0]!.password_hash))) {
+      await setPassword(email, DEMO_PASSWORD, sql);
+    }
     console.log(`- ${email}: updated (role ${demo.role})`);
   } else {
     await createUser(email, DEMO_PASSWORD, [demo.role], undefined, sql);

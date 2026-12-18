@@ -6,7 +6,7 @@
  * Login lives here rather than in an area, because the shell owns the login
  * screen and must not import downward from an area.
  */
-import type { AccountView, ClientError, InstanceRecordPage, LoginResponse, PublishIssue, SubmissionIssue } from "./types.js";
+import type { AccountView, ClientError, InstanceRecordPage, LoginAnswer, LoginResponse, PasswordChangeRequired, PasswordIssue, PasswordRulesView, PublishIssue, SubmissionIssue } from "./types.js";
 
 /** Same-origin by default (the engine serves this bundle); override for local dev via VITE_API_URL. */
 export const API_BASE = import.meta.env.VITE_API_URL ?? "";
@@ -32,10 +32,31 @@ function toPublishIssues(raw: unknown): PublishIssue[] {
   });
 }
 
+/** The numeric values each rule's sentence prints; an issue without them cannot be stated. */
+const PASSWORD_RULES: Record<string, readonly string[]> = {
+  "min-length": ["min"],
+  "max-length": ["max"],
+  classes: ["required", "found"],
+  common: [],
+  "contains-name": [],
+  "same-as-current": [],
+  history: ["count"],
+};
+
+/** Keeps the issues this client can state; an unknown rule or a missing value drops rather than printing a machine key or "undefined". */
+function toPasswordIssues(raw: unknown): PasswordIssue[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((i): i is PasswordIssue => {
+    if (typeof i !== "object" || i === null) return false;
+    const values = PASSWORD_RULES[(i as { rule?: string }).rule ?? ""];
+    return values !== undefined && values.every((k) => typeof (i as Record<string, unknown>)[k] === "number");
+  });
+}
+
 /**
- * Every one of these 20 kinds returns the byte-identical `{type, message}`
+ * Every one of these kinds returns the byte-identical `{type, message}`
  * shape below — the type itself IS the payload, so a membership check
- * replaces 20 `case` labels that would otherwise carry no per-type
+ * replaces one `case` label per kind that would otherwise carry no per-type
  * information over the `Set` lookup.
  */
 const PASSTHROUGH = new Set<ClientError["type"]>([
@@ -59,6 +80,9 @@ const PASSTHROUGH = new Set<ClientError["type"]>([
   "unknown-manager",
   "email-in-use",
   "cross-process-validation",
+  "current-password",
+  "password-state-conflict",
+  "rate-limited",
 ]);
 
 /** The server's seven publish-time error classes collapse to one `ClientError` shape; six of the seven (all but `cross-process-validation`, folded into `PASSTHROUGH` above) land here. */
@@ -97,21 +121,63 @@ export async function parseErrorBody(res: Response): Promise<ClientError> {
   if (type === "validation") {
     return { type: "validation", issues: (err?.issues ?? []) as SubmissionIssue[] };
   }
+  if (type === "password-policy") {
+    return { type: "password-policy", issues: toPasswordIssues(err?.issues) };
+  }
   if (type === "concurrency-conflict") {
     return { type: "concurrency-conflict" };
   }
   return { type: "internal", message };
 }
 
-export async function request(path: string, token: string | undefined, init?: RequestInit): Promise<Response> {
-  let res: Response;
+/**
+ * Tokens a password change replaced, `old -> next`. A screen keeps passing the
+ * token it was built with; `request` sends the newest one in its place. The map
+ * lives for the life of the page, so a reload starts with none.
+ */
+const rotations = new Map<string, string>();
+
+/** Records that `from` has been replaced by `to`. */
+export function rotateToken(from: string, to: string): void {
+  if (from !== to) rotations.set(from, to);
+}
+
+/** The newest token that replaced `token`, or `token` itself when none did. */
+export function newestToken(token: string): string {
+  const seen = new Set<string>();
+  let current = token;
+  for (let next = rotations.get(current); next !== undefined && !seen.has(current); next = rotations.get(current)) {
+    seen.add(current);
+    current = next;
+  }
+  return current;
+}
+
+/** Forgets every rotation. Tests only; a page never needs it. */
+export function clearRotations(): void {
+  rotations.clear();
+}
+
+async function send(path: string, token: string | undefined, init: RequestInit | undefined): Promise<Response> {
   try {
-    res = await fetch(`${API_BASE}${path}`, {
+    return await fetch(`${API_BASE}${path}`, {
       ...init,
       headers: { ...init?.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
   } catch (err) {
     throw new AppClientError({ type: "network", message: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+export async function request(path: string, token: string | undefined, init?: RequestInit): Promise<Response> {
+  const sent = token === undefined ? undefined : newestToken(token);
+  let res = await send(path, sent, init);
+  // A password change elsewhere in this page rotated the token while this request
+  // was in flight, so the old token answered 401. The newest one is tried once;
+  // a 401 on that stays a 401.
+  if (res.status === 401 && token !== undefined && sent !== undefined) {
+    const latest = newestToken(token);
+    if (latest !== sent) res = await send(path, latest, init);
   }
   if (!res.ok) throw new AppClientError(await parseErrorBody(res), res.status);
   return res;
@@ -151,13 +217,18 @@ export async function submitPath(instanceId: string, pathId: string, data: Recor
   });
 }
 
-export async function login(email: string, password: string): Promise<LoginResponse> {
+/** Whether a login answered with the change step instead of a session. */
+export function isChangeRequired(answer: LoginAnswer): answer is PasswordChangeRequired {
+  return "passwordChangeRequired" in answer && answer.passwordChangeRequired === true;
+}
+
+export async function login(email: string, password: string): Promise<LoginAnswer> {
   const res = await request("/auth/login", undefined, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),
   });
-  return (await res.json()) as LoginResponse;
+  return (await res.json()) as LoginAnswer;
 }
 
 /**
@@ -185,6 +256,28 @@ export async function patchAccount(token: string, changes: { displayName?: strin
 }
 
 /**
+ * `POST /account/password`. With a change token (`{ newPassword }`) it finishes a
+ * login that asked for a new password; with a session token (`{ currentPassword,
+ * newPassword }`) it changes the signed-in account's own. Both answer a new session.
+ */
+export async function changePassword(
+  token: string,
+  body: { newPassword: string } | { currentPassword: string; newPassword: string },
+): Promise<LoginResponse> {
+  const res = await request("/account/password", token, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return (await res.json()) as LoginResponse;
+}
+
+/** The effective rules a new password must meet, for the hint under the field. */
+export async function fetchPasswordRules(token: string): Promise<PasswordRulesView> {
+  return getJson("/account/password-policy", token);
+}
+
+/**
  * Display text for any variant, including the three that carry no `message`.
  * An area with its own copy for a variant it renders specially still uses that;
  * this is the fallback that makes `ClientError` printable everywhere.
@@ -195,6 +288,8 @@ export function errorText(error: ClientError): string {
       return `${error.issues.length} field(s) were rejected.`;
     case "publish-validation":
       return `${error.issues.length} issue(s) in ${error.kind}.`;
+    case "password-policy":
+      return `${error.issues.length} password rule(s) refused the password.`;
     case "concurrency-conflict":
       return "This moved on while you were working on it.";
     default:

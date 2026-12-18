@@ -5,6 +5,10 @@ import type { EditorIssue } from "../src/areas/studio/draft/issues.js";
 import type { ValidationResult } from "../src/areas/studio/draft/validation.js";
 import type { PublishResult } from "../src/areas/studio/api/types.js";
 import type { DraftToolbarActions } from "../src/areas/studio/panels/DraftToolbar.js";
+import { runValidation } from "../src/areas/studio/draft/validation.js";
+import type { Draft } from "../src/areas/studio/draft/types.js";
+import { checksDotState, groupChecksBySource } from "../src/areas/studio/draft/checksRail.js";
+import { publishAvailability, type PublishGate } from "../src/areas/studio/screens/draftToolbarState.js";
 import { ProcessHeaderBar, PublishNavControl, PublishReasonLine } from "../src/areas/studio/panels/ProcessHeaderBar.js";
 
 /**
@@ -60,6 +64,7 @@ const noActions: DraftToolbarActions = {
   saving: false,
   publishing: false,
   discarding: false,
+  publishGate: { look: "ready" },
   error: null,
   errorDetail: null,
   pendingDialog: null,
@@ -113,7 +118,6 @@ function renderHeader(over: {
   issues?: EditorIssue[];
   zodValid?: boolean;
   isDirty?: boolean;
-  canPublish?: boolean;
   baseVersion?: number | null;
   lastSavedAt?: Date;
   publishResult?: PublishResult;
@@ -134,7 +138,7 @@ function renderHeader(over: {
         noticeStands={over.noticeStands ?? false}
         jsonUnapplied={over.jsonUnapplied ?? false}
         actions={{ ...noActions, ...over.actions }}
-        canPublish={over.canPublish ?? true}
+        onOpenChecks={() => {}}
         baseVersion={over.baseVersion === undefined ? 3 : over.baseVersion}
         validation={validationOf(over.issues ?? [], over.zodValid ?? true)}
         processLabel="Expense approval"
@@ -415,6 +419,31 @@ describe("The publish dialog", () => {
     expect(html).toContain("This draft cannot go out yet. Open Checks and fix what it marks Must fix.");
   });
 
+  // The warning reads the same blocking-row count as the gate (D8). A gate that
+  // read ready at the press can meet a blocker while the dialog stands open.
+  it("keeps the blocked warning when the gate read ready at the press and a row arrived later", () => {
+    const html = renderHeader({
+      issues: [issue("registry")],
+      actions: { pendingDialog: "publish", publishGate: { look: "ready" } },
+    });
+
+    expect(html).toContain("This draft cannot go out yet. Open Checks and fix what it marks Must fix.");
+  });
+
+  it("opens with no blocked warning for a held-back draft with no row", () => {
+    // `zodValid: false` holds the structural, CEL and registry groups back with
+    // no row. The old rule read that as a blocker. The guard proves the premise,
+    // so a return to `checksDotState` in the dialog fails this test.
+    const heldBack = validationOf([], false);
+    expect(heldBack.issues).toEqual([]);
+    expect(checksDotState(groupChecksBySource(heldBack))).toBe("blocker");
+
+    const html = renderHeader({ zodValid: false, actions: { pendingDialog: "publish", publishGate: { look: "ready" } } });
+
+    expect(html).toContain("Open issues");
+    expect(html).not.toContain("This draft cannot go out yet");
+  });
+
   it("counts an advisory issue without naming a refusal", () => {
     const html = renderHeader({ issues: [issue("view")], actions: { pendingDialog: "publish" } });
 
@@ -562,35 +591,44 @@ describe("Neither dialog primes the button it cannot undo", () => {
   });
 });
 
+const READY: PublishGate = { look: "ready" };
+const DENIED = publishAvailability(false, 0);
+const NEEDS_STEP = publishAvailability(true, 0, true);
+const ONE_BLOCK = publishAvailability(true, 1);
+const TWO_BLOCKS = publishAvailability(true, 2);
+
+const control = (gate: PublishGate, onPublish: () => void = () => {}) =>
+  renderToStaticMarkup(<PublishNavControl gate={gate} publishing={false} onPublish={onPublish} />);
+const reasonOf = (gate: PublishGate) => renderToStaticMarkup(<PublishReasonLine gate={gate} />);
+const cls = (html: string) => /class="([^"]*)"/.exec(html)?.[1];
+
 describe("The Publish control's permission gate", () => {
-  it("marks the control unavailable when the report reads false", () => {
-    const html = renderToStaticMarkup(<PublishNavControl canPublish={false} blocked={false} publishing={false} onPublish={() => {}} />);
+  it("marks the control unavailable, outlined, when the report reads false", () => {
+    const html = control(DENIED);
 
     expect(html).toContain('aria-disabled="true"');
+    expect(html).toContain("btn-secondary");
+    expect(html).not.toContain("btn-primary");
     // The reason is text the control points at, not a tooltip: a `title`
     // reaches neither the keyboard nor a screen reader.
     expect(html).not.toContain("title=");
   });
 
-  it("names the permission reason on the line, in the muted register", () => {
-    const html = renderToStaticMarkup(<PublishReasonLine canPublish={false} blocked={false} />);
-
-    expect(html).toContain("Needs the publish permission for this process");
+  it("names the permission reason on the line", () => {
+    expect(reasonOf(DENIED)).toContain("Needs the publish permission for this process");
   });
 
-  // The control and its reason render in two places in the row now, so the
+  // The control and its reason render in two places in the row, so the
   // id reference is the whole binding. It has to survive that separation.
   it("points aria-describedby at the id the reason line renders", () => {
-    const control = renderToStaticMarkup(<PublishNavControl canPublish={false} blocked={false} publishing={false} onPublish={() => {}} />);
-    const reason = renderToStaticMarkup(<PublishReasonLine canPublish={false} blocked={false} />);
+    const described = /aria-describedby="([^"]+)"/.exec(control(DENIED));
 
-    const described = /aria-describedby="([^"]+)"/.exec(control);
     expect(described).not.toBeNull();
-    expect(reason).toContain(`id="${described![1]}"`);
+    expect(reasonOf(DENIED)).toContain(`id="${described![1]}"`);
   });
 
   it("keeps the control rendered and focusable, so a screen reader reaches that reference", () => {
-    const html = renderToStaticMarkup(<PublishNavControl canPublish={false} blocked={false} publishing={false} onPublish={() => {}} />);
+    const html = control(DENIED);
 
     expect(html).toContain("Publish");
     // The violating input: the native `disabled` attribute, which takes the
@@ -599,24 +637,22 @@ describe("The Publish control's permission gate", () => {
     expect(html).toContain("aria-describedby");
   });
 
-  it("sends no publish request when activated while unavailable", () => {
+  it("calls no publish handler when activated while unavailable", () => {
     let published = 0;
-    // The rendered click handler, called the way an activation calls it.
-    const button = PublishNavControl({ canPublish: false, blocked: false, publishing: false, onPublish: () => published++ });
+    const button = PublishNavControl({ gate: DENIED, publishing: false, onPublish: () => published++ });
     (button.props as { onClick: () => void }).onClick();
 
     expect(published).toBe(0);
   });
 
-  it("offers the control unchanged when the report reads true", () => {
-    const html = renderToStaticMarkup(<PublishNavControl canPublish={true} blocked={false} publishing={false} onPublish={() => {}} />);
+  it("takes the accent fill and no reason when the draft is ready", () => {
+    const html = control(READY);
 
+    expect(html).toContain("btn-primary");
+    expect(html).not.toContain("btn-secondary");
     expect(html).not.toContain("aria-disabled");
     expect(html).not.toContain("aria-describedby");
-  });
-
-  it("renders no reason line at all for a clear, permitted draft", () => {
-    expect(renderToStaticMarkup(<PublishReasonLine canPublish={true} blocked={false} />)).toBe("");
+    expect(reasonOf(READY)).toBe("");
   });
 
   // The reason is the action cluster's own leading item, which is what holds
@@ -630,7 +666,7 @@ describe("The Publish control's permission gate", () => {
   // holds Test and Publish. A reason placed ahead of the cluster would put
   // the cluster's own wrapper there too, and the count would read two.
   it("renders the reason as the action cluster's leading item, ahead of Test", () => {
-    const html = renderHeader({ canPublish: false });
+    const html = renderHeader({ actions: { publishGate: DENIED } });
     const reasonAt = html.indexOf('id="studio-publish-reason"');
     const testAt = html.indexOf(">Test<");
 
@@ -640,52 +676,50 @@ describe("The Publish control's permission gate", () => {
   });
 
   it("keeps the blocked reason in that same place", () => {
-    const html = renderHeader({ issues: [issue("cel")] });
+    const html = renderHeader({ actions: { publishGate: ONE_BLOCK } });
     const reasonAt = html.indexOf('id="studio-publish-reason"');
     const testAt = html.indexOf(">Test<");
 
-    expect(html).toContain("Blocked by an open issue");
+    expect(html).toContain("1 check blocks publishing");
     expect(testAt).toBeGreaterThan(reasonAt);
     expect(html.slice(reasonAt, testAt).match(/<div/g) ?? []).toHaveLength(1);
   });
+});
 
-  // A blocking issue names itself before the click, rather than only inside
-  // the dialog the click opens (`studio-publish`). The control stays operable
-  // either way: a blocked draft is still publishable.
-  it("names the blocking reason on the line, and leaves the control operable", () => {
-    const control = renderToStaticMarkup(<PublishNavControl canPublish={true} blocked={true} publishing={false} onPublish={() => {}} />);
-    const reason = renderToStaticMarkup(<PublishReasonLine canPublish={true} blocked={true} />);
+describe("The Publish control on a blocked draft", () => {
+  it("draws outlined, with the count as its reason and no aria-disabled", () => {
+    const html = control(ONE_BLOCK);
 
-    expect(reason).toContain("Blocked by an open issue");
-    expect(control).not.toContain("aria-disabled");
-    expect(control).not.toContain('disabled=""');
+    expect(html).toContain("btn-secondary");
+    expect(html).not.toContain("btn-primary");
+    expect(html).not.toContain("aria-disabled");
+    expect(html).not.toContain('disabled=""');
+    expect(reasonOf(ONE_BLOCK)).toContain("1 check blocks publishing");
   });
 
-  it("points aria-describedby at the blocking reason too, by that element's own id", () => {
-    const control = renderToStaticMarkup(<PublishNavControl canPublish={true} blocked={true} publishing={false} onPublish={() => {}} />);
-    const reason = renderToStaticMarkup(<PublishReasonLine canPublish={true} blocked={true} />);
+  it("reads the plural for two blocking rows", () => {
+    expect(reasonOf(TWO_BLOCKS)).toContain("2 checks block publishing");
+  });
 
-    const described = /aria-describedby="([^"]+)"/.exec(control);
+  it("points aria-describedby at the blocking reason, by that element's own id", () => {
+    const described = /aria-describedby="([^"]+)"/.exec(control(ONE_BLOCK));
+
     expect(described).not.toBeNull();
-    expect(reason).toContain(`id="${described![1]}"`);
+    expect(reasonOf(ONE_BLOCK)).toContain(`id="${described![1]}"`);
   });
 
-  // The two reasons share one slot and one register, and part on tone alone:
-  // the blocked one names an issue the draft carries, so it takes the refusal
-  // color. What a static render sees is the class list, which must differ.
-  it("parts the blocked reason from the permission reason by class", () => {
-    const cls = (html: string) => /class="([^"]*)"/.exec(html)?.[1];
-    const blocked = cls(renderToStaticMarkup(<PublishReasonLine canPublish={true} blocked={true} />));
-    const denied = cls(renderToStaticMarkup(<PublishReasonLine canPublish={false} blocked={false} />));
-
-    expect(blocked).toBeDefined();
-    expect(denied).toBeDefined();
-    expect(blocked).not.toBe(denied);
+  // The blocked reason names an issue the draft carries, so it takes the
+  // refusal color. The permission and no-step reasons stay muted. A static
+  // render sees the class list, which must differ.
+  it("parts the blocked reason from the permission and no-step reasons by class", () => {
+    expect(cls(reasonOf(ONE_BLOCK))).toBe(cls(reasonOf(TWO_BLOCKS)));
+    expect(cls(reasonOf(ONE_BLOCK))).not.toBe(cls(reasonOf(DENIED)));
+    expect(cls(reasonOf(NEEDS_STEP))).toBe(cls(reasonOf(DENIED)));
   });
 
-  it("still publishes when activated while blocked but permitted", () => {
+  it("calls the publish handler when activated, so the caller routes the press", () => {
     let published = 0;
-    const button = PublishNavControl({ canPublish: true, blocked: true, publishing: false, onPublish: () => published++ });
+    const button = PublishNavControl({ gate: ONE_BLOCK, publishing: false, onPublish: () => published++ });
     (button.props as { onClick: () => void }).onClick();
 
     expect(published).toBe(1);
@@ -693,58 +727,25 @@ describe("The Publish control's permission gate", () => {
 });
 
 describe("The Publish control on a draft with no step yet", () => {
-  const cls = (html: string) => /class="([^"]*)"/.exec(html)?.[1];
+  it("draws outlined with no aria-disabled, and the reason on the muted line the control points at", () => {
+    const html = control(NEEDS_STEP);
+    const reason = reasonOf(NEEDS_STEP);
 
-  it("renders unavailable, with the reason on the muted line the control points at", () => {
-    const control = renderToStaticMarkup(
-      <PublishNavControl canPublish={true} blocked={false} noStepYet={true} publishing={false} onPublish={() => {}} />,
-    );
-    const reason = renderToStaticMarkup(<PublishReasonLine canPublish={true} blocked={false} noStepYet={true} />);
-
-    expect(control).toContain('aria-disabled="true"');
-    expect(control).not.toContain('disabled=""');
+    expect(html).toContain("btn-secondary");
+    expect(html).not.toContain("aria-disabled");
+    expect(html).not.toContain('disabled=""');
     expect(reason).toContain("Publish needs a first step");
-    const described = /aria-describedby="([^"]+)"/.exec(control);
+    const described = /aria-describedby="([^"]+)"/.exec(html);
     expect(described).not.toBeNull();
     expect(reason).toContain(`id="${described![1]}"`);
   });
 
-  it("takes the muted style of the permission reason, not the blocked one", () => {
-    const needsStep = cls(renderToStaticMarkup(<PublishReasonLine canPublish={true} blocked={false} noStepYet={true} />));
-    const denied = cls(renderToStaticMarkup(<PublishReasonLine canPublish={false} blocked={false} />));
-    const blocked = cls(renderToStaticMarkup(<PublishReasonLine canPublish={true} blocked={true} />));
-
-    expect(needsStep).toBe(denied);
-    expect(needsStep).not.toBe(blocked);
-  });
-
-  it("names only the permission reason when the actor also lacks the permission", () => {
-    const reason = renderToStaticMarkup(<PublishReasonLine canPublish={false} blocked={false} noStepYet={true} />);
-
-    expect(reason).toContain("Needs the publish permission for this process");
-    expect(reason).not.toContain("Publish needs a first step");
-  });
-
-  it("sends no request and opens no dialog when activated", () => {
+  it("calls the publish handler when activated, so the caller routes the press", () => {
     let published = 0;
-    const button = PublishNavControl({
-      canPublish: true,
-      blocked: false,
-      noStepYet: true,
-      publishing: false,
-      onPublish: () => published++,
-    });
+    const button = PublishNavControl({ gate: NEEDS_STEP, publishing: false, onPublish: () => published++ });
     (button.props as { onClick: () => void }).onClick();
 
-    expect(published).toBe(0);
-  });
-
-  it("offers the control again once a step exists", () => {
-    const html = renderToStaticMarkup(
-      <PublishNavControl canPublish={true} blocked={false} noStepYet={false} publishing={false} onPublish={() => {}} />,
-    );
-
-    expect(html).not.toContain("aria-disabled");
+    expect(published).toBe(1);
   });
 });
 
@@ -1111,5 +1112,58 @@ describe("The process name", () => {
     const html = renderHeader({ draft: { baseLocale: "en", key: "k" }, contentLocale: "de" });
 
     expect(html).toContain('placeholder="(untitled process)"');
+  });
+
+  const STEP_ID = "step_00000000-0000-4000-8000-000000000001";
+  const endStep = { id: STEP_ID, key: "s", label: { en: "Start" }, type: "task", terminal: true, paths: [] };
+  const bodyOf = (over: Record<string, unknown>) =>
+    ({ key: "invoice", label: {}, baseLocale: "en", fields: [], workflow: { initialStep: STEP_ID, steps: [endStep] }, ...over }) as unknown as Draft;
+  const barFor = (body: Draft, contentLocale = "en") =>
+    renderHeader({ draft: body as DraftContextValue["draft"], issues: runValidation(body, undefined, {}, {}).issues, contentLocale });
+
+  it("stands the name sentence under the leading row and ties the input to it", () => {
+    const html = barFor(bodyOf({}));
+    const sentence = html.indexOf("The process needs a name in English.");
+
+    expect(sentence).toBeGreaterThan(html.indexOf("studio-header-bar-menu-trigger"));
+    expect(sentence).toBeLessThan(html.indexOf("</header>"));
+    const list = html.slice(html.indexOf('id="process-header-name-check"'));
+    expect(list.slice(0, list.indexOf("</ul>"))).toContain("The process needs a name in English.");
+    const input = html.match(/<input[^>]*aria-label="Process name"[^>]*>/)![0];
+    expect(input).toContain('aria-invalid="true"');
+    expect(input).toContain('aria-describedby="process-header-name-check"');
+  });
+
+  it("gives a named draft's input neither attribute and prints a key issue in the second list", () => {
+    const named = barFor(bodyOf({ label: { en: "Invoice" } }));
+    const namedInput = named.match(/<input[^>]*aria-label="Process name"[^>]*>/)![0];
+    expect(namedInput).not.toContain("aria-invalid");
+    expect(namedInput).not.toContain("aria-describedby");
+
+    const body = bodyOf({ label: { en: "Invoice" }, key: undefined });
+    const keyIssue = runValidation(body, undefined, {}, {}).issues.find((i) => i.entityId === "process" && i.loc !== "label");
+    expect(keyIssue).toBeDefined();
+    const html = barFor(body);
+    const lists = html.slice(html.indexOf('class="issue-list'), html.indexOf("</header>")).split("</ul>");
+    expect(lists.some((l) => l.includes(keyIssue!.sentence!.replace(/'/g, "&#x27;")))).toBe(true);
+    expect(html).not.toContain('id="process-header-name-check"');
+    // The key sentence stands in the one list, so the second list is the only list.
+    expect(html.match(/<ul[^>]*issue-list/g)).toHaveLength(1);
+  });
+
+  it("names English for a draft edited in de on an en base, and prints no locale code", () => {
+    const html = barFor(bodyOf({ label: { de: "Rechnung" } }), "de");
+    const bar = html.slice(0, html.indexOf("</header>"));
+
+    expect(bar).toContain("needs a name in English.");
+    const block = bar.slice(bar.indexOf("<ul"));
+    expect(block).not.toMatch(/\b(en|de)\b/);
+  });
+
+  it("draws no sentence block for a draft with no process issue", () => {
+    const html = barFor(bodyOf({ label: { en: "Invoice" } }));
+
+    expect(html).not.toContain("issue-list");
+    expect(html.slice(html.indexOf("studio-header-bar-menu-trigger"), html.indexOf("</header>"))).not.toContain("<ul");
   });
 });

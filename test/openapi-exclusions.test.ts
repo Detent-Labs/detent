@@ -74,7 +74,7 @@ test("the self-scoped account routes are documented, each needing a token and no
   // Any session reaches these two, and they administer nobody, so the `admin/*`
   // exclusion does not cover them.
   expect(documentedPaths).toContain("/account/me");
-  const entry = DOC.slice(DOC.indexOf("  /account/me:"), DOC.indexOf("  /livez:"));
+  const entry = DOC.slice(DOC.indexOf("  /account/me:"), DOC.indexOf("  /account/password:"));
   expect(entry).toContain("get:");
   expect(entry).toContain("patch:");
   // Two statements of the auth requirement, one per method. Neither carries the
@@ -87,8 +87,45 @@ test("the self-scoped account routes are documented, each needing a token and no
 test("neither account route claims a 404", () => {
   // A resolvable actor the engine holds no local account for reads as
   // federated, not as missing, so the read answers 200 and the write 403.
-  const entry = DOC.slice(DOC.indexOf("  /account/me:"), DOC.indexOf("  /livez:"));
+  const entry = DOC.slice(DOC.indexOf("  /account/me:"), DOC.indexOf("  /account/password:"));
   expect(entry).not.toContain('"404"');
+});
+
+/** The text of one path entry, up to the next path key. */
+const entryOf = (path: string): string => {
+  const start = DOC.indexOf(`\n  ${path}:\n`);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const next = DOC.slice(start + 1).search(/\n {2}\/[^\s:]*:\n/);
+  return DOC.slice(start, next < 0 ? undefined : start + 1 + next);
+};
+
+// Requirement "The document covers the account password routes" (change
+// password-change-at-login). The live spec's route list does not carry these
+// two until the change archives, so the test names them directly.
+test("the account password routes are documented under their method and path", () => {
+  const required: Array<[string, string]> = [
+    ["POST", "/account/password"],
+    ["GET", "/account/password-policy"],
+  ];
+  const missing = required
+    .filter(([method, path]) => !documentedMethods.get(path)?.has(method))
+    .map(([method, path]) => `${method} ${path}`);
+  expect(missing).toEqual([]);
+});
+
+test("the login entry describes the session answer and the change answer", () => {
+  const login = entryOf("/auth/login");
+  expect(login).toContain("passwordChangeRequired");
+  expect(login).toContain("PasswordChangeRequired");
+  expect(login).toContain("LoginResponse");
+});
+
+test("only the login and the password change list 429", () => {
+  const listing = [...documentedMethods.keys()].filter((path) => {
+    const real = documentedPaths.find((p) => normalise(p) === path)!;
+    return entryOf(real).includes('"429"');
+  });
+  expect(listing.sort()).toEqual(["/account/password", "/auth/login"]);
 });
 
 test("the draft save and the three visibility writes are documented", () => {

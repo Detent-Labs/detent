@@ -246,7 +246,7 @@ scheme swaps the primitives and keeps every semantic role in place.
 ### Primary
 
 - **Docket Red** (`#d42b11` light, `#ff563c` dark): the state stamp, and the
-  one filled action per screen. It also draws the focus ring, the required
+  one filled action a screen may carry. It also draws the focus ring, the required
   marker, both selection marks, and the fill in a measuring rule. It marks. It
   never grounds a surface. The light value is a darkened vermilion. It is cut
   to the point that clears 4.5:1 at 11px.
@@ -298,8 +298,8 @@ has a single consumer and no ramp behind it.
 
 ### Named Rules
 
-**The Stamp Rule.** The accent marks state, selection, and one primary action
-per screen. It never becomes the ground under content.
+**The Stamp Rule.** The accent marks state, selection, and at most one primary
+action per screen. It never becomes the ground under content.
 
 **The Five Tones Rule.** A stamp has five tones and no sixth. Adding one is a
 design change. A single screen never decides it.
@@ -443,7 +443,7 @@ marks a field kind the catalog lacks, the drop target at a form's tail, and a
 suggested role. A form card miniature draws one for an entry that a condition
 makes required. The process name in the header bar takes a dashed underline
 while an author can still rename it in place. On the canvas, a dash marks a
-manual path and the keyboard focus ring.
+manual path, the keyboard focus ring and a pending step's node.
 
 A selection mark is a separate class of rule, drawn in the accent:
 
@@ -478,8 +478,10 @@ mono face and the stamp, never from the control itself.
 ### Buttons
 
 - **Shape:** square (0px), a 1px transparent border, 8px by 14.4px padding.
-- **Primary:** accent fill, paper text. One per screen. Hover `#dd2b0f`,
-  active `#ae1800`.
+- **Primary:** accent fill, paper text. At most one per screen, and only while
+  a press would run it. Otherwise the action draws as a secondary button at full
+  strength, so a blocked screen has no filled action. Hover `#dd2b0f`, active
+  `#ae1800`.
 - **Secondary:** transparent, ink text, divider border. Hover washes ink at
   7%, active at 14%. A check row's Fix is the one secondary button in a studio
   row. It is that row's one act, so it reads as a button and not as a row of
@@ -760,6 +762,9 @@ own.
   units outward from the border and 6 inward. An end handle's target is a
   transparent circle of radius 12, above every point target.
 - **Focus:** a 2px dashed accent ring around the step.
+- **Pending step:** a 180 by 60 rectangle on paper with a 1.5px dashed slate
+  stroke. It takes no accent, so it never reads as a focused step. It holds
+  the step's name input, whose text stays at 14px at any zoom.
 - **Marquee:** a 1px dashed accent box over the accent at 8%.
 
 The two structural rule weights govern the page. The canvas draws its own
@@ -833,7 +838,8 @@ design change.
 ### Do:
 
 - **Do** keep every radius at `0px`.
-- **Do** give a screen exactly one filled primary action.
+- **Do** give a screen at most one filled primary action, and only while a
+  press would run it.
 - **Do** print a machine value in mono. That means an id, a hash, a version, a
   role name, CEL, or a figure in a column.
 - **Do** name a state with a stamp in one of the five tones.

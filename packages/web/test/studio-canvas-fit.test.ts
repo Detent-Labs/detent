@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
-import { computeFit, fitInsets, revealPan, zoomAbout, ZOOM_KEY_FACTOR, MAX_SCALE, MIN_SCALE, FIT_GUTTER, type Box, type Insets, type Fit } from "../src/areas/studio/canvas/fit.js";
+import { autoFitOnShow, computeFit, fitInsets, revealPan, zoomAbout, ZOOM_KEY_FACTOR, MAX_SCALE, MIN_SCALE, FIT_GUTTER, type Box, type Insets, type Fit } from "../src/areas/studio/canvas/fit.js";
 
 /**
  * Where the content box lands on screen, in the element's own pixel space.
@@ -316,5 +316,42 @@ describe("canvas frame: clips instead of scrolling", () => {
 
   it("passes overflow: \"clip\" to Panzoom", () => {
     expect(/Panzoom\(el, \{[^}]*?overflow: "clip"/s.test(source)).toBe(true);
+  });
+});
+
+describe("autoFitOnShow: the automatic fit runs once, on the first show", () => {
+  /** Walks one mount's renders as `CanvasView`'s effect does and counts the fits. */
+  function fitsOver(renders: { visible: boolean; steps: number }[]): number {
+    let latched = false;
+    let fits = 0;
+    for (const { visible, steps } of renders) {
+      const step = autoFitOnShow(latched, visible, steps);
+      if (step === "wait") continue;
+      latched = true;
+      if (step === "fit") fits += 1;
+    }
+    return fits;
+  }
+
+  it("fits a draft that opens with steps, once", () => {
+    expect(fitsOver([{ visible: true, steps: 2 }, { visible: true, steps: 3 }])).toBe(1);
+  });
+
+  it("fits nothing in a mount whose draft opened empty, when steps arrive later", () => {
+    expect(autoFitOnShow(false, true, 0)).toBe("latch");
+    expect(fitsOver([{ visible: true, steps: 0 }, { visible: true, steps: 1 }, { visible: true, steps: 2 }])).toBe(0);
+  });
+
+  it("waits while the canvas is hidden, then fits on the first show", () => {
+    expect(autoFitOnShow(false, false, 0)).toBe("wait");
+    expect(fitsOver([{ visible: false, steps: 0 }, { visible: false, steps: 1 }, { visible: true, steps: 1 }])).toBe(1);
+  });
+
+  it("is what CanvasView's effect reads", () => {
+    const source = readFileSync(new URL("../src/areas/studio/canvas/CanvasView.tsx", import.meta.url), "utf8");
+    // The latch, the wait return before it and the fit after it, in one sequence.
+    expect(source).toMatch(
+      /autoFitOnShow\(hasFitOnLoad\.current, visible, nodePositions\.length\);\s*if \(step === "wait"\) return;\s*hasFitOnLoad\.current = true;\s*if \(step === "fit"\) fitToView\(\);/,
+    );
   });
 });

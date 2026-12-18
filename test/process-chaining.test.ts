@@ -6,6 +6,7 @@
  * action positions, and dead-lettering on repeated failure. DB-backed cases
  * skip when DATABASE_URL is unset — a skip is visible, a false green is not.
  */
+import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, beforeAll } from "bun:test";
 import { sql, initSchema, createInstance } from "../src/engine/store.js";
 import { startInstance, commitManualTransition, cancelInstance } from "../src/engine/transition.js";
@@ -479,7 +480,7 @@ const unresolvedEvents = async (instanceId: string): Promise<{ event: Record<str
 };
 
 const newUserId = async (label: string): Promise<string> =>
-  (await createUser(`pc-${label}-${crypto.randomUUID()}@example.com`, "pw", [])).userId;
+  (await createUser(`pc-${label}-${crypto.randomUUID()}@example.com`, TEST_PASSWORD, [])).userId;
 
 /**
  * Publish an assigned target and an actor chaining into it, submit the actor,

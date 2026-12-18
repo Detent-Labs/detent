@@ -54,9 +54,10 @@ export interface EditorIssue {
    * placing a check inside one entity needs the part that resolution drops.
    * The Fields view's zones read it through `panels/fieldCheckZone.ts`. */
   loc: string;
-  /** The message is one whole sentence for a person: the process's own name gap.
-   * The structural banner (`showsStructuralBanner`) does not stand for it. */
-  plain?: true;
+  /** The check has a place of its own: `checkPlace` answered a surface that
+   * prints it, not the JSON surface and not nothing. The structural banner
+   * (`showsStructuralBanner`) does not stand for a placed Zod issue. */
+  placed?: true;
   /** One sentence an author can act on (`draft/checkSentence.ts`). `runValidation`
    * fills it for every issue; a hand-built issue may omit it. */
   sentence?: string;

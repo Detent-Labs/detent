@@ -7,6 +7,7 @@ issue in the loaded draft. It is the one place an author sees everything
 holding a publish back.
 
 ## Requirements
+
 ### Requirement: The Checks tab lists every open issue by subject
 
 The Checks tab SHALL carry the full list. It SHALL hold one row per open issue.
@@ -353,8 +354,6 @@ one of them.
 - **THEN** the sentence stands at the masthead's end
 - **AND** the Checks tab lists the same check
 
-
-
 ### Requirement: A draft with no step yet shows a start state
 
 A draft whose step list is empty SHALL read as a start state. Its missing
@@ -404,17 +403,19 @@ the subjects SHALL follow.
 
 A draft that holds a step but no base-locale name SHALL report that gap as
 one open issue. The issue SHALL read as one sentence: the process needs a
-name. The sentence SHALL name the field at the top of the page. It SHALL
-stand in the header bar beside the name. There it SHALL print no source label. It
-SHALL count as a blocker, and the rail SHALL list it under Before publishing.
+name in the base language. The sentence SHALL name the name box at the top of
+the page. It SHALL stand in the header bar, under the name. There it SHALL print no
+source label. It SHALL count as a blocker, and the rail SHALL list it under
+Before publishing.
 
 #### Scenario: A stepped, unnamed draft shows the name sentence
 
 - **WHEN** a draft holds one named end step, and its own name is empty in
   the base locale
-- **THEN** the header bar shows the sentence that the process needs a name
+- **THEN** the header bar shows, under the name, the sentence "The process
+  needs a name in English. Type it in the name box at the top of the page."
 - **AND** no source label stands beside it there
-- **AND** no text reads "missing baseLocale"
+- **AND** no text in the header bar reads "missing baseLocale"
 
 #### Scenario: The name sentence counts as a blocker
 
@@ -425,7 +426,7 @@ SHALL count as a blocker, and the rail SHALL list it under Before publishing.
 
 #### Scenario: Typing a name clears the sentence
 
-- **WHEN** an author types a name into the header bar's name field
+- **WHEN** an author types a name into the header bar's name box
 - **THEN** the sentence leaves the header bar and the rail
 
 ### Requirement: The rail reports two view-flag stopping states
@@ -621,8 +622,6 @@ another section. Zones open none, so no check hides.
 - **THEN** both checks stand at once, and neither waits on the author opening
   anything
 
-
-
 ### Requirement: Chaining targets load from one process list per mount
 
 The studio SHALL read the process list once per mount of the process surface. Every `process.start` site SHALL share that read. It SHALL read a version body only for a `processId` that list holds. A `processId` absent from the list SHALL send no request. The studio SHALL NOT remember a failed read of the list or of a body. The next draft change SHALL try again.
@@ -705,3 +704,30 @@ A kind switch to a call keeps the step's `assignment`, and that step stands no W
 - **WHEN** a step holding a group strategy with no `groupId` switches to a call to another process and compiles
 - **THEN** the rail's row names the JSON surface
 - **AND** its Fix opens the JSON surface
+
+### Requirement: A name check names the base language
+
+The process's name check and a step's name check SHALL each name the base
+language, by its English name. The name check stands until the name holds an
+entry in the base language. An entry in another language SHALL leave it
+standing. The language's name SHALL come from the draft's base locale, with
+`en` when the draft names none. It SHALL NOT print the locale code.
+
+#### Scenario: A step's name check names English
+
+- **WHEN** a step on a draft whose base locale is `en` has no name, as the
+  JSON surface can leave it
+- **THEN** its sentence reads "“Step 1” needs a name in English. Type it under
+  Name at the top of its page."
+
+#### Scenario: A German base names German
+
+- **WHEN** a stepped draft's base locale is `de` and the process has no `de`
+  name
+- **THEN** the name sentence reads "The process needs a name in German. Type it
+  in the name box at the top of the page."
+
+#### Scenario: A name in another language leaves the check standing
+
+- **WHEN** the base locale is `en`, and a step carries a `de` name alone
+- **THEN** the step's name check still stands, and names English

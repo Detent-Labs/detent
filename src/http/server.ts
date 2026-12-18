@@ -25,7 +25,7 @@ import { hasBearer, tenantKeyOf, tenantsByIssuer } from "../auth/jwt.js";
 import { serveWebAsset, resolveWebRoot, isNavigationRequest } from "./static.js";
 import { jwtResolver, type IssuerConfig } from "../auth/jwt.js";
 import { handleLogin } from "../auth/login.js";
-import { isActiveUser } from "../auth/users.js";
+import { isLiveSession } from "../auth/users.js";
 import {
   handleCreateInstance,
   handleGetInstanceView,
@@ -56,8 +56,11 @@ import {
   handleAdminOutboxDiscard,
   handleAdminListTimers,
   handleAdminListUsers,
+  handleAdminGetPasswordPolicy,
+  handleAdminPutPasswordPolicy,
   handleAdminCreateUser,
   handleAdminSetUserPassword,
+  handleAdminSetUserPasswordState,
   handleAdminDisableUser,
   handleAdminEnableUser,
   handleAdminSetUserRoles,
@@ -86,7 +89,7 @@ import {
   handleRevokePermissionGrant,
   handleGetUiStrings,
 } from "./admin-routes.js";
-import { handleGetAccount, handlePatchAccount } from "./account-routes.js";
+import { handleGetAccount, handlePatchAccount, handleChangePassword, handleGetPasswordPolicy } from "./account-routes.js";
 import {
   handleReportingListProcesses,
   handleReportingCycleTime,
@@ -429,7 +432,7 @@ export function resolveAuthResolver(
     issuers,
     // `db` arrives per call: an actor's liveness is a fact of that actor's own
     // tenant, and a handle bound here would check one directory for every tenant.
-    isActiveAccount: (userId, db) => isActiveUser(userId, db),
+    isActiveAccount: (userId, issuedAt, db) => isLiveSession(userId, issuedAt, db),
   });
 }
 
@@ -601,7 +604,11 @@ export function createServer(
              // `db` is already this host's tenant, resolved by the dispatcher, so
              // the password verifies against that tenant's own directory and the
              // token it mints names that tenant.
-             handleLogin(req, secret, db, clientAddress, tenantOf?.(req)) } satisfies Route]),
+             handleLogin(req, secret, db, clientAddress, tenantOf?.(req)) } satisfies Route,
+         // Answers with a session token, so it needs the signing key as the login does.
+         { method: "POST", segments: seg("/account/password"),
+           handler: (_p: string[], req: Request, _c: string | undefined, db: SQL) =>
+             handleChangePassword(req, resolver, secret, db, tenantOf?.(req)) } satisfies Route]),
     // Resolves no actor and requires no role, the way `POST /auth/login` above
     // does: the login screen renders before a token exists, so its own wording
     // must be fetchable without one. It belongs in this table rather than
@@ -662,6 +669,8 @@ export function createServer(
       handler: (_p, req, _c, db) => handleGetAccount(req, resolver, db) },
     { method: "PATCH", segments: seg("/account/me"),
       handler: (_p, req, _c, db) => handlePatchAccount(req, resolver, db) },
+    { method: "GET", segments: seg("/account/password-policy"),
+      handler: (_p, req, _c, db) => handleGetPasswordPolicy(req, resolver, db) },
     { method: "GET", segments: seg("/admin/outbox"),
       handler: (_p, req, _c, db) => handleAdminListOutbox(req, resolver, db) },
     { method: "POST", segments: seg("/admin/outbox/:idempotencyKey/retry"),
@@ -676,6 +685,8 @@ export function createServer(
       handler: (_p, req, _c, db) => handleAdminCreateUser(req, resolver, db) },
     { method: "POST", segments: seg("/admin/users/:userId/password"),
       handler: (p, req, _c, db) => handleAdminSetUserPassword(p[0]!, req, resolver, db) },
+    { method: "PATCH", segments: seg("/admin/users/:userId/password-state"),
+      handler: (p, req, _c, db) => handleAdminSetUserPasswordState(p[0]!, req, resolver, db) },
     { method: "POST", segments: seg("/admin/users/:userId/disable"),
       handler: (p, req, _c, db) => handleAdminDisableUser(p[0]!, req, resolver, db) },
     { method: "POST", segments: seg("/admin/users/:userId/enable"),
@@ -686,6 +697,10 @@ export function createServer(
       handler: (p, req, _c, db) => handleAdminSetUserManager(p[0]!, req, resolver, db) },
     { method: "PATCH", segments: seg("/admin/users/:userId/name"),
       handler: (p, req, _c, db) => handleAdminSetUserName(p[0]!, req, resolver, db) },
+    { method: "GET", segments: seg("/admin/password-policy"),
+      handler: (_p, req, _c, db) => handleAdminGetPasswordPolicy(req, resolver, db) },
+    { method: "PUT", segments: seg("/admin/password-policy"),
+      handler: (_p, req, _c, db) => handleAdminPutPasswordPolicy(req, resolver, db) },
     { method: "GET", segments: seg("/admin/groups"),
       handler: (_p, req, _c, db) => handleAdminListGroups(req, resolver, db) },
     { method: "POST", segments: seg("/admin/groups"),

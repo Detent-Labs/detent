@@ -7,6 +7,8 @@ import { CanvasView } from "../src/areas/studio/canvas/CanvasView.js";
 import { t } from "../src/areas/studio/catalog.js";
 import type { Draft } from "../src/areas/studio/draft/types.js";
 import type { StepGroup } from "../src/areas/studio/canvas/groups.js";
+import { PendingStepNode } from "../src/areas/studio/canvas/PendingStepNode.js";
+import type { PendingStep } from "../src/areas/studio/draft/pendingStep.js";
 
 /**
  * What a screen reader and a keyboard find on the canvas, read off the markup
@@ -76,7 +78,7 @@ const GROUPS: StepGroup[] = [
   { id: "group_outcome", stepIds: ["step_approve", "step_archive"], name: "Outcome", collapsed: true },
 ];
 
-function renderCanvas(): string {
+function renderCanvas(pendingStep?: PendingStep): string {
   return renderToStaticMarkup(
     <DraftProvider initial={DRAFT} token="token">
       <CanvasView
@@ -95,6 +97,7 @@ function renderCanvas(): string {
         onWaypointsChange={() => {}}
         groups={GROUPS}
         onGroupsChange={() => {}}
+        pendingStep={pendingStep}
       />
     </DraftProvider>,
   );
@@ -440,5 +443,63 @@ describe("the way-out menu's markup", () => {
     const separator = MENU.inner.indexOf('role="separator"');
     expect(separator).toBeGreaterThan(MENU.inner.indexOf("Reject"));
     expect(separator).toBeLessThan(MENU.inner.indexOf(t("canvas.wayOutMenuNewStep")));
+  });
+});
+
+describe("the pending step's markup on the canvas", () => {
+  const PENDING: PendingStep = { origin: "bar", kind: "task", at: { x: 0, y: 400 }, returnFocus: { kind: "canvas" } };
+  const PENDING_CANVAS = elementsOf(renderCanvas(PENDING), (openTag) => isTag(openTag, "svg", "svg"))[0];
+
+  // The input exists only while a pending step stands, and it is the one text
+  // input the canvas then holds. A second would join the roving tab order.
+  it("holds one text input, labelled New step, while one pending step stands", () => {
+    const inputs = tagsOf(PENDING_CANVAS.inner).filter((tag) => tag.open && tag.name === "input");
+    expect(inputs.length).toBe(1);
+    expect(attr(inputs[0].text, "type")).toBe("text");
+    const id = attr(inputs[0].text, "id");
+    const labels = elementsOf(PENDING_CANVAS.inner, (openTag) => openTag.startsWith("<label ") && attr(openTag, "for") === id);
+    expect(labels.map((label) => label.inner)).toEqual([t("pendingStep.task")]);
+    expect(t("pendingStep.task")).toBe("New step");
+  });
+
+  // The label names the kind: an end from the bar's menu reads "New end".
+  it("labels an end's pending input New end", () => {
+    const end = elementsOf(
+      renderCanvas({ origin: "bar", kind: "end", at: { x: 0, y: 400 }, returnFocus: { kind: "element", id: "caret" } }),
+      (openTag) => isTag(openTag, "svg", "svg"),
+    )[0];
+    const labels = elementsOf(end.inner, (openTag) => openTag.startsWith("<label "));
+    expect(labels.map((label) => label.inner)).toEqual(["New end"]);
+  });
+
+  // Nothing that counts steps may count the pending node.
+  it("draws the pending node with no canvas-node class and no step id", () => {
+    const host = elementsOf(PENDING_CANVAS.inner, (openTag) => openTag.includes("data-pending-step"))[0];
+    expect(host).toBeDefined();
+    expect(attr(host.open, "class")).toBeUndefined();
+    expect(attr(host.open, "data-step-id")).toBeUndefined();
+    expect(elementsOf(PENDING_CANVAS.inner, (openTag) => isTag(openTag, "g", "canvas-node")).length).toBe(3);
+  });
+
+  // The hint is the input's description, visually hidden on the node.
+  it("describes the input by the hint", () => {
+    const input = tagsOf(PENDING_CANVAS.inner).find((tag) => tag.open && tag.name === "input");
+    const hintId = attr(input?.text ?? "", "aria-describedby");
+    const hint = elementsOf(PENDING_CANVAS.inner, (openTag) => attr(openTag, "id") === hintId)[0];
+    expect(hint?.inner).toBe(t("pendingStep.hint"));
+  });
+
+  // At a 40 % zoom the input's text would read at about 5px. Its box scales by
+  // the inverse of the zoom, and the dashed box keeps the canvas scale.
+  it("scales the input's box by 2.5 at a zoom of 0.4", () => {
+    const html = renderToStaticMarkup(
+      <svg>
+        <PendingStepNode kind="task" at={{ x: 0, y: 0 }} zoom={0.4} onCommit={() => {}} onClear={() => {}} onEscape={() => {}} />
+      </svg>,
+    );
+    const scaled = elementsOf(html, (openTag) => openTag.startsWith("<g ") && attr(openTag, "transform") === "scale(2.5)");
+    expect(scaled.length).toBe(1);
+    expect(scaled[0].inner).toContain("<input");
+    expect(scaled[0].inner).not.toContain("<rect");
   });
 });
