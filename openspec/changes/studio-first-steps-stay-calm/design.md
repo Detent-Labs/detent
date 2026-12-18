@@ -454,7 +454,7 @@ in the order the delta lists them. Every other requirement takes a MODIFIED bloc
 that keeps every scenario. The new rules that fit no existing requirement come as
 ADDED.
 
-Five MODIFIED blocks keep a live rule true beside the new ones.
+Six MODIFIED blocks keep a live rule true beside the new ones.
 
 - In `studio-canvas`, "A step's key auto-derives from its label on the step page"
   names the step page alone. A pending step's input now writes a label too.
@@ -467,6 +467,11 @@ Five MODIFIED blocks keep a live rule true beside the new ones.
 - `studio-app` "A LocalizedText entry missing the current locale draws an inline
   warning" said the bar keeps one row. A process check now adds a second row
   inside the bar.
+<!-- antislop: allow synonym-rotation -->
+<!-- Why: the line quotes the live requirement name verbatim. -->
+- `studio-canvas` "The canvas centers the graph automatically the first time a
+  draft's steps render" waited for the first step. An empty draft now counts as
+  fitted (D19).
 
 ### D17. Records
 
@@ -514,6 +519,25 @@ during naming then keeps the text at 14px.
 
 *Alternative rejected:* zoom the canvas to 100 % when naming starts. The author
 loses the view they chose, and the zoom jumps under the pointer.
+
+### D19. An empty draft counts as fitted
+
+The owner settled this on 2026-12-18. The live spec ran the automatic fit when a
+draft's first step appeared. On an empty draft that pan moved the first named
+step 82px left at 1440 px and 90px left at 1024 px. The pending node no longer
+stood where the step landed. The second step then landed 280px right of the
+first, where the walk expects 200px.
+
+The fit now latches the first time the canvas shows. A draft that shows with
+steps fits, as before. A draft that shows empty counts as fitted, so no later step
+in that mount moves the canvas. A canvas that first shows after steps arrive on
+another tab still fits. The rule lives in `canvas/fit.ts::autoFitOnShow`.
+
+*Alternative rejected:* keep the fit on the first step, and correct the browser
+walk. The first step would still jump on Enter, against this change's aim.
+
+*Side effect:* a JSON surface Apply that fills an empty draft no longer frames
+the graph. "Fit to view" still does.
 
 ## Risks / Trade-offs
 

@@ -688,3 +688,52 @@ Focus SHALL then move to the new way out, and the live region SHALL announce it.
 - **AND** the keyboard author presses Enter on "Review"
 - **THEN** a way out from "Review" back to "Review" exists, as a drop on
   "Review" adds
+
+<!-- Why: a MODIFIED heading repeats the live heading verbatim, and "render" is its word. -->
+<!-- antislop: allow synonym-rotation -->
+### Requirement: The canvas centers the graph automatically the first time a draft's steps render
+
+The canvas SHALL run "fit to view" once, automatically, the first time it
+shows a draft that holds steps. The pass SHALL frame the graph as
+an explicit "fit to view" does.
+
+A draft that shows with no steps SHALL count as fitted. Its pan and zoom stay
+at the default, and no step added later in that mount SHALL trigger the pass.
+
+After the pass, an edit SHALL NOT trigger it again. The author's own pan and
+zoom survive.
+
+#### Scenario: A draft with steps centers on open, with no author action
+
+- **WHEN** the author opens a draft holding one or more steps
+- **THEN** the canvas renders already framed, matching an explicit
+  "fit to view" activation, with no action from the author
+
+#### Scenario: A later edit does not re-trigger the automatic fit
+
+- **WHEN** the automatic fit has already run
+- **AND** the author pans, zooms, or edits the graph afterward
+- **THEN** no further automatic fit occurs during that mount
+- **AND** the author's own pan and zoom state persists
+
+#### Scenario: An empty draft renders with no automatic fit
+
+- **WHEN** the author opens a draft with no steps yet
+- **THEN** the canvas renders at its default pan and zoom
+- **AND** no automatic fit runs during that mount
+
+<!-- Why: the owner's ruling names this scenario; the author is the namer. -->
+<!-- antislop: allow passive-voice -->
+#### Scenario: The first step of an empty draft stays where it was named
+
+- **WHEN** the author opens a draft with no steps on the Map tab
+- **AND** presses Add step, types "First" and presses Enter
+- **THEN** the step "First" stands where its pending step stood
+- **AND** the canvas keeps its pan and zoom
+
+#### Scenario: The canvas is fully interactive right after the automatic fit
+
+- **WHEN** the automatic fit has just run on opening a draft
+- **AND** the author starts a drag in canvas space the automatic fit left
+  empty beside the graph
+- **THEN** the drag pans the graph
