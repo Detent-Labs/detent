@@ -371,7 +371,7 @@ shows impact since a ref. After a substantial change lands, re-run
   its own OpenSpec change with the rule delta written down. It does not mean never.
 - A new `ProcessBody` or `Step` field has hand-kept mirrors in the studio. No type check
   ties them to the schema, so a grep for schema consumers misses them. Extend them in the
-  same change. That means `KNOWN_KEYS` in `load-guard.ts`, `PROPERTY_WORDS` and
+  same change. That means `KNOWN_KEYS` in `src/schema/draft-shape.ts`, `PROPERTY_WORDS` and
   `OWNED_LISTS` in `changeSet.ts`, the section arrays in `sectionsFor.ts` and every test
   that lists expected keys or sections. A `toContain` loop inside such a test stays green
   when its list goes stale.

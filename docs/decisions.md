@@ -1376,7 +1376,7 @@ LEAF-1, LOAD-1 and REFUSE-1 are local to this section.
   table skips the elements of a `"strings"` list and checks no leaf. A later
   change could add a checked-string kind and a union/leaf kind to `Shape`,
   then add rows. Anchors: the `Shape` table and its `ponytail:` comment in
-  `packages/web/src/areas/studio/draft/load-guard.ts`,
+  `src/schema/draft-shape.ts`,
   `packages/web/src/areas/studio/panels/ContractPanel.tsx`,
   `packages/web/src/areas/studio/draft/localized-text.ts`.
 
