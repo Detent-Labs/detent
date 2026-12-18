@@ -25,7 +25,7 @@
   Raise `RequestShapeError` with the message format that decision gives. Leave `checkJsonEnvelope` and `restoreSavePoint` as they are.
 - [x] 2.2 Update the comments that say the body stays unparsed. They are the module comment and `checkBaseVersionResolves`' comment in `drafts.ts`.
   The header of `test/drafts.test.ts` says so too.
-- [x] 2.3 Add `test/drafts.test.ts` cases: steps as an object, an object among the outcomes, more than ten issues, an unfinished body that saves.
+- [x] 2.3 Add `test/drafts.test.ts` cases: steps as an object, an object among the outcomes, more than ten issues, a saved unfinished body.
   Assert the stored draft stays unchanged after each refusal.
 - [x] 2.4 Add a `test/http-studio.test.ts` case: a `PUT` whose `label.en` holds a number answers 400 with type `request-shape` and writes nothing.
 - [x] 2.5 Run the full suite. Fix every fixture that saves a body the check now refuses, by giving it the right shape.
