@@ -7957,3 +7957,23 @@ German. Pass: the screen reads in the German voice.
 
 Open a studio screen in the same session. Pass: the screen's text reads in the
 English voice. The register tab and the account menu still read in the German voice.
+
+### Write results on the task screen and the Player (`close-write-path-authorization-gaps`)
+
+Source: `close-write-path-authorization-gaps` task 5.3.
+
+Claim, release and submit now answer a write result, never the instance. The
+screens must read the instance again after each call. This check covers what
+a stale screen would hide.
+
+Open a task as a candidate on a published process. Claim it. Release it. Claim
+it again. Fill the form and submit. Pass: the screen shows the new state after
+each press, and the submit moves the task on.
+
+Open the same step in a second tab and claim it there first. Press Claim in
+the first tab. Pass: the first tab shows the refusal "already claimed". A
+reader still sees the typed refusal.
+
+Open the studio Player on a draft and start a test case as its author. Claim
+the first step and submit it. Pass: the Player shows the next step, and no
+error appears.

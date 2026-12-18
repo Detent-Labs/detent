@@ -276,17 +276,21 @@ paths:
       summary: List instances
       description: >-
         `scope=mine` is open to any authenticated actor and is derived
-        from that actor's id/roles. `scope=started` is open to any
+        from that actor's id/roles. It lists a running instance whose
+        current step assigns the actor. It hides a finished instance's
+        leftover assignment from an actor a visibility revocation names.
+        `scope=started` is open to any
         authenticated actor too, and is derived from that actor's id. It
         lists the instances that actor started, except one that a
         visibility revocation names the actor for. A revoked starter keeps
-        that instance while they hold the claim on its current step, or are
-        a candidate on its current step and nobody holds the claim. A
+        that running instance while they hold the claim on its current step,
+        or are a candidate on its current step and nobody holds the claim. A
         `system:admin` holder keeps every instance they started.
         `scope=visible` is open to any authenticated actor too. It lists
         the instances whose principal set holds the caller, by id, role or
         group, minus those a visibility revocation names the caller for,
-        unless the caller holds a live assignment on the current step.
+        unless the instance runs and the caller holds a live assignment on
+        the current step.
         `scope=all`, and an omitted `scope` alike, require the
         `system:admin` role. With a `processId`, they require the `read`
         permission over that process instead: the `system:admin` role, a
@@ -463,14 +467,16 @@ paths:
       responses:
         "200":
           description: >-
-            The updated instance. On an automatic-cascade loop
+            The write result: the instance's `status` and `transitionSeq`,
+            and the step's assignment while the instance runs. It carries no
+            `data` and no `startedBy`. On an automatic-cascade loop
             (`AutomaticCascadeLoop`) this is still 200: the submit and
             transition already committed, and the body is the resulting
-            (now-`faulted`) view, not an error.
+            (now-`faulted`) write result, not an error.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Instance"
+                $ref: "#/components/schemas/InstanceWriteResult"
         "400":
           description: Request body is not valid JSON, or does not match the expected shape.
           content:
@@ -487,11 +493,12 @@ paths:
           description: >-
             The actor is not the claimant, or on an unassigned step is neither
             the starter nor a `system:admin` holder. On a step with an
-            assignment, type `not-claimed` answers when nobody holds the claim,
-            and type `not-claimant` when another actor holds it. Type
-            `authorization` also answers an instance that does not exist when
-            the actor lacks `system:admin`, and a non-running instance the
-            actor may not read. Its message does not tell these cases apart.
+            assignment, type `not-claimed` answers a reader when nobody holds
+            the claim, and type `not-claimant` when another actor holds it.
+            An actor who may not read the instance gets type `authorization`
+            for every refusal. It also answers an instance that does not exist
+            when the actor lacks `system:admin`. Its message does not tell
+            these cases apart.
           content:
             application/json:
               schema:
@@ -562,10 +569,10 @@ paths:
         "403":
           description: >-
             The actor is not the claimant, or on an unassigned step is neither
-            the starter nor a `system:admin` holder. Type `authorization` also
+            the starter nor a `system:admin` holder. An actor who may not read
+            the instance gets type `authorization` for every refusal. It also
             answers an instance that does not exist when the actor lacks
-            `system:admin`, and a non-running instance the actor may not read.
-            Its message does not tell these cases apart.
+            `system:admin`. Its message does not tell these cases apart.
           content:
             application/json:
               schema:
@@ -596,8 +603,8 @@ paths:
       summary: Claim the instance's current step
       description: >-
         No reserved-role requirement; the actor must be an eligible, unclaimed
-        candidate. On a test instance, the claim also admits the starter and a
-        `system:admin` holder outside that candidate list.
+        candidate. A test instance admits only its starter and a
+        `system:admin` holder, so its other candidates cannot claim it.
       parameters:
         - $ref: "#/components/parameters/instanceId"
       responses:
@@ -618,16 +625,20 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: >-
-            The actor is not an eligible candidate and, on a test instance, is
-            neither its starter nor a `system:admin` holder; or the step is
-            already claimed by someone else. The same answer covers an
+            A reader gets the typed refusal: the actor is not an eligible
+            candidate and, on a test instance, is neither its starter nor a
+            `system:admin` holder, or the step is already claimed by someone
+            else. An actor who may not read the instance gets type
+            `authorization` for every refusal. The same answer covers an
             instance id that exists nowhere, when the actor lacks `system:admin`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: The instance is not running.
+          description: >-
+            The instance is not running and the actor may read it. An actor
+            who may not read it gets the 403 above.
           content:
             application/json:
               schema:
@@ -665,15 +676,19 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: >-
-            The actor is not the step's current claimant. The same answer
-            covers an instance id that exists nowhere, when the actor lacks
+            A reader who is not the step's current claimant gets the typed
+            refusal. An actor who may not read the instance gets type
+            `authorization` for every refusal. The same answer covers an
+            instance id that exists nowhere, when the actor lacks
             `system:admin`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: The instance is not running.
+          description: >-
+            The instance is not running and the actor may read it. An actor
+            who may not read it gets the 403 above.
           content:
             application/json:
               schema:
@@ -726,15 +741,20 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: >-
-            The actor is not the step's current claimant. The same answer
-            covers an instance id that exists nowhere, when the actor lacks
+            A reader who is not the step's current claimant gets the typed
+            refusal. On a test instance, a target other than its starter or
+            a `system:admin` holder also gets type `authorization`. An actor who may not read the instance gets type
+            `authorization` for every refusal. The same answer covers an
+            instance id that exists nowhere, when the actor lacks
             `system:admin`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: The instance is not running.
+          description: >-
+            The instance is not running and the actor may read it. An actor
+            who may not read it gets the 403 above.
           content:
             application/json:
               schema:
@@ -1094,8 +1114,8 @@ paths:
         `system:author` together with `startedBy === actor.id` (an author
         may read the record of an instance their own Player session
         created). A visibility revocation that names the starter withdraws
-        this read unless the starter holds a live assignment on the
-        instance; a test instance's starter keeps it.
+        this read unless the instance runs and the starter holds a live
+        assignment on it; a test instance's starter keeps it.
       parameters:
         - $ref: "#/components/parameters/instanceId"
         - $ref: "#/components/parameters/limit"
@@ -1124,7 +1144,8 @@ paths:
             The actor holds neither `system:admin` nor `system:developer` or
             `system:author` plus starter status on this instance. The same
             answer covers an actor who started the instance when a visibility
-            revocation names them and they hold no live assignment on it.
+            revocation names them and the instance does not run or they hold
+            no live assignment on it.
           content:
             application/json:
               schema:
@@ -1700,7 +1721,7 @@ components:
       type: object
       description: >-
         What a write route answers: the facts the call changed, never the
-        instance. Claim, release, delegate and cancel authorize an actor to
+        instance. Claim, release, delegate, submit and cancel authorize an actor to
         change an instance, not to read it. The body therefore carries none of
         the `Instance` members a read would refuse, `data` and `startedBy`
         among them. A caller that needs the instance reads it through
