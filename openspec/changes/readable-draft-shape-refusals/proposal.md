@@ -60,7 +60,8 @@ None.
   `screens/DraftRepairScreen.tsx`, `screens/draftRepairLogic.ts`,
   `packages/web/src/i18n/catalogs/studio.ts`.
 - New: `panels/draftIssues.ts`, `panels/shared/DraftShapeIssueList.tsx`,
-  `panels/shared/DraftTextInput.tsx`, `draft/locateInJsonText.ts`.
+  `panels/shared/DraftTextInput.tsx`, `draft/locateInJsonText.ts`,
+  `panels/refusalState.ts`, `panels/shared/revealIssueList.ts`.
 - Tests: `test/drafts.test.ts`, `packages/web/test/studio-load-guard.test.ts`,
   `studio-draftJsonLogic.test.ts`, `studio-draftRepairScreen.test.tsx`,
   `studio-draftRepairLogic.test.ts`, `studio-jsonView-note.test.tsx`,

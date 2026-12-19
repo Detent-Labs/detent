@@ -7986,7 +7986,7 @@ Source: `guard-draft-shape-on-every-load` task 5.3.
 The flows in `e2e/draft-repair.e2e.ts` cover the issue list, both discards, a
 repaired Apply and a conflict on Apply. They also cover a malformed reload, a
 malformed save point restore and a damaged kept copy. The flow in
-`e2e/json-surface-refusal.e2e.ts` covers the same list on the JSON surface. Two
+`e2e/json-surface-refusal.e2e.ts` covers the same list on the JSON surface. Three
 things stay with a person.
 
 Open a draft whose stored body has `"steps": {}`. Narrow the window to 375 px,
