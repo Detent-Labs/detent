@@ -139,8 +139,8 @@ written.
 ### Requirement: The command says what it moved
 
 After the command, one polite status region under it SHALL say what it moved.
-It SHALL count the changed expressions. It SHALL add a sentence for each
-expression whose read the newest version does not carry. A field that left the
+It SHALL count the changed expressions. It SHALL add one sentence counting the
+expressions whose read the newest version does not carry. A field that left the
 contract SHALL count, even when another field took its key. Both counts SHALL
 come from the draft before the write. The focus SHALL move to the binding
 select, and the region SHALL clear when another step opens.
