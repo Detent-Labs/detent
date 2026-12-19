@@ -1,5 +1,5 @@
-<!-- antislop: allow-file passive-voice run-ons -->
-<!-- The MODIFIED block copies the live jwt-authentication requirement, whose passive scenarios and joined clauses predate this change. -->
+<!-- antislop: allow-file passive-voice run-ons em-dash sentence-length paragraph-length trailing-negation negation-habit -->
+<!-- The two MODIFIED blocks copy live jwt-authentication requirements, whose passive scenarios, dashes and long sentences predate this change. -->
 
 ## MODIFIED Requirements
 
@@ -50,6 +50,37 @@ return a placeholder or default `Actor`.
 - **WHEN** `jwtResolver` is called with a correctly-signed token whose `aud`
   claim does not match the audience configured for its issuer
 - **THEN** it throws `ActorResolutionError`
+
+### Requirement: Claims map to Actor via a configurable roles claim
+
+`jwtResolver` SHALL map the token's `sub` claim to `Actor.id` and the claim
+named by the issuer's configured `rolesClaim` to `Actor.roles`. A token
+carrying no such claim SHALL resolve to `roles: []` rather than being rejected.
+The roles mapping applies to every external issuer. It applies to a locally
+issued token only when the resolver has no account lookup. With one, the
+requirement "The account read supplies a local token's roles" sets
+`Actor.roles`. The `sub` mapping applies identically to every issuer, local or
+external — `IssuerConfig`
+(`src/auth/jwt.ts`) has no per-issuer subject-claim field, only `iss`,
+`jwksUrl`, `audience`, `rolesClaim` and `tenant`. NOT YET BUILT: for an external identity
+provider whose `sub` is not a stable, non-PII subject identifier (e.g. Entra
+ID, where the stable identifier is the `oid` claim, not `sub`), `Actor.id`
+today is whatever that provider's `sub` contains — there is no configurable
+subject-claim override to point at `oid` instead. A deployment integrating
+such a provider must currently ensure its `sub` claim is already the value
+this system should use as the actor's identity; this is a known gap, not a
+guarantee the code enforces.
+
+#### Scenario: The configured roles claim populates Actor.roles
+
+- **WHEN** an issuer is configured with `rolesClaim: "groups"` and a token
+  carries `groups: ["employee", "finance-approver"]`
+- **THEN** the resolved `Actor.roles` is `["employee", "finance-approver"]`
+
+#### Scenario: A token with no roles claim resolves to empty roles
+
+- **WHEN** a valid token carries no claim under the configured `rolesClaim`
+- **THEN** the resolved `Actor.roles` is `[]`
 
 ## ADDED Requirements
 

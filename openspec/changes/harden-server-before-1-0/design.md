@@ -55,6 +55,10 @@ instance's row lock, and only the runtime's transaction can hold it.
 
 The per-file limit stays in the route. Moving it is no part of this change.
 
+The parse helper is a third copy of the positive-integer rule, beside
+`parseMaxAttachmentBytes` and `parseRetentionDays`. It stays local to the
+module that reads it, as the other two do. A shared helper is a later tidy-up.
+
 Alternative considered: the route passes the ceiling into `uploadAttachment`.
 Every other runtime caller would then have to know the value, and a caller
 that forgets it gets no ceiling.
@@ -69,10 +73,15 @@ After the visibility rule and the collaboration flag pass, one transaction
 runs three statements:
 
 1. `SELECT 1 FROM instances WHERE instance_id = $1 FOR UPDATE` takes the lock.
-2. `SELECT COALESCE(SUM(size_bytes), 0) FROM instance_attachments WHERE
-   instance_id = $1` reads the total.
-3. The insert runs only when the total plus `sizeBytes` stays at or under the
-   ceiling. Otherwise the function throws `RequestShapeError`.
+2. `SELECT COALESCE(SUM(size_bytes), 0) + ${sizeBytes} <= ${ceiling} AS fits
+   FROM instance_attachments WHERE instance_id = $1` compares in SQL and
+   answers a boolean.
+3. The insert runs only when `fits` is true. Otherwise the function throws
+   `RequestShapeError`.
+
+The compare stays in SQL on purpose. `SUM` over an `integer` column answers a
+`bigint`, and `Bun.sql` returns a `bigint` as a string. In JavaScript,
+`"1000" + 5` gives `"10005"`.
 
 The sum reads `size_bytes`, the column `uploadAttachment` itself writes from
 the decoded length. The class `RequestShapeError` already maps to `400` `request-shape`
@@ -136,7 +145,10 @@ key there. It then runs its statements through the handle it got, as today. A
 on the same call until the first one finishes. Postgres scopes an advisory lock
 to one database, so tenant databases never wait on each other.
 
-The key is a fixed 64-bit constant named in the code. The per-process lock in
+The key is an exported string constant that holds a decimal bigint outside the
+int4 range. Every caller binds it as `${SCHEMA_LOCK_KEY}::bigint`, so no
+JavaScript number rounds it. The tests import the same constant. The
+per-process lock in
 `createDraftSnapshot` uses `pg_advisory_xact_lock(hashtext(processId))`.
 `hashtext` answers a 32-bit value, so it never reaches a constant outside the
 int4 range.
@@ -154,6 +166,24 @@ The reserved connection sits idle while the pool runs the statements. Bun's
 pool defaults to ten connections, and no caller narrows it. One reserved
 connection therefore leaves nine.
 
+### D8. The roles editor's caveat states the new timing
+
+The roles editor on the admin Users screen prints `users.roleCaveat`. Today it
+says a role change waits for the next login. That sentence turns false with
+D3, so this change rewrites it in both catalogs. The owner chose this on
+2026-12-19, over leaving the screen wrong until a later shell change.
+
+- en: "A role change takes effect at once. Pages already open for that account
+  keep the old menu until its next sign-in."
+- de: "Eine Rollenänderung gilt sofort. Bereits offene Seiten zeigen das alte
+  Menü bis zur nächsten Anmeldung."
+
+The second sentence states the shell gap from the Non-Goals, so an operator
+knows what the affected person still sees. Only the text changes. The key, the
+element and its style stay, so no layout decision arises and no shape pass
+runs. The browser check runs `/impeccable critique` and `/impeccable audit` on
+`/admin/users`, as every UI change does.
+
 ### D7. Docs move with the code
 
 - `docs/runbooks/deployment.md` gains a `MAX_INSTANCE_ATTACHMENT_BYTES` row.
@@ -165,6 +195,7 @@ connection therefore leaves nine.
   `docs/decisions-archive.md` word for word. Two open entries arrive for the
   Non-Goals above.
 - The comment in `src/auth/jwt.ts` that quotes the removed requirement goes.
+- `docs/browser-checks.md` gains the roles editor's caveat check.
 
 ## Risks / Trade-offs
 
@@ -183,6 +214,11 @@ connection therefore leaves nine.
 - [A process holding the schema lock hangs, and the next start waits] → An
   operator stops the hung process. Its session then releases the lock. A
   timeout would let a second run race the first.
+- [Two tenant provisions on a fresh cluster race on the audit owner role.
+  The statement is `CREATE ROLE detent_audit_owner`. The per-database lock
+  does not serialize a cluster-wide role] → The `DO` block that creates the role gains `WHEN
+  unique_violation THEN NULL`. A failed run also succeeds on retry, since every
+  statement is idempotent.
 - One-way door: none. A later per-tenant ceiling, a role cache or a migration
   tool can replace one piece without undoing the others.
 
