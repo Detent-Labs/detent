@@ -41,7 +41,7 @@ A body with no `contract` SHALL have no signature.
 - **WHEN** the engine computes the signature of a body that declares no `contract`
 - **THEN** it answers no signature
 
-### Requirement: The contract signature ignores display text, the control and list order
+### Requirement: The contract signature ignores labels, descriptions, the control and list order
 
 Labels, descriptions, choice labels, `control` and every other field key
 SHALL stay outside the signature. Each list SHALL count as a set. Field
