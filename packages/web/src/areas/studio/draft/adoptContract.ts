@@ -46,7 +46,8 @@ function sitesOf(draft: Draft, stepId: string): Expression[] {
 /**
  * What adopting the newest version does to the step `stepId`, read without a
  * write. `from` is the bound version's body, `undefined` for a binding that
- * resolves none. `to` is the newest version's body.
+ * resolves none. A caller holds the bound body before it plans, since
+ * `undefined` then means the bound version resolves to nothing (design D11). `to` is the newest version's body.
  *
  * The rename map holds the key of each output field both bodies carry, where
  * the keys differ. Each site moves every mapped `child.data.<key>` read at

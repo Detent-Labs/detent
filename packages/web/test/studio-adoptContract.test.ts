@@ -112,13 +112,14 @@ describe("planAdoption and applyAdoption", () => {
     expect(plan.moved).toBe(0);
   });
 
-  it("takes the counts before the write", () => {
-    const draft = draftOf(["child.data.status == 1", "child.data.gone == 1"]);
-    const plan = planAdoption(draft, "s1", from, to, "sigB");
+  it("judges staleness on the source before the move", () => {
+    const f = body([{ id: "f_n", key: "note" }, { id: "f_m", key: "memo" }], ["f_n", "f_m"]);
+    const t = body([{ id: "f_m", key: "note" }], ["f_m"]);
+    const draft = draftOf(["child.data.memo == 1"]);
+    const plan = planAdoption(draft, "s1", f, t, "sigB");
+    expect([plan.moved, plan.stale]).toEqual([1, 0]);
     applyAdoption(draft, "s1", plan);
-    expect(plan.moved).toBe(1);
-    expect(plan.stale).toBe(1);
-    expect(planAdoption(draft, "s1", to, to, "sigB").moved).toBe(0);
+    expect(guardsOf(draft)).toEqual(["child.data.note == 1"]);
   });
 
   it("counts a site once in both counts when it moves and reads a missing key", () => {
