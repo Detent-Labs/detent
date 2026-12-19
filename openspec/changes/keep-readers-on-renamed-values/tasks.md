@@ -45,10 +45,10 @@
 
 ## 7. Verification
 
-- [ ] 7.1 Run `bun run typecheck`, `bun run lint` and `bun run build` in the devcontainer. Verify each exits 0.
-- [ ] 7.2 Run the full `bun test` suite with `DATABASE_URL` set, in the foreground, and verify 0 fail with no gate breach.
-- [ ] 7.3 Run the prose, whitespace and machine-paths gates on the host over `origin/main..HEAD`, and verify each exits 0.
-- [ ] 7.4 Run `OPENSPEC_TELEMETRY=0 openspec validate keep-readers-on-renamed-values --strict` on the host. Verify its only warning is the inherited length of the MODIFIED studio-app block.
+- [x] 7.1 Run `bun run typecheck`, `bun run lint` and `bun run build` in the devcontainer. Verify each exits 0.
+- [x] 7.2 Run the full `bun test` suite with `DATABASE_URL` set, in the foreground, and verify 0 fail with no gate breach.
+- [x] 7.3 Run the prose, whitespace and machine-paths gates on the host over `origin/main..HEAD`, and verify each exits 0.
+- [x] 7.4 Run `OPENSPEC_TELEMETRY=0 openspec validate keep-readers-on-renamed-values --strict` on the host. Verify its only warning is the inherited length of the MODIFIED studio-app block.
 
 ## Workflow follow-up
 
