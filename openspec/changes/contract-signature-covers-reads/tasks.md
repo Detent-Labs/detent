@@ -2,11 +2,11 @@
 
 ## 1. The contract signature in the engine
 
-- [ ] 1.1 Replace `contractHash` in `src/schema/hash.ts` with `contractSignature(body)`, by design D1 to D7. Build the canonical object of D1 and sort and deduplicate as D2 states. Write a plugin type as D3 states, and resolve ids through `collectFieldsDeep` as D4 states. Its doc comment states the rule.
-- [ ] 1.2 Make `resolveLatestByContract` in `src/engine/definitions.ts` compare `contractSignature(body)` with `contractRef`. Name the new function in its ponytail comment and in the comment above `resolveLatest`.
-- [ ] 1.3 Move the four test call sites to `contractSignature(<body>)` in the same task. They are `test/subprocess.test.ts` (the reference near line 1493), `test/subprocess-cancel-child.test.ts` near line 808, and `test/cross-process.test.ts` near lines 161 and 230. Rewrite the unit test "contractHash is stable and changes when the contract changes" in `test/subprocess.test.ts` against bodies. Reword the `contractRef` comment in `packages/web/test/studio-promotionRoundTrip.test.ts` to name the signature.
-- [ ] 1.4 Add `test/contract-signature.test.ts` with one test per scenario of the three `subprocess-execution` requirements in this change. That includes the group child and the empty choice list. Use in-memory bodies, with no database. Cover an unresolved id, which signs `{ "id": "<id>" }` alone (D1).
-- [ ] 1.5 Add a DB test to `test/subprocess.test.ts` for the scenario "A latest-at-spawn caller keeps the older child after a key rename". Publish child version 1, a parent bound to its signature, then a child version 2 that renames an output key. Verify the spawn runs version 1.
+- [x] 1.1 Replace `contractHash` in `src/schema/hash.ts` with `contractSignature(body)`, by design D1 to D7. Build the canonical object of D1 and sort and deduplicate as D2 states. Write a plugin type as D3 states, and resolve ids through `collectFieldsDeep` as D4 states. Its doc comment states the rule.
+- [x] 1.2 Make `resolveLatestByContract` in `src/engine/definitions.ts` compare `contractSignature(body)` with `contractRef`. Name the new function in its ponytail comment and in the comment above `resolveLatest`.
+- [x] 1.3 Move the four test call sites to `contractSignature(<body>)` in the same task. They are `test/subprocess.test.ts` (the reference near line 1493), `test/subprocess-cancel-child.test.ts` near line 808, and `test/cross-process.test.ts` near lines 161 and 230. Rewrite the unit test "contractHash is stable and changes when the contract changes" in `test/subprocess.test.ts` against bodies. Reword the `contractRef` comment in `packages/web/test/studio-promotionRoundTrip.test.ts` to name the signature.
+- [x] 1.4 Add `test/contract-signature.test.ts` with one test per scenario of the three `subprocess-execution` requirements in this change. That includes the group child and the empty choice list. Use in-memory bodies, with no database. Cover an unresolved id, which signs `{ "id": "<id>" }` alone (D1).
+- [x] 1.5 Add a DB test to `test/subprocess.test.ts` for the scenario "A latest-at-spawn caller keeps the older child after a key rename". Publish child version 1, a parent bound to its signature, then a child version 2 that renames an output key. Verify the spawn runs version 1.
 
 ## 2. The version list carries the signature
 

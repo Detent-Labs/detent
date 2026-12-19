@@ -62,8 +62,9 @@ describe("a contracted child keeps its contract across the boundary", () => {
     const parsed = parsePromotionFile(JSON.stringify(buildPromotionFile("proc_credit_check", version, compiled)));
     if (!parsed.ok) throw new Error(parsed.message);
 
-    // contractRef is a hash of the child's compiled contract, so a parent's
-    // pin survives promotion only if the contract crosses unchanged.
+    // contractRef is the child's contract signature, which reads the contract
+    // and the fields it names, so a parent's pin survives promotion only if the
+    // contract crosses unchanged.
     const contract = (parsed.preview.body as ProcessBody).contract;
     expect(contract).toBeDefined();
     expect(canonicalize(contract)).toBe(canonicalize(compiled.contract));

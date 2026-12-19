@@ -11,7 +11,7 @@ import { publishBody, CrossProcessValidationError, CelValidationError } from "..
 import { createRegistry, createDataSourceRegistry, PROCESS_START_ACTION_TYPE } from "../src/engine/registry.js";
 import { createDefaultRegistry } from "../src/engine/host.js";
 import { compileProcessBody } from "../src/schema/compile.js";
-import { contractHash } from "../src/schema/hash.js";
+import { contractSignature } from "../src/schema/hash.js";
 import type { ProcessBody, ProcessId } from "../src/schema/definition.js";
 
 const DB = !!process.env.DATABASE_URL;
@@ -158,7 +158,7 @@ test.skipIf(!DB)("publishing the child first lets a pinned and a latest-at-spawn
 
   // contractRef is the hash of the *compiled* child contract (what the store holds),
   // as spawn-time resolution computes it.
-  const ref = contractHash(compileProcessBody(childBody()).contract!);
+  const ref = contractSignature(compileProcessBody(childBody()))!;
   const p2 = await publishBody(PARENT2, parentBody("parent2", latest(ref, "field_c_amount")), reg, dataSourceReg);
   expect(p2.version).toBe(1);
 });
@@ -227,7 +227,7 @@ const node = (key: string, sub?: Record<string, unknown>, startTarget?: ProcessI
     },
   }) as unknown as ProcessBody;
 
-const nodeRef = () => contractHash(compileProcessBody(node("ref")).contract!);
+const nodeRef = () => contractSignature(compileProcessBody(node("ref")))!;
 const subPinned = (processId: ProcessId, version: number) => ({
   processId, versionBinding: "pinned", pinnedVersion: version,
   inputMapping: { field_amount: cel("data.amount") }, outputMapping: {},
