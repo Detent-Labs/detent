@@ -81,6 +81,18 @@ test("a malformed draft opens the repair screen, and a repaired text opens the p
   expect(deletes).toEqual([]);
 });
 
+test("an empty text on the repair screen reads in words", async ({ page }) => {
+  await page.goto("/studio");
+  await page.getByRole("link", { name: E2E_REPAIR_DISCARD_DRAFT_LABEL, exact: true }).click();
+  await expect(page.getByText(REPAIR_BANNER)).toBeVisible();
+  await page.getByRole("textbox", { name: "Stored definition (JSON)" }).fill("");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  const issues = page.getByRole("group", { name: "Issues in the stored definition" });
+  await expect(issues.getByRole("listitem")).toHaveCount(1);
+  await expect(issues.getByRole("listitem")).toHaveText("Enter the definition to save.");
+  await expect(page.getByText(REPAIR_BANNER)).toBeVisible();
+});
+
 /** The field's name on the Fields tab, the change the reload flow makes. */
 async function fieldName(page: Page) {
   await page.getByRole("tab", { name: /^Fields/ }).click();

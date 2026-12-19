@@ -3,9 +3,8 @@ import { describe, expect, it } from "bun:test";
 import { isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DraftShapeIssueList } from "../src/areas/studio/panels/shared/DraftShapeIssueList.js";
-import { issueRange } from "../src/areas/studio/panels/shared/DraftTextInput.js";
 import { openRefusal, refuse, refusalStale } from "../src/areas/studio/panels/refusalState.js";
-import { DraftTextInput } from "../src/areas/studio/panels/shared/DraftTextInput.js";
+import { DraftTextInput, issueRange } from "../src/areas/studio/panels/shared/DraftTextInput.js";
 import type { DraftTextIssue } from "../src/areas/studio/panels/draftJsonLogic.js";
 
 const shape: DraftTextIssue = { path: "workflow.steps", segments: ["workflow", "steps"], kind: "array", message: "must be an array if present" };

@@ -89,8 +89,22 @@ describe("readJsonPosition", () => {
   });
 
   it("returns undefined for a place outside the text", () => {
-    expect(readJsonPosition("at position 99", text)).toBeUndefined();
-    expect(readJsonPosition("at line 9 column 1", text)).toBeUndefined();
+    expect(readJsonPosition("Unexpected token in JSON at position 99", text)).toBeUndefined();
+    expect(readJsonPosition("JSON.parse: bad at line 9 column 1 of the JSON data", text)).toBeUndefined();
+  });
+
+  it("returns undefined for a Firefox column past the end of its line", () => {
+    // Line 3 is "  nope": 6 characters, so column 7 is the end and column 8 is past it.
+    expect(readJsonPosition("JSON.parse: bad at line 3 column 7 of the JSON data", text)).toEqual({ offset: 18, line: 3, column: 7 });
+    expect(readJsonPosition("JSON.parse: bad at line 3 column 8 of the JSON data", text)).toBeUndefined();
+  });
+
+  it("ignores a place the author's own quoted text names", () => {
+    const quoted = '{"x": at position 3 oops, 1}';
+    const message = `Unexpected token 'a', ..."{"x": at position 3 oops"... is not valid JSON`;
+    expect(readJsonPosition(message, quoted)).toBeUndefined();
+    const real = `${message} in JSON at position 6`;
+    expect(readJsonPosition(real, quoted)).toEqual({ offset: 6, line: 1, column: 7 });
   });
 
   // Bun parses with JavaScriptCore, which names no place, so each engine's text is stubbed in.

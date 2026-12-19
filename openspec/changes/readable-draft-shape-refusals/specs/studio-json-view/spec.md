@@ -58,8 +58,8 @@ surface and its refusal parts.
 
 `panels/JsonView.tsx`, `panels/shared/DraftShapeIssueList.tsx` and
 `panels/shared/DraftTextInput.tsx` SHALL compile from typed StyleX style
-objects that read `form-ui/tokens.stylex`. No stylesheet class SHALL style
-them.
+objects that read `form-ui/tokens.stylex`. No studio stylesheet class SHALL style
+them. The shell's shared button classes stay.
 
 #### Scenario: The three files read the tokens
 

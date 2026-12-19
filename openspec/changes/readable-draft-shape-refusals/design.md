@@ -110,9 +110,11 @@ A press on the path focuses the input and sets that selection. With `undefined`
 the press only focuses the input. A `json` issue with an offset selects one
 character there.
 
-After `setSelectionRange`, the press sets `scrollTop` to the selection's line
-times the computed `line-height`, less half of `clientHeight`. The line count
-comes from `text.slice(0, start)`. Each engine scrolls a textarea on its own
+After `setSelectionRange`, the press sets `scrollTop` so the selection's line sits
+mid-box. It reads that line's top from a hidden copy of the input's box. The copy
+takes the input's width, font and padding. It holds
+`text.slice(0, start)` and a marker. The marker's `offsetTop` is the true
+position, soft wraps included. Each engine scrolls a textarea on its own
 terms after `setSelectionRange`, so the press sets the scroll itself.
 
 ### Decision 4: one shared list and one shared input

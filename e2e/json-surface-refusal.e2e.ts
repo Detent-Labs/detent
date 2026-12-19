@@ -15,21 +15,82 @@ const LONG_LINES = 100;
 /** The textarea's members this flow reads. The e2e tsconfig has no DOM lib. */
 interface Box {
   value: string;
-  selectionStart: number;
-  selectionEnd: number;
+  clientHeight: number;
+}
+declare function getComputedStyle(el: Box): { lineHeight: string; paddingTop: string; paddingBottom: string };
+
+/** What the page measured after a path press. */
+interface Placed {
+  selected: string;
+  top: number;
   scrollTop: number;
   clientHeight: number;
 }
-declare function getComputedStyle(el: Box): { lineHeight: string; fontSize: string };
 
-/** The body text with `workflow` last, `"steps": {}` in it and enough fields to pass 100 lines. */
+/** The pixel top of the selection start inside the input's scrolled content. It lays the text
+ * out in its own mirror of the input's computed style, apart from the app's code. */
+const PLACED = `(el) => {
+  const cs = getComputedStyle(el);
+  const mirror = document.createElement("div");
+  for (const name of cs) mirror.style.setProperty(name, cs.getPropertyValue(name));
+  Object.assign(mirror.style, {
+    position: "absolute", left: "-9999px", top: "0", visibility: "hidden", overflow: "hidden",
+    height: "auto", minHeight: "0", maxHeight: "none", border: "0", boxSizing: "border-box",
+    width: el.clientWidth + "px", whiteSpace: "pre-wrap",
+  });
+  mirror.textContent = el.value.slice(0, el.selectionStart);
+  const marker = document.createElement("span");
+  marker.textContent = "|";
+  mirror.appendChild(marker);
+  document.body.appendChild(mirror);
+  const top = marker.offsetTop;
+  mirror.remove();
+  return {
+    selected: el.value.slice(el.selectionStart, el.selectionEnd),
+    top,
+    scrollTop: el.scrollTop,
+    clientHeight: el.clientHeight,
+  };
+}`;
+
+/** The input's own scale: its line pitch and padding, and the height its text takes. */
+const SCALE = `(el) => {
+  const cs = getComputedStyle(el);
+  return {
+    line: parseFloat(cs.lineHeight),
+    padding: parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom),
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+  };
+}`;
+
+interface Scale {
+  line: number;
+  padding: number;
+  scrollHeight: number;
+  clientHeight: number;
+}
+
+/** The input's 1px border, top and bottom: its floor counts them, its `clientHeight` does not. */
+const BORDER = 2;
+const LONG_LABEL = "A filler field label long enough to wrap on a phone screen more than once over";
+
+/** The body text with `workflow` last, `"steps": {}` in it, and enough fields with long labels to pass 100 lines. */
 function brokenText(body: Record<string, unknown>): string {
   const { workflow, ...rest } = body as { workflow: Record<string, unknown>; fields?: unknown[] };
   const fields = [...(rest.fields ?? [])];
-  const first = fields[0];
+  const first = fields[0] as { label?: unknown } | undefined;
   if (first === undefined) throw new Error("the draft has no field to repeat");
+  const wide = (): unknown => {
+    const copy = structuredClone(first);
+    copy.label =
+      typeof first.label === "object" && first.label !== null
+        ? Object.fromEntries(Object.keys(first.label).map((locale) => [locale, LONG_LABEL]))
+        : LONG_LABEL;
+    return copy;
+  };
   const make = (): string => JSON.stringify({ ...rest, fields, workflow: { ...workflow, steps: {} } }, null, 2);
-  while (make().split("\n").length <= LONG_LINES) fields.push(structuredClone(first));
+  while (make().split("\n").length <= LONG_LINES) fields.push(wide());
   return make();
 }
 
@@ -57,7 +118,7 @@ test("a refused Apply on a long draft stays readable, announces again and select
   const issues = page.getByRole("group", { name: ISSUES });
   const count = issues.getByRole("alert");
   await expect(count).toHaveText("1 issue to fix");
-  await expect(count).toBeInViewport();
+  await expect(count).toBeInViewport({ ratio: 1 });
   await expect(issues.getByRole("listitem").first()).toBeInViewport();
   await expect(input).toHaveAttribute("aria-invalid", "true");
   const listId = await issues.getAttribute("id");
@@ -72,29 +133,26 @@ test("a refused Apply on a long draft stays readable, announces again and select
   await expect(page.locator('[role="alert"][data-tag]')).toHaveCount(0);
   await expect(apply).toBeFocused();
 
+  // The lines wrap at 375 px: the text is taller than its logical lines at one pitch each.
+  const scale = (await page.evaluate(`(${SCALE})(document.querySelector("textarea"))`)) as Scale;
+  const logical = broken.split("\n").length;
+  expect(scale.scrollHeight, "the draft's lines wrap").toBeGreaterThan(logical * scale.line + 10 * scale.line);
+
   // A press on the path selects its key, deep in the text, and scrolls it into view.
   // Fill left the input scrolled down, so reset it first to prove the press scrolls.
-  expect(await input.evaluate((el: Box) => {
+  expect(
+    await input.evaluate((el: Box & { scrollTop: number }) => {
       el.scrollTop = 0;
       return el.scrollTop;
-    })).toBe(0);
+    }),
+  ).toBe(0);
   await issues.getByRole("button", { name: "workflow.steps", exact: true }).click();
   await expect(input).toBeFocused();
-  const placed = await input.evaluate((el: Box) => {
-    const style = getComputedStyle(el);
-    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
-    return {
-      selected: el.value.slice(el.selectionStart, el.selectionEnd),
-      line,
-      top: (el.value.slice(0, el.selectionStart).split("\n").length - 1) * line,
-      height: el.clientHeight,
-      scrollTop: el.scrollTop,
-    };
-  });
+  const placed = (await page.evaluate(`(${PLACED})(document.querySelector("textarea"))`)) as Placed;
   expect(placed.selected).toBe('"steps"');
   expect(placed.scrollTop).toBeGreaterThan(0);
-  expect(placed.top).toBeGreaterThanOrEqual(placed.scrollTop - placed.line);
-  expect(placed.top).toBeLessThan(placed.scrollTop + placed.height);
+  expect(placed.top).toBeGreaterThanOrEqual(placed.scrollTop);
+  expect(placed.top).toBeLessThan(placed.scrollTop + placed.clientHeight);
 
   // An edit keeps the rows and adds the stale line.
   await input.press("End");
@@ -104,12 +162,14 @@ test("a refused Apply on a long draft stays readable, announces again and select
 
   // A short text still leaves the input 12 lines tall.
   await input.fill("{}");
-  const tall = await input.evaluate((el: Box) => {
-    const style = getComputedStyle(el);
-    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
-    return { height: el.clientHeight, line };
-  });
-  expect(tall.height).toBeGreaterThanOrEqual(12 * tall.line);
+  const floor = (await page.evaluate(`(${SCALE})(document.querySelector("textarea"))`)) as Scale;
+  expect(floor.clientHeight).toBeGreaterThanOrEqual(12 * floor.line + floor.padding - BORDER);
+
+  // About 20 lines of text, in a tall viewport, grow the input past the floor.
+  await page.setViewportSize({ width: 375, height: 2000 });
+  await input.fill(Array.from({ length: 20 }, (_, i) => `line ${i}`).join("\n"));
+  const grown = (await page.evaluate(`(${SCALE})(document.querySelector("textarea"))`)) as Scale;
+  expect(grown.clientHeight).toBeGreaterThan(12 * grown.line + grown.padding + grown.line);
 
   // A fixed text applies, and the list goes.
   await input.fill(original);
