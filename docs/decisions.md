@@ -1552,22 +1552,6 @@ raised the last four.
 
   Upgrade entry: extend `rewriteFieldRead` and `keyReaderSites` in
   `draft/key-readers.ts` to match an index with a string literal.
-- **KEYFOLLOW-3: a child's key commit leaves its callers on the old key.** A parent
-  reads `child.data.<key>`, and the rewrite reaches only the open draft. The
-  hash `contractRef` covers field ids, so the signature stays and a
-  `latest-at-spawn` binding keeps the child. Risk (Medium): that parent's guard
-  then reads no match, and the path parks.
-
-  Upgrade entry: when a published child's key commits, list the callers in
-  `panels/FieldCatalogPanel.tsx` and rewrite their `child.data` reads.
-- **KEYFOLLOW-12: a child's choice rename leaves its callers on the old value.**
-  A parent guard such as `child.data.status == "open"` reads a contracted
-  child's choice. The child's studio rewrites only its own draft. A rename
-  there moves the child's comparisons, and the caller's literal keeps the old
-  value. Risk (Medium): that guard reads no match, and the path parks.
-
-  Upgrade entry: handle it with KEYFOLLOW-3. When a published child's choice
-  value moves, list the callers and rewrite their `child.data` comparisons.
 - **KEYFOLLOW-4: the form editor rewrites readers on a rename and shows no rewrite
   line.** Both screens share `draft/fieldLabel.ts::writeFieldLabel`. Only the
   Fields tab counts the rewrites. Risk (Low): an author renames in the form
@@ -2548,6 +2532,43 @@ its browser check found three gaps. The READERS tag is local to this section.
 
   Upgrade entry: repeat the sentence beside the Choices zone, or scroll the
   line into view on commit.
+
+## Open from contract-signature-covers-reads (needs its own OpenSpec change)
+
+The change made the contract signature cover what a caller reads. It also gave
+the subprocess section a binding line and "Call the newest version". It left
+three gaps. The CALLS tag is local to this section.
+
+- **CALLS-1: the cross-process check and the `child` operands read a hand-loaded
+  child.** The checks and the condition builder take the child body an author
+  loads by hand (`loadedChildren` in `draft/store.tsx`). They never read the
+  bound version, which `calls` already holds. Risk (Medium): a call to a
+  process nobody loaded gets no cross-process check, and its `child` operands
+  stay empty.
+
+  Upgrade entry: feed `boundChildren` from `calls` into `runValidation`'s
+  `loadedChildren` argument and into `childOperands` in
+  `panels/shared/conditionLogic.ts`.
+
+- **CALLS-2: the studio reads each version list once per mount.** The
+  provider in `draft/callFetch.ts` fetches a called process's versions on
+  first sight and never again. A version published during the session shows
+  after a reload. Until then the binding line names an older newest version.
+  Risk (Low): "Call the newest version" stays absent, or adopts a stale newest
+  version.
+
+  Upgrade entry: refetch the list when the Steps tab opens, or on a timer.
+  Drop the cached entry in `draft/callFetch.ts` to force the read.
+
+- **CALLS-3: an adoption counts no `inputMapping` key the newest version
+  drops.** The result region counts `child.data` reads in path guards and
+  `outputMapping` values. An `inputMapping` key that names a field the newest
+  version no longer takes in shows only as the row's marked entry. Only
+  publish refuses it. Risk (Low): an author adopts a version and learns of
+  the dropped key at publish.
+
+  Upgrade entry: count those keys in `draft/adoptContract.ts`'s plan and add a
+  sentence to the result region.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 

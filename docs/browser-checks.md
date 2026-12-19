@@ -8082,3 +8082,113 @@ Start a screen reader. Open the same draft. Pass: it reads the banner on open.
 Press Apply with the text unchanged. Pass: it reads how many issues there are to fix.
 
 Open the JSON surface on a long draft. Press Apply on a refused text. Pass: a screen reader reads the count sentence on each press, a repeated one too. The focus stays on Apply.
+
+### Which version a call takes (`contract-signature-covers-reads`)
+
+Source: `contract-signature-covers-reads` task 8.4, design D10, D11, D13, D14 and D15.
+
+The unit tests cover the plan, the rewrite and the check as pure logic. This
+entry covers what only a browser shows. That is the focus, the polite result
+region and the warning callout. It also covers the Fix landing and the change
+list's text.
+
+**Setup.** Make two processes. The child is "Credit check". Open its Settings
+tab and the view "What it takes in and gives back". Tick "Other processes can
+call this one". Add a field `decision` of kind "One choice", with the choices
+Approved and Rejected. Tick it under "What it gives back".
+
+Add one outcome and bind the end step to it. Publish it as version 1.
+
+The parent has a first step and a step of kind subprocess, named "Check". On
+"Check", open "Which process it calls" and pick "Credit check". Set "Which
+version it calls" to "The newest version whose contract still matches". Give
+"Check" a way out with the guard `child.data.decision == "approved"`. Type it
+in the way out's Developer view. Reload the parent after every child publish,
+since the studio reads each version list once per mount.
+
+Open the call step. Pass: the line under "Which version it calls" reads the
+sentence below, and no command stands under it.
+
+<!-- antislop: allow sentence-length -->
+<!-- Why: the quoted catalog sentence stays verbatim. -->
+"Calls version 1, the newest version of “Credit check”."
+
+Pass: no hex digest shows in the section. Open its Developer view, which
+stands last and starts closed. Pass: the input captioned "Contract signature"
+holds the digest.
+
+**A key rename.** Open the child's draft. On the Fields tab, select `decision`.
+Open the Developer view of More. Type the key `verdict` in the Key input.
+Publish it as version 2. Reload the parent and open the call step.
+
+<!-- antislop: allow sentence-length -->
+<!-- Why: the quoted catalog sentence stays verbatim. -->
+Pass: the line reads "Calls version 1 of “Credit check”. Version 2 changed what it takes in or gives back." The button "Call the newest version" stands under it. The guard still reads `child.data.decision`.
+
+Press "Call the newest version". Pass: the focus moves to the select "Which
+version it calls". The button leaves the page.
+
+Pass: the line now reads "Calls version 2, the newest version of “Credit
+check”." The region under it reads "This step now calls version 2. Updated 1
+condition." Open the JSON surface. Pass: the guard reads `child.data.verdict`.
+Pass: `contractRef` holds a new digest.
+
+**A choice value change.** In the child's draft, select `verdict`. Open the
+Developer view of Choices. Type the Stored value `granted` for Approved.
+Publish it as version 3. Reload the parent.
+
+Open another step, then the call step again, so the result region stands
+empty. Pass: the line names version 2. It says version 3 changed what it
+takes in or gives back.
+
+Press the button. Pass: the region reads "This step now calls version 3. No
+condition needed a change." The guard still reads `"approved"`, since the
+studio guesses no value.
+
+Open the Checks tab. Pass: one Worth a look row names "Check" and the called
+process's field. It says a condition compares that field with "approved", a
+value none of its choices stores. It ends "Under Ways out, fix the condition." Open the row's
+Developer view. Pass: it holds the path of the guard.
+
+Press the row's Fix. Pass: the Steps tab opens on "Check", with the section
+"Ways out" open. Change the literal to `"granted"`. Pass: the row goes.
+
+Set "Which version it calls" to "Always this exact version" and type 3 in
+"Version". Set the literal back to `"approved"`. Pass: the same row shows for
+the pinned call. Restore `"granted"`.
+
+**A call with no matching version.** Set the binding back to the newest-version
+entry. Open the Developer view of the section. Replace the signature with `x`.
+Open another step, then "Check" again. Pass: the line reads "No version of
+“Credit check” takes in and gives back what this step expects."
+
+Pass: the line shows in the refusal colour, beside a 3px rule in the advisory
+colour. The command shows.
+
+Press the command. Pass: the region reads "This step now calls version 3."
+It shows no count, since the move maps no key.
+
+Set the guard to `child.data.missing == "x"`. Replace the signature with `x`
+again, and reopen the step. Press the command. Pass: the region adds a second
+sentence, "1 condition reads a value version 3 does not give back." The guard
+stays as typed.
+
+**An uncontracted newest version.** In the child, untick "Other processes can
+call this one". Fix what the Checks tab then asks, and publish version 4.
+Reload the parent and open "Check".
+
+Pass: the line says version 4 takes in and gives back nothing, so this step
+stays here. No command shows.
+
+**A waiting body.** Block the request for a version's body in the browser's
+network panel. Reload the parent and open a call that trails the newest
+version. Pass: the command stands disabled. A sentence under it reads
+"Reading version 3…" while the read waits.
+
+Pass: after the read fails, the sentence reads "Version 3 could not load. A
+change to the draft tries again."
+
+**The Publish dialog.** After an adoption, press Publish. Pass: the change
+list holds a row on "Check" named "Contract signature", with the value
+"Changed". No digest shows. Open that row's Developer view. Pass: it lists the
+raw path and both digests. Close the dialog without publishing.
