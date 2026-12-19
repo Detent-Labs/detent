@@ -29,8 +29,9 @@ import { fieldLocaleGaps, missingTranslationWarning, resolveDraftLocalizedText, 
 import { flattenDraftFields } from "../draft/fields";
 import { firstWorkedStepId } from "../draft/performedBy.js";
 import { usePublishedFieldIds, usePublishedOptionValues } from "../draft/publishedFields.js";
-import { applyChoiceName, applyChoiceValue } from "../draft/choiceValue.js";
-import { countKeyRewrites } from "../draft/key-readers.js";
+import { applyChoiceName, applyChoiceValue, countChoiceMove, derivedChoiceValue } from "../draft/choiceValue.js";
+import { countInheritedReaders, countKeyRewrites } from "../draft/key-readers.js";
+import { countAdoptedComparisons } from "../draft/choice-comparisons.js";
 import { writeFieldKey } from "../draft/fieldKey.js";
 import { writeFieldLabel } from "../draft/fieldLabel.js";
 import {
@@ -43,6 +44,7 @@ import {
   keyFollowsLabel,
   keyHolderName,
   keyInputStep,
+  type KeyInputEvent,
   keyNoticeFor,
   keyRefusalFor,
   labelChangePatch,
@@ -54,6 +56,7 @@ import {
   showsChoices,
   type KeyCommitProblem,
   type RewriteLineState,
+  type SecondPair,
 } from "./fieldCatalogLogic.js";
 import { fieldCheckZone, namesFieldKey, namesFieldSource, namesFieldTechnical, type FieldCheckZone } from "./fieldCheckZone.js";
 import { fieldCheckAnchorId } from "./fixLanding.js";
@@ -73,6 +76,7 @@ import { previewViewFields } from "../draft/field-preview";
 import { ConditionInput } from "./shared/ConditionInput";
 import { fill } from "./shared/optionText";
 import { readByRows, type ReadByTarget } from "./readByRows";
+import { fieldIsWritten } from "../draft/view-flags";
 import { askedOnRows, type AskedOnMark } from "./askedOnRows";
 import type { EditorIssue } from "../draft/issues";
 
@@ -481,6 +485,8 @@ export interface KeyCommitResult {
   problem?: KeyCommitProblem;
   wrote: boolean;
   rewrote: number;
+  /** The expressions that already read the committed key and now read this field. */
+  inherited: number;
 }
 
 /**
@@ -489,19 +495,21 @@ export interface KeyCommitResult {
  * `keyCommitProblem` refuses keeps the typed text and writes nothing. Any
  * other commit writes through `writeFieldKey`, which moves the expressions
  * reading the old key in the same write, or the view entries naming a
- * group's key. The count comes from the draft before the write
- * (`countKeyRewrites`), since a `mutate` recipe's return never reaches here.
+ * group's key. The counts come from the draft before the write
+ * (`countKeyRewrites`, `countInheritedReaders`), since a `mutate` recipe's return never reaches here.
  */
 export function commitKeyInput(draft: Draft, mutate: Mutate, field: DraftField, typed: string | undefined): KeyCommitResult {
   const current = field.key ?? "";
   const next = keyInputStep(typed, { kind: "commit" }, current).write;
   const fieldId = field.id;
-  if (next === undefined || fieldId === undefined) return { typed: undefined, wrote: false, rewrote: 0 };
+  if (next === undefined || fieldId === undefined) return { typed: undefined, wrote: false, rewrote: 0, inherited: 0 };
   const problem = keyCommitProblem(draft, field, next);
-  if (problem !== undefined) return { typed, problem, wrote: false, rewrote: 0 };
-  const rewrote = field.type === "group" ? 0 : countKeyRewrites(draft, fieldId, current, next);
+  if (problem !== undefined) return { typed, problem, wrote: false, rewrote: 0, inherited: 0 };
+  const group = field.type === "group";
+  const rewrote = group ? 0 : countKeyRewrites(draft, fieldId, current, next);
+  const inherited = group ? 0 : countInheritedReaders(draft, fieldId, current, next);
   mutate((d) => writeFieldKey(d, fieldId, next));
-  return { typed: undefined, wrote: true, rewrote };
+  return { typed: undefined, wrote: true, rewrote, inherited };
 }
 
 /**
@@ -528,13 +536,153 @@ export function writeLabelFromCatalog(
   return rewrote;
 }
 
+/**
+ * One choice-name write from the field catalog: the label, the value that
+ * follows it, the field's own default and the comparisons with the old value,
+ * in one `mutate` (`applyChoiceName`). Answers how many expressions the write
+ * rewrote, counted from the draft before the write.
+ */
+export function writeChoiceName(
+  draft: Draft,
+  mutate: Mutate,
+  field: DraftField,
+  index: number,
+  label: DraftOption["label"],
+  baseLocale: string,
+  locked: boolean,
+): number {
+  const fieldId = field.id;
+  const option = field.options?.[index];
+  if (fieldId === undefined || option === undefined) return 0;
+  const rewrote = countChoiceMove(draft, field, index, option.value ?? "", derivedChoiceValue(draft, field, index, label, baseLocale, locked));
+  mutate((d) => {
+    const target = flattenDraftFields(d.fields).find((f) => f.id === fieldId);
+    if (target) applyChoiceName(d, target, index, label, baseLocale, locked);
+  });
+  return rewrote;
+}
+
+/**
+ * One hand write of a choice's stored value, through `applyChoiceValue`: the
+ * default and the comparisons follow the value. Answers how many expressions
+ * the write rewrote, and how many comparisons it adopted: those with a value
+ * no choice stored (`countAdoptedComparisons`). Both come from the draft
+ * before the write. The value the choice already stores writes nothing.
+ */
+export function writeChoiceValue(
+  draft: Draft,
+  mutate: Mutate,
+  field: DraftField,
+  index: number,
+  value: string,
+): { rewrote: number; adopted: number } {
+  const fieldId = field.id;
+  const option = field.options?.[index];
+  if (fieldId === undefined || option === undefined || (option.value ?? "") === value) return { rewrote: 0, adopted: 0 };
+  const prior = option.value ?? "";
+  const rewrote = countChoiceMove(draft, field, index, prior, value);
+  const adopted = countAdoptedComparisons(draft, fieldId, index, prior, value);
+  mutate((d) => {
+    const target = flattenDraftFields(d.fields).find((f) => f.id === fieldId);
+    if (target) applyChoiceValue(d, target, index, value);
+  });
+  return { rewrote, adopted };
+}
+
+/** What one commit of a stored value did: the text the input keeps, whether
+ * it wrote the draft, and how many expressions that write rewrote and
+ * adopted. */
+export interface ChoiceValueCommit {
+  typed: string | undefined;
+  wrote: boolean;
+  rewrote: number;
+  adopted: number;
+}
+
+/**
+ * One commit of a choice's "Stored value" input, on blur or Enter. No typed
+ * text, or the value the choice already stores, writes nothing.
+ */
+export function commitChoiceValue(
+  draft: Draft,
+  mutate: Mutate,
+  field: DraftField,
+  index: number,
+  typed: string | undefined,
+): ChoiceValueCommit {
+  const write = keyInputStep(typed, { kind: "commit" }, field.options?.[index]?.value ?? "").write;
+  if (write === undefined) return { typed: undefined, wrote: false, rewrote: 0, adopted: 0 };
+  return { typed: undefined, wrote: true, ...writeChoiceValue(draft, mutate, field, index, write) };
+}
+
+/**
+ * One event of a "Stored value" input. Typing and Escape only change the
+ * held text and never reach `mutate`. A commit writes through
+ * `commitChoiceValue`.
+ */
+export function choiceValueInputStep(
+  draft: Draft,
+  mutate: Mutate,
+  field: DraftField,
+  index: number,
+  typed: string | undefined,
+  event: KeyInputEvent,
+): ChoiceValueCommit {
+  if (event.kind === "commit") return commitChoiceValue(draft, mutate, field, index, typed);
+  const current = field.options?.[index]?.value ?? "";
+  return { typed: keyInputStep(typed, event, current).typed, wrote: false, rewrote: 0, adopted: 0 };
+}
+
+interface ChoiceValueInputProps {
+  field: DraftField;
+  index: number;
+  /** Fires after a commit that wrote the draft, with its rewrite count, its
+   * adopted count and the choice's name in the content locale. */
+  onCommitted: (rewrote: number, adopted: number, choice: string) => void;
+}
+
+/**
+ * A choice's "Stored value" input in the Developer view. It holds the typed
+ * text locally and commits it on blur or Enter, in one write, so typing
+ * writes nothing. Escape drops the typed text.
+ */
+function ChoiceValueInput({ field, index, onCommitted }: ChoiceValueInputProps) {
+  const { draft, mutate, contentLocale } = useDraft();
+  const [typed, setTyped] = useState<string | undefined>(undefined);
+  const current = field.options?.[index]?.value ?? "";
+  const step = (event: KeyInputEvent) => {
+    const result = choiceValueInputStep(draft, mutate, field, index, typed, event);
+    setTyped(result.typed);
+    if (result.wrote) {
+      const name = resolveDraftLocalizedText(field.options?.[index]?.label, contentLocale, draft.baseLocale ?? "en");
+      onCommitted(result.rewrote, result.adopted, name || t("fieldCard.unnamedChoice"));
+    }
+  };
+  return (
+    <input
+      type="text"
+      spellCheck={false}
+      autoComplete="off"
+      translate="no"
+      {...stylex.props(styles.studioMono)}
+      value={typed ?? current}
+      onChange={(e) => step({ kind: "type", text: e.target.value })}
+      onBlur={() => step({ kind: "commit" })}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") step({ kind: "commit" });
+        if (e.key === "Escape") step({ kind: "escape" });
+      }}
+    />
+  );
+}
+
 interface FieldKeyInputProps {
   field: DraftField;
   /** The sentence on where the key comes from (`keyNoticeFor`), or none. */
   notice: string | undefined;
-  /** Fires after a commit that wrote the draft, with its rewrite count.
-   * `FieldEditor` sets its rewrite line from it. */
-  onCommitted: (rewrote: number) => void;
+  /** Fires after a commit that wrote the draft, with its rewrite count and
+   * its inherited reader count. `FieldEditor` sets its rewrite line from it. */
+  onCommitted: (rewrote: number, inherited: number) => void;
 }
 
 /**
@@ -562,7 +710,7 @@ function FieldKeyInput({ field, notice, onCommitted }: FieldKeyInputProps) {
         ? undefined
         : keyRefusalFor(result.problem, keyHolderName(draft, field, result.typed ?? "", contentLocale)),
     );
-    if (result.wrote) onCommitted(result.rewrote);
+    if (result.wrote) onCommitted(result.rewrote, result.inherited);
   };
   const refusalId = refusal !== undefined && fieldId !== undefined ? fieldKeyRefusalId(fieldId) : undefined;
   const noticeId = notice !== undefined && fieldId !== undefined ? fieldKeyNoticeId(fieldId) : undefined;
@@ -911,10 +1059,13 @@ function FieldEditor({
   const published = usePublishedFieldIds();
   const publishedValues = usePublishedOptionValues();
 
-  // How many expressions the last key change rewrote, while one rewrote any,
-  // and how many writes rewrote one (`nextRewriteLine`).
-  const [rewriteLine, setRewriteLine] = useState<RewriteLineState>({ count: undefined, write: 0 });
-  const noteRewrites = (rewrote: number) => setRewriteLine((state) => nextRewriteLine(state, rewrote));
+  // The rewrite line's state: the count of expressions the last write rewrote,
+  // a second count with its pair ("key" or a choice's value), the choice name
+  // and a counter of writes that moved something (`nextRewriteLine`).
+  const [rewriteLine, setRewriteLine] = useState<RewriteLineState>({ count: undefined, second: undefined, pair: "key", choice: "", write: 0 });
+  const rewriteLineText = rewriteLineFor(rewriteLine.count, rewriteLine.second, rewriteLine.pair, rewriteLine.choice);
+  const noteRewrites = (rewrote: number, second = 0, pair: SecondPair = "key", choice = "") =>
+    setRewriteLine((state) => nextRewriteLine(state, rewrote, second, pair, choice));
 
   const custom = isCustomType(field.type);
   const options = field.options ?? [];
@@ -938,27 +1089,16 @@ function FieldEditor({
   };
   const anyLocked = options.some(isLocked);
 
-  /** A choice's name write: the label, the value that follows it, and the
-   * field's own default, in one draft change (`applyChoiceName`). */
+  /** A choice's name write: the label, the value that follows it, the
+   * field's own default and its comparisons, in one draft change
+   * (`writeChoiceName`). */
   const nameChoice = (index: number, label: DraftOption["label"]) => {
     const option = options[index];
-    if (fieldId === undefined || option === undefined) return;
+    if (option === undefined) return;
     const locked = isLocked(option);
-    mutate((d) => {
-      const target = flattenDraftFields(d.fields).find((f) => f.id === fieldId);
-      if (target) applyChoiceName(target, index, label, baseLocale, locked);
-    });
+    noteRewrites(writeChoiceName(draft, mutate, field, index, label, baseLocale, locked));
   };
   const addChoice = () => setOptions([...options, { value: "", label: seedLocalizedText(contentLocale) }]);
-  /** A hand edit of a stored value carries the field's own default along,
-   * as the name-driven move does (`applyChoiceValue`). */
-  const updateChoiceValue = (index: number, value: string) => {
-    if (fieldId === undefined) return;
-    mutate((d) => {
-      const target = flattenDraftFields(d.fields).find((f) => f.id === fieldId);
-      if (target) applyChoiceValue(target, index, value);
-    });
-  };
   const removeChoice = (index: number) => setOptions(removeAt(options, index));
 
   const mappingRows = columnMappingRows(field, dataSources, lists);
@@ -1010,6 +1150,10 @@ function FieldEditor({
   const readBy = useMemo(
     () => (isGroup ? [] : readByRows(draft, fieldKey, contentLocale)),
     [draft, fieldKey, contentLocale, isGroup],
+  );
+  const readByUnwritten = useMemo(
+    () => !isGroup && readBy.length > 0 && fieldId !== undefined && !fieldIsWritten(draft, fieldId),
+    [draft, fieldId, readBy, isGroup],
   );
   const stepLabel = (stepId: string) => asked.find((row) => row.stepId === stepId)?.stepLabel ?? t("steps.unnamedStep");
   const stepLabels = (stepIds: string[]) => stepIds.map(stepLabel).join(", ");
@@ -1126,8 +1270,8 @@ function FieldEditor({
       {/* The region always stands; its text sits in a child keyed on the
           write, so each rewrite replaces the text node and announces, the
           same count again included. */}
-      <p role="status" aria-live="polite" {...stylex.props(styles.rewriteLine, rewriteLine.count !== undefined && styles.rewriteLineShown)}>
-        {rewriteLine.count !== undefined && <span key={rewriteLine.write}>{rewriteLineFor(rewriteLine.count)}</span>}
+      <p role="status" aria-live="polite" {...stylex.props(styles.rewriteLine, rewriteLineText !== "" && styles.rewriteLineShown)}>
+        {rewriteLineText !== "" && <span key={rewriteLine.write}>{rewriteLineText}</span>}
       </p>
       {missingTranslationWarning(field.label, contentLocale, draft.baseLocale) && (
         <p {...stylex.props(styles.studioWarning)}>{missingTranslationWarning(field.label, contentLocale, draft.baseLocale)}</p>
@@ -1192,15 +1336,7 @@ function FieldEditor({
                       </span>
                       <label {...stylex.props(styles.fieldRowLabel, styles.choiceValueLabel)}>
                         {t("fieldCard.choiceValueLabel")}
-                        <input
-                          type="text"
-                          spellCheck={false}
-                          autoComplete="off"
-                          translate="no"
-                          {...stylex.props(styles.studioMono)}
-                          value={opt.value ?? ""}
-                          onChange={(e) => updateChoiceValue(i, e.target.value)}
-                        />
+                        <ChoiceValueInput field={field} index={i} onCommitted={(rewrote, adopted, choice) => noteRewrites(rewrote, adopted, "value", choice)} />
                       </label>
                     </div>
                   ))}
@@ -1307,24 +1443,27 @@ function FieldEditor({
           {readBy.length === 0 ? (
             <p {...stylex.props(styles.studioEmpty)}>{t("fieldCatalog.readByEmpty")}</p>
           ) : (
-            <ul {...stylex.props(styles.register)}>
-              {readBy.map((row, i) => (
-                // Rows carry no identity of their own; draft order is theirs.
-                <li key={i} {...stylex.props(styles.registerRow)}>
-                  <div {...stylex.props(styles.registerMain)}>
-                    <span>{row.place}</span>
-                    {row.sentence !== undefined && <span {...stylex.props(styles.registerSentence)}>{row.sentence}</span>}
-                  </div>
-                  {row.target !== undefined && (
-                    <span {...stylex.props(styles.registerCommands)}>
-                      <button type="button" {...commandProps()} onClick={() => row.target && onOpenPlace(row.target)}>
-                        {t("fieldCard.openPlace")}
-                      </button>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <>
+              {readByUnwritten && <p {...stylex.props(styles.studioWarning)}>{t("fieldCatalog.readByUnwritten")}</p>}
+              <ul {...stylex.props(styles.register)}>
+                {readBy.map((row, i) => (
+                  // Rows carry no identity of their own; draft order is theirs.
+                  <li key={i} {...stylex.props(styles.registerRow)}>
+                    <div {...stylex.props(styles.registerMain)}>
+                      <span>{row.place}</span>
+                      {row.sentence !== undefined && <span {...stylex.props(styles.registerSentence)}>{row.sentence}</span>}
+                    </div>
+                    {row.target !== undefined && (
+                      <span {...stylex.props(styles.registerCommands)}>
+                        <button type="button" {...commandProps()} onClick={() => row.target && onOpenPlace(row.target)}>
+                          {t("fieldCard.openPlace")}
+                        </button>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </CardSection>
       )}
@@ -1463,7 +1602,7 @@ function FieldEditor({
             onToggle={(e) => setKeyViewOpen(e.currentTarget.open)}
           >
             <summary {...stylex.props(styles.studioDevviewSummary)}>{t("fieldCatalog.developerView")}</summary>
-            <FieldKeyInput field={field} notice={keyNotice} onCommitted={noteRewrites} />
+            <FieldKeyInput field={field} notice={keyNotice} onCommitted={(rewrote, inherited) => noteRewrites(rewrote, inherited)} />
             {custom && (
               <PluginEnvelopeEditor
                 label={t("fieldCatalog.customTypeLabel")}

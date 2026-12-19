@@ -5,7 +5,10 @@ import { isDraftViewField, type DraftViewField } from "./view-layout";
 import type { DraftField } from "./fields";
 import { flattenDraftFields } from "./fields";
 import type { EditorIssue } from "./issues";
+import { orphanedValuesByField } from "./choice-comparisons";
 import type { BoolOrExpr } from "../panels/shared/overrideMode";
+
+type DraftStep = NonNullable<NonNullable<Draft["workflow"]>["steps"]>[number];
 
 export type FlagKey = "visible" | "required" | "readonly";
 
@@ -351,6 +354,38 @@ export function structuralWriterIds(body: Draft): Set<string> {
   return written;
 }
 
+/** Whether anything fills the field in at run time. Six sources count: a form
+ * entry, an action output, a subprocess output mapping, a column mapping, a
+ * contract input and the field's `default`. A form entry counts only on a step
+ * with a manual path or on the initial step (`startInstance` seeds its fields
+ * from the start payload), for a field that is not `technical`, placed with
+ * neither `visible: false` nor `readonly: true`. Any `default` counts, an expression
+ * too, because the engine seeds it at instance start (`applyFieldDefaults`). */
+export function fieldIsWritten(body: Draft, fieldId: string): boolean {
+  if (structuralWriterIds(body).has(fieldId)) return true;
+  if (fieldHasDefault(body, fieldId)) return true;
+  const field = flattenDraftFields(body.fields).find((f) => f.id === fieldId);
+  if (field?.technical === true) return false;
+  return (body.workflow?.steps ?? []).some(
+    (step) =>
+      (step.id === body.workflow?.initialStep || (step.paths ?? []).some((p) => (p?.trigger ?? "manual") === "manual")) &&
+      stepPlacesEditable(step, fieldId),
+  );
+}
+
+/** Whether the catalog field carries a `default`, literal or expression. */
+export function fieldHasDefault(body: Draft, fieldId: string): boolean {
+  return flattenDraftFields(body.fields).some((f) => f.id === fieldId && f.default !== undefined);
+}
+
+/** Whether the step's view places the field with neither `visible: false` nor
+ * `readonly: true`. */
+export function stepPlacesEditable(step: DraftStep, fieldId: string): boolean {
+  return (step.view?.fields ?? [])
+    .filter(isDraftViewField)
+    .some((entry) => entry.ref === fieldId && entry.visible !== false && entry.readonly !== true);
+}
+
 /**
  * The inverse of the publish-blocking rule the compile pass enforces
  * (`compile.ts::checkTechnicalFields`): a field declaring `technical: true`
@@ -388,5 +423,32 @@ export function checkUnwrittenTechnicalFields(body: Draft): EditorIssue[] {
     });
   }
 
+  return issues;
+}
+
+/**
+ * A field with a static choice list that some condition compares with a value
+ * no choice stores. One issue per field and value, however many expressions
+ * compare it. Never blocking; reports under the `"view"` source and anchors on
+ * the field's `options`, which the card places in its Choices zone.
+ */
+// ponytail: reads every expression on each draft change through
+// `orphanedValuesByField`. The ceiling is a draft with thousands of
+// expressions. Cache per draft value under `cut-studio-render-cost`.
+export function checkChoiceValuesMissing(body: Draft): EditorIssue[] {
+  const issues: EditorIssue[] = [];
+  const fields = flattenDraftFields(body.fields);
+  for (const [fieldId, values] of orphanedValuesByField(body)) {
+    const label = readerLabel(fields.find((f) => f.id === fieldId), fieldId);
+    for (const value of values.keys()) {
+      issues.push({
+        entityType: "field",
+        entityId: fieldId,
+        source: "view",
+        message: `Field "${label}" is compared with "${value}", which none of its choices stores.`,
+        loc: `fields.${fieldId}.options`,
+      });
+    }
+  }
   return issues;
 }

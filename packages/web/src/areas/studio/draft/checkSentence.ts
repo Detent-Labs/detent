@@ -377,6 +377,7 @@ const LITERAL_RULES: readonly LiteralRule[] = [
   { match: /^Field ".*" is required but hidden \(visible: false\), so its requirement is never enforced\.$/, aim: inSection("checks.form.hiddenRequired", "form") },
   { match: /^Field ".*" is required and read-only here, and nothing writes it: every submission will fail\.$/, aim: inSection("checks.form.unwritable", "form") },
   { match: /^Field ".*" is technical, and no structural source writes it: it can never hold a value\.$/, aim: onField("checks.field.technicalUnwritten") },
+  { match: /^Field ".*" is compared with "([\s\S]*)", which none of its choices stores\.$/, aim: (_site, match) => ({ ...onField("checks.field.choiceValueMissing"), value: match[1]! }) },
 ];
 
 /** The literal rule a message meets, if any. */
