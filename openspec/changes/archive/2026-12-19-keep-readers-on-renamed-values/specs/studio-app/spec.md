@@ -142,9 +142,9 @@ again, writing nothing.
 ### Requirement: A stored value commit carries its comparisons
 
 A "Stored value" commit SHALL move the value and carry its comparisons
-along. A published version that holds the value SHALL not stop it. A comparison stays where
-the `studio-condition-builder` requirement "A value move leaves comparisons
-another holder may own" keeps it.
+along. The commit SHALL also move a value a published version holds. A
+comparison stays where the `studio-condition-builder` requirement "A value
+move leaves comparisons another holder may own" keeps it.
 
 #### Scenario: A hand commit of a published value moves its comparisons
 
