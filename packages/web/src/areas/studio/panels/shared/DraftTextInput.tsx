@@ -101,7 +101,7 @@ function contentTop(input: HTMLTextAreaElement, text: string, offset: number, ge
   return top;
 }
 
-/** Reads the computed style; a test passes its own. */
+/** Reads an element's computed style. */
 export type StyleReader = (el: HTMLElement) => CSSStyleDeclaration;
 
 /** Focus `input`, select `range` and scroll it to the middle of the view. Each engine scrolls a
