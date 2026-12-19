@@ -29,7 +29,7 @@ function scan({ json, screen }: Sources): string[] {
   flag(/\bconst unapplied = text !== seed;/.test(json), "the surface does not compare its text with the seed");
   flag(/\bonUnappliedChange\?\.\(unapplied\);\s*return \(\) => onUnappliedChange\?\.\(false\);\s*\}, \[unapplied\]\)/.test(json), "the surface does not report upward and lower it as it goes");
   const apply = json.slice(json.indexOf("const apply ="), json.indexOf("return (", json.indexOf("const apply =")));
-  flag(apply.indexOf('if ("error" in parsed)') >= 0 && apply.indexOf('if ("error" in parsed)') < apply.indexOf("setSeed(text);"), "a refused Apply clears the state");
+  flag(apply.indexOf('if ("issues" in parsed)') >= 0 && apply.indexOf('if ("issues" in parsed)') < apply.indexOf("setSeed(text);"), "a refused Apply clears the state");
   flag(/\bsetSeed\(text\);/.test(apply), "a successful Apply keeps the state");
   flag(!/\bdoSave\b|\bflush\b/.test(json), "the surface sends a save");
 

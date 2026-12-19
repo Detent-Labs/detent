@@ -74,8 +74,8 @@ export function JsonView({ draft, onApply, note, onUnappliedChange }: JsonViewPr
 
   const apply = () => {
     const parsed = parseDraftText(text);
-    if ("error" in parsed) {
-      setError(parsed.error);
+    if ("issues" in parsed) {
+      setError(parsed.issues.map((i) => i.message).join("; "));
       return;
     }
     setError(null);

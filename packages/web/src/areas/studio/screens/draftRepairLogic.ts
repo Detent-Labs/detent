@@ -5,7 +5,7 @@ import type { FetchedDraftRecord } from "../panels/DraftToolbar.js";
 import type { SaveDraftInput } from "../api/client.js";
 import { describeCaughtError } from "../errors.js";
 import { StudioClientError } from "../api/client.js";
-import { parseDraftText } from "../panels/draftJsonLogic.js";
+import { parseDraftText, type DraftTextIssue } from "../panels/draftJsonLogic.js";
 
 /** The issues of a stored body, empty when it passes. */
 export function storedBodyIssues(body: unknown): DraftShapeIssue[] {
@@ -26,11 +26,6 @@ export function repairText(body: unknown): string {
   return JSON.stringify(body, null, 2) ?? "";
 }
 
-/** "1 issue remains" or "3 issues remain", for the alert region. */
-export function issueCountSentence(count: number): string {
-  return count === 1 ? t("draftRepair.countOne") : t("draftRepair.countMany").replace("{count}", () => String(count));
-}
-
 /** The process name the discard dialog prints: the base-locale label when it is a string, else the untitled fallback. */
 export function repairProcessLabel(body: unknown): string {
   const draft = (typeof body === "object" && body !== null ? body : {}) as { label?: unknown; baseLocale?: unknown };
@@ -39,13 +34,13 @@ export function repairProcessLabel(body: unknown): string {
   return typeof label === "string" && label !== "" ? label : t("headerBar.unnamedProcess");
 }
 
-export type ApplyPlan = { kind: "refuse"; issues: DraftShapeIssue[] } | { kind: "save"; input: SaveDraftInput };
+export type ApplyPlan = { kind: "refuse"; issues: DraftTextIssue[] } | { kind: "save"; input: SaveDraftInput };
 
 /** What Apply does with `text`: refuse with the issues that stand, or save with the stored revision and layout. An empty text never saves. */
 export function planApply(text: string, record: DraftRecord): ApplyPlan {
-  if (text.trim() === "") return { kind: "refuse", issues: [{ path: "", segments: [], kind: "root", message: t("draftRepair.emptyText") }] };
+  if (text.trim() === "") return { kind: "refuse", issues: [{ path: "", segments: [], kind: "empty", message: t("draftRepair.emptyText") }] };
   const parsed = parseDraftText(text);
-  if ("error" in parsed) return { kind: "refuse", issues: parsed.issues };
+  if ("issues" in parsed) return { kind: "refuse", issues: parsed.issues };
   return { kind: "save", input: { body: parsed.draft, layout: record.layout, revision: record.revision } };
 }
 
@@ -56,7 +51,7 @@ export function applyOutcome(record: DraftRecord, answer: Omit<DraftRecord, "can
   return answer === undefined ? { kind: "conflict" } : { kind: "loaded", record: { ...record, ...answer } };
 }
 
-export type ApplyResult = { kind: "refused"; issues: DraftShapeIssue[] } | ApplyOutcome | { kind: "failed"; error: unknown };
+export type ApplyResult = { kind: "refused"; issues: DraftTextIssue[] } | ApplyOutcome | { kind: "failed"; error: unknown };
 
 /** Apply end to end: plan, save when the text passes, map the answer. A refused text sends nothing. `save` is `saveDraft` bound to the token. */
 export async function runApply(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { parseDraftText, formatDraftText } from "../src/areas/studio/panels/draftJsonLogic.js";
+import { parseDraftText, formatDraftText, readJsonPosition } from "../src/areas/studio/panels/draftJsonLogic.js";
 
 describe("parseDraftText", () => {
   it("treats empty or whitespace-only text as an empty draft", () => {
@@ -14,20 +14,20 @@ describe("parseDraftText", () => {
 
   it("reports an error for malformed JSON, never throws", () => {
     const result = parseDraftText("{not json");
-    expect("error" in result).toBe(true);
+    expect("issues" in result).toBe(true);
   });
 
   it("reports an error for a non-object JSON value", () => {
-    expect("error" in parseDraftText("[]")).toBe(true);
-    expect("error" in parseDraftText('"hello"')).toBe(true);
-    expect("error" in parseDraftText("42")).toBe(true);
-    expect("error" in parseDraftText("null")).toBe(true);
+    expect("issues" in parseDraftText("[]")).toBe(true);
+    expect("issues" in parseDraftText('"hello"')).toBe(true);
+    expect("issues" in parseDraftText("42")).toBe(true);
+    expect("issues" in parseDraftText("null")).toBe(true);
   });
 
   it("reports an error mentioning the field for a wrong-typed known field", () => {
     const result = parseDraftText('{"fields": "oops"}');
-    expect("error" in result).toBe(true);
-    if ("error" in result) expect(result.error).toContain("fields");
+    expect("issues" in result).toBe(true);
+    if ("issues" in result) expect(result.issues.map((i) => i.path)).toContain("fields");
   });
 });
 
@@ -35,7 +35,6 @@ describe("parseDraftText issues", () => {
   it("prints each path once, with one issue, for steps typed as an object", () => {
     const result = parseDraftText('{"workflow": {"steps": {}}}');
     expect(result).toEqual({
-      error: "workflow.steps: must be an array if present",
       issues: [{ path: "workflow.steps", segments: ["workflow", "steps"], kind: "array", message: "must be an array if present" }],
     });
   });
@@ -44,8 +43,11 @@ describe("parseDraftText issues", () => {
     const result = parseDraftText("{not json");
     if (!("issues" in result)) throw new Error("expected an error");
     expect(result.issues).toHaveLength(1);
-    expect(result.issues[0]!.path).toBe("");
-    expect(result.issues[0]!.message).toBe(result.error);
+    const issue = result.issues[0]!;
+    expect(issue.path).toBe("");
+    expect(issue.kind).toBe("json");
+    if (issue.kind !== "json") throw new Error("expected a json issue");
+    expect(issue.message).toBe(issue.detail);
   });
 
   it("lists every issue of a body with several", () => {
@@ -57,7 +59,6 @@ describe("parseDraftText issues", () => {
   it("names a field's localized label holding an object once, with one issue", () => {
     const result = parseDraftText('{"fields":[{"id":"fld_a","key":"a","label":{"en":{}}}]}');
     if (!("issues" in result)) throw new Error("expected an error");
-    expect(result.error.split("fields[0].label.en").length - 1).toBe(1);
     expect(result.issues).toHaveLength(1);
     expect(result.issues[0]!.path).toBe("fields[0].label.en");
   });
@@ -66,5 +67,38 @@ describe("parseDraftText issues", () => {
 describe("formatDraftText", () => {
   it("pretty-prints a draft", () => {
     expect(formatDraftText({ key: "a" })).toBe('{\n  "key": "a"\n}');
+  });
+});
+
+describe("readJsonPosition", () => {
+  const text = '{\n  "a": 1,\n  nope\n}';
+  // "nope" starts at offset 14: line 3, column 3.
+  it("reads V8's `at position N`", () => {
+    expect(readJsonPosition("Expected double-quoted property name in JSON at position 14 (line 3 column 3)", text)).toEqual({ offset: 14, line: 3, column: 3 });
+    expect(readJsonPosition('Unexpected token \'n\', "{not json" is not valid JSON', "{not json")).toBeUndefined();
+    expect(readJsonPosition("Expected property name or '}' in JSON at position 1", "{not json")).toEqual({ offset: 1, line: 1, column: 2 });
+  });
+
+  it("reads Firefox's `line N column M`", () => {
+    expect(readJsonPosition("JSON.parse: expected double-quoted property name at line 3 column 3 of the JSON data", text)).toEqual({ offset: 14, line: 3, column: 3 });
+  });
+
+  it("returns undefined for JavaScriptCore's text, which names no place", () => {
+    expect(readJsonPosition("JSON Parse error: Expected '}'", text)).toBeUndefined();
+    expect(readJsonPosition("Unexpected end of JSON input", text)).toBeUndefined();
+  });
+
+  it("returns undefined for a place outside the text", () => {
+    expect(readJsonPosition("at position 99", text)).toBeUndefined();
+    expect(readJsonPosition("at line 9 column 1", text)).toBeUndefined();
+  });
+
+  it("puts the position on the json issue of unparsed text", () => {
+    const result = parseDraftText('{"a": 1,\n nope}');
+    if (!("issues" in result)) throw new Error("expected issues");
+    const issue = result.issues[0]!;
+    if (issue.kind !== "json") throw new Error("expected a json issue");
+    // Bun parses with JavaScriptCore, which names no place; V8 and Firefox do.
+    if (issue.position) expect(issue.position.offset).toBeLessThanOrEqual(15);
   });
 });

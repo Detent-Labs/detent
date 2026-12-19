@@ -5,7 +5,6 @@ import { StudioClientError as AppClientError } from "../src/areas/studio/api/cli
 import {
   applyOutcome,
   failureText,
-  issueCountSentence,
   malformedRecord,
   repairProcessLabel,
   repairText,
@@ -76,7 +75,7 @@ describe("Apply", () => {
     const { calls, save } = recorder(undefined);
     for (const text of ["", "  \n "]) {
       const result = await runApply(text, RECORD, save, () => {});
-      expect(result).toEqual({ kind: "refused", issues: [{ path: "", segments: [], kind: "root", message: "Enter the definition to save." }] });
+      expect(result).toEqual({ kind: "refused", issues: [{ path: "", segments: [], kind: "empty", message: "Enter the definition to save." }] });
     }
     expect(calls).toEqual([]);
   });
@@ -168,11 +167,6 @@ describe("the labels", () => {
     expect(repairProcessLabel({ label: { en: 4 } })).toBe("(untitled process)");
     expect(repairProcessLabel({ label: "plain" })).toBe("(untitled process)");
     expect(repairProcessLabel(null)).toBe("(untitled process)");
-  });
-
-  it("counts the remaining issues", () => {
-    expect(issueCountSentence(1)).toBe("1 issue remains");
-    expect(issueCountSentence(3)).toBe("3 issues remain");
   });
 });
 
