@@ -53,12 +53,12 @@
 
 ## 8. Docs and records
 
-- [ ] 8.1 Rewrite the `latest-at-spawn` paragraph of `.claude/rules/process-contract.md`'s Subprocesses section. State what the signature covers and leaves out, by design D1 to D6.
-- [ ] 8.2 Add a paragraph to the Contract section of `docs/authoring-guide.md`. Say which version a newest-matching call takes, and which child changes hold its callers back. Say how "Call the newest version" moves them.
-- [ ] 8.3 In `.claude/rules/ui-glossary.md`, add the subprocess section's Developer view to the Developer view row. Add a row "binding line": the line under "Which version it calls". It names the version a `latest-at-spawn` call takes, and its result region follows the command. Keep the file's antislop count at or below its base.
-- [ ] 8.4 Add a `docs/browser-checks.md` entry for the subprocess section and the new check row, covering design D10, D11, D13, D14 and D15. Keep its antislop count at or below its base.
-- [ ] 8.5 Move KEYFOLLOW-3 and KEYFOLLOW-12 from `docs/decisions.md` to `docs/decisions-archive.md` word for word. Put them under a new section "Closed by `contract-signature-covers-reads`", with a line naming this change.
-- [ ] 8.6 Add a section "Open from contract-signature-covers-reads" to `docs/decisions.md` with three entries. First, the cross-process check and the `child` operands still read a hand-loaded child. They never read the bound version. Second, the studio reads each version list once per mount. Third, an adoption counts no `inputMapping` key the newest version drops, so only publish refuses it.
+- [x] 8.1 Rewrite the `latest-at-spawn` paragraph of `.claude/rules/process-contract.md`'s Subprocesses section. State what the signature covers and leaves out, by design D1 to D6.
+- [x] 8.2 Add a paragraph to the Contract section of `docs/authoring-guide.md`. Say which version a newest-matching call takes, and which child changes hold its callers back. Say how "Call the newest version" moves them.
+- [x] 8.3 In `.claude/rules/ui-glossary.md`, add the subprocess section's Developer view to the Developer view row. Add a row "binding line": the line under "Which version it calls". It names the version a `latest-at-spawn` call takes, and its result region follows the command. Keep the file's antislop count at or below its base.
+- [x] 8.4 Add a `docs/browser-checks.md` entry for the subprocess section and the new check row. It covers design D10, D11, D13, D14 and D15. Keep its antislop count at or below its base.
+- [x] 8.5 Move KEYFOLLOW-3 and KEYFOLLOW-12 from `docs/decisions.md` to `docs/decisions-archive.md` word for word. Put them under a new section "Closed by `contract-signature-covers-reads`", with a line naming this change.
+- [x] 8.6 Add a section "Open from contract-signature-covers-reads" to `docs/decisions.md` with three entries. First, the cross-process check and the `child` operands still read a hand-loaded child. They never read the bound version. Second, the studio reads each version list once per mount. Third, an adoption counts no `inputMapping` key the newest version drops, so only publish refuses it.
 
 ## 9. Browser check
 

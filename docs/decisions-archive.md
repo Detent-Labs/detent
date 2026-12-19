@@ -1946,3 +1946,25 @@ This change built the four entries below. They moved word for word from
 
   Upgrade entry: rewrite the literals too, through the traversal that
   `removeFieldAndReferences` uses.
+
+## Closed by `contract-signature-covers-reads`
+
+This change built the two entries below. They moved word for word from
+`docs/decisions.md`.
+
+- **KEYFOLLOW-3: a child's key commit leaves its callers on the old key.** A parent
+  reads `child.data.<key>`, and the rewrite reaches only the open draft. The
+  hash `contractRef` covers field ids, so the signature stays and a
+  `latest-at-spawn` binding keeps the child. Risk (Medium): that parent's guard
+  then reads no match, and the path parks.
+
+  Upgrade entry: when a published child's key commits, list the callers in
+  `panels/FieldCatalogPanel.tsx` and rewrite their `child.data` reads.
+- **KEYFOLLOW-12: a child's choice rename leaves its callers on the old value.**
+  A parent guard such as `child.data.status == "open"` reads a contracted
+  child's choice. The child's studio rewrites only its own draft. A rename
+  there moves the child's comparisons, and the caller's literal keeps the old
+  value. Risk (Medium): that guard reads no match, and the path parks.
+
+  Upgrade entry: handle it with KEYFOLLOW-3. When a published child's choice
+  value moves, list the callers and rewrite their `child.data` comparisons.
