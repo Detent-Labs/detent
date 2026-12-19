@@ -1653,7 +1653,7 @@ reaches the ceiling exactly SHALL pass.
 - **WHEN** an instance holds attachments one byte short of the ceiling
 - **AND** an eligible actor uploads two bytes to it
 - **THEN** `uploadAttachment` throws `RequestShapeError`, and the instance
-  holds no new row
+  keeps the rows it had
 
 #### Scenario: An upload that reaches the ceiling exactly passes
 
