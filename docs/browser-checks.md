@@ -2540,6 +2540,69 @@ the underlying dedup guard and the rail's data-layer state as pure logic.
 This entry confirms the same behavior through a real fetch sequence a
 browser drives, which those two files cannot observe.
 
+### The field card keeps conditions on a renamed choice (`keep-readers-on-renamed-values`)
+
+Source: `keep-readers-on-renamed-values` task 5.5.
+
+Open a draft with a field `status` of kind "One choice" and a way out whose
+guard reads `data.status == "open"`. That guard stands on the initial step,
+whose ways out all happen by themselves. Open `/edit/fields` and select
+`status`.
+
+Rename the choice that stores `open` to "Under review". Pass: the guard reads
+`data.status == "under_review"` on the JSON surface. The line under the label
+reads "Updated 1 condition."
+
+Open another field and come back to `status`, so no line stands under the
+label. Open the Developer view of the Choices zone. Clear the "Stored value"
+input of the choice the guard compares with, and type a new value. Pass: no
+line appears while the input keeps focus. Press Tab. Pass: the line reads
+"Updated 1 condition.", and the JSON surface then holds the new value.
+
+Open another field and come back again. Type into the same input and press
+Escape. Pass: the input shows the stored value again, and no line appears.
+
+<!-- antislop: allow sentence-length -->
+<!-- Why: the quoted catalog sentence stays verbatim. -->
+Add a second guard that reads `data.status == "held"`, a value no choice
+stores. Commit `held` in the "Stored value" input of "Under review". Pass:
+the line under the label ends with "1 condition already compared with this
+value, so it now compares with the choice “Under review”." The name stands in
+curly quotes.
+
+Add a choice and one guard that compares with its value. Commit a new Stored
+value on that choice. Pass: the guard's literal now holds the new value on the
+JSON surface. The line reads "Updated 1 condition."
+
+Switch the content locale to one that is not the base locale. Give the choice a
+name in that locale, then repeat the adopting commit. Pass: the sentence names
+the choice in the active locale.
+
+Add a choice and type a name that derives a value an orphaned guard compares
+with. Pass: the choice stores the value with a `_2` suffix, and the guard stays
+as written.
+
+Commit a key by hand that a guard already reads, while no field carries it.
+Pass: the line reads "1 condition already read this key, so it now reads this
+field." Commit a key nothing reads. Pass: no such sentence shows.
+
+Leave a guard comparing a field with a value no choice stores. Open the Checks
+tab. Pass: a Worth a look row names the field and the value, and says none of
+its choices stores it. Two guards on one value give one row. Press its Fix.
+Pass: the field card opens, and its Choices zone holds the same sentence.
+
+Open the Read by section of a field that a guard reads and no step asks for.
+Give it no action output, column mapping or `default`. Pass: a warning callout
+opens the section and says the field stays empty. Add a `default`. Pass: the
+callout goes.
+
+Remove the `default`. Place the field editable on a non-initial step with
+automatic ways out alone. Pass: the warning still shows. Mark the field
+technical and place it on the initial step. Pass: the warning still shows.
+
+Clear Technical. Keep the field editable on the initial step, which has
+automatic ways out alone. Pass: the warning goes.
+
 ### The field matrix's checkbox colors (`field-matrix-checkbox-colors`)
 
 Open `purchase_requisition`'s draft at `/edit/fields/matrix`, the Fields

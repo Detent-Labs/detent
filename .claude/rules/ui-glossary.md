@@ -112,7 +112,7 @@ Every other term below belongs to one tab.
 | sentence | the line that reads a condition in words. It stands under a condition input's rows and under a Read by row's place. On the canvas, a way out's sentence sits on its line, as "Otherwise" does. A check's sentence is the one line an open issue reads, on its check row and at its placement | `panels/shared/ConditionInput.tsx`, `panels/shared/conditionLogic.ts::readerSentence`, `canvas/mapWords.ts`, `draft/checkSentence.ts` |
 | condition group | a row of a condition input that holds rows of its own, one level deep. Its head says how those rows combine, and its rows stand indented under it. Bare *group* names a form's Group or a group field | `panels/shared/ConditionBuilder.tsx` (`GroupRow`) |
 | Read by section | the field card's section that lists each expression reading the field, by place and sentence. Each row with a place carries an Open command | `panels/FieldCatalogPanel.tsx`, rows from `panels/readByRows.ts` |
-| rewrite line | the line under a field's label that says how many conditions a key change updated | `panels/FieldCatalogPanel.tsx` |
+| rewrite line | the line under a field's label that counts conditions a key change or rename updated, inherited or adopted | `panels/FieldCatalogPanel.tsx` |
 | Fields views | the Fields tab's sub-row and its three bodies: Catalog, Where fields appear and Where values come from | `panels/FieldsTabViews.tsx` |
 | entity rail | the left column of the Catalog and Where values come from views: one row per entity | `panels/EntityTabs.tsx` |
 | field catalog | the Catalog view: the entity rail and the field card | `panels/FieldCatalogPanel.tsx` |

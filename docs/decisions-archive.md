@@ -1896,3 +1896,53 @@ This change built the three entries below. They moved word for word from
   Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
   before 1.0. Shape: an advisory lock around `initSchema`, which retires
   that runbook rule.
+
+## Closed by `keep-readers-on-renamed-values`
+
+This change built the four entries below. They moved word for word from
+`docs/decisions.md`.
+
+- **FIELDS-18: a reused key rebinds an old expression with no message.** A
+  removal leaves every CEL expression that reads a removed field's key,
+  since `fieldRemovalReach`'s `celReads` count and `removeFieldAndReferences`
+  both stop at counting and keeping them. The checks rail then reports each
+  one's key as unknown, the same way it reports any other guard reading a
+  key no field holds. A field the author later adds with that same key
+  resolves every such expression again: `data.<key>` becomes valid CEL,
+  against a different field than the one that wrote it. No check compares a
+  field's id across that gap, so the checks rail falls silent, and the
+  rebind has no message of its own. Risk (Medium): an old guard or
+  `validation.rule` reads a new field's value under an identity change
+  nobody marked.
+- **FIELDS-26: a changed option value leaves CEL comparisons on the old
+  string.** A change or deletion of an option `value` on a field leaves every
+  CEL comparison such as `data.priority == "high"` on the old string. The
+  type check raises no error and the studio shows no message.
+  The key follows its label until the first publish, and a key change
+  rewrites the expressions that read the old key. That rewrite leaves this
+  gap open on purpose, since finding a comparison needs a heuristic over CEL string literals, and that
+  heuristic gives false positives. Risk (Medium): a guard stops matching after
+  an option rename, and the path parks.
+
+  Narrowed 2026-12-18: a choice a published version holds now keeps its
+  stored value (`draft/publishedFields.tsx`'s `PublishedOptionValuesContext`).
+  The gap stays open for a rename or deletion before the first publish, and
+  FIELDCARD-1 records the same gap for a choice rename.
+
+  Upgrade entry: extend the reader walk in
+  `packages/web/src/areas/studio/draft/key-readers.ts` to report a string
+  literal compared with the field.
+- **KEYFOLLOW-10: a condition on a field no step asks for can never match.** The
+  "Read by" section lists it like any other. Nothing says the field stays empty.
+  Risk (Medium): a way out that waits on such a field never opens.
+
+  Upgrade entry: compare `panels/readByRows.ts`'s rows with the "Used in"
+  rows and add a sentence when no step asks for the field.
+- **FIELDCARD-1: a choice rename moves no guard literal that compares the old
+  value.** The stored value follows the name until the first publish. The
+  rewrite covers the field's own `default` and nothing else. A guard such as
+  `data.status == "open"` keeps the old literal. Risk (Medium): a rename
+  before the first publish leaves a guard that never matches.
+
+  Upgrade entry: rewrite the literals too, through the traversal that
+  `removeFieldAndReferences` uses.

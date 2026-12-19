@@ -3,6 +3,7 @@ import {
   checkViewFlags,
   checkUnwrittenTechnicalFields,
   effectiveFlag,
+  fieldIsWritten,
   FLAG_DEFAULT,
   gatedKeys,
   isFlagGated,
@@ -595,5 +596,81 @@ describe("writtenFieldCounts: the per-accessor cache", () => {
     const withEntry2 = writtenFieldCounts(withWriter());
     expect(without2("field_vendor", 2)).toBe(0);
     expect(withEntry2("field_vendor", 2)).toBe(1);
+  });
+});
+
+describe("fieldIsWritten", () => {
+  const manual = { id: "path_m", key: "m", label: "Go", to: "step_b", trigger: "manual" };
+  const auto = { id: "path_u", key: "u", label: "Go", to: "step_b", trigger: "automatic", priority: 0 };
+  const body = (mutate?: (b: any) => void): Draft => {
+    const b = structuredClone(baseBody()) as any;
+    b.workflow.steps[0].paths = [manual];
+    mutate?.(b);
+    return b as Draft;
+  };
+
+  it("counts an editable entry on a step with a manual path", () => {
+    expect(fieldIsWritten(body(), "field_vendor")).toBe(true);
+  });
+
+  it("does not count a read-only entry", () => {
+    const b = body((x) => (x.workflow.steps[0].view.fields[0].readonly = true));
+    expect(fieldIsWritten(b, "field_vendor")).toBe(false);
+  });
+
+  it("does not count a hidden entry", () => {
+    const b = body((x) => (x.workflow.steps[0].view.fields[0].visible = false));
+    expect(fieldIsWritten(b, "field_vendor")).toBe(false);
+  });
+
+  it("does not count the entry of a technical field", () => {
+    const b = body((x) => (x.fields[0].technical = true));
+    expect(fieldIsWritten(b, "field_vendor")).toBe(false);
+  });
+
+  it("does not count an entry on a non-initial step with automatic paths alone", () => {
+    const b = body((x) => ((x.workflow.initialStep = "step_b"), (x.workflow.steps[0].paths = [auto])));
+    expect(fieldIsWritten(b, "field_vendor")).toBe(false);
+  });
+
+  it("does not count an entry on a non-initial step with no path", () => {
+    const b = body((x) => ((x.workflow.initialStep = "step_b"), delete x.workflow.steps[0].paths));
+    expect(fieldIsWritten(b, "field_vendor")).toBe(false);
+  });
+
+  it("counts an editable entry on the initial step with automatic paths alone", () => {
+    const b = body((x) => (x.workflow.steps[0].paths = [auto]));
+    expect(String(b.workflow?.initialStep)).toBe("step_a");
+    expect(fieldIsWritten(b, "field_vendor")).toBe(true);
+  });
+
+  it("does not count a read-only or technical entry on the initial step", () => {
+    const ro = body((x) => ((x.workflow.steps[0].paths = [auto]), (x.workflow.steps[0].view.fields[0].readonly = true)));
+    const tech = body((x) => ((x.workflow.steps[0].paths = [auto]), (x.fields[0].technical = true)));
+    expect(fieldIsWritten(ro, "field_vendor")).toBe(false);
+    expect(fieldIsWritten(tech, "field_vendor")).toBe(false);
+  });
+
+  it("counts a literal and an expression default", () => {
+    const unplaced = (x: any) => delete x.workflow.steps[0].view;
+    expect(fieldIsWritten(body((x) => (unplaced(x), (x.fields[0].default = "x"))), "field_vendor")).toBe(true);
+    expect(fieldIsWritten(body((x) => (unplaced(x), (x.fields[0].default = { lang: "cel", src: "1 + 1" }))), "field_vendor")).toBe(true);
+  });
+
+  it("counts a default on a technical field", () => {
+    const b = body((x) => ((x.fields[0].technical = true), (x.fields[0].default = "x")));
+    expect(fieldIsWritten(b, "field_vendor")).toBe(true);
+  });
+
+  it("counts an action output", () => {
+    const b = body((x) => {
+      delete x.workflow.steps[0].view;
+      x.workflow.steps[0].onEntry = [{ id: "action_1", type: "core.noop", output: { field_vendor: { lang: "cel", src: "result" } } }];
+    });
+    expect(fieldIsWritten(b, "field_vendor")).toBe(true);
+  });
+
+  it("is false for a field nothing places", () => {
+    expect(fieldIsWritten(body((x) => delete x.workflow.steps[0].view), "field_vendor")).toBe(false);
   });
 });

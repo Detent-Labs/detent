@@ -200,6 +200,8 @@ export const en = {
   "fieldCatalog.showOnCanvas": "Show on the map",
   "fieldCatalog.readByHeading": "Read by",
   "fieldCatalog.readByEmpty": "No condition reads this field.",
+  "fieldCatalog.readByUnwritten":
+    "No step lets a person fill in this field, and nothing else fills it, so it stays empty. A condition that waits for its value never opens.",
   "fieldCatalog.onlyAskWhenHeading": "Only ask this when",
   "fieldCatalog.conditionClear": "Clear on {steps}",
   "fieldCatalog.conditionDivergentNote": "These steps currently disagree: {steps}.",
@@ -224,6 +226,11 @@ export const en = {
   "fieldCatalog.keyTaken": "{field} already uses this key.",
   "fieldCatalog.rewroteOne": "Updated 1 condition.",
   "fieldCatalog.rewroteMany": "Updated {count} conditions.",
+  "fieldCatalog.inheritedOne": "1 condition already read this key, so it now reads this field.",
+  "fieldCatalog.inheritedMany": "{count} conditions already read this key, so they now read this field.",
+  "fieldCatalog.adoptedOne": "1 condition already compared with this value, so it now compares with the choice “{choice}”.",
+  "fieldCatalog.adoptedMany":
+    "{count} conditions already compared with this value, so they now compare with the choice “{choice}”.",
   "fieldCatalog.dataSourceLabel": "Values come from",
   "fieldCatalog.requiredTechnicalNote":
     "The process writes this field itself, so no step view may ask a participant for it.",
@@ -1144,6 +1151,7 @@ export const en = {
   "checks.field.columnOnChoices": "“{field}” maps columns but has typed choices. Correct it in the JSON surface.",
   "checks.field.groupFlag": "“{field}” is a group, so it cannot be technical or redactable. Correct it in the JSON surface.",
   "checks.field.technicalUnwritten": "“{field}” is technical, and nothing fills it, so it never holds a value. Fill it from an action, or clear Technical under More.",
+  "checks.field.choiceValueMissing": "A condition compares “{field}” with “{value}”, which none of its choices stores. Fix the condition, or give a choice that stored value.",
   "checks.source.key": "A place values come from has no name. Under Where values come from, type one.",
   "checks.source.reservedName": "“{source}” uses a name the studio keeps for itself. Under Where values come from, choose another.",
   "checks.source.unknownType": "“{source}” uses a kind this server does not offer. Under Where values come from, choose another.",

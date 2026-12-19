@@ -8,7 +8,7 @@ import type { Draft } from "./types";
 // that read one key, and `rewriteKeyReaders` moves them onto a new key.
 
 /** The CEL nodes an argument holds: an operand, an argument list or a map entry. */
-function nodesIn(value: unknown): CelNode[] {
+export function nodesIn(value: unknown): CelNode[] {
   if (isCelNode(value)) return [value];
   return Array.isArray(value) ? value.flatMap(nodesIn) : [];
 }
@@ -91,7 +91,7 @@ export interface KeyReaderSite {
 }
 
 /** Every expression in `draft`: any object that carries `lang: "cel"` and a string `src`. */
-function expressionSites(draft: Draft, keep: (src: string) => boolean): KeyReaderSite[] {
+export function expressionSites(draft: Draft, keep: (src: string) => boolean): KeyReaderSite[] {
   const sites: KeyReaderSite[] = [];
   const visit = (value: unknown, path: (string | number)[]): void => {
     if (typeof value !== "object" || value === null) return;
@@ -142,6 +142,30 @@ function rewritePlan(draft: Draft, fieldId: string, from: string, to: string): {
     .filter(({ site, next }) => next !== site.src);
 }
 
+/** Writes each planned source into `draft`, in place, and answers how many
+ * expressions changed. */
+export function applyRewritePlan(draft: Draft, plan: { site: KeyReaderSite; next: string }[]): number {
+  for (const { site, next } of plan) {
+    const expression = site.path.reduce<unknown>((node, step) => (node as Record<string | number, unknown>)[step], draft) as {
+      src: string;
+    };
+    expression.src = next;
+  }
+  return plan.length;
+}
+
+/**
+ * The expressions that already read `data.<to>` when `fieldId`'s key moves
+ * from `from` to `to`, and that the same move does not rewrite. They belonged
+ * to no field before the write and the field inherits them. Counted from the
+ * draft before the write. An empty `to` has none.
+ */
+export function countInheritedReaders(draft: Draft, fieldId: string, from: string, to: string): number {
+  if (to === "" || from === to) return 0;
+  const rewritten = new Set(rewritePlan(draft, fieldId, from, to).map(({ site }) => site.path.join("/")));
+  return keyReaderSites(draft, to).filter((site) => !rewritten.has(site.path.join("/"))).length;
+}
+
 /**
  * Moves every expression in `draft` that reads `data.<from>` onto
  * `data.<to>`, in place, and answers how many changed. While a field other
@@ -151,14 +175,7 @@ function rewritePlan(draft: Draft, fieldId: string, from: string, to: string): {
  * An empty `from` or `to` changes nothing.
  */
 export function rewriteKeyReaders(draft: Draft, fieldId: string, from: string, to: string): number {
-  const plan = rewritePlan(draft, fieldId, from, to);
-  for (const { site, next } of plan) {
-    const expression = site.path.reduce<unknown>((node, step) => (node as Record<string | number, unknown>)[step], draft) as {
-      src: string;
-    };
-    expression.src = next;
-  }
-  return plan.length;
+  return applyRewritePlan(draft, rewritePlan(draft, fieldId, from, to));
 }
 
 /**

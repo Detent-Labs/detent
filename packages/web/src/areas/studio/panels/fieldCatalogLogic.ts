@@ -241,33 +241,72 @@ export function keyNoticeFor(key: string, published: boolean | undefined, follow
   return t(follows ? "fieldCatalog.keyFollows" : "fieldCatalog.keyByHand");
 }
 
+/** Which sentence pair a rewrite line's second count prints: the readers a
+ * key commit inherits, or the comparisons a stored value commit adopts. */
+export type SecondPair = "key" | "value";
+
 /**
- * The line under a field's label row after a key change, or the empty string
- * while no write has rewritten an expression. `count` is the number of
- * expressions the last such write rewrote.
+ * The line under a field's label row after a write: the rewrite sentence
+ * while `count` is at least 1, then the second sentence while `second` is at
+ * least 1. `pair` picks the second sentence's catalog keys, and `choice` fills
+ * the value pair's slot. An absent count prints no sentence, so no write
+ * gives the empty string.
  */
-export function rewriteLineFor(count: number | undefined): string {
-  if (count === undefined || count < 1) return "";
-  if (count === 1) return t("fieldCatalog.rewroteOne");
-  return t("fieldCatalog.rewroteMany").replace("{count}", () => String(count));
+export function rewriteLineFor(
+  count: number | undefined,
+  second?: number,
+  pair: SecondPair = "key",
+  choice = "",
+): string {
+  const sentences: string[] = [];
+  if (count !== undefined && count >= 1) {
+    sentences.push(count === 1 ? t("fieldCatalog.rewroteOne") : t("fieldCatalog.rewroteMany").replace("{count}", () => String(count)));
+  }
+  if (second !== undefined && second >= 1) {
+    const one = pair === "key" ? "fieldCatalog.inheritedOne" : "fieldCatalog.adoptedOne";
+    const many = pair === "key" ? "fieldCatalog.inheritedMany" : "fieldCatalog.adoptedMany";
+    sentences.push(
+      t(second === 1 ? one : many)
+        .replace("{count}", () => String(second))
+        .replace("{choice}", () => choice),
+    );
+  }
+  return sentences.join(" ");
 }
 
-/** The rewrite line's state: the count `rewriteLineFor` reads, and how many
- * writes rewrote an expression. The line's text node is keyed on `write`. */
+/** The rewrite line's state: the counts `rewriteLineFor` reads, the sentence
+ * pair of the second count, the committed choice's name and how many writes
+ * changed an expression. The line's text node is keyed on `write`. */
 export interface RewriteLineState {
   count: number | undefined;
+  second: number | undefined;
+  pair: SecondPair;
+  choice: string;
   write: number;
 }
 
 /**
- * The rewrite line after a write that rewrote `rewrote` expressions. A write
- * that rewrote none leaves the state as it was. Any other write takes a new
- * `write`, so the line's text node is replaced and a screen reader announces
- * a second write with the same count too.
+ * The rewrite line after a write that rewrote `rewrote` expressions and
+ * inherited or adopted `second`. A write that did neither leaves the state as
+ * it was. Any other write replaces both counts, an absent one as `undefined`,
+ * and takes a new `write`, so the line's text node is replaced and a screen
+ * reader announces a second write with the same counts too.
  */
-export function nextRewriteLine(state: RewriteLineState, rewrote: number): RewriteLineState {
-  if (rewrote < 1) return state;
-  return { count: rewrote, write: state.write + 1 };
+export function nextRewriteLine(
+  state: RewriteLineState,
+  rewrote: number,
+  second = 0,
+  pair: SecondPair = "key",
+  choice = "",
+): RewriteLineState {
+  if (rewrote < 1 && second < 1) return state;
+  return {
+    count: rewrote < 1 ? undefined : rewrote,
+    second: second < 1 ? undefined : second,
+    pair,
+    choice,
+    write: state.write + 1,
+  };
 }
 
 /** The id a field's key notice takes, so its key input names it in `aria-describedby`. */

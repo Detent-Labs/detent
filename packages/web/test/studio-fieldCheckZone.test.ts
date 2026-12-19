@@ -12,6 +12,10 @@ describe("fieldCheckZone", () => {
     expect(fieldCheckZone("fields[0].options[2]")).toBe("values");
   });
 
+  it("stands the stored-value check's loc in the Choices zone", () => {
+    expect(fieldCheckZone("fields.field_status.options")).toBe("values");
+  });
+
   it("stands a validation-rule check in the validation zone", () => {
     expect(fieldCheckZone("fields[0].validation")).toBe("validation");
     expect(fieldCheckZone("fields[0].validation.pattern")).toBe("validation");
