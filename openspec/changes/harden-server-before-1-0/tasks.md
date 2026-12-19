@@ -38,7 +38,7 @@
 ## 5. Decision records
 
 - [ ] 5.1 Move the SEC-6, SEC-9 and `initSchema` entries from `docs/decisions.md` to `docs/decisions-archive.md`, word for word. Add a line naming this change as the one that built them.
-- [ ] 5.2 Add two open entries to `docs/decisions.md` under a section "Open from harden-server-before-1-0". The first: the Task screen prints a generic message for both attachment limits. The second: the web shell keeps login-time roles in its area nav.
+- [ ] 5.2 Add two open entries to `docs/decisions.md` under a section "Open from harden-server-before-1-0". The first: the Task screen prints a generic message for both attachment limits. The second: the web shell keeps login-time roles at the four sites design.md's Non-Goals names.
 - [ ] 5.3 Run `rg -n 'A role change does not reach' -- src test docs openspec/specs` and verify only the live spec still names it.
 
 ## 6. Verification

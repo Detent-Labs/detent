@@ -34,8 +34,13 @@ approach.
 - A readable participant message for either attachment limit. The owner ruled
   on 2026-12-19 that it becomes an open entry in `docs/decisions.md`.
 - Refreshing the web shell's roles after a role change. The shell keeps the
-  roles from the login response. Its area nav can then offer an area the server
-  now refuses. The owner ruled on 2026-12-19 that it becomes an open entry too.
+  roles from the login response, and four sites read them. Each can offer
+  something the server now refuses. The owner ruled on 2026-12-19 that it
+  becomes an open entry too.
+  - the account menu's area switch (`shell/Chrome.tsx`)
+  - the route guard (`shell/App.tsx`)
+  - the studio area's nav (`areas/studio/root.tsx`)
+  - the process list's controls (`areas/studio/screens/ProcessesScreen.tsx`)
 - Dropping the `roles` claim from the issued token. The claim stays, see D5.
 - A per-tenant or per-process ceiling. One deployment variable sets it.
 
@@ -166,24 +171,6 @@ The reserved connection sits idle while the pool runs the statements. Bun's
 pool defaults to ten connections, and no caller narrows it. One reserved
 connection therefore leaves nine.
 
-### D8. The roles editor's caveat states the new timing
-
-The roles editor on the admin Users screen prints `users.roleCaveat`. Today it
-says a role change waits for the next login. That sentence turns false with
-D3, so this change rewrites it in both catalogs. The owner chose this on
-2026-12-19, over leaving the screen wrong until a later shell change.
-
-- en: "A role change takes effect at once. Pages already open for that account
-  keep the old menu until its next sign-in."
-- de: "Eine Rollenänderung gilt sofort. Bereits offene Seiten zeigen das alte
-  Menü bis zur nächsten Anmeldung."
-
-The second sentence states the shell gap from the Non-Goals, so an operator
-knows what the affected person still sees. Only the text changes. The key, the
-element and its style stay, so no layout decision arises and no shape pass
-runs. The browser check runs `/impeccable critique` and `/impeccable audit` on
-`/admin/users`, as every UI change does.
-
 ### D7. Docs move with the code
 
 - `docs/runbooks/deployment.md` gains a `MAX_INSTANCE_ATTACHMENT_BYTES` row.
@@ -196,6 +183,24 @@ runs. The browser check runs `/impeccable critique` and `/impeccable audit` on
   Non-Goals above.
 - The comment in `src/auth/jwt.ts` that quotes the removed requirement goes.
 - `docs/browser-checks.md` gains the roles editor's caveat check.
+
+### D8. The roles editor's caveat states the new timing
+
+The roles editor on the admin Users screen prints `users.roleCaveat`. Today it
+says a role change waits for the next login. That sentence turns false with
+D3, so this change rewrites it in both catalogs. The owner chose this on
+2026-12-19, over leaving the screen wrong until a later shell change.
+
+- en: "A role change takes effect at once. Pages already open for that account
+  keep showing the old areas and controls until its next sign-in."
+- de: "Eine Rollenänderung gilt sofort. Bereits offene Seiten zeigen die alten
+  Bereiche und Bedienelemente bis zur nächsten Anmeldung."
+
+The second sentence states the shell gap from the Non-Goals, so an operator
+knows what the affected person still sees. Only the text changes. The key, the
+element and its style stay, so no layout decision arises and no shape pass
+runs. The browser check runs `/impeccable critique` and `/impeccable audit` on
+`/admin/users`, as every UI change does.
 
 ## Risks / Trade-offs
 

@@ -38,7 +38,7 @@ an operator without a control the engine should give:
 - Two open entries go into `docs/decisions.md`, as the owner ruled on
   2026-12-19. The Task screen shows a generic message for both attachment
   limits. The web shell keeps the roles from login. After a role removal, its
-  area nav can offer an area until the next login.
+  menus and controls can offer an area or an action until the next login.
 
 ## Capabilities
 

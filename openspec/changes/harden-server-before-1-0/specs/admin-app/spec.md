@@ -46,8 +46,8 @@ that the action blocks the account's next login. It SHALL state that the
 account's open sessions end at their next request, per `jwt-authentication`.
 
 The roles editor SHALL carry a caveat too. That caveat SHALL state that a role
-edit takes effect at once. It SHALL state that pages the account already has
-open keep the old menu until it signs in again.
+edit takes effect at once. It SHALL also name a gap. Pages the account already
+has open keep showing the old areas and controls until it signs in again.
 
 The screen SHALL show each account's manager. It SHALL offer manager editing per
 row, over `PATCH /admin/users/:id/manager`. The control SHALL offer the other
@@ -231,5 +231,5 @@ polling.
 
 - **WHEN** the operator opens the roles editor on a row
 - **THEN** a caveat states that a role edit takes effect at once
-- **AND** it states that pages the account already has open keep the old menu
-  until it signs in again
+- **AND** it states that open pages keep showing the old areas and controls
+  until the account signs in again

@@ -56,11 +56,8 @@ return a placeholder or default `Actor`.
 `jwtResolver` SHALL map the token's `sub` claim to `Actor.id` and the claim
 named by the issuer's configured `rolesClaim` to `Actor.roles`. A token
 carrying no such claim SHALL resolve to `roles: []` rather than being rejected.
-The roles mapping applies to every external issuer. It applies to a locally
-issued token only when the resolver has no account lookup. With one, the
-requirement "The account read supplies a local token's roles" sets
-`Actor.roles`. The `sub` mapping applies identically to every issuer, local or
-external — `IssuerConfig`
+The `sub` mapping applies identically to every issuer, local or external —
+`IssuerConfig`
 (`src/auth/jwt.ts`) has no per-issuer subject-claim field, only `iss`,
 `jwksUrl`, `audience`, `rolesClaim` and `tenant`. NOT YET BUILT: for an external identity
 provider whose `sub` is not a stable, non-PII subject identifier (e.g. Entra
@@ -70,6 +67,11 @@ subject-claim override to point at `oid` instead. A deployment integrating
 such a provider must currently ensure its `sub` claim is already the value
 this system should use as the actor's identity; this is a known gap, not a
 guarantee the code enforces.
+
+The roles mapping applies to every external issuer. It applies to a locally
+issued token only when the resolver has no account lookup. With one, the
+requirement "The account read supplies a local token's roles" sets
+`Actor.roles`.
 
 #### Scenario: The configured roles claim populates Actor.roles
 
