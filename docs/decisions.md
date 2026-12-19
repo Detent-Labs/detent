@@ -1395,6 +1395,33 @@ header overflows at 320 pixels: Templates ends at 346 pixels, and
 carry a literal `undefined` in their class attribute. The field border
 contrast of 1.33:1 stays systemic, under SELECTS-11.
 
+## Open from readable-draft-shape-refusals (small fixes, no spec change)
+
+The final review and the browser check of `readable-draft-shape-refusals`
+left small gaps. The tags are local to this section.
+
+- **READ-1: an unknown top-level key `""` prints a row with no path.** The
+  list reads an empty path as "no place", so the row has no button. Its
+  sentence then names no setting. Only a hand-typed empty key reaches it.
+- **READ-2: a press on a missing final brace selects nothing.** The parser
+  names the end of the text, so the caret lands there with no character to
+  select. Entry point: `issueRange` in `panels/shared/DraftTextInput.tsx`.
+- **READ-3: the reveal ignores a sticky header over the scroll pane.**
+  `visibleSpan` in `panels/shared/revealIssueList.ts` measures each scrolling
+  ancestor's box. A list head under a sticky header reads as in view.
+- **READ-4: a list taller than the view still leaves Apply below it.** The
+  reveal puts the list head at the top, and Apply then stays under the fold.
+  It needs many issues on a short window.
+- **READ-5: the scroll test cannot see a selection that lands too low.** The
+  key in `e2e/json-surface-refusal.e2e.ts` sits near the end, so the scroll
+  stops at its maximum. A key in the middle of the text, with a check on the
+  scroll offset, closes the gap.
+
+The browser check found three faults that predate this change. On the JSON
+surface, Apply sits flush against the input. On the repair screen at 1280 by
+800, Apply sits below the fold on open. The repair banner takes focus with no
+visible ring.
+
 ## Open from fix-condition-and-path-builders (needs its own OpenSpec change)
 
 The final review of `fix-condition-and-path-builders` (2026-10-12) found one

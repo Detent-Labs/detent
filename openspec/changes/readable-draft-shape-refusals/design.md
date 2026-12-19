@@ -136,8 +136,8 @@ above their input.
 - After an edit, a line in slate follows the count: "Found before your latest
   edits. Apply to check again." That line is a sibling `<p>` after the alert,
   outside any live region. The list keeps its rows.
-- Each row prints the path as a button in mono at 12px, then the sentence in the
-  body face. A row with an empty path prints the sentence alone. A `json` issue
+- Each row prints the path first, then the sentence in the body face. The path
+  is an authoring command: slate mono at 11px, weight 600. A row with an empty path prints the sentence alone. A `json` issue
   with an offset prints a mono button `line {line}, column {column}`
   (`draftIssue.jsonAt`) before its sentence. Its press selects one character
   at the offset.
