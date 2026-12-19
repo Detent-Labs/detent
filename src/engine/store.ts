@@ -73,7 +73,37 @@ export const sql: SQL = new Proxy(function sql() {} as unknown as SQL, {
   },
 });
 
+/**
+ * Advisory lock key for the schema run. A decimal bigint outside the int4
+ * range, so it never meets `hashtext` keys. Bind it as `${SCHEMA_LOCK_KEY}::bigint`.
+ */
+export const SCHEMA_LOCK_KEY = "5724031988641";
+
+/**
+ * Runs `fn` under a session advisory lock on one reserved connection. A
+ * second caller on the same database waits for the lock. Postgres scopes the
+ * lock to one database. `finally` unlocks and releases the connection; a dead
+ * session drops the lock itself.
+ */
+export async function withSchemaLock<T>(db: SQL, fn: () => Promise<T>): Promise<T> {
+  const held = await db.reserve();
+  try {
+    await held`SELECT pg_advisory_lock(${SCHEMA_LOCK_KEY}::bigint)`;
+    try {
+      return await fn();
+    } finally {
+      await held`SELECT pg_advisory_unlock(${SCHEMA_LOCK_KEY}::bigint)`;
+    }
+  } finally {
+    held.release();
+  }
+}
+
 export async function initSchema(db: SQL = sql): Promise<void> {
+  await withSchemaLock(db, () => runInitSchema(db));
+}
+
+async function runInitSchema(db: SQL): Promise<void> {
   // Columns beyond the first three:
   // resolve_state: re-resolution flag. A data-affecting writeback sets it to
   // 'pending' so the resolution worker re-drives automatic evaluation for a
@@ -684,6 +714,7 @@ async function initInstanceAudit(db: SQL): Promise<void> {
       END IF;
     EXCEPTION
       WHEN duplicate_object THEN NULL;
+      WHEN unique_violation THEN NULL;
       WHEN insufficient_privilege THEN
         RAISE WARNING 'detent_audit_owner absent and this role cannot create it; a superuser must run: CREATE ROLE detent_audit_owner NOLOGIN;';
     END $$

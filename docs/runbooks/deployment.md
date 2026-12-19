@@ -153,11 +153,10 @@ process keeps state the engine enforces. The login rate-limit windows live in
 the tenant's `login_attempts` table. A second process or a restart changes no
 threshold the engine enforces.
 
-Start one process before the others on a new database. Do the same after
-an upgrade that adds a table or an index. Start the rest only after the
-first one reports ready. Readiness is what `GET /readyz` reports. The
-startup schema step takes no lock. Two processes that run it together
-can fail.
+Processes may start together, on a new database and after an upgrade.
+The startup schema step takes a database lock. Only one process runs it at
+a time. The others wait, then find the schema in place. Readiness is what
+`GET /readyz` reports.
 
 The schema step creates missing tables and indexes only. It does not add
 a column to an existing table. For a database that predates a column,
@@ -165,8 +164,8 @@ drop it, then seed or provision it again.
 
 In SaaS mode, with `TENANT_CONTROL_PLANE_URL` set, the server builds no
 schema at startup (`src/http/server.ts:940`). The provisioning command
-builds each tenant's schema instead. The startup rule above therefore
-covers a single-tenant start.
+builds each tenant's schema instead. The lock above therefore covers
+a single-tenant start.
 
 A change that adds process-local state adds its entry here in the same
 commit. A change that moves such state into the database removes the

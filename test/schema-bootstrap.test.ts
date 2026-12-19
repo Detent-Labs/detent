@@ -8,7 +8,7 @@
  */
 import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, afterEach } from "bun:test";
-import { sql, initSchema } from "../src/engine/store.js";
+import { sql, initSchema, withSchemaLock, SCHEMA_LOCK_KEY } from "../src/engine/store.js";
 import { startHttpServer } from "../src/http/server.js";
 import { createRegistry, createDataSourceRegistry } from "../src/engine/registry.js";
 import { publishBody } from "../src/engine/definitions.js";
@@ -183,4 +183,32 @@ test.skipIf(!DB)("process_access_roles table exists after initSchema with correc
   `) as Array<{ constraint_name: string }>;
 
   expect(checkConstraint.length).toBeGreaterThan(0);
+});
+
+test.skipIf(!DB)("initSchema stays pending while another connection holds the schema lock, then resolves", async () => {
+  const held = await sql.reserve();
+  let run: Promise<void> | undefined;
+  let settled = false;
+  try {
+    await held`SELECT pg_advisory_lock(${SCHEMA_LOCK_KEY}::bigint)`;
+    run = initSchema(sql).then(() => {
+      settled = true;
+    });
+    await Bun.sleep(400);
+    expect(settled).toBe(false);
+  } finally {
+    await held`SELECT pg_advisory_unlock(${SCHEMA_LOCK_KEY}::bigint)`;
+    held.release();
+  }
+  await run;
+  expect(settled).toBe(true);
+});
+
+test.skipIf(!DB)("a run that throws releases the schema lock, so the next initSchema completes", async () => {
+  await expect(
+    withSchemaLock(sql, async () => {
+      throw new Error("run failed");
+    }),
+  ).rejects.toThrow("run failed");
+  await initSchema(sql);
 });
