@@ -87,7 +87,7 @@ interface Props {
   /** What the studio knows of the called processes' versions and bodies. */
   calls?: CallsState;
   /** The result region's text after "Call the newest version", and the write that made it. */
-  adoption?: { text: string; write: number };
+  adoption?: { text: string; write: number; processId: string; contractRef: string };
   /** Runs "Call the newest version". Absent where the page cannot adopt. */
   onAdopt?: () => void;
   /** The binding select, where the focus lands after an adoption. */
@@ -176,6 +176,8 @@ export function SubprocessSpecEditor({ value, fields, childInputs, onChange, pro
   const command = view?.command;
   const waitNote = command ? commandNote(command) : undefined;
   const listState = calls?.versions[processId];
+  // The sentence holds only while the step still calls what the press moved it onto.
+  const current = adoption && adoption.processId === processId && adoption.contractRef === (value.contractRef ?? "") ? adoption : undefined;
 
   return (
     <fieldset className="subprocess-spec">
@@ -227,8 +229,8 @@ export function SubprocessSpecEditor({ value, fields, childInputs, onChange, pro
       )}
       {/* The region stays in the DOM, and its text sits in a child keyed on the write, so each press is announced. */}
       {binding === "latest-at-spawn" && (
-        <p role="status" aria-live="polite" {...stylex.props(styles.result, adoption && styles.resultShown)}>
-          {adoption && <span key={adoption.write}>{adoption.text}</span>}
+        <p role="status" aria-live="polite" {...stylex.props(styles.result, current && styles.resultShown)}>
+          {current && <span key={current.write}>{current.text}</span>}
         </p>
       )}
 
