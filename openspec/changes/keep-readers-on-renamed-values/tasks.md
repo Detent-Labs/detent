@@ -27,9 +27,9 @@
 
 ## 4. The Read by warning for a field nothing writes
 
-- [ ] 4.1 Add a helper beside `structuralWriterIds` in `draft/view-flags.ts` that answers whether a field has a writer, by design D5's rule. A `default` counts as a writer. Test it in `packages/web/test/studio-viewFlags.test.ts`, with both exclusions: a technical field's entry, and an entry on a step with no manual path.
-- [ ] 4.2 Render design D5's warning sentence first inside the Read by section of `panels/FieldCatalogPanel.tsx`, as a warning callout. It shows when the section lists a row and the field has no writer. Add its catalog key verbatim.
-- [ ] 4.3 Test the Read by and writer scenarios of the `studio-app` delta in `packages/web/test/studio-fieldCatalogPanel.test.tsx`.
+- [x] 4.1 Add a helper beside `structuralWriterIds` in `draft/view-flags.ts` that answers whether a field has a writer, by design D5's rule. A `default` counts as a writer. Test it in `packages/web/test/studio-viewFlags.test.ts`, with both exclusions: a technical field's entry, and an entry on a step with no manual path.
+- [x] 4.2 Render design D5's warning sentence first inside the Read by section of `panels/FieldCatalogPanel.tsx`, as a warning callout. It shows when the section lists a row and the field has no writer. Add its catalog key verbatim.
+- [x] 4.3 Test the Read by and writer scenarios of the `studio-app` delta in `packages/web/test/studio-fieldCatalogPanel.test.tsx`.
 
 ## 5. Records and the glossary
 
