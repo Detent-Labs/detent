@@ -142,6 +142,18 @@ function rewritePlan(draft: Draft, fieldId: string, from: string, to: string): {
     .filter(({ site, next }) => next !== site.src);
 }
 
+/** Writes each planned source into `draft`, in place, and answers how many
+ * expressions changed. */
+export function applyRewritePlan(draft: Draft, plan: { site: KeyReaderSite; next: string }[]): number {
+  for (const { site, next } of plan) {
+    const expression = site.path.reduce<unknown>((node, step) => (node as Record<string | number, unknown>)[step], draft) as {
+      src: string;
+    };
+    expression.src = next;
+  }
+  return plan.length;
+}
+
 /**
  * Moves every expression in `draft` that reads `data.<from>` onto
  * `data.<to>`, in place, and answers how many changed. While a field other
@@ -151,14 +163,7 @@ function rewritePlan(draft: Draft, fieldId: string, from: string, to: string): {
  * An empty `from` or `to` changes nothing.
  */
 export function rewriteKeyReaders(draft: Draft, fieldId: string, from: string, to: string): number {
-  const plan = rewritePlan(draft, fieldId, from, to);
-  for (const { site, next } of plan) {
-    const expression = site.path.reduce<unknown>((node, step) => (node as Record<string | number, unknown>)[step], draft) as {
-      src: string;
-    };
-    expression.src = next;
-  }
-  return plan.length;
+  return applyRewritePlan(draft, rewritePlan(draft, fieldId, from, to));
 }
 
 /**

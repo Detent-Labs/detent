@@ -43,6 +43,7 @@ import {
   keyFollowsLabel,
   keyHolderName,
   keyInputStep,
+  type KeyInputEvent,
   keyNoticeFor,
   keyRefusalFor,
   labelChangePatch,
@@ -596,6 +597,24 @@ export function commitChoiceValue(
   return { typed: undefined, wrote: true, rewrote: writeChoiceValue(draft, mutate, field, index, write) };
 }
 
+/**
+ * One event of a "Stored value" input. Typing and Escape only change the
+ * held text and never reach `mutate`. A commit writes through
+ * `commitChoiceValue`.
+ */
+export function choiceValueInputStep(
+  draft: Draft,
+  mutate: Mutate,
+  field: DraftField,
+  index: number,
+  typed: string | undefined,
+  event: KeyInputEvent,
+): ChoiceValueCommit {
+  if (event.kind === "commit") return commitChoiceValue(draft, mutate, field, index, typed);
+  const current = field.options?.[index]?.value ?? "";
+  return { typed: keyInputStep(typed, event, current).typed, wrote: false, rewrote: 0 };
+}
+
 interface ChoiceValueInputProps {
   field: DraftField;
   index: number;
@@ -612,8 +631,8 @@ function ChoiceValueInput({ field, index, onCommitted }: ChoiceValueInputProps) 
   const { draft, mutate } = useDraft();
   const [typed, setTyped] = useState<string | undefined>(undefined);
   const current = field.options?.[index]?.value ?? "";
-  const commit = () => {
-    const result = commitChoiceValue(draft, mutate, field, index, typed);
+  const step = (event: KeyInputEvent) => {
+    const result = choiceValueInputStep(draft, mutate, field, index, typed, event);
     setTyped(result.typed);
     if (result.wrote) onCommitted(result.rewrote);
   };
@@ -625,11 +644,11 @@ function ChoiceValueInput({ field, index, onCommitted }: ChoiceValueInputProps) 
       translate="no"
       {...stylex.props(styles.studioMono)}
       value={typed ?? current}
-      onChange={(e) => setTyped(keyInputStep(typed, { kind: "type", text: e.target.value }, current).typed)}
-      onBlur={commit}
+      onChange={(e) => step({ kind: "type", text: e.target.value })}
+      onBlur={() => step({ kind: "commit" })}
       onKeyDown={(e) => {
-        if (e.key === "Enter") commit();
-        if (e.key === "Escape") setTyped(keyInputStep(typed, { kind: "escape" }, current).typed);
+        if (e.key === "Enter") step({ kind: "commit" });
+        if (e.key === "Escape") step({ kind: "escape" });
       }}
     />
   );
