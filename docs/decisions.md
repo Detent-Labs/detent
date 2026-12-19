@@ -1362,30 +1362,11 @@ are local to this section.
   in the editor's layout. The fix belongs to a screen change under
   `studio-app`, with `/impeccable adapt`.
 
-## Open from harden-studio-json-surface (needs its own OpenSpec change)
-
-The final review and the browser check of `harden-studio-json-surface`
-(2026-10-12) found three gaps that the change leaves open on purpose.
-`guard-draft-shape-on-every-load` closed two. The tag REFUSE-1 is local to
-this section.
-
-- **REFUSE-1: the refusal reads poorly in the JSON surface.** The impeccable
-  critique and audit ran on the production build. The error `<p>` in
-  `panels/JsonView.tsx` sits below a 24-row textarea and the Apply row. At 1280
-  by 720 its top is 14 pixels inside the viewport, and at 375 by 667 none of it
-  shows. Apply looks like a no-op, and focus stays on Apply. The `<p>` has no
-  `role="alert"` and the textarea has no `aria-invalid` or `aria-describedby`,
-  so a screen reader hears nothing. `MigrationSpecEditor` sets both attributes,
-  and `MigrationPlanScreen` uses `role="alert"`. A path longer than the box
-  does not wrap at 320 pixels. `DESIGN.md` asks for a mono list at 12 pixels.
-  `parseDraftText` now returns `issues`, so the list can be built. A stale error
-  also stays after an edit. One change per screen should take these together.
-  The owner ruled that this change makes no layout change.
-
 ## Open from guard-draft-shape-on-every-load (small fixes, no spec change)
 
 The final review and the browser check of `guard-draft-shape-on-every-load`
 left small gaps. The tags are local to this section.
+`readable-draft-shape-refusals` closed REPAIR-1 to REPAIR-3.
 
 - **KEPT-1: a refused save point restore leaves a kept copy's revision behind.**
   A refused adoption skips `onRestored`, so `followStash` never moves the copy's
@@ -1401,15 +1382,6 @@ left small gaps. The tags are local to this section.
   several members share as a container, the walk follows the first member only.
   The one union today, `viewEntry`, has correct rows. A second union with
   differing children would pass unchecked.
-- **REPAIR-1: issue paths do not lead to the text.** The repair screen lists
-  `workflow.steps[14].paths[2].guard` and the author traces it by hand. The
-  textarea has no line numbers and no jump. A path could select its key.
-- **REPAIR-2: the issue copy speaks schema.** A present key reads "must be an
-  array if present". An outcome name reads "must be a string". The author's
-  word would read better.
-- **REPAIR-3: the textarea pushes the controls below the fold on phones.** At
-  375 by 667 Apply sits about 500 pixels under the issues. Sizing the rows to
-  the body would keep it near.
 - **REPAIR-4: the banner may announce twice.** It carries `role="alert"` and
   takes focus on mount. Only a screen reader test settles which one to drop.
 - **REPAIR-5: typed repair text leaves without a prompt.** Back to processes,
