@@ -414,6 +414,9 @@ const objectOrAbsent = (v: unknown): v is Obj | undefined => v === undefined || 
  * JSON under its own name. */
 function valueProperties(key: string, name: Name, bv: unknown, av: unknown, ctx: Ctx): ChangeProperty[] {
   const kind = kindOf(bv, av);
+  // The signature is a machine value: the row says it changed, and its
+  // Developer view lists both digests.
+  if (key === "contractRef") return [{ ...name, kind: "order", after: plain(t("changeList.value.changed")) }];
   if (name.nameMono) return [{ ...name, kind, before: json(bv), after: json(av) }];
   if (objectOrAbsent(bv) && objectOrAbsent(av)) {
     if (TEXT_KEYS.has(key)) return localizedProperties(name, bv, av, ctx);

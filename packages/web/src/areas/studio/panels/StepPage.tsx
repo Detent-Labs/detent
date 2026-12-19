@@ -23,6 +23,9 @@ import {
 import { assignmentWord, isCuratedAssignmentStrategy, stepKindPhrase, assignmentStrategyLabel } from "../draft/guided-labels";
 import { ActionListEditor } from "./ActionListEditor";
 import { SubprocessSpecEditor } from "./SubprocessSpecEditor";
+import { callView, planCommand } from "./subprocessCall";
+import { applyAdoption } from "../draft/adoptContract";
+import { processLabel } from "../draft/guided-labels.js";
 import { KindSwitchDialog } from "./KindSwitchDialog";
 import { RemoveStepDialog } from "./RemoveStepDialog";
 import { PluginEnvelopeEditor } from "./shared/PluginEnvelopeEditor";
@@ -651,6 +654,10 @@ export function StepPage({
   // The author's own toggle of More's Developer view. A key check opens it too.
   const [developerOpen, setDeveloperOpen] = useState(false);
   const developerRef = useRef<HTMLDetailsElement | null>(null);
+  // The subprocess section's result region and the select the focus returns to.
+  // The page remounts per step, so another step starts with the region empty.
+  const [adoption, setAdoption] = useState<{ text: string; write: number } | undefined>(undefined);
+  const bindingRef = useRef<HTMLSelectElement | null>(null);
 
   const index = steps.findIndex((s) => s.id === step?.id);
 
@@ -727,6 +734,21 @@ export function StepPage({
   // with no process, reads idle.
   const callSpec = step?.type === "subprocess" ? step.subprocess : undefined;
   const childInputs = childInputsFromCalls(callSpec, calls);
+
+  // "Call the newest version". The plan reads the draft before the write, so
+  // its counts describe what the press changed. The command stands only with
+  // every needed body loaded (`callView`).
+  const adoptNewest = () => {
+    const stepId = step?.id;
+    const processId = callSpec?.processId;
+    const processInfo = processes.find((p) => p.processId === processId);
+    const command = callView(callSpec, calls, processInfo ? processLabel(processInfo, contentLocale) : undefined)?.command;
+    if (!stepId || command?.state !== "ready") return;
+    const { plan, text } = planCommand(draft, stepId, command);
+    mutate((d) => applyAdoption(d, stepId, plan));
+    setAdoption((prev) => ({ text, write: (prev?.write ?? 0) + 1 }));
+    bindingRef.current?.focus();
+  };
 
   const loadChildFile = async (id: string | undefined, file: File | undefined) => {
     if (!id || !file) return;
@@ -926,6 +948,10 @@ export function StepPage({
               processes={[...processes]}
               contentLocale={contentLocale}
               baseLocale={baseLocale}
+              calls={calls}
+              adoption={adoption}
+              onAdopt={adoptNewest}
+              bindingRef={bindingRef}
             />
             {/* The only route to a loaded child body in the whole studio.
                 checkSubprocessChildRefs runs against nothing without it. */}
