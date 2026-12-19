@@ -357,8 +357,9 @@ export function structuralWriterIds(body: Draft): Set<string> {
 /** Whether anything fills the field in at run time. Six sources count: a form
  * entry, an action output, a subprocess output mapping, a column mapping, a
  * contract input and the field's `default`. A form entry counts only on a step
- * with a manual path, for a field that is not `technical`, placed with neither
- * `visible: false` nor `readonly: true`. Any `default` counts, an expression
+ * with a manual path or on the initial step (`startInstance` seeds its fields
+ * from the start payload), for a field that is not `technical`, placed with
+ * neither `visible: false` nor `readonly: true`. Any `default` counts, an expression
  * too, because the engine seeds it at instance start (`applyFieldDefaults`). */
 export function fieldIsWritten(body: Draft, fieldId: string): boolean {
   if (structuralWriterIds(body).has(fieldId)) return true;
@@ -366,7 +367,9 @@ export function fieldIsWritten(body: Draft, fieldId: string): boolean {
   const field = flattenDraftFields(body.fields).find((f) => f.id === fieldId);
   if (field?.technical === true) return false;
   return (body.workflow?.steps ?? []).some(
-    (step) => (step.paths ?? []).some((p) => (p?.trigger ?? "manual") === "manual") && stepPlacesEditable(step, fieldId),
+    (step) =>
+      (step.id === body.workflow?.initialStep || (step.paths ?? []).some((p) => (p?.trigger ?? "manual") === "manual")) &&
+      stepPlacesEditable(step, fieldId),
   );
 }
 

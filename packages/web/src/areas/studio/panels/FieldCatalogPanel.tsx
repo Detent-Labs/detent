@@ -1059,8 +1059,9 @@ function FieldEditor({
   const published = usePublishedFieldIds();
   const publishedValues = usePublishedOptionValues();
 
-  // How many expressions the last key change rewrote, while one rewrote any,
-  // and how many writes rewrote one (`nextRewriteLine`).
+  // The rewrite line's state: the count of expressions the last write rewrote,
+  // a second count with its pair ("key" or a choice's value), the choice name
+  // and a counter of writes that moved something (`nextRewriteLine`).
   const [rewriteLine, setRewriteLine] = useState<RewriteLineState>({ count: undefined, second: undefined, pair: "key", choice: "", write: 0 });
   const rewriteLineText = rewriteLineFor(rewriteLine.count, rewriteLine.second, rewriteLine.pair, rewriteLine.choice);
   const noteRewrites = (rewrote: number, second = 0, pair: SecondPair = "key", choice = "") =>

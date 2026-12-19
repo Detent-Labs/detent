@@ -873,7 +873,7 @@ describe("a key commit in the field catalog", () => {
     expect(guardOf(draft)).toBe("data.amount > 1000.0");
   });
 
-  it("counts only the rewritten readers of a commit onto a key only an expression reads", () => {
+  it("counts the rewritten and the inherited reader of a commit onto a key only an expression reads", () => {
     const draft = stepDraft([fld("field_sum", "sum")], "data.amount > 1000.0", [{ ref: "field_sum", visible: cel("data.sum > 0.0") }]);
     const { mutate } = applyingMutate(draft);
 
@@ -1376,12 +1376,12 @@ describe("the Read by warning", () => {
     priority: 0,
     ...(guard === undefined ? {} : { guard: cel(guard) }),
   });
-  const draftWith = (fields: DraftField[], first: object): Draft =>
+  const draftWith = (fields: DraftField[], first: object, initialStep = "step_review"): Draft =>
     ({
       baseLocale: "en",
       fields,
       workflow: {
-        initialStep: "step_review",
+        initialStep,
         steps: [
           { id: "step_review", key: "review", label: { en: "Review" }, type: "task", ...first },
           { id: "step_book", key: "book", label: { en: "Book" }, type: "task" },
@@ -1415,8 +1415,18 @@ describe("the Read by warning", () => {
     expect(warned(renderPanel(draftWith([amount()], first), "field_amount"))).toBe(true);
   });
 
-  it("warns for an editable entry on a step with automatic ways out alone", () => {
-    expect(warned(renderPanel(draftWith([amount()], { ...reader, view: { fields: [{ ref: "field_amount" }] } }), "field_amount"))).toBe(true);
+  it("warns for an editable entry on a non-initial step with automatic ways out alone", () => {
+    const first = { ...reader, view: { fields: [{ ref: "field_amount" }] } };
+
+    expect(warned(renderPanel(draftWith([amount()], first, "step_book"), "field_amount"))).toBe(true);
+  });
+
+  it("raises none for an editable entry on the initial step with automatic ways out alone", () => {
+    const first = { ...reader, view: { fields: [{ ref: "field_amount" }] } };
+    const html = renderPanel(draftWith([amount()], first), "field_amount");
+
+    expect(warned(html)).toBe(false);
+    expect(sectionOf(html, "Read by")).toContain("<li");
   });
 
   it("warns for a technical field's visible entry", () => {

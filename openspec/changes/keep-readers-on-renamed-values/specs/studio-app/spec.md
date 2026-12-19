@@ -277,15 +277,12 @@ sources and its default" lists them.
 
 ### Requirement: A field's writers are its form entries, its structural sources and its default
 
-Six sources SHALL count as a writer of a field. A view entry counts only on a
-step that has a manual path. It must place a field that is not `technical`,
-and place it editable, with neither `visible: false` nor `readonly: true`.
-An action's output, a subprocess's output mapping, a column mapping and a
-contract input field count too.
-
-A field's `default` SHALL count as a writer, since the engine seeds it at
-instance start (`applyFieldDefaults`). Any `default` counts, a literal or an
-expression.
+Six sources SHALL count as a writer of a field. A view entry counts on a step
+with a manual path or on the initial step. It must place a field that is not
+`technical`, editable, with neither `visible: false` nor `readonly: true`. An
+action output, a subprocess output mapping, a column mapping and a contract
+input count too. A `default`, literal or expression, counts, since the engine
+seeds it at instance start.
 
 #### Scenario: A read-only entry is no writer
 
@@ -314,7 +311,15 @@ expression.
 #### Scenario: An entry on a step with no manual way out is no writer
 
 - **WHEN** a guard reads `data.approved`
-- **AND** the only step that places `approved` editable has automatic ways
-  out alone
+- **AND** the only step that places `approved` editable is not the initial
+  step and has automatic ways out alone
 - **AND** no structural source writes it
 - **THEN** the Read by section of that field opens with the warning sentence
+
+#### Scenario: An editable entry on the initial step is a writer
+
+- **WHEN** a guard reads `data.approved`
+- **AND** the initial step has automatic ways out alone and places `approved`
+  editable
+- **AND** no structural source writes it
+- **THEN** the Read by section of that field shows no warning
