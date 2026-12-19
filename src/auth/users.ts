@@ -279,9 +279,8 @@ export async function recordFirstLogin(userId: string, db: SQL = sql): Promise<v
  * token.
  *
  * Read by the JWT resolver behind every locally issued token, which takes its
- * actor's roles from the answer: one indexed
- * lookup, no cache, since a cached answer would hold open the gap the
- * per-request read exists to close. The cutoff is whole seconds, so a token
+ * actor's roles from the answer: one indexed lookup, no cache, since a cached
+ * answer would hold open the gap the per-request read exists to close. The cutoff is whole seconds, so a token
  * issued in the cutoff's own second passes.
  */
 export async function liveSessionRoles(userId: string, issuedAt: number, db: SQL = sql): Promise<string[] | undefined> {

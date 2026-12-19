@@ -12,7 +12,8 @@
  * still live, whether the token's `iat` falls at or after the account's
  * session cutoff, and which roles it holds now, when configured with a
  * `liveAccountRoles` callback. That is what makes an operator's disable, a
- * password write or a role change take effect on the next request. A local token with a `purpose` claim resolves no actor.
+ * password write or a role change take effect on the next request.
+ * A local token with a `purpose` claim resolves no actor.
  */
 import type { SQL } from "bun";
 import { decodeJwt, jwtVerify, createRemoteJWKSet } from "jose";
@@ -107,7 +108,7 @@ export interface IssuerConfig {
 export interface JwtResolverConfig {
   /** `AUTH_JWT_SECRET`. Omitted: the `"bps"` issuer verifies nothing. */
   localSecret?: string;
-  /** Roles claim on a locally-issued token. `login.ts` embeds `roles` directly. */
+  /** Roles claim on a locally-issued token. `login.ts` embeds `roles` directly. Read only when `liveAccountRoles` is omitted. */
   localRolesClaim?: string;
   /** `AUTH_ISSUERS`, parsed. */
   issuers?: IssuerConfig[];

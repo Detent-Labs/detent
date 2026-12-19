@@ -430,8 +430,9 @@ export function resolveAuthResolver(
   return jwtResolver({
     localSecret: env.AUTH_JWT_SECRET,
     issuers,
-    // `db` arrives per call: an actor's liveness is a fact of that actor's own
-    // tenant, and a handle bound here would check one directory for every tenant.
+    // `db` arrives per call: an actor's liveness and roles are facts of that
+    // actor's own tenant, and a handle bound here would check one directory
+    // for every tenant.
     liveAccountRoles: (userId, issuedAt, db) => liveSessionRoles(userId, issuedAt, db),
   });
 }

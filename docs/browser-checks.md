@@ -504,14 +504,17 @@ other account. Pass: the caveat reads "A role change takes effect at once.
 Pages already open for that account keep showing the old areas and controls
 until its next sign-in."
 
-Switch the interface language to German. Pass: it reads "Eine Rollenänderung gilt sofort. Bereits offene Seiten zeigen die alten
-Bereiche und Bedienelemente bis zur nächsten Anmeldung."
+Switch the interface language to German. Pass: it reads "Eine Rollenänderung
+gilt sofort. Bereits offene Seiten dieses Kontos zeigen die alten Bereiche und
+Bedienelemente bis zur nächsten Anmeldung."
 
 Sign in as that account in a second window and open an area its role admits.
-Remove that role in the first window. Pass: the second window still shows the
-old menu. Its next action answers 403, and a reload shows the refusal.
+Remove that role in the first window. Pass: the second window's area nav and
+account menu still offer the removed area. The area's next data call answers
+403. The screen shows the stamp "FAILED" with "You don't have permission to
+read this report." A reload keeps the same menus and the same refusal.
 
-The old menu stays on purpose. Refreshing the shell's roles is an open entry
+The stale menus stay on purpose. Refreshing the shell's roles is an open entry
 in `docs/decisions.md`.
 
 ### Studio canvas: the columns fill a tall window, and the other areas do not

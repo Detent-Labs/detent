@@ -185,6 +185,16 @@ test.skipIf(!DB)("process_access_roles table exists after initSchema with correc
   expect(checkConstraint.length).toBeGreaterThan(0);
 });
 
+/** Rows in pg_locks for the schema lock key in this database. */
+async function schemaLockRows(): Promise<Array<{ granted: boolean }>> {
+  return (await sql`
+    SELECT granted FROM pg_locks
+    WHERE locktype = 'advisory' AND objsubid = 1
+      AND ((classid::bigint << 32) | objid::bigint) = ${SCHEMA_LOCK_KEY}::bigint
+      AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+  `) as Array<{ granted: boolean }>;
+}
+
 test.skipIf(!DB)("initSchema stays pending while another connection holds the schema lock, then resolves", async () => {
   const held = await sql.reserve();
   let run: Promise<void> | undefined;
@@ -196,6 +206,8 @@ test.skipIf(!DB)("initSchema stays pending while another connection holds the sc
     });
     await Bun.sleep(400);
     expect(settled).toBe(false);
+    const rows = await schemaLockRows();
+    expect(rows.filter((r) => !r.granted).length).toBe(1);
   } finally {
     await held`SELECT pg_advisory_unlock(${SCHEMA_LOCK_KEY}::bigint)`;
     held.release();
@@ -210,5 +222,6 @@ test.skipIf(!DB)("a run that throws releases the schema lock, so the next initSc
       throw new Error("run failed");
     }),
   ).rejects.toThrow("run failed");
+  expect(await schemaLockRows()).toEqual([]);
   await initSchema(sql);
 });

@@ -88,8 +88,9 @@ The compare stays in SQL on purpose. `SUM` over an `integer` column answers a
 `bigint`, and `Bun.sql` returns a `bigint` as a string. In JavaScript,
 `"1000" + 5` gives `"10005"`.
 
-The sum reads `size_bytes`, the column `uploadAttachment` itself writes from
-the decoded length. The class `RequestShapeError` already maps to `400` `request-shape`
+The sum reads `size_bytes`. The HTTP route writes that column from the decoded
+length. A runtime caller supplies `sizeBytes` itself, which the runtime-api spec
+trusts. The class `RequestShapeError` already maps to `400` `request-shape`
 in `src/http/errors.ts`, so the route stays as it is.
 
 The message stays technical, in the per-file limit's style: `attachments on
@@ -193,8 +194,8 @@ D3, so this change rewrites it in both catalogs. The owner chose this on
 
 - en: "A role change takes effect at once. Pages already open for that account
   keep showing the old areas and controls until its next sign-in."
-- de: "Eine Rollenänderung gilt sofort. Bereits offene Seiten zeigen die alten
-  Bereiche und Bedienelemente bis zur nächsten Anmeldung."
+- de: "Eine Rollenänderung gilt sofort. Bereits offene Seiten dieses Kontos
+  zeigen die alten Bereiche und Bedienelemente bis zur nächsten Anmeldung."
 
 The second sentence states the shell gap from the Non-Goals, so an operator
 knows what the affected person still sees. Only the text changes. The key, the

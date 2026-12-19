@@ -474,7 +474,7 @@ export const de: Record<keyof typeof en, string> = {
   "users.disableConfirm": "Eine Sperre blockiert die nächste Anmeldung dieses Benutzers.",
   "users.disableConfirmSessions": "Seine offenen Sitzungen enden mit der nächsten Anfrage.",
   "users.disableConfirmAsk": "Fortfahren?",
-  "users.roleCaveat": "Eine Rollenänderung gilt sofort. Bereits offene Seiten zeigen die alten Bereiche und Bedienelemente bis zur nächsten Anmeldung.",
+  "users.roleCaveat": "Eine Rollenänderung gilt sofort. Bereits offene Seiten dieses Kontos zeigen die alten Bereiche und Bedienelemente bis zur nächsten Anmeldung.",
   "users.managerCaveat":
     "Eine Änderung der vorgesetzten Person gilt für ab jetzt gestartete Instanzen. Eine Instanz, die schon an einem Genehmigungsschritt wartet, behält die dort aufgelöste Person.",
   "users.createCaveat": "Die Engine versendet keine Mail. Geben Sie das Passwort selbst an die Person weiter.",
