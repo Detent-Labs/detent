@@ -915,8 +915,10 @@ paths:
             Request body is not valid JSON; is missing `filename`,
             `contentType`, or `dataBase64`; `filename`/`contentType`
             exceeds 255 characters; `contentType` is outside the MIME
-            token pair; or the decoded payload exceeds
-            `MAX_ATTACHMENT_BYTES`.
+            token pair; the decoded payload exceeds
+            `MAX_ATTACHMENT_BYTES`; or the instance's stored attachments
+            plus this upload exceed `MAX_INSTANCE_ATTACHMENT_BYTES`
+            (default 50 MiB).
           content:
             application/json:
               schema:
