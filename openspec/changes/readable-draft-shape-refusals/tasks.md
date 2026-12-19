@@ -11,23 +11,23 @@
 
 ## 2. Studio logic: words and places
 
-- [ ] 2.1 Retype the parse result per design.md decision 1. Do all of it in this one task, so the tree stays green:
+- [x] 2.1 Retype the parse result per design.md decision 1. Do all of it in this one task, so the tree stays green:
   - In `panels/draftJsonLogic.ts`, add `DraftTextIssue` with the `json` and `empty` kinds. Make `parseDraftText` return them.
   - `ParsedDraft` becomes `{ draft } | { issues: DraftTextIssue[] }`, and the `error` string goes. Make `planApply` test `"issues" in parsed`.
   - Retype `ApplyPlan`, `ApplyResult` and the repair screen's `issues` state to `DraftTextIssue[]`.
   - In `JsonView.tsx`, test `"issues" in parsed` as a stopgap. Set the refusal text from `parsed.issues.map((i) => i.message).join("; ")`.
   - Keep the line `const parsed = parseDraftText(text);` in `JsonView.tsx` intact.
   - In `studio-jsonView-unapplied.test.ts`, replace the `if ("error" in parsed)` pattern with `if ("issues" in parsed)`.
-- [ ] 2.2 Read the offset from the parser's text: `at position N` first, then `line N column M`. Store it on the `json` issue.
+- [x] 2.2 Read the offset from the parser's text: `at position N` first, then `line N column M`. Store it on the `json` issue.
   Test the V8, Firefox and JSC texts as fixtures, including one with no position.
-- [ ] 2.3 Add `panels/draftIssues.ts`, which maps each kind to its sentence of design.md decision 2.
+- [x] 2.3 Add `panels/draftIssues.ts`, which maps each kind to its sentence of design.md decision 2.
   Put the `draftIssue.*` keys in `packages/web/src/i18n/catalogs/studio.ts`. Test every kind.
   Add `draftIssue.jsonAt`, `draftIssue.countOne`, `draftIssue.countMany` and `jsonView.issuesLabel` per design.md decision 4.
   Move `issueCountSentence` into `panels/draftIssues.ts` and drop the two `draftRepair.count*` keys.
-- [ ] 2.4 Add `draft/locateInJsonText.ts` per design.md decision 3. Test a key, an array index and a localized key holding a dot.
+- [x] 2.4 Add `draft/locateInJsonText.ts` per design.md decision 3. Test a key, an array index and a localized key holding a dot.
   Also test a path in edited text, a path that is gone, and text that does not parse.
   Test two equal keys in one object: the selection takes the last.
-- [ ] 2.5 Move `planApply`'s empty-text issue to the `empty` kind in `screens/draftRepairLogic.ts`.
+- [x] 2.5 Move `planApply`'s empty-text issue to the `empty` kind in `screens/draftRepairLogic.ts`.
 
 ## 3. Shared list and input, and the JSON surface
 

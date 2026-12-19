@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { colors, fonts, space } from "form-ui/tokens.stylex";
-import type { DraftShapeIssue } from "workflow-engine/schema/draft-shape";
 import { t } from "../catalog.js";
 import type { DraftRecord } from "../api/types.js";
 import { deleteDraft, saveDraft } from "../api/client.js";
@@ -9,7 +8,9 @@ import { clearStash, tabStorage } from "../draft/draftStash.js";
 import { DiscardDraftDialog } from "../panels/DiscardDraftDialog.js";
 import { ghost } from "../panels/shared/btn.js";
 import { is401 } from "../../../shell/useFail.js";
-import { failureText, issueCountSentence, repairProcessLabel, repairText, runApply, runDiscard } from "./draftRepairLogic.js";
+import type { DraftTextIssue } from "../panels/draftJsonLogic.js";
+import { issueCountSentence } from "../panels/draftIssues.js";
+import { failureText, repairProcessLabel, repairText, runApply, runDiscard } from "./draftRepairLogic.js";
 
 const ISSUE_LIST_ID = "draft-repair-issues";
 
@@ -123,7 +124,7 @@ interface Props {
   /** The stored record, with the permission flags the process surface will need. */
   record: DraftRecord;
   /** The issues the shape check found in `record.body`. */
-  issues: DraftShapeIssue[];
+  issues: DraftTextIssue[];
   token: string;
   /** The signed-in actor, who owns the kept copy. */
   actorId: string;
@@ -145,7 +146,7 @@ interface Props {
  */
 export function DraftRepairScreen({ record, issues: initialIssues, token, actorId, onBack, onRepaired, onReload, onDiscarded, onUnauthorized }: Props) {
   const [text, setText] = useState(() => repairText(record.body));
-  const [issues, setIssues] = useState(initialIssues);
+  const [issues, setIssues] = useState<DraftTextIssue[]>(initialIssues);
   // `seq` rises on every refused Apply and keys the alert, so a repeat of the same sentence still announces.
   const [count, setCount] = useState({ seq: 0, text: "" });
   const [saving, setSaving] = useState(false);
