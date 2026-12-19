@@ -274,26 +274,30 @@ add no error class and no mapping entry to `src/http/errors.ts` for this 409.
   disable route's 404 carries, and `src/http/errors.ts` gained no error class
   for it
 
-### Requirement: A role change does not reach an already-issued token
+### Requirement: A role change reaches the account's next request
 
-A role assignment SHALL take effect on that user's *next* login. It SHALL NOT
-change the roles carried by a JWT already issued to that user. The resolver
-reads the account behind a locally issued token to learn whether that account
-is still live, and it reads nothing else. `Actor.roles` keeps coming from the
-token's own `roles` claim. A token issued before the assignment therefore
-keeps that claim until its `exp`.
+A role assignment SHALL take effect on the account's next request. A token
+issued before the assignment SHALL resolve to the account's current roles. The
+`jwt-authentication` requirement "The account read supplies a local token's
+roles" states how. A removed role SHALL refuse at once, and a granted role
+SHALL admit at once.
 
-Reading `roles` from that same row instead would make a grant reach a live
-session. This requirement records that the change did not do so. A disable
-ends a session outright, so the operator has one control that acts at once. A
-grant is not that control.
+The next login SHALL carry the current roles in the issued token's `roles`
+claim too. A request already past the resolver keeps the rights it resolved.
 
-#### Scenario: A token issued before the change keeps its old roles
+#### Scenario: A token issued before a grant carries the new role
 
 - **WHEN** a user logs in and then has a role granted
 - **AND** that user presents the token issued before the grant to a route
   gated by that role
-- **THEN** the request is refused, unaffected by the grant
+- **THEN** the route admits the request
+
+#### Scenario: A token issued before a removal loses the role
+
+- **WHEN** a user logs in holding a role, and then loses it
+- **AND** that user presents the token issued before the removal to a route
+  gated by that role
+- **THEN** the response is `403`
 
 #### Scenario: The next login carries the new roles
 

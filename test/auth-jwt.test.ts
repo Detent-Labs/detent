@@ -14,7 +14,7 @@ import { ActorResolutionError } from "../src/auth/resolve.js";
 
 /**
  * These suites are pure: no resolver under test here reads a database except
- * through an injected `isActiveAccount`, which the cases below supply
+ * through an injected `liveAccountRoles`, which the cases below supply
  * themselves. The handle is a stand-in that satisfies the required parameter.
  */
 const noDb = (() => Promise.resolve([])) as unknown as SQL;
@@ -41,19 +41,19 @@ async function localToken(opts: { secret?: string; roles?: string[]; expired?: b
 }
 
 /**
- * Stands in for `isLiveSession`, so these stay the pure, DB-free tests the rest
+ * Stands in for `liveSessionRoles`, so these stay the pure, DB-free tests the rest
  * of this file is. `test/auth-login.test.ts` proves the real lookup end to end,
  * through the resolver the server builds itself. `seen` records which subjects
  * the resolver actually asked about, which is how a test asserts that a branch
  * consulted no directory.
  */
-function calls(answer: boolean): { seen: string[]; issued: number[]; isActiveAccount: (userId: string, issuedAt: number) => Promise<boolean> } {
+function calls(answer: string[] | undefined): { seen: string[]; issued: number[]; liveAccountRoles: (userId: string, issuedAt: number) => Promise<string[] | undefined> } {
   const seen: string[] = [];
   const issued: number[] = [];
   return {
     seen,
     issued,
-    isActiveAccount: async (userId, issuedAt) => {
+    liveAccountRoles: async (userId, issuedAt) => {
       seen.push(userId);
       issued.push(issuedAt);
       return answer;
@@ -274,7 +274,7 @@ describe("JWKS-backed external issuer", () => {
 
   test("an externally issued token reads no directory entry", async () => {
     await withJwksServer(async (issuer, privateKey) => {
-      const { seen, isActiveAccount } = calls(false);
+      const { seen, liveAccountRoles } = calls(undefined);
       const token = await new SignJWT({ roles: ["employee"] })
         .setProtectedHeader({ alg: "RS256" })
         .setIssuer(issuer.iss)
@@ -286,7 +286,7 @@ describe("JWKS-backed external issuer", () => {
       // The callback answers "not live" for everything. An external subject
       // must resolve anyway: that issuer owns revocation, and this engine holds
       // no row for it.
-      const resolver = jwtResolver({ issuers: [issuer], isActiveAccount });
+      const resolver = jwtResolver({ issuers: [issuer], liveAccountRoles });
       expect(await resolver(headers(`Bearer ${token}`), noDb)).toEqual({ id: "oid-abc-123", roles: ["employee"] });
       expect(seen).toEqual([]);
     });
@@ -309,31 +309,34 @@ describe("JWKS-backed external issuer", () => {
 
 describe("the account directory behind a locally issued token", () => {
   test("a live account resolves to the Actor it always did", async () => {
-    const { seen, isActiveAccount } = calls(true);
-    const resolver = jwtResolver({ localSecret: SECRET, isActiveAccount });
+    const { seen, liveAccountRoles } = calls(["employee"]);
+    const resolver = jwtResolver({ localSecret: SECRET, liveAccountRoles });
     const actor = await resolver(headers(`Bearer ${await localToken({ roles: ["employee"] })}`), noDb);
     expect(actor).toEqual({ id: "user_1", roles: ["employee"] });
     expect(seen).toEqual(["user_1"]); // asked about the token's `sub`, once
   });
 
   test("a disabled or deleted account is rejected", async () => {
-    const { seen, isActiveAccount } = calls(false);
-    const resolver = jwtResolver({ localSecret: SECRET, isActiveAccount });
+    const { seen, liveAccountRoles } = calls(undefined);
+    const resolver = jwtResolver({ localSecret: SECRET, liveAccountRoles });
     const token = await localToken();
     await expectRejects(() => resolver(headers(`Bearer ${token}`), noDb));
     expect(seen).toEqual(["user_1"]);
   });
 
-  test("the roles claim still comes from the token, not from the directory", async () => {
-    // The read answers whether the account is live and nothing else. Reading
-    // `roles` from that same row would make a grant reach a live session,
-    // which `admin-user-management` requires it must not.
-    const resolver = jwtResolver({ localSecret: SECRET, isActiveAccount: async () => true });
-    const actor = await resolver(headers(`Bearer ${await localToken({ roles: ["stale-role"] })}`), noDb);
-    expect(actor.roles).toEqual(["stale-role"]);
+  test("the directory's roles replace the token's claim", async () => {
+    const resolver = jwtResolver({ localSecret: SECRET, liveAccountRoles: async () => ["stored-role"] });
+    const actor = await resolver(headers(`Bearer ${await localToken({ roles: ["claim-role"] })}`), noDb);
+    expect(actor.roles).toEqual(["stored-role"]);
   });
 
-  test("a resolver configured without the callback reads no directory", async () => {
+  test("an empty answer leaves the actor no roles", async () => {
+    const resolver = jwtResolver({ localSecret: SECRET, liveAccountRoles: async () => [] });
+    const actor = await resolver(headers(`Bearer ${await localToken({ roles: ["claim-role"] })}`), noDb);
+    expect(actor.roles).toEqual([]);
+  });
+
+  test("a resolver configured without the callback keeps the token's claim", async () => {
     // The shape a unit test uses, and the shape any caller holding no database
     // uses. It must keep resolving exactly as it did before this change.
     const resolver = jwtResolver({ localSecret: SECRET });
@@ -343,8 +346,8 @@ describe("the account directory behind a locally issued token", () => {
   test("an unverifiable token is rejected before the directory is consulted", async () => {
     // A wrong signature must not become a directory probe: `jwtVerify` runs
     // first, so the callback never sees that subject.
-    const { seen, isActiveAccount } = calls(true);
-    const resolver = jwtResolver({ localSecret: SECRET, isActiveAccount });
+    const { seen, liveAccountRoles } = calls(["employee"]);
+    const resolver = jwtResolver({ localSecret: SECRET, liveAccountRoles });
     const token = await localToken({ secret: "a-different-secret-at-least-32-bytes!!" });
     await expectRejects(() => resolver(headers(`Bearer ${token}`), noDb));
     expect(seen).toEqual([]);
@@ -366,8 +369,8 @@ describe("a locally signed token that names a purpose", () => {
   });
 
   test("any purpose value, even an empty one, resolves no actor and reads no directory", async () => {
-    const { seen, isActiveAccount } = calls(true);
-    const resolver = jwtResolver({ localSecret: SECRET, isActiveAccount });
+    const { seen, liveAccountRoles } = calls(["employee"]);
+    const resolver = jwtResolver({ localSecret: SECRET, liveAccountRoles });
     for (const purpose of ["other", "", null]) {
       const token = await claimsToken({ purpose, roles: ["admin"] });
       await expectRejects(() => resolver(headers(`Bearer ${token}`), noDb));
@@ -378,22 +381,22 @@ describe("a locally signed token that names a purpose", () => {
 
 describe("the issue time handed to the account read", () => {
   test("the token's iat reaches the callback in seconds", async () => {
-    const { issued, isActiveAccount } = calls(true);
-    const resolver = jwtResolver({ localSecret: SECRET, isActiveAccount });
+    const { issued, liveAccountRoles } = calls(["employee"]);
+    const resolver = jwtResolver({ localSecret: SECRET, liveAccountRoles });
     const iat = Math.floor(Date.now() / 1000) - 30;
     await resolver(headers(`Bearer ${await claimsToken({ roles: [] }, { iat, exp: "8h" })}`), noDb);
     expect(issued).toEqual([iat]);
   });
 
   test("a token with no iat passes 0", async () => {
-    const { issued, isActiveAccount } = calls(true);
-    const resolver = jwtResolver({ localSecret: SECRET, isActiveAccount });
+    const { issued, liveAccountRoles } = calls(["employee"]);
+    const resolver = jwtResolver({ localSecret: SECRET, liveAccountRoles });
     await resolver(headers(`Bearer ${await claimsToken({ roles: [] }, { iat: null, exp: "8h" })}`), noDb);
     expect(issued).toEqual([0]);
   });
 
   test("a callback that refuses the issue time rejects the token", async () => {
-    const resolver = jwtResolver({ localSecret: SECRET, isActiveAccount: async (_u, issuedAt) => issuedAt >= 2_000_000_000 });
+    const resolver = jwtResolver({ localSecret: SECRET, liveAccountRoles: async (_u, issuedAt) => (issuedAt >= 2_000_000_000 ? [] : undefined) });
     const token = await localToken();
     await expectRejects(() => resolver(headers(`Bearer ${token}`), noDb));
   });

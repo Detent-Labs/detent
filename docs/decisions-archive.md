@@ -1839,3 +1839,60 @@ system that resulted; this file explains why it took that shape.
   the body would keep it near.
 
   Moved 2026-12-19: the input grows with its text between a 12-row floor and a viewport cap, so Apply stays near the issues.
+
+## Closed by `harden-server-before-1-0`
+
+This change built the three entries below. They moved word for word from
+`docs/decisions.md`.
+
+- **SEC-6: no ceiling on an instance's total attachment bytes.**
+  `MAX_ATTACHMENT_BYTES` bounds one upload, 5 MiB by default
+  (`src/http/routes.ts:86`, enforced at `:369`). `uploadAttachment`
+  (`src/runtime/attachments.ts:44`) inserts the row without an aggregate. Risk: one
+  credentialed actor can grow an instance's stored bytes without bound. The
+  review puts this storage bound ahead of a general rate limit: one aggregate
+  query at the existing enforcement point.
+
+  Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
+  before 1.0. Shape: a new variable `MAX_INSTANCE_ATTACHMENT_BYTES`. One
+  `SUM` inside `uploadAttachment`'s transaction, under the instance row
+  lock, so two concurrent uploads cannot both pass. Over the limit answers
+  the same status as the per-file limit, 400 today (`RequestShapeError`,
+  `src/http/routes.ts:370`, mapped at `src/http/errors.ts:93`). Follow-up
+  change: `instance-attachment-byte-ceiling`.
+- **SEC-9: a role reduction waits for the issued token to expire.**
+  `src/auth/jwt.ts:170-177` checks `isActiveAccount` on every locally issued
+  token and reads roles from the token's own claim, and the comment there
+  points at the `admin-user-management` spec. Disabling an account ends its
+  session at the next request, while removing one role leaves the old set
+  effective until expiry, up to eight hours. Risk (Low): an operator who
+  revokes `system:admin` from an account that stays active waits for that
+  expiry.
+
+  The per-request check, `isLiveSession` (`src/auth/users.ts:285`), reads the
+  account's `disabled` flag and its session cutoff. Re-enabling the account
+  therefore revives the old token with its old roles. One zero-code method is
+  to keep the account disabled until its last issued token expires, up to
+  eight hours, and then re-enable it. The next login issues the reduced set.
+  A second method is an operator's password write, which ends the account's
+  sessions at once. Neither method sits in an operator document today.
+
+  Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
+  before 1.0. Shape: for a token this engine issued, the per-request
+  account read returns the roles too and replaces the token's claim; a
+  token from an external issuer keeps its own. This reverses the
+  `admin-user-management` rule "A role change does not reach an
+  already-issued token." Follow-up change: `live-roles-for-local-tokens`.
+- **`initSchema` takes no lock at startup.** `initSchema`
+  (`src/engine/store.ts:76`) runs its `CREATE ... IF NOT EXISTS` statements
+  with no lock, and the server calls it at startup
+  (`src/http/server.ts:970`). Two processes that start together against a
+  new or upgraded schema can race on those statements. One process that
+  finishes startup first leaves the others no table to add. The runbook's
+  "Running more than one engine process" section names the workaround
+  today: start one process first, then start the rest only after it
+  reports ready.
+
+  Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
+  before 1.0. Shape: an advisory lock around `initSchema`, which retires
+  that runbook rule.

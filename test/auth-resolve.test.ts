@@ -8,7 +8,7 @@ import { devHeaderResolver, ActorResolutionError } from "../src/auth/resolve.js"
 
 /**
  * These suites are pure: no resolver under test here reads a database except
- * through an injected `isActiveAccount`, which the cases below supply
+ * through an injected `liveAccountRoles`, which the cases below supply
  * themselves. The handle is a stand-in that satisfies the required parameter.
  */
 const noDb = (() => Promise.resolve([])) as unknown as SQL;

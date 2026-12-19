@@ -8,7 +8,7 @@
  */
 import { TEST_PASSWORD } from "./helpers/passwords.js";
 import { test, expect, afterEach } from "bun:test";
-import { sql, initSchema } from "../src/engine/store.js";
+import { sql, initSchema, withSchemaLock, SCHEMA_LOCK_KEY } from "../src/engine/store.js";
 import { startHttpServer } from "../src/http/server.js";
 import { createRegistry, createDataSourceRegistry } from "../src/engine/registry.js";
 import { publishBody } from "../src/engine/definitions.js";
@@ -183,4 +183,45 @@ test.skipIf(!DB)("process_access_roles table exists after initSchema with correc
   `) as Array<{ constraint_name: string }>;
 
   expect(checkConstraint.length).toBeGreaterThan(0);
+});
+
+/** Rows in pg_locks for the schema lock key in this database. */
+async function schemaLockRows(): Promise<Array<{ granted: boolean }>> {
+  return (await sql`
+    SELECT granted FROM pg_locks
+    WHERE locktype = 'advisory' AND objsubid = 1
+      AND ((classid::bigint << 32) | objid::bigint) = ${SCHEMA_LOCK_KEY}::bigint
+      AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+  `) as Array<{ granted: boolean }>;
+}
+
+test.skipIf(!DB)("initSchema stays pending while another connection holds the schema lock, then resolves", async () => {
+  const held = await sql.reserve();
+  let run: Promise<void> | undefined;
+  let settled = false;
+  try {
+    await held`SELECT pg_advisory_lock(${SCHEMA_LOCK_KEY}::bigint)`;
+    run = initSchema(sql).then(() => {
+      settled = true;
+    });
+    await Bun.sleep(400);
+    expect(settled).toBe(false);
+    const rows = await schemaLockRows();
+    expect(rows.filter((r) => !r.granted).length).toBe(1);
+  } finally {
+    await held`SELECT pg_advisory_unlock(${SCHEMA_LOCK_KEY}::bigint)`;
+    held.release();
+  }
+  await run;
+  expect(settled).toBe(true);
+});
+
+test.skipIf(!DB)("a run that throws releases the schema lock, so the next initSchema completes", async () => {
+  await expect(
+    withSchemaLock(sql, async () => {
+      throw new Error("run failed");
+    }),
+  ).rejects.toThrow("run failed");
+  expect(await schemaLockRows()).toEqual([]);
+  await initSchema(sql);
 });

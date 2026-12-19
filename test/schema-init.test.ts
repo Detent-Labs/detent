@@ -6,7 +6,7 @@
  */
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { SQL } from "bun";
-import { sql, initSchema } from "../src/engine/store.js";
+import { sql, initSchema, SCHEMA_LOCK_KEY } from "../src/engine/store.js";
 import { clearInstanceAudit } from "./audit-cleanup.js";
 
 const DB = !!process.env.DATABASE_URL;
@@ -214,4 +214,29 @@ test.skipIf(!DB)("an auth_users table without its three optional columns stays w
     expect(columns).not.toContain("display_name");
     expect(columns).not.toContain("locale");
   });
+}, SCRATCH_TIMEOUT_MS);
+
+test.skipIf(!DB)("two initSchema runs at once on an empty database both resolve and match a single run", async () => {
+  let single: unknown[] = [];
+  await withScratchDatabase(async (scratch) => {
+    await initSchema(scratch);
+    single = await catalog(scratch);
+  });
+  await withScratchDatabase(async (scratch) => {
+    await Promise.all([initSchema(scratch), initSchema(scratch)]);
+    expect(await catalog(scratch)).toEqual(single);
+  });
+}, SCRATCH_TIMEOUT_MS);
+
+test.skipIf(!DB)("a schema lock held on another database does not delay initSchema", async () => {
+  const other = new SQL(urlFor("postgres"));
+  const held = await other.reserve();
+  try {
+    await held`SELECT pg_advisory_lock(${SCHEMA_LOCK_KEY}::bigint)`;
+    await initSchema(sql);
+  } finally {
+    await held`SELECT pg_advisory_unlock(${SCHEMA_LOCK_KEY}::bigint)`;
+    held.release();
+    await other.close();
+  }
 }, SCRATCH_TIMEOUT_MS);
