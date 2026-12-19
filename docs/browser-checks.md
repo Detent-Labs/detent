@@ -2544,21 +2544,33 @@ browser drives, which those two files cannot observe.
 
 Source: `keep-readers-on-renamed-values` task 5.5.
 
-Open a draft with a `select` field `status` and a way out whose guard reads
-`data.status == "open"`. Open `/edit/fields` and select `status`.
+Open a draft with a field `status` of kind "One choice" and a way out whose
+guard reads `data.status == "open"`. Open `/edit/fields` and select `status`.
 
 Rename the choice that stores `open` to "Under review". Pass: the guard reads
 `data.status == "under_review"` on the JSON surface. The line under the label
 reads "Updated 1 condition."
 
-Open the Developer view. Clear a choice's "Stored value" input and type a new
-value, one character at a time. Pass: the draft holds the old value until the
-input loses focus. Press Escape instead of blur. Pass: the input shows the
-stored value again. The draft keeps its value.
+Open the Developer view of the Choices zone. Clear a choice's "Stored value"
+input and type a new value, one character at a time. Pass: the JSON surface
+keeps the old value until the input loses focus. After blur it holds the new
+value. Press Escape instead of blur. Pass: the input shows the stored value
+again, and no rewrite line appears.
 
+<!-- antislop: allow sentence-length -->
+<!-- The quoted catalog sentence stays verbatim. -->
 Commit a stored value that a guard compares with while no choice stores it.
 Pass: the line under the label reads "1 condition already compared with this
-value". It adds that the condition now compares with the choice, by name.
+value, so it now compares with the choice “Under review”." The name stands in
+curly quotes.
+
+Commit a new Stored value on a choice that a guard compares with. Pass: the
+guard's literal now holds the new value on the JSON surface. The line reads
+"Updated 1 condition."
+
+Switch the content locale to one that is not the base locale. Give the choice a
+name in that locale, then repeat the adopting commit. Pass: the sentence names
+the choice in the active locale.
 
 Add a choice and type a name that derives a value an orphaned guard compares
 with. Pass: the choice stores the value with a `_2` suffix, and the guard stays
@@ -2577,6 +2589,13 @@ Open the Read by section of a field that a guard reads and no step asks for.
 Give it no action output, column mapping or `default`. Pass: a warning callout
 opens the section and says the field stays empty. Add a `default`. Pass: the
 callout goes.
+
+Remove the `default`. Place the field editable on a non-initial step with
+automatic ways out alone. Pass: the warning still shows. Mark the field
+technical and place it on the initial step. Pass: the warning still shows.
+
+Place the field editable on the initial step, which has automatic ways out
+alone. Pass: the warning goes.
 
 ### The field matrix's checkbox colors (`field-matrix-checkbox-colors`)
 

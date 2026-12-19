@@ -185,9 +185,10 @@ dialog and no confirm stand in the way, as the owner ruled.
 
 ### D5. The Read by section names a field nothing writes
 
-Six sources count as a writer of a field. A view entry counts only on a step
-that has a manual path. It must place a field that is not `technical`, and
-place it editable, with neither `visible: false` nor `readonly: true`. An action output, a
+Six sources count as a writer of a field. A view entry counts on a step
+that has a manual path. It counts on the initial step too, since
+`startInstance` fills that step's fields from the start payload. It must place
+a field that is not `technical`, and place it editable, with neither `visible: false` nor `readonly: true`. An action output, a
 subprocess output mapping, a column mapping and a contract input count, as
 `structuralWriterIds` holds them. A field's `default` counts as a writer too,
 since the engine seeds it at instance start (`applyFieldDefaults`).

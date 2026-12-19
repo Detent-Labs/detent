@@ -779,6 +779,21 @@ describe("the stored-value check sentence", () => {
     expect(answer.place).toBe("fields");
     expect(checkSentence(body, issue!)).toBe("A condition compares “Status” with “held”, which none of its choices stores. Fix the condition, or give a choice that stored value.");
   });
+
+  it("names a value that holds a line break", () => {
+    const guard = { lang: "cel", src: 'data.status == "a\\nb"' };
+    const body = {
+      key: "k",
+      label: { en: "Process" },
+      baseLocale: "en",
+      fields: [{ id: "field_s", key: "status", label: { en: "Status" }, type: "string", options: [{ value: "open", label: { en: "Open" } }] }],
+      workflow: { initialStep: "step_a", steps: [{ id: "step_a", key: "a", label: { en: "A" }, type: "task", paths: [{ id: "path_x", key: "x", label: "X", to: "step_a", trigger: "automatic", guard }] }] },
+    } as unknown as Draft;
+    const [issue] = checkChoiceValuesMissing(body);
+    expect(issue!.message).toContain("\n");
+    expect(checkAnswer(body, issue!).key).toBe("checks.field.choiceValueMissing");
+    expect(checkSentence(body, issue!)).toBe("A condition compares “Status” with “a\nb”, which none of its choices stores. Fix the condition, or give a choice that stored value.");
+  });
 });
 
 describe("issueText", () => {
