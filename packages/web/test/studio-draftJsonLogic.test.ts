@@ -36,7 +36,7 @@ describe("parseDraftText issues", () => {
     const result = parseDraftText('{"workflow": {"steps": {}}}');
     expect(result).toEqual({
       error: "workflow.steps: must be an array if present",
-      issues: [{ path: "workflow.steps", message: "must be an array if present" }],
+      issues: [{ path: "workflow.steps", segments: ["workflow", "steps"], kind: "array", message: "must be an array if present" }],
     });
   });
 

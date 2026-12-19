@@ -21,7 +21,7 @@ function render(body: unknown = RECORD.body) {
   return renderToStaticMarkup(
     <DraftRepairScreen
       record={{ ...RECORD, body }}
-      issues={[{ path: "workflow.steps", message: "must be an array" }]}
+      issues={[{ path: "workflow.steps", segments: ["workflow", "steps"], kind: "array", message: "must be an array" }]}
       token="t"
       actorId="a"
       onBack={noop}
