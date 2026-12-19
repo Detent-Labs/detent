@@ -66,20 +66,20 @@
 
 ## 5. End-to-end and documentation
 
-- [ ] 5.1 Add `e2e/json-surface-refusal.e2e.ts` at 375 by 667. Open the long "E2E writes" draft and type `"steps": {}`.
+- [x] 5.1 Add `e2e/json-surface-refusal.e2e.ts` at 375 by 667. Open the long "E2E writes" draft and type `"steps": {}`.
   Assert the draft text holds more than 100 lines first, or type filler.
   Press Apply with `click()`, which scrolls Apply into view. Assert `toBeInViewport()` on the count and on the first row.
   Assert `aria-invalid` "true" on the input, and `aria-describedby` equal to the list's id.
-- [ ] 5.2 In the same flow, assert `expect(apply).toBeFocused()`. Tag the alert node through `page.evaluate`, press Apply again, and assert the tag is gone.
+- [x] 5.2 In the same flow, assert `expect(apply).toBeFocused()`. Tag the alert node through `page.evaluate`, press Apply again, and assert the tag is gone.
   Press a path deep in the long draft, read the selection, and assert the input's `scrollTop` > 0.
   Replace the text with `{}` and assert the input stands at least 12 lines tall.
-- [ ] 5.3 In the same flow, type once and read the stale line. Apply a fixed text. The list then goes.
-- [ ] 5.4 Move REFUSE-1, REPAIR-1, REPAIR-2 and REPAIR-3 word for word from `docs/decisions.md` to `docs/decisions-archive.md`, with a closing note.
+- [x] 5.3 In the same flow, type once and read the stale line. Apply a fixed text. The list then goes.
+- [x] 5.4 Move REFUSE-1, REPAIR-1, REPAIR-2 and REPAIR-3 word for word from `docs/decisions.md` to `docs/decisions-archive.md`, with a closing note.
   Delete the section "Open from harden-studio-json-surface" once REFUSE-1 moves.
   Update the intro of the guard-draft-shape-on-every-load section.
-- [ ] 5.5 Update the repair screen entry in `docs/browser-checks.md`, and add what the new flow leaves to a person: a screen reader's announcement.
+- [x] 5.5 Update the repair screen entry in `docs/browser-checks.md`. Add what the new flow leaves to a person: a screen reader's announcement.
   Replace the line "it reads how many issues remain" with "it reads how many issues there are to fix".
-- [ ] 5.6 Extend the JSON surface row of `.claude/rules/ui-glossary.md` by one sentence.
+- [x] 5.6 Extend the JSON surface row of `.claude/rules/ui-glossary.md` by one sentence.
   It reads: "A refused Apply lists its issues above the input, each path a button to its place."
 
 ## 6. Verification
