@@ -813,7 +813,7 @@ describe("a key commit in the field catalog", () => {
     const { mutate } = applyingMutate(draft);
     const result = commitKeyInput(draft, mutate, fieldOf(draft, "field_amount"), "total");
 
-    expect(result).toEqual({ typed: undefined, wrote: true, rewrote: 2 });
+    expect(result).toEqual({ typed: undefined, wrote: true, rewrote: 2, inherited: 0 });
     expect(fieldOf(draft, "field_amount").key).toBe("total");
     expect(guardOf(draft)).toBe("data.total > 1000.0");
     expect(viewEntries(draft)[0]!.visible!.src).toBe("data.total > 0.0");
@@ -832,8 +832,8 @@ describe("a key commit in the field catalog", () => {
     const draft = stepDraft([amount()]);
     const { mutate, calls } = applyingMutate(draft);
 
-    expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_amount"), undefined)).toEqual({ typed: undefined, wrote: false, rewrote: 0 });
-    expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_amount"), "amount")).toEqual({ typed: undefined, wrote: false, rewrote: 0 });
+    expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_amount"), undefined)).toEqual({ typed: undefined, wrote: false, rewrote: 0, inherited: 0 });
+    expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_amount"), "amount")).toEqual({ typed: undefined, wrote: false, rewrote: 0, inherited: 0 });
     expect(calls()).toBe(0);
   });
 
@@ -850,7 +850,7 @@ describe("a key commit in the field catalog", () => {
       const { mutate, calls } = applyingMutate(draft);
       const result = commitKeyInput(draft, mutate, fieldOf(draft, "field_amount"), typed);
 
-      expect(result).toEqual({ typed, problem: problem as KeyCommitProblem, wrote: false, rewrote: 0 });
+      expect(result).toEqual({ typed, problem: problem as KeyCommitProblem, wrote: false, rewrote: 0, inherited: 0 });
       expect(calls()).toBe(0);
       expect(draft).toEqual(before);
       expect(keyRefusalFor(result.problem!, keyHolderName(draft, fieldOf(draft, "field_amount"), typed, "en"))).toBe(sentence);
@@ -861,7 +861,7 @@ describe("a key commit in the field catalog", () => {
     const draft = stepDraft([grp("field_request", "request", [])]);
     const { mutate } = applyingMutate(draft);
 
-    expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_request"), "")).toEqual({ typed: undefined, wrote: true, rewrote: 0 });
+    expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_request"), "")).toEqual({ typed: undefined, wrote: true, rewrote: 0, inherited: 0 });
     expect(fieldOf(draft, "field_request").key).toBe("");
   });
 
@@ -869,7 +869,7 @@ describe("a key commit in the field catalog", () => {
     const draft = stepDraft([amount(), fld("field_twin", "amount")], "data.amount > 1000.0");
     const { mutate } = applyingMutate(draft);
 
-    expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_amount"), "total")).toEqual({ typed: undefined, wrote: true, rewrote: 0 });
+    expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_amount"), "total")).toEqual({ typed: undefined, wrote: true, rewrote: 0, inherited: 0 });
     expect(guardOf(draft)).toBe("data.amount > 1000.0");
   });
 
@@ -877,8 +877,27 @@ describe("a key commit in the field catalog", () => {
     const draft = stepDraft([fld("field_sum", "sum")], "data.amount > 1000.0", [{ ref: "field_sum", visible: cel("data.sum > 0.0") }]);
     const { mutate } = applyingMutate(draft);
 
-    expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_sum"), "amount").rewrote).toBe(1);
+    const result = commitKeyInput(draft, mutate, fieldOf(draft, "field_sum"), "amount");
+    expect(result.rewrote).toBe(1);
+    expect(result.inherited).toBe(1);
     expect(viewEntries(draft)[0]!.visible!.src).toBe("data.amount > 0.0");
+  });
+
+  it("counts the readers a removed field left behind as inherited, from the draft before the write", () => {
+    const draft = stepDraft([fld("field_total", "total")], "data.amount > 1000.0", [{ ref: "field_total", visible: cel("data.amount > 0.0") }]);
+    const { mutate } = applyingMutate(draft);
+    const result = commitKeyInput(draft, mutate, fieldOf(draft, "field_total"), "amount");
+
+    expect(result).toEqual({ typed: undefined, wrote: true, rewrote: 0, inherited: 2 });
+    expect(rewriteLineFor(result.rewrote, result.inherited)).toBe("2 conditions already read this key, so they now read this field.");
+  });
+
+  it("names no inherited reader for a free key or a group", () => {
+    const draft = stepDraft([amount(), grp("field_request", "request", [])], "data.amount > 1000.0");
+    const { mutate } = applyingMutate(draft);
+
+    expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_amount"), "total_cost").inherited).toBe(0);
+    expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_request"), "amount").inherited).toBe(0);
   });
 });
 
@@ -888,26 +907,55 @@ describe("rewriteLineFor", () => {
     expect(rewriteLineFor(3)).toBe("Updated 3 conditions.");
   });
 
+  it("prints the inherit sentence after the rewrite sentence", () => {
+    expect(rewriteLineFor(undefined, 1)).toBe("1 condition already read this key, so it now reads this field.");
+    expect(rewriteLineFor(undefined, 2)).toBe("2 conditions already read this key, so they now read this field.");
+    expect(rewriteLineFor(3, 2)).toBe("Updated 3 conditions. 2 conditions already read this key, so they now read this field.");
+  });
+
+  it("prints the adopt sentence with the choice's name", () => {
+    expect(rewriteLineFor(undefined, 1, "value", "Held back")).toBe(
+      "1 condition already compared with this value, so it now compares with the choice \u201CHeld back\u201D.",
+    );
+    expect(rewriteLineFor(1, 2, "value", "Held back")).toBe(
+      "Updated 1 condition. 2 conditions already compared with this value, so they now compare with the choice \u201CHeld back\u201D.",
+    );
+  });
+
+  it("prints no second sentence for an absent or zero count", () => {
+    expect(rewriteLineFor(3, undefined)).toBe("Updated 3 conditions.");
+    expect(rewriteLineFor(3, 0, "value", "Open")).toBe("Updated 3 conditions.");
+  });
+
+  it("replaces both counts at an inherit-only write after a rewrite", () => {
+    const rewritten = nextRewriteLine({ count: undefined, second: undefined, pair: "key", choice: "", write: 0 }, 3);
+    const next = nextRewriteLine(rewritten, 0, 2);
+
+    expect(next).toEqual({ count: undefined, second: 2, pair: "key", choice: "", write: 2 });
+    expect(rewriteLineFor(next.count, next.second, next.pair, next.choice)).toBe("2 conditions already read this key, so they now read this field.");
+  });
+
   it("reads nothing before a write rewrote an expression", () => {
     expect(rewriteLineFor(undefined)).toBe("");
     expect(rewriteLineFor(0)).toBe("");
   });
 
   it("keeps the line when a write rewrote nothing", () => {
-    const shown = nextRewriteLine({ count: undefined, write: 0 }, 2);
+    const shown = nextRewriteLine({ count: undefined, second: undefined, pair: "key", choice: "", write: 0 }, 2);
     expect(nextRewriteLine(shown, 0)).toBe(shown);
-    expect(source).toContain("const noteRewrites = (rewrote: number) => setRewriteLine((state) => nextRewriteLine(state, rewrote));");
+    expect(source).toContain("setRewriteLine((state) => nextRewriteLine(state, rewrote, second, pair, choice));");
   });
 
   // A screen reader announces a live region's change. The same count twice
   // changes no text, so the text node is keyed on the write and replaced.
   it("takes a new write for a second rewrite with the same count, and keys the line's text on it", () => {
-    const first = nextRewriteLine({ count: undefined, write: 0 }, 1);
+    const first = nextRewriteLine({ count: undefined, second: undefined, pair: "key", choice: "", write: 0 }, 1);
     const second = nextRewriteLine(first, 1);
 
-    expect(first).toEqual({ count: 1, write: 1 });
-    expect(second).toEqual({ count: 1, write: 2 });
-    expect(source).toContain("<span key={rewriteLine.write}>{rewriteLineFor(rewriteLine.count)}</span>");
+    expect(first).toEqual({ count: 1, second: undefined, pair: "key", choice: "", write: 1 });
+    expect(second).toEqual({ count: 1, second: undefined, pair: "key", choice: "", write: 2 });
+    expect(source).toContain("<span key={rewriteLine.write}>{rewriteLineText}</span>");
+    expect(source).toContain("rewriteLineFor(rewriteLine.count, rewriteLine.second, rewriteLine.pair, rewriteLine.choice)");
   });
 });
 
@@ -1444,7 +1492,7 @@ describe("a choice write in the field catalog", () => {
   const guardSrcs = (draft: Draft) => (draft.workflow as unknown as { steps: { paths: { guard: Guard }[] }[] }).steps[0]!.paths.map((p) => p.guard.src);
 
   it("routes both writes through the draft-aware recipes", () => {
-    expect(source).toContain("<ChoiceValueInput field={field} index={i} onCommitted={noteRewrites} />");
+    expect(source).toContain('onCommitted={(rewrote, adopted, choice) => noteRewrites(rewrote, adopted, "value", choice)}');
     expect(source).toContain("applyChoiceValue(d, target, index, value)");
     expect(source).toContain("noteRewrites(writeChoiceName(draft, mutate, field, index, label, baseLocale, locked))");
   });
@@ -1471,7 +1519,7 @@ describe("a choice write in the field catalog", () => {
     const draft = guarded();
     const { mutate } = applyingMutate(draft);
 
-    expect(writeChoiceValue(draft, mutate, fieldOf(draft, "field_status"), 0, "reviewing")).toBe(2);
+    expect(writeChoiceValue(draft, mutate, fieldOf(draft, "field_status"), 0, "reviewing")).toEqual({ rewrote: 2, adopted: 0 });
     expect(fieldOf(draft, "field_status").options![0]!.value).toBe("reviewing");
     expect(guardSrcs(draft)[0]).toBe(`data.status == "reviewing"`);
   });
@@ -1480,8 +1528,70 @@ describe("a choice write in the field catalog", () => {
     const draft = guarded();
     const { mutate, calls } = applyingMutate(draft);
 
-    expect(writeChoiceValue(draft, mutate, fieldOf(draft, "field_status"), 0, "in_review")).toBe(0);
+    expect(writeChoiceValue(draft, mutate, fieldOf(draft, "field_status"), 0, "in_review")).toEqual({ rewrote: 0, adopted: 0 });
     expect(calls()).toBe(0);
+  });
+});
+
+describe("an adopting stored value commit", () => {
+  const held = (extra: Partial<Parameters<typeof fld>[2]> = {}) =>
+    fld("field_status", "status", { options: [{ value: "open", label: { en: "Held back" } }], ...extra });
+  const orphaned = (): Draft => {
+    const draft = stepDraft([held()], `data.status == "held"`);
+    const step = (draft.workflow as unknown as { steps: { paths: unknown[] }[] }).steps[0]!;
+    step.paths.push({ id: "path_b", key: "q", label: "Q", to: "step_a", trigger: "automatic", priority: 2, guard: cel(`data.status != "held"`) });
+    return draft;
+  };
+
+  it("counts two adopted comparisons and prints the sentence naming the choice", () => {
+    const draft = orphaned();
+    const { mutate } = applyingMutate(draft);
+    const result = writeChoiceValue(draft, mutate, fieldOf(draft, "field_status"), 0, "held");
+
+    expect(result).toEqual({ rewrote: 0, adopted: 2 });
+    expect(rewriteLineFor(result.rewrote, result.adopted, "value", "Held back")).toBe(
+      "2 conditions already compared with this value, so they now compare with the choice \u201CHeld back\u201D.",
+    );
+  });
+
+  it("adds no adopt sentence for a free value", () => {
+    const draft = orphaned();
+    const { mutate } = applyingMutate(draft);
+
+    expect(writeChoiceValue(draft, mutate, fieldOf(draft, "field_status"), 0, "closed")).toEqual({ rewrote: 0, adopted: 0 });
+  });
+
+  it("counts an expression the commit rewrites and adopts once, as a rewrite", () => {
+    const draft = stepDraft([held()], `data.status == "open" || data.status == "held"`);
+    const { mutate } = applyingMutate(draft);
+
+    expect(writeChoiceValue(draft, mutate, fieldOf(draft, "field_status"), 0, "held")).toEqual({ rewrote: 1, adopted: 0 });
+  });
+
+  it("adopts nothing while another field carries the key", () => {
+    const draft = stepDraft([held(), fld("field_twin", "status")], `data.status == "held"`);
+    const { mutate } = applyingMutate(draft);
+
+    expect(writeChoiceValue(draft, mutate, fieldOf(draft, "field_status"), 0, "held").adopted).toBe(0);
+  });
+
+  it("adopts nothing for a value a sibling choice stores", () => {
+    const draft = stepDraft(
+      [held({ options: [{ value: "open", label: { en: "Held back" } }, { value: "held", label: { en: "Held" } }] })],
+      `data.status == "held"`,
+    );
+    const { mutate } = applyingMutate(draft);
+
+    expect(writeChoiceValue(draft, mutate, fieldOf(draft, "field_status"), 0, "held").adopted).toBe(0);
+  });
+
+  it("carries the adopted count and the choice's name through the commit", () => {
+    const draft = orphaned();
+    const { mutate } = applyingMutate(draft);
+    const result = commitChoiceValue(draft, mutate, fieldOf(draft, "field_status"), 0, "held");
+
+    expect(result).toEqual({ typed: undefined, wrote: true, rewrote: 0, adopted: 2 });
+    expect(source).toContain('onCommitted(result.rewrote, result.adopted, name || t("fieldCard.unnamedChoice"))');
   });
 });
 
@@ -1495,7 +1605,7 @@ describe("commitChoiceValue", () => {
     let typed: string | undefined;
     for (const text of ["o", "op", "ope", "open", "opene", "opened"]) {
       const result = choiceValueInputStep(draft, mutate, field, 0, typed, { kind: "type", text });
-      expect(result).toEqual({ typed: text, wrote: false, rewrote: 0 });
+      expect(result).toEqual({ typed: text, wrote: false, rewrote: 0, adopted: 0 });
       typed = result.typed;
     }
     typed = "opened";
@@ -1503,7 +1613,7 @@ describe("commitChoiceValue", () => {
     expect(calls()).toBe(0);
     expect(field.options![0]!.value).toBe("open");
     const result = choiceValueInputStep(draft, mutate, field, 0, typed, { kind: "commit" });
-    expect(result).toEqual({ typed: undefined, wrote: true, rewrote: 1 });
+    expect(result).toEqual({ typed: undefined, wrote: true, rewrote: 1, adopted: 0 });
     expect(calls()).toBe(1);
     expect(field.options![0]!.value).toBe("opened");
     expect(guardOf(draft)).toBe(`data.status == "opened"`);
@@ -1537,8 +1647,8 @@ describe("commitChoiceValue", () => {
     const { mutate, calls } = applyingMutate(draft);
     const field = fieldOf(draft, "field_status");
 
-    expect(commitChoiceValue(draft, mutate, field, 0, undefined)).toEqual({ typed: undefined, wrote: false, rewrote: 0 });
-    expect(commitChoiceValue(draft, mutate, field, 0, "open")).toEqual({ typed: undefined, wrote: false, rewrote: 0 });
+    expect(commitChoiceValue(draft, mutate, field, 0, undefined)).toEqual({ typed: undefined, wrote: false, rewrote: 0, adopted: 0 });
+    expect(commitChoiceValue(draft, mutate, field, 0, "open")).toEqual({ typed: undefined, wrote: false, rewrote: 0, adopted: 0 });
     expect(calls()).toBe(0);
   });
 
@@ -1550,7 +1660,7 @@ describe("commitChoiceValue", () => {
     const dropped = choiceValueInputStep(draft, mutate, field, 0, typed, { kind: "escape" });
 
     expect(typed).toBe("other");
-    expect(dropped).toEqual({ typed: undefined, wrote: false, rewrote: 0 });
+    expect(dropped).toEqual({ typed: undefined, wrote: false, rewrote: 0, adopted: 0 });
     expect(commitChoiceValue(draft, mutate, field, 0, dropped.typed).wrote).toBe(false);
     expect(calls()).toBe(0);
     expect(field.options![0]!.value).toBe("open");

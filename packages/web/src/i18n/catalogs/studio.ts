@@ -224,6 +224,11 @@ export const en = {
   "fieldCatalog.keyTaken": "{field} already uses this key.",
   "fieldCatalog.rewroteOne": "Updated 1 condition.",
   "fieldCatalog.rewroteMany": "Updated {count} conditions.",
+  "fieldCatalog.inheritedOne": "1 condition already read this key, so it now reads this field.",
+  "fieldCatalog.inheritedMany": "{count} conditions already read this key, so they now read this field.",
+  "fieldCatalog.adoptedOne": "1 condition already compared with this value, so it now compares with the choice “{choice}”.",
+  "fieldCatalog.adoptedMany":
+    "{count} conditions already compared with this value, so they now compare with the choice “{choice}”.",
   "fieldCatalog.dataSourceLabel": "Values come from",
   "fieldCatalog.requiredTechnicalNote":
     "The process writes this field itself, so no step view may ask a participant for it.",
