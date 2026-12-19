@@ -10,9 +10,9 @@
 
 ## 2. The version list carries the signature
 
-- [ ] 2.1 Give `VersionSummary` in `src/engine/definitions.ts` an optional `contractSignature`. Make `listVersions` select `body` and fill the key per row with `contractSignature` (design D8). Wrap each row's parse, so a body that fails to parse leaves the key out and the list still answers. Give it a `ponytail:` comment naming the per-version hash, its ceiling and the stored-column upgrade.
-- [ ] 2.2 Test the three new scenarios of the `definition-store` requirement "Enumerate the versions of one process" in `test/definitions.test.ts`. For the parse case, tamper one stored row's body with SQL. Assert in `test/http.test.ts` that `GET /processes/:processId/versions` carries `contractSignature` for a contracted version.
-- [ ] 2.3 Add the optional `contractSignature` string to the `VersionSummary` schema in `docs/openapi.yaml`. Add it to the mirror `VersionSummary` in `packages/web/src/api/types.ts`.
+- [x] 2.1 Give `VersionSummary` in `src/engine/definitions.ts` an optional `contractSignature`. Make `listVersions` select `body` and fill the key per row with `contractSignature` (design D8). Wrap each row's parse, so a body that fails to parse leaves the key out and the list still answers. Give it a `ponytail:` comment naming the per-version hash, its ceiling and the stored-column upgrade.
+- [x] 2.2 Test the three new scenarios of the `definition-store` requirement "Enumerate the versions of one process" in `test/definitions.test.ts`. For the parse case, tamper one stored row's body with SQL. Assert in `test/http.test.ts` that `GET /processes/:processId/versions` carries `contractSignature` for a contracted version.
+- [x] 2.3 Add the optional `contractSignature` string to the `VersionSummary` schema in `docs/openapi.yaml`. Add it to the mirror `VersionSummary` in `packages/web/src/api/types.ts`.
 
 ## 3. The readers take a root
 

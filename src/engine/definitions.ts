@@ -854,6 +854,8 @@ export type VersionSummary = {
   definitionHash: string;
   status: ProcessVersion["status"];
   publishedAt: string;
+  /** Present when the version's body declares a `contract` and parses. */
+  contractSignature?: string;
 };
 
 /**
@@ -890,17 +892,29 @@ export async function listProcesses(db: SQL = sql): Promise<ProcessSummary[]> {
  * `resolveLatest`'s own "no rows" behavior.
  */
 export async function listVersions(processId: ProcessId, db: SQL = sql): Promise<VersionSummary[]> {
+  // ponytail: sign each version's contract per row on read, with no stored
+  // column. Ceiling: a process with many versions parses every body per call.
+  // Upgrade: a signature column filled at publish, as resolveLatestByContract's.
   const rows = (await db`
-    SELECT version, definition_hash, status, published_at FROM definitions
+    SELECT version, definition_hash, status, published_at, body FROM definitions
     WHERE process_id = ${processId}
     ORDER BY version ASC
-  `) as { version: number; definition_hash: string; status: string; published_at: string }[];
-  return rows.map((r) => ({
-    version: Number(r.version),
-    definitionHash: r.definition_hash,
-    status: r.status as ProcessVersion["status"],
-    publishedAt: new Date(r.published_at).toISOString(),
-  }));
+  `) as { version: number; definition_hash: string; status: string; published_at: string; body: unknown }[];
+  return rows.map((r) => {
+    const summary: VersionSummary = {
+      version: Number(r.version),
+      definitionHash: r.definition_hash,
+      status: r.status as ProcessVersion["status"],
+      publishedAt: new Date(r.published_at).toISOString(),
+    };
+    try {
+      const signature = contractSignature(parseBody(r.body));
+      if (signature !== undefined) summary.contractSignature = signature;
+    } catch {
+      // A body the current schema rejects has no signature; the list still answers.
+    }
+    return summary;
+  });
 }
 
 /**

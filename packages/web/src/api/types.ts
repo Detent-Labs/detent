@@ -22,6 +22,7 @@ export interface VersionSummary {
   definitionHash: string;
   status: string;
   publishedAt: string;
+  contractSignature?: string;
 }
 
 /** Mirrors src/runtime/api.ts::InstanceRecordElement. */
