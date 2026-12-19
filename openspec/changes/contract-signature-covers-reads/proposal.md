@@ -33,7 +33,8 @@ KEYFOLLOW-12. The owner ruled on 2026-12-19 how to close both.
   value. A Worth a look check names a comparison with a value that no choice
   of the called field stores.
 - **The raw signature moves into a Developer view.** The text input stays
-  there, captioned "Contract signature".
+  there, captioned "Contract signature". The Publish dialog's change list says
+  the signature changed and keeps both digests in its row's Developer view.
 
 ## Capabilities
 
@@ -47,11 +48,12 @@ None.
   key, type, format and choice values. It ignores display text, the control
   and list order.
 - `definition-store`: the version list carries each version's contract
-  signature.
+  signature, and a body that fails to parse leaves the key out.
 - `studio-step-page`: the input mapping editor reads the version the binding
-  resolves. The subprocess section names that version, offers "Call the newest
-  version", and keeps the signature in a Developer view. A binding switch keeps
-  the version the step reads.
+  resolves, and its note names a binding that matches no version. The
+  subprocess section names that version, offers "Call the newest version", and
+  keeps the signature in a Developer view. A binding switch keeps the version
+  the step reads.
 - `studio-checks-rail`: the rail reports a comparison with a value no choice of
   the called process stores.
 
@@ -73,10 +75,24 @@ None.
   - `api/types.ts` (`VersionSummary`).
   - `areas/studio/draft/key-readers.ts` and `draft/choice-comparisons.ts`, which
     read a `child.data` root as well as `data`.
-  - New modules for the call reads, the adoption plan and the check.
+  - New modules for the call reads and the adoption plan:
+    `draft/callVersions.ts`, `draft/callFetch.ts` and `draft/adoptContract.ts`.
+  - `draft/view-flags.ts`: the new check.
   - `draft/store.tsx`, `draft/validation.ts`, `draft/checkSentence.ts`,
-    `draft/subprocessSpec.ts`, `panels/StepPage.tsx`,
-    `panels/SubprocessSpecEditor.tsx` and the studio catalog.
+    `draft/subprocessSpec.ts`, `draft/changeSet.ts`, `panels/StepPage.tsx`,
+    `panels/SubprocessSpecEditor.tsx`, `panels/shared/useChildInputFields.ts`
+    and the studio catalog.
+- Tests:
+  - Engine: `test/contract-signature.test.ts` (new), `test/definitions.test.ts`,
+    `test/http.test.ts`, plus the three suites above.
+  - Studio, under `packages/web/test/`: `studio-keyReaders.test.ts`,
+    `studio-choiceComparisons.test.ts`, `studio-callVersions.test.ts` (new),
+    `studio-draftProvider-callFetch.test.ts` (new), `studio-subprocessSpec.test.ts`
+    and `studio-adoptContract.test.ts` (new).
+  - Also `studio-viewFlags.test.ts`, `studio-checkSentence.test.ts`,
+    `studio-draftValidationLogic.test.ts` and `studio-subprocessSpecEditor.test.tsx`.
+  - Also `studio-stepPage.test.tsx`, `studio-changeSet.test.ts` and
+    `studio-promotionRoundTrip.test.ts`.
 - Docs: `.claude/rules/process-contract.md`, `docs/authoring-guide.md`,
   `.claude/rules/ui-glossary.md`, `docs/browser-checks.md`, `docs/decisions.md`
   and `docs/decisions-archive.md`.

@@ -95,3 +95,13 @@ source, SHALL have no `choices` and no data source id.
 
 - **WHEN** a child version binds a contract output field to another data source
 - **THEN** its contract signature equals the version before
+
+#### Scenario: A child added to a contracted group keeps the signature
+
+- **WHEN** a contract names a group field, and a child version adds an uncontracted field inside it
+- **THEN** its contract signature equals the version before
+
+#### Scenario: An empty choice list equals none
+
+- **WHEN** one body's contract output field declares `options: []` and another's declares no `options`, all else equal
+- **THEN** both bodies have the same contract signature

@@ -3,10 +3,10 @@
 ### Requirement: The inputMapping editor reads the version the binding resolves
 
 The page SHALL read the child's contract from the version the engine would
-spawn. A `pinned` binding names its `pinnedVersion`. A `latest-at-spawn`
-binding names the highest listed version whose `contractSignature` equals
-`contractRef`. A `latest-at-spawn` binding that matches no version SHALL read
-no version. The page SHALL read the version list once per process and each
+spawn. A `pinned` binding names its `pinnedVersion`, with no version list. A
+`latest-at-spawn` binding names the highest listed version whose
+`contractSignature` equals `contractRef`. One that matches none SHALL read no
+version. The studio SHALL read each version list once per process and each
 body once per process and version.
 
 #### Scenario: A latest-at-spawn binding reads the matching version
@@ -25,13 +25,26 @@ body once per process and version.
 
 - **WHEN** a subprocess step calls "Credit check" pinned at version 2
 - **THEN** the editor reads the contract of version 2
+- **AND** it reads it while the version list is still loading
+
+#### Scenario: A loading version list reads as loading
+
+- **WHEN** the version list of a `latest-at-spawn` step is still loading
+- **THEN** the note under the input mapping editor reads "Loading the input fields of the called process."
+
+#### Scenario: Two steps share one body read
+
+- **WHEN** two subprocess steps bind the same process and version
+- **AND** the author opens one step, then the other, then the first again
+- **THEN** the studio has read that version's body once
 
 ### Requirement: A latest-at-spawn call says which version it calls
 
 On a `latest-at-spawn` step, the section "Which process it calls" SHALL hold
-one status line under the binding select. The line SHALL name the version the
+one binding line under the binding select. The line SHALL name the version the
 binding resolves. It SHALL read one of five states: reading, failed, newest,
-older, or none. A pinned binding SHALL show no status line. A process the
+older, or none. An older line over a newest version with no contract SHALL
+say the step stays. A pinned binding SHALL show no binding line. A process the
 picker does not list SHALL show none either.
 
 #### Scenario: The binding points at the newest version
@@ -50,6 +63,11 @@ picker does not list SHALL show none either.
 - **THEN** the line reads "No version of “Credit check” takes in and gives back what this step expects."
 - **AND** the line stands in the warning callout
 
+#### Scenario: The newest version declares no contract
+
+- **WHEN** the step binds version 3, and version 5, the newest, declares no `contract`
+- **THEN** the line reads "Calls version 3 of “Credit check”. Version 5 takes in and gives back nothing, so this step stays here."
+
 #### Scenario: The version list is loading or failed
 
 - **WHEN** the version list of "Credit check" is still loading
@@ -60,7 +78,7 @@ picker does not list SHALL show none either.
 #### Scenario: A pinned binding shows no line
 
 - **WHEN** a step calls "Credit check" pinned at version 2
-- **THEN** the section shows no status line
+- **THEN** the section shows no binding line
 
 ### Requirement: Call the newest version moves the step onto the newest signature
 
@@ -94,10 +112,19 @@ written.
 - **AND** the author presses "Call the newest version"
 - **THEN** the guard still compares with `"open"`
 
-#### Scenario: The command waits for the newest body
+#### Scenario: The command waits for both bodies
 
 - **WHEN** the line reads older and the newest version's body has not loaded
 - **THEN** the command shows disabled
+- **AND** it points at the sentence "Reading version 5…"
+- **WHEN** the line reads older and the bound version's body has not loaded
+- **THEN** the command shows disabled
+
+#### Scenario: A failed body read keeps the command disabled
+
+- **WHEN** the read of the newest version's body fails
+- **THEN** the command shows disabled
+- **AND** it points at the sentence "Version 5 could not load. A change to the draft tries again."
 
 #### Scenario: The newest binding offers no command
 
@@ -112,10 +139,11 @@ written.
 ### Requirement: The command says what it moved
 
 After the command, one polite status region under it SHALL say what it moved.
-The region SHALL count the expressions it changed. It SHALL add a sentence when
-expressions still read a `child.data` key the newest version gives back under
-no output field. Both counts SHALL come from the draft before the write. The
-region SHALL clear when another step opens.
+It SHALL count the changed expressions. It SHALL add a sentence for each
+expression whose read the newest version does not carry. A field that left the
+contract SHALL count, even when another field took its key. Both counts SHALL
+come from the draft before the write. The focus SHALL move to the binding
+select, and the region SHALL clear when another step opens.
 
 #### Scenario: Two expressions moved
 
@@ -131,6 +159,18 @@ region SHALL clear when another step opens.
 
 - **WHEN** the line read none and the author presses the command
 - **THEN** the region reads "This step now calls version 5."
+
+#### Scenario: A key another field took counts as stale
+
+- **WHEN** version 3 gives the key `note` to `field_n`, and version 5 drops `field_n` and gives `note` to `field_m`
+- **AND** a guard reads `child.data.note != ""`
+- **AND** the author presses "Call the newest version"
+- **THEN** the region adds "1 condition reads a value version 5 does not give back."
+
+#### Scenario: The command hands the focus on
+
+- **WHEN** the author presses "Call the newest version"
+- **THEN** the focus stands on the "Which version it calls" select
 
 #### Scenario: A read the newest version does not give back
 
@@ -154,7 +194,7 @@ other control in the section SHALL print the signature.
 
 - **WHEN** the author opens the Developer view and types a signature into "Contract signature"
 - **THEN** the step's `contractRef` holds the typed text
-- **AND** the status line reads the version that signature resolves
+- **AND** the binding line reads the version that signature resolves
 
 ### Requirement: A binding switch keeps the version the step reads
 
@@ -174,6 +214,39 @@ and 1 while the list is not ready.
 
 - **WHEN** a `latest-at-spawn` step whose binding resolves version 4 switches to pinned
 - **THEN** `pinnedVersion` is 4
+
+## MODIFIED Requirements
+
+### Requirement: The inputMapping editor's add control and note follow the child's list
+
+"+ add" SHALL pick the first child input field no row holds. It SHALL stay
+disabled while the list is empty, exhausted, loading or failed. It SHALL also
+stay disabled while no version matches the binding. A one-line note SHALL then
+say why. The reasons are loading, failed, no input fields, every field has a
+row, and no version matches.
+
+The note SHALL stand in a status region, and the disabled "+ add" SHALL point
+at it. Both SHALL read the list the select offers.
+
+#### Scenario: The read fails
+
+- **WHEN** the child's version body fails to load
+- **THEN** "+ add" stays disabled
+- **AND** a note says the child's input fields could not load
+- **AND** every stored `inputMapping` row stays as stored
+
+#### Scenario: Every input field has a row
+
+- **WHEN** the child lists two input fields and the `inputMapping` has a row for
+  each
+- **THEN** "+ add" stays disabled
+- **AND** a status note says every input field has a row
+
+#### Scenario: No version matches the binding
+
+- **WHEN** a `latest-at-spawn` step's `contractRef` equals no listed version's signature
+- **THEN** "+ add" stays disabled
+- **AND** a note reads "No version of the called process matches this step, so its input fields stay unknown."
 
 ## REMOVED Requirements
 

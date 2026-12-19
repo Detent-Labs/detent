@@ -123,7 +123,7 @@ caller. Each stays put until it adopts the new version (D11).
 Labels, descriptions and choice labels are display text. No CEL expression
 reads them. The `control` is the widget that collects a value. It is never
 the value itself. `validation`, `default`, `technical`, `redactable`, `columnMapping`
-and a choice's `columns` stay out too. None of them changes the value a
+and a choice's `attributes` stay out too. None of them changes the value a
 caller writes or reads.
 
 Every list counts as a set. Field entries sort by `id`, and `outcomes` and
@@ -214,12 +214,26 @@ The read stays computed, one hash per version, like `resolveLatestByContract`.
 It carries a `ponytail:` comment naming the ceiling, a process with many
 versions, and the upgrade, a stored column filled at publish.
 
+The read now parses each body, and `parseBody` throws on a body the current
+schema rejects. A row whose body fails to parse therefore has no
+`contractSignature`, and the list still answers. Pre-1.0 drift has left such
+rows before, and the Versions, Tools and admin screens read this list.
+
+The route keeps its gate: any resolved actor. The signature is a digest over
+field ids, which carry UUIDs. Nobody can invert it or confirm a guess, so it
+discloses nothing about the contract.
+
+The base requirement "Enumerate the versions of one process" lists the
+version keys. The `definition-store` delta modifies it in place, so one
+statement names all five keys. It splits the base sentences into shorter ones
+with the same meaning. The text stays under 500 characters, and the base
+scenarios stay word for word.
+
 Alternatives considered:
 
 - A canonical-JSON plus WebCrypto path in the browser. The browser offers
   `crypto.subtle` only in a secure context. A plain-HTTP deployment would lose
-  it. The
-  studio would hold a second copy of D1's object, free to drift. It would
+  it. The studio would hold a second copy of D1's object, free to drift. It would
   also fetch every version's body to find a match.
 - A field on `ProcessSummary` (`GET /processes`). It names the newest version
   alone, and the studio must find an older matching one.
@@ -231,8 +245,8 @@ A new module `draft/callVersions.ts` holds the pure reads:
 - `collectCallSites(draft)`: each subprocess step with a `processId`, as
   `{ stepId, processId, spec }`. It walks a raw draft with optional chaining,
   as `collectChainingActionSites` does.
-- `boundVersion(spec, versions)`: a pinned binding's `pinnedVersion` when the
-  list holds it. For `latest-at-spawn`, the highest version whose
+- `boundVersion(spec, versions)`: a pinned binding's `pinnedVersion`, read
+  with no list, as today. For `latest-at-spawn`, the highest version whose
   `contractSignature` equals `contractRef`. Otherwise `undefined`.
 - `bindingStatus(spec, versions)`, for `latest-at-spawn` only:
   - `{ kind: "newest", version }` when `contractRef` equals the newest
@@ -242,23 +256,39 @@ A new module `draft/callVersions.ts` holds the pure reads:
     an empty list.
 
 A new module `draft/callFetch.ts` mirrors `chainingFetch.ts`. It reads each
-process's version list once per mount and each needed body once per
-`processId@version`. A needed body is a site's bound version, plus the newest
-version while the status is `older` or `none`. A failed read clears its entry,
-so the next draft change retries, as the chaining fetch does. Its ponytail
-comment names the same missing backoff.
+`latest-at-spawn` site's version list once per mount. It reads each needed
+body once per `processId@version`. A needed body is a site's bound version,
+plus the newest version while the status is `older` or `none`. A pinned site
+reads its `pinnedVersion` body without waiting for any list.
+
+A failed read clears its entry, so the next draft change retries, as the
+chaining fetch does. Its ponytail comment names the same missing backoff.
 
 `DraftProvider` exposes the result as one optional context field, `calls`.
 It holds `versions`, a record by process id of `{ status: "loading" }`,
 `{ status: "failed" }` or `{ status: "ready", versions }`. It also holds
-`bodies`, a record by `processId@version`. An absent `calls` reads as
-nothing loaded. Optional keeps the twenty-four hand-built context literals
-in the tests as they are.
+`bodies`, a record by `processId@version` of `{ status: "loading" }`,
+`{ status: "failed" }` or `{ status: "ready", body }`. An absent `calls`
+reads as nothing loaded. Optional keeps the twenty-four hand-built context
+literals in the tests as they are.
 
 `childVersionFor(spec, versions)` in `draft/subprocessSpec.ts` delegates to
-`boundVersion`. The step page passes the bound version to
-`useChildInputFields`, so the input mapping editor reads the version the
-engine spawns. A `latest-at-spawn` binding that matches none reads no version.
+`boundVersion`. The input mapping editor reads the bound body from
+`calls.bodies`, so the page reads each body once, in the provider. The hook
+`useChildInputFields` loses its own fetch. A pure selector
+`childInputsFromCalls(spec, calls)` in the same file takes its place. It
+keeps `childInputRefs` and answers the editor's states:
+
+- no spec or no process: `idle`;
+- pinned: the `pinnedVersion` body's state. An absent or loading body reads
+  `loading`, a failed read `failed`, a loaded body `ready`;
+- `latest-at-spawn`: a loading or absent list reads `loading`, a failed list
+  `failed`. A ready list with no matching version reads the new state
+  `unmatched`. Otherwise the bound body's state, as for pinned.
+
+The editor's note gains a fifth reason for `unmatched`, under the key
+`subprocess.childInputsNoVersion` (D15's table). "+ add" stays disabled
+then, and points at the note.
 
 The provider reads the version list once per mount. A child published during the
 session shows after a reload, as the process list already does.
@@ -280,7 +310,8 @@ wrong: low. The author picks another version in one control.
 
 The command stands on a `latest-at-spawn` step whose status is `older` or
 `none`. The newest version must carry a signature. The provider must hold
-its body. Until the body arrives, the command shows disabled. The command is
+its body. The status `older` also needs the bound version's body.
+Until every needed body arrives, the command shows disabled. The command is
 absent for the status `newest`, for a pinned binding and for an uncontracted
 newest version.
 
@@ -299,13 +330,22 @@ A new module `draft/adoptContract.ts` plans and applies the move in one
 
 The plan answers two counts from the draft before the write, as the field
 card's rewrite line does. The count `moved` holds the sites whose source
-changed. The count `stale` holds the sites that still read a stray
-`child.data` key after the move. No output field of the newest version holds
-that key. A site may count in both. A comparison literal stays as written.
+changed. The count `stale` holds the sites whose reads the newest version
+does not carry:
 
-Cost if wrong: a field may leave the contract while another field takes its
-old key. A read of that key then reads the other field after the move. The stale count misses
-it. The publish check types the read, and the author sees the result line.
+- With `from` known, the plan judges each site's source before the move. A
+  site counts when it reads a `child.data.<k>` where `k` names no `from`
+  output field whose id the newest `outputFields` still holds. A field that
+  left the contract counts, even when another field took its key.
+- With `from` undefined, the move changes nothing. A site counts when it
+  reads a `child.data` key that no output field of the newest version holds.
+
+A site may count in both. A comparison literal stays as written. Both bodies
+are in hand, so the guard costs no read.
+
+An `inputMapping` key the newest version drops shows only as the row's
+marked entry. The result region does not count it. Task 8.6 records the
+gap.
 
 ### D12. The readers reuse yesterday's walks through a root
 
@@ -314,8 +354,10 @@ it. The publish check types the read, and the author sees the result line.
 - `dataReads(node, root = "data")` matches a member node whose target's
   `memberPath` equals the root. For `"data"` this is today's match.
 - `rewriteReads(src, root, renames)` moves every read in one pass, by node
-  range from the end. Unparseable source falls back to one text match per
-  root, built from `textReadSource(root, key)`. The function
+  range from the end. Unparseable source falls back to one regular
+  expression per root, an alternation over the mapped keys built from
+  `textReadSource`. It replaces through a callback, so a swap stays correct
+  there too. The function
   `rewriteFieldRead(src, from, to)` delegates to it with root `"data"` and
   one entry. Its effect stays the same.
 - `childKeyReads(src)` answers the `child.data` keys a source reads, for the
@@ -384,6 +426,25 @@ caption reads "Contract signature", in the mono face. It stays editable,
 since the low-code path stays first-class. No other control in the section
 prints the signature.
 
+The change list follows the same rule. Each press of the command changes
+`contractRef`, so the Publish dialog lists it. Today that row prints two hex
+digests in its body, under the name "Contract reference". Three files decide
+the row:
+
+- `packages/web/src/i18n/catalogs/studio.ts`: `changeList.prop.contractRef`
+  reads "Contract signature", the step page's word. A new key
+  `changeList.value.changed` reads "Changed".
+- `draft/changeSet.ts`: `valueProperties` gives the key `contractRef` a
+  statement property, as "Reordered" is one. It has no `before`, and its
+  `after` reads `changeList.value.changed`. The row's visible text therefore
+  says the signature changed and prints no digest.
+- `panels/ChangeList.tsx` stays as it is. It already draws a statement
+  property, and its row Developer view already lists the raw path with both
+  digests. The two digests stand there alone, by the glossary's
+  machine-values rule.
+
+`PROPERTY_WORDS` keeps its key, so D16 still holds.
+
 ### D15. Shape brief
 
 From `/impeccable shape` on the step page's "Which process it calls" section
@@ -396,22 +457,30 @@ assumptions below stand marked.
 2. **Outcome and proof:** one line says the version. One command moves the
    step to the newest version, and one line says what moved. A stale literal
    shows as a Worth a look row with a Fix.
-3. **Direction:** the established register. No new component. The status is
-   one sentence in ink, the command a secondary button, the result a polite
+3. **Direction:** the established register. No new component. The binding
+   line is one sentence in ink, the command a secondary button, the result a polite
    status region. The `none` state takes the warning callout. The raw value
    sits in a Developer view.
 4. **Scope:** the subprocess section and the checks rail. Anti-goals: a
    dialog, a confirm, a chip or a visible key.
-5. **States:** reading, failed, newest, older, none. Versions run from 1 to
-   dozens. A process the picker does not list shows no line.
+5. **States:** reading, failed, newest, older, older with an uncontracted
+   newest version, and none. Versions run from 1 to dozens. A process the
+   picker does not list shows no line. The command adds two states of its
+   own: waiting for a body, and a failed body read.
 6. **Layout:** top to bottom inside the fieldset:
    - the process picker and the binding select, as today;
    - the binding note under the select;
-   - the status line, then the command, then the result region;
+   - the binding line, then the command, then the result region;
    - the input and output mapping editors, as today;
    - the Developer view, last.
 
-   A pinned binding keeps the version input and shows no status line.
+   A pinned binding keeps the version input and shows no binding line.
+
+   After a press, the focus moves to the binding select, "Which version it
+   calls". The command leaves the DOM once the line reads newest. The select
+   is a named control every spec'd step renders. The result region
+   speaks the outcome. The disabled command points at its waiting or failed
+   sentence through `aria-describedby`.
 7. **Copy:** one catalog key per sentence. `{process}` is the called process's
    label from the process list, in the content locale. A version number
    prints inside the sentence in the body face, as "Reading version
@@ -425,7 +494,10 @@ assumptions below stand marked.
 | `subprocess.bindingNewest` | Calls version {version}, the newest version of “{process}”. |
 | `subprocess.bindingOlder` | Calls version {version} of “{process}”. Version {newest} changed what it takes in or gives back. |
 | `subprocess.bindingNone` | No version of “{process}” takes in and gives back what this step expects. |
+| `subprocess.bindingNewestUncontracted` | Calls version {version} of “{process}”. Version {newest} takes in and gives back nothing, so this step stays here. |
 | `subprocess.callNewest` | Call the newest version |
+| `subprocess.callNewestWaiting` | Reading version {version}… |
+| `subprocess.callNewestFailed` | Version {version} could not load. A change to the draft tries again. |
 | `subprocess.callNewestBare` | This step now calls version {version}. |
 | `subprocess.callNewestZero` | This step now calls version {version}. No condition needed a change. |
 | `subprocess.callNewestOne` | This step now calls version {version}. Updated 1 condition. |
@@ -434,6 +506,12 @@ assumptions below stand marked.
 | `subprocess.callNewestStaleMany` | {count} conditions read a value version {version} does not give back. |
 | `subprocess.developerView` | Developer view |
 | `subprocess.contractRefCaption` (reworded) | Contract signature |
+| `subprocess.childInputsNoVersion` | No version of the called process matches this step, so its input fields stay unknown. |
+| `changeList.prop.contractRef` (reworded) | Contract signature |
+| `changeList.value.changed` | Changed |
+
+The waiting and failed sentences name the first needed body not yet loaded:
+the bound version first, then the newest.
 
 The result region prints the `Bare` sentence after a `none` adoption, since
 nothing mapped the keys. Otherwise it prints `Zero`, `One` or `Many` by
@@ -444,6 +522,14 @@ step opens, because the page remounts per step.
 Assumptions: "Call the newest version" does not need a version number. The
 line above names it. The word "condition" covers a mapping value too, as the
 field card's rewrite line already counts it.
+
+One entry of the binding select keeps its text: "The newest version whose
+contract still matches". The capability `studio-guided-vocabulary`
+sanctions it. A reword would need a delta of that capability for one entry. The line under it
+speaks in "takes in and gives back", so the section reads plainly.
+
+The glossary names the line the *binding line*, apart from the header bar's
+state line. Its result region follows the command (task 8.3).
 
 ### D16. No hand-kept mirror moves
 
@@ -459,8 +545,8 @@ as they are.
   Plan below lists each case. Nothing deployed holds one.
 - [The version list goes stale during a session] → A reload reads it again.
   `docs/decisions.md` records it (task 8.6).
-- [A removed field's old key, now another field's, reads that field after an
-  adoption] → D11's cost. The publish check types the read.
+- [An adoption from no version maps no key] → D11 counts every read the
+  newest version does not carry as stale. The region says so.
 - [An escaped or raw literal hides from the check] → The same gap as the
   field card's check. The literal stays as written.
 - [The cross-process check still needs a hand-loaded child] → Out of scope.

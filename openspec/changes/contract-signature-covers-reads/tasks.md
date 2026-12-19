@@ -5,32 +5,35 @@
 - [ ] 1.1 Replace `contractHash` in `src/schema/hash.ts` with `contractSignature(body)`, by design D1 to D7. Build the canonical object of D1 and sort and deduplicate as D2 states. Write a plugin type as D3 states, and resolve ids through `collectFieldsDeep` as D4 states. Its doc comment states the rule.
 - [ ] 1.2 Make `resolveLatestByContract` in `src/engine/definitions.ts` compare `contractSignature(body)` with `contractRef`. Name the new function in its ponytail comment and in the comment above `resolveLatest`.
 - [ ] 1.3 Move the four test call sites to `contractSignature(<body>)` in the same task. They are `test/subprocess.test.ts` (the reference near line 1493), `test/subprocess-cancel-child.test.ts` near line 808, and `test/cross-process.test.ts` near lines 161 and 230. Rewrite the unit test "contractHash is stable and changes when the contract changes" in `test/subprocess.test.ts` against bodies. Reword the `contractRef` comment in `packages/web/test/studio-promotionRoundTrip.test.ts` to name the signature.
-- [ ] 1.4 Add `test/contract-signature.test.ts` with one test per scenario of the three `subprocess-execution` requirements in this change. Use in-memory bodies, with no database. Cover an unresolved id, which signs `{ "id": "<id>" }` alone (D1).
+- [ ] 1.4 Add `test/contract-signature.test.ts` with one test per scenario of the three `subprocess-execution` requirements in this change. That includes the group child and the empty choice list. Use in-memory bodies, with no database. Cover an unresolved id, which signs `{ "id": "<id>" }` alone (D1).
 - [ ] 1.5 Add a DB test to `test/subprocess.test.ts` for the scenario "A latest-at-spawn caller keeps the older child after a key rename". Publish child version 1, a parent bound to its signature, then a child version 2 that renames an output key. Verify the spawn runs version 1.
 
 ## 2. The version list carries the signature
 
-- [ ] 2.1 Give `VersionSummary` in `src/engine/definitions.ts` an optional `contractSignature`. Make `listVersions` select `body` and fill the key per row with `contractSignature` (design D8). Give it a `ponytail:` comment naming the per-version hash, its ceiling and the stored-column upgrade.
-- [ ] 2.2 Test both scenarios of the `definition-store` requirement "A listed version carries its contract signature" in `test/definitions.test.ts`. Assert in `test/http.test.ts` that `GET /processes/:processId/versions` carries `contractSignature` for a contracted version.
+- [ ] 2.1 Give `VersionSummary` in `src/engine/definitions.ts` an optional `contractSignature`. Make `listVersions` select `body` and fill the key per row with `contractSignature` (design D8). Wrap each row's parse, so a body that fails to parse leaves the key out and the list still answers. Give it a `ponytail:` comment naming the per-version hash, its ceiling and the stored-column upgrade.
+- [ ] 2.2 Test the three new scenarios of the `definition-store` requirement "Enumerate the versions of one process" in `test/definitions.test.ts`. For the parse case, tamper one stored row's body with SQL. Assert in `test/http.test.ts` that `GET /processes/:processId/versions` carries `contractSignature` for a contracted version.
 - [ ] 2.3 Add the optional `contractSignature` string to the `VersionSummary` schema in `docs/openapi.yaml`. Add it to the mirror `VersionSummary` in `packages/web/src/api/types.ts`.
 
 ## 3. The readers take a root
 
 - [ ] 3.1 Give `draft/key-readers.ts` under `packages/web/src/areas/studio/` the root parameter of design D12. Add `rewriteReads(src, root, renames)`, which moves every mapped read in one pass. Add `childKeyReads(src)`. Make `rewriteFieldRead` delegate with root `"data"`. Keep `keyReader`, `readKeys` and the key rewrite as they behave today.
-- [ ] 3.2 Extend `packages/web/test/studio-keyReaders.test.ts`. Cover a `child.data.<key>` read that the `data` root leaves alone, and a swap of two keys in one pass. Cover the text fallback on unparseable source for the `child.data` root, and `childKeyReads`.
+- [ ] 3.2 Extend `packages/web/test/studio-keyReaders.test.ts`. Cover a `child.data.<key>` read that the `data` root leaves alone, and a swap of two keys in one pass. Cover the text fallback on unparseable source for the `child.data` root, a swap on unparseable source, and `childKeyReads`.
 - [ ] 3.3 Give `comparisonsIn` and `choiceComparisons` in `draft/choice-comparisons.ts` a root parameter that defaults to `"data"` (design D12). Extend `packages/web/test/studio-choiceComparisons.test.ts` with the four shapes on `child.data.<key>`. Add one case where the `data` root ignores a `child.data` comparison.
 
 ## 4. The studio resolves a call the way the engine does
 
 - [ ] 4.1 Add `draft/callVersions.ts` with `collectCallSites`, `boundVersion` and `bindingStatus` (design D9). Test each in a new `packages/web/test/studio-callVersions.test.ts`: pinned, a matching older version, the newest, none and an empty list.
-- [ ] 4.2 Add `draft/callFetch.ts`, mirroring `draft/chainingFetch.ts` (design D9). It reads one version list per process and one body per `processId@version`. It reads the newest body only while the status reads older or none. A failed read clears its entry. Give it the same `ponytail:` comment on the missing backoff. Test it with fake reads in a new `packages/web/test/studio-draftProvider-callFetch.test.ts`, as the chaining fetch's test does.
-- [ ] 4.3 Give `DraftContextValue` in `draft/store.tsx` the optional `calls` field of design D9, filled by `DraftProvider` through 4.2. Derive `boundChildren` from it in a memo.
-- [ ] 4.4 Make `childVersionFor` in `draft/subprocessSpec.ts` take the version list and delegate to `boundVersion`. Make `panels/StepPage.tsx` pass the bound version to `useChildInputFields`. Rewrite the `childVersionFor` tests in `packages/web/test/studio-subprocessSpec.test.ts` in the same task. Cover the three scenarios of the `studio-step-page` requirement "The inputMapping editor reads the version the binding resolves".
+- [ ] 4.2 Add `draft/callFetch.ts`, mirroring `draft/chainingFetch.ts` (design D9). It reads one version list per `latest-at-spawn` process and one body per `processId@version`. A pinned site reads its body with no list. It reads the newest body only while the status reads older or none. A failed read clears its entry. Give it the same `ponytail:` comment on the missing backoff.
+- [ ] 4.3 Test 4.2 with fake reads in a new `packages/web/test/studio-draftProvider-callFetch.test.ts`, as the chaining fetch's test does. Two sites on one version cause one body read. A second pass over the same sites reads nothing more.
+- [ ] 4.4 Give `DraftContextValue` in `draft/store.tsx` the optional `calls` field of design D9, filled by `DraftProvider` through 4.2. Derive `boundChildren` from it in a memo.
+- [ ] 4.5 Make `childVersionFor` in `draft/subprocessSpec.ts` take the version list and delegate to `boundVersion`. In `panels/shared/useChildInputFields.ts`, delete the fetch and add the selector `childInputsFromCalls` of design D9, with the state `unmatched`. Make `panels/StepPage.tsx` read the editor's input fields through it.
+- [ ] 4.6 In `panels/SubprocessSpecEditor.tsx`, give `childInputsNote` the `unmatched` reason. Add the catalog key `subprocess.childInputsNoVersion` with design D15's text in the same task. Rewrite the `childVersionFor` and `childInputsFor` tests in `packages/web/test/studio-subprocessSpec.test.ts` in the same task.
+- [ ] 4.7 Cover every scenario of the `studio-step-page` requirement "The inputMapping editor reads the version the binding resolves". Cover the new scenario of "The inputMapping editor's add control and note follow the child's list". A pinned binding reads before the list loads. A loading list reads the loading note. Put the selector cases in `studio-subprocessSpec.test.ts` and the note in `packages/web/test/studio-subprocessSpecEditor.test.tsx`.
 
 ## 5. The adoption plan
 
 - [ ] 5.1 Add `draft/adoptContract.ts`: a plan and an apply by design D11. The plan reads the rename map, the step's own guards and `outputMapping` values, and the `moved` and `stale` counts. The apply writes the moved sources and `contractRef` in one recipe.
-- [ ] 5.2 Test it in a new `packages/web/test/studio-adoptContract.test.ts`. Cover a renamed key, a swap, a choice literal kept, and a stale read. Cover an adoption from no version, and another step's guard left alone. Cover a group field left out of the map, and counts taken before the write.
+- [ ] 5.2 Test it in a new `packages/web/test/studio-adoptContract.test.ts`. Cover a renamed key, a swap, a choice literal kept, and a stale read. Cover a key another field took, which counts as stale. Cover an adoption from no version, and another step's guard left alone. Cover a group field left out of the map, and counts taken before the write.
 
 ## 6. The check for a value no called choice stores
 
@@ -40,24 +43,26 @@
 
 ## 7. The subprocess section
 
-- [ ] 7.1 Add the catalog keys of design D15's table to `packages/web/src/i18n/catalogs/studio.ts` verbatim, and reword the two keys it marks.
-- [ ] 7.2 In `panels/SubprocessSpecEditor.tsx`, add the status line, the command, the result region and the Developer view in D15's order. The `none` line takes the warning callout. The command is a secondary button. The result region keeps `role="status"` in the DOM. Move the `contractRef` input into the Developer view (design D14). Make the binding select write D10's values.
-- [ ] 7.3 In `panels/StepPage.tsx`, feed the editor the binding status and the called process's label from `calls`. Run the command through `draft/adoptContract.ts` inside one `mutate`, with the counts taken before the write.
-- [ ] 7.4 Test the editor in `packages/web/test/studio-subprocessSpecEditor.test.tsx`. Cover each line of the `studio-step-page` requirement "A latest-at-spawn call says which version it calls". Cover the command's presence, absence and disabled state, and each result sentence. Cover the hash in the Developer view alone, and both binding switches.
-- [ ] 7.5 Test the command end to end in `packages/web/test/studio-stepPage.test.tsx`. Use a synthetic `DraftContextValue` that carries `calls`. Assert the guard's new key, the new `contractRef` and "Updated 1 condition." in the region.
+- [ ] 7.1 In `panels/SubprocessSpecEditor.tsx`, add the binding line, the command, the result region and the Developer view in D15's order. Add the catalog keys of design D15's table to `packages/web/src/i18n/catalogs/studio.ts` verbatim in the same task. Reword `subprocess.bindingNote` and `subprocess.contractRefCaption` there too.
+- [ ] 7.2 Style and wire those parts. The `none` line takes the warning callout. The command is a secondary button. Its waiting and failed sentences sit under it, and `aria-describedby` points at them. The result region keeps `role="status"` in the DOM. Move the `contractRef` input into the Developer view (design D14), and make the binding select write D10's values.
+- [ ] 7.3 In `panels/StepPage.tsx`, feed the editor the binding status, the body states and the called process's label from `calls`. Run the command through `draft/adoptContract.ts` inside one `mutate`, with the counts taken before the write. Arm it only once `calls` holds every needed body (design D11). After the press, move the focus to the binding select through a ref.
+- [ ] 7.4 Make the change list print the signature as design D14 states. Reword `changeList.prop.contractRef` and add `changeList.value.changed` in `packages/web/src/i18n/catalogs/studio.ts`. Give `contractRef` a statement property in `valueProperties` in `draft/changeSet.ts`. `panels/ChangeList.tsx` stays as it is. Add a row to `packages/web/test/studio-changeSet.test.ts`: the property reads "Changed" with no `before`, and the row's `raw` keeps both digests.
+- [ ] 7.5 Test the editor in `packages/web/test/studio-subprocessSpecEditor.test.tsx`. Cover each line of the `studio-step-page` requirement "A latest-at-spawn call says which version it calls", the uncontracted newest version included. Cover the command's presence and absence, and each result sentence. Cover the disabled state while either body loads, and after a failed body read.
+- [ ] 7.6 In the same file, cover a typed signature moving the binding line. Cover the hash in the Developer view alone, and both binding switches. Assert the focus hand-off with this repo's source-slice idiom, as `studio-savePoints-wiring.test.ts` reads `document.activeElement`. The handler must call `focus()` on the select's ref after the `mutate`.
+- [ ] 7.7 Test the command end to end in `packages/web/test/studio-stepPage.test.tsx`. Use a synthetic `DraftContextValue` that carries `calls`. Assert the guard's new key, the new `contractRef` and "Updated 1 condition." in the region. Cover the region clearing after another step opens.
 
 ## 8. Docs and records
 
 - [ ] 8.1 Rewrite the `latest-at-spawn` paragraph of `.claude/rules/process-contract.md`'s Subprocesses section. State what the signature covers and leaves out, by design D1 to D6.
 - [ ] 8.2 Add a paragraph to the Contract section of `docs/authoring-guide.md`. Say which version a newest-matching call takes, and which child changes hold its callers back. Say how "Call the newest version" moves them.
-- [ ] 8.3 Add the subprocess section's Developer view to the Developer view row of `.claude/rules/ui-glossary.md`. Keep the file's antislop count at or below its base.
+- [ ] 8.3 In `.claude/rules/ui-glossary.md`, add the subprocess section's Developer view to the Developer view row. Add a row "binding line": the line under "Which version it calls". It names the version a `latest-at-spawn` call takes, and its result region follows the command. Keep the file's antislop count at or below its base.
 - [ ] 8.4 Add a `docs/browser-checks.md` entry for the subprocess section and the new check row, covering design D10, D11, D13, D14 and D15. Keep its antislop count at or below its base.
 - [ ] 8.5 Move KEYFOLLOW-3 and KEYFOLLOW-12 from `docs/decisions.md` to `docs/decisions-archive.md` word for word. Put them under a new section "Closed by `contract-signature-covers-reads`", with a line naming this change.
-- [ ] 8.6 Add a section "Open from contract-signature-covers-reads" to `docs/decisions.md` with two entries. First, the cross-process check and the `child` operands still read a hand-loaded child. They never read the bound version. Second, the studio reads each version list once per mount.
+- [ ] 8.6 Add a section "Open from contract-signature-covers-reads" to `docs/decisions.md` with three entries. First, the cross-process check and the `child` operands still read a hand-loaded child. They never read the bound version. Second, the studio reads each version list once per mount. Third, an adoption counts no `inputMapping` key the newest version drops, so only publish refuses it.
 
 ## 9. Browser check
 
-- [ ] 9.1 On the production build, run the entry of task 8.4 on a seeded parent and child. Run `/impeccable critique` and `/impeccable audit` on the step page's call section and on the Checks tab in one context. Record the results in the PR description.
+- [ ] 9.1 On the production build, run the entry of task 8.4 on a seeded parent and child. Run `/impeccable critique` and `/impeccable audit` on the step page's call section, the Checks tab and the Publish dialog's change list, in one context. Record the results in the PR description.
 
 ## 10. Verification
 
