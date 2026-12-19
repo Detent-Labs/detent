@@ -62,7 +62,7 @@
 
 ## 9. Browser check
 
-- [ ] 9.1 On the production build, run the entry of task 8.4 on a seeded parent and child. Run `/impeccable critique` and `/impeccable audit` on the step page's call section, the Checks tab and the Publish dialog's change list, in one context. Record the results in the PR description.
+- [x] 9.1 On the production build, run the entry of task 8.4 on a seeded parent and child. Run `/impeccable critique` and `/impeccable audit` on the step page's call section, the Checks tab and the Publish dialog's change list, in one context. Record the results in the PR description.
 
 ## 10. Verification
 

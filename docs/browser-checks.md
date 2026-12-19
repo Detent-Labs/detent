@@ -8119,7 +8119,7 @@ Pass: no hex digest shows in the section. Open its Developer view, which
 stands last and starts closed. Pass: the input captioned "Contract signature"
 holds the digest.
 
-**A key rename.** Open the child's draft. On the Fields tab, select `decision`.
+**A key rename.** Open the child's draft. On the Fields tab, select Decision.
 Open the Developer view of More. Type the key `verdict` in the Key input.
 Publish it as version 2. Reload the parent and open the call step.
 
@@ -8140,7 +8140,7 @@ change list holds a row on "Check" named "Contract signature", with the value
 "Changed". No digest shows. Open that row's Developer view. Pass: it lists the
 raw path and both digests. Close the dialog without publishing.
 
-**A choice value change.** In the child's draft, select `verdict`. Open the
+**A choice value change.** In the child's draft, select Decision again. Open the
 Developer view of Choices. Type the Stored value `granted` for Approved.
 Publish it as version 3. Reload the parent.
 
@@ -8148,8 +8148,8 @@ Open another step, then the call step again, so the result region stands
 empty. Pass: the line names version 2. It says version 3 changed what it
 takes in or gives back.
 
-**A waiting body.** Set the network panel to a slow connection. Reload the
-parent and open "Check". Pass: the command stands disabled. A sentence under
+**A waiting body.** Delay only the request for the body of version 3, the
+path that ends in `/versions/3`. Reload the parent and open "Check". Pass: the command stands disabled. A sentence under
 it reads "Reading version 3…" while the read waits.
 
 Block the request for the body of version 3, then reload and open "Check".
@@ -8191,8 +8191,7 @@ sentence, "1 condition reads a value version 3 does not give back." The guard
 stays as typed.
 
 **An uncontracted newest version.** In the child, untick "Other processes can
-call this one". Open the child's end step and clear its outcome, the entry
-"choose how it ended…". Pass: the Checks tab lists no Must fix row. Publish
+call this one". Open the child's end step and clear its "How it ended" textbox. Pass: the Checks tab lists no Must fix row. Publish
 version 4. Reload the parent and open "Check".
 
 Pass: the line says version 4 takes in and gives back nothing, so this step

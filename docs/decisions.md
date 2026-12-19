@@ -2537,7 +2537,8 @@ its browser check found three gaps. The READERS tag is local to this section.
 
 The change made the contract signature cover what a caller reads. It also gave
 the subprocess section a binding line and "Call the newest version". It left
-four gaps. The CALLS tag is local to this section.
+four gaps, and its browser check found three more. The CALLS tag is local to
+this section.
 
 - **CALLS-1: the cross-process check and the `child` operands read a hand-loaded
   child.** The checks and the condition builder take the child body an author
@@ -2577,8 +2578,36 @@ four gaps. The CALLS tag is local to this section.
   failed, loading and failed. The chaining fetch behaves the same way. Risk
   (Low): needless requests and a flickering note while the pin stays wrong.
 
-  Upgrade entry: keep a failed entry until the process id or version changes.
-  Clear it in `draft/callFetch.ts` only on a token change.
+  Upgrade entry: tell a 404 apart from a network failure in
+  `draft/callFetch.ts`. Keep a 404 until the process id or version changes,
+  and retry a network failure with a backoff.
+
+- **CALLS-5: the stale-read sentence contradicts the line before it.** A press
+  that moves nothing reads "No condition needed a change." Then a second
+  sentence says a condition reads a value the newest version does not give
+  back. Both print in plain ink. Risk (Low): the author reads the first
+  sentence and misses the broken read.
+
+  Upgrade entry: print the stale sentence in the warning tone, and drop the
+  first sentence when the stale count is above zero.
+
+- **CALLS-6: a failed body read offers no Retry.** The failed sentence says a
+  change to the draft tries again. No control retries the read, and the
+  command has no undo either. Risk (Low): the author edits the draft to force
+  a retry.
+
+  Upgrade entry: add a Retry command beside the failed sentence in
+  `panels/SubprocessSpecEditor.tsx`.
+
+- **CALLS-7: the hand-loaded child's legend prints a code name, and the picker
+  lists the process itself.** The legend of the CALLS-1 file input reads
+  "cross-process check (checkSubprocessChildRefs)" (`steps.crossProcessLegend`).
+  The process picker also offers the parent as its own child, which publish
+  then refuses as a cycle. Both predate this change. Risk (Low): a machine
+  word on screen, and a choice that can never publish.
+
+  Upgrade entry: give the legend author's words, or retire the input with
+  CALLS-1. Leave the open process out of the picker's list.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 
