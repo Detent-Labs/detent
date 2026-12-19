@@ -17,6 +17,13 @@ reads one sentence at two places" states its words.
 - **AND** the field `status` stores the choices `open` and `closed`
 - **THEN** the rail shows a Worth a look row naming “held”
 
+#### Scenario: A derived value leaves the row standing
+
+- **WHEN** a guard reads `data.status == "held"` and no choice stores `held`
+- **AND** the developer adds a choice and names it "Held"
+- **THEN** the choice stores `held_2`
+- **AND** the rail still shows the row naming “held”
+
 #### Scenario: Two guards on one value raise one row
 
 - **WHEN** two guards compare `data.status` with `"held"`, which no choice stores
@@ -40,14 +47,14 @@ reads one sentence at two places" states its words.
 ### Requirement: The stored-value check reads one sentence at two places
 
 The row SHALL read "A condition compares “{field}” with “{value}”, which none
-of its choices stores. Fix the condition, or add the choice back." The same
+of its choices stores. Fix the condition, or give a choice that stored value." The same
 sentence SHALL stand at the field card's Choices zone. Its Fix SHALL land on
 the field card.
 
 #### Scenario: The row names the field and the value
 
 - **WHEN** a guard reads `data.status == "held"`, the field `status` carries the label "Status", and no choice stores `held`
-- **THEN** the row reads "A condition compares “Status” with “held”, which none of its choices stores. Fix the condition, or add the choice back."
+- **THEN** the row reads "A condition compares “Status” with “held”, which none of its choices stores. Fix the condition, or give a choice that stored value."
 
 #### Scenario: The sentence stands at the Choices zone
 
