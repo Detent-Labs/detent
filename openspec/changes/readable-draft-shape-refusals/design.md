@@ -141,9 +141,9 @@ above their input.
   at the offset.
 - The locate callback takes the issue, so it can read the segments or the
   offset.
-- The row style comes from the `item` style of `IssueList.tsx`, exported as
-  `calloutRow`. The list cannot reuse `IssueItems` itself, which reads
-  `EditorIssue`.
+- The row style comes from `IssueList.tsx`. Move `item` into its own exported
+  `stylex.create` block, `calloutRow`, which `IssueList.tsx` reads too. The
+  list cannot reuse `IssueItems` itself, which reads `EditorIssue`.
 - With no issues it prints nothing, so the Fix note stays the first thing above
   the input.
 

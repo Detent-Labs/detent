@@ -11,9 +11,13 @@
 
 ## 2. Studio logic: words and places
 
-- [ ] 2.1 In `panels/draftJsonLogic.ts`, add `DraftTextIssue` per design.md decision 1, with the `json` and `empty` kinds.
-  Make `parseDraftText` return them. `ParsedDraft` becomes `{ draft } | { issues: DraftTextIssue[] }`, and the `error` string goes.
-  Make `planApply` test `"issues" in parsed`. Keep the line `const parsed = parseDraftText(text);` in `JsonView.tsx` intact.
+- [ ] 2.1 Retype the parse result per design.md decision 1. Do all of it in this one task, so the tree stays green:
+  - In `panels/draftJsonLogic.ts`, add `DraftTextIssue` with the `json` and `empty` kinds. Make `parseDraftText` return them.
+  - `ParsedDraft` becomes `{ draft } | { issues: DraftTextIssue[] }`, and the `error` string goes. Make `planApply` test `"issues" in parsed`.
+  - Retype `ApplyPlan`, `ApplyResult` and the repair screen's `issues` state to `DraftTextIssue[]`.
+  - In `JsonView.tsx`, test `"issues" in parsed` as a stopgap. Set the refusal text from `parsed.issues.map((i) => i.message).join("; ")`.
+  - Keep the line `const parsed = parseDraftText(text);` in `JsonView.tsx` intact.
+  - In `studio-jsonView-unapplied.test.ts`, replace the `if ("error" in parsed)` pattern with `if ("issues" in parsed)`.
 - [ ] 2.2 Read the offset from the parser's text: `at position N` first, then `line N column M`. Store it on the `json` issue.
   Test the V8, Firefox and JSC texts as fixtures, including one with no position.
 - [ ] 2.3 Add `panels/draftIssues.ts`, which maps each kind to its sentence of design.md decision 2.
@@ -24,20 +28,20 @@
   Also test a path in edited text, a path that is gone, and text that does not parse.
   Test two equal keys in one object: the selection takes the last.
 - [ ] 2.5 Move `planApply`'s empty-text issue to the `empty` kind in `screens/draftRepairLogic.ts`.
-  Retype `ApplyPlan`, `ApplyResult` and the repair screen's `issues` state to `DraftTextIssue[]`.
 
 ## 3. Shared list and input, and the JSON surface
 
 - [ ] 3.1 Add `panels/shared/DraftShapeIssueList.tsx` per design.md decision 4.
   It takes issues, a `label`, a stale flag, a `refusal` number and a locate callback that takes the issue.
-  Export the `item` style of `panels/shared/IssueList.tsx` as `calloutRow` and use it for the rows.
+  In `panels/shared/IssueList.tsx`, move `item` into its own exported `stylex.create` block, `calloutRow`, which `IssueList.tsx` reads too.
+  Use `calloutRow` for the rows.
 - [ ] 3.2 Add `panels/shared/DraftTextInput.tsx` per design.md decision 4: a labelled textarea that forwards a ref and keeps the caller's id.
   Set the 12-row `minHeight` floor and the cap of design.md decision 4.
 - [ ] 3.3 Rebuild `panels/JsonView.tsx` on both, per design.md decisions 4 and 5. Pass `id={JSON_SURFACE_INPUT_ID}` as written.
   Pass `jsonView.issuesLabel` as the list's label.
   Keep the issues of the last refusal and the text they came from. The stale flag is the text differing from it.
+  Style the three files with StyleX from `form-ui/tokens.stylex` only, with no stylesheet class.
 - [ ] 3.4 In `JsonView.tsx`, keep `const unapplied = text !== seed;`, the `onUnappliedChange` effect, and a refusal branch before `setSeed(text);`.
-  In `studio-jsonView-unapplied.test.ts`, replace the `if ("error" in parsed)` pattern with `if ("issues" in parsed)`.
   After a refusal whose list head stands above the viewport, call `scrollIntoView({ block: "nearest" })` on the list.
 - [ ] 3.5 Add markup tests for the list. Cover no issues, the count head, the stale line, and rows with and without a path.
   Cover a `json` row with an offset: its button reads `line {line}, column {column}`.
@@ -63,12 +67,12 @@
 ## 5. End-to-end and documentation
 
 - [ ] 5.1 Add `e2e/json-surface-refusal.e2e.ts` at 375 by 667. Open the long "E2E writes" draft and type `"steps": {}`.
+  Assert the draft text holds more than 100 lines first, or type filler.
   Press Apply with `click()`, which scrolls Apply into view. Assert `toBeInViewport()` on the count and on the first row.
   Assert `aria-invalid` "true" on the input, and `aria-describedby` equal to the list's id.
-  Assert `expect(apply).toBeFocused()`.
-- [ ] 5.2 In the same flow, tag the alert node through `page.evaluate`, press Apply again, and assert the tag is gone.
+- [ ] 5.2 In the same flow, assert `expect(apply).toBeFocused()`. Tag the alert node through `page.evaluate`, press Apply again, and assert the tag is gone.
   Press a path deep in the long draft, read the selection, and assert the input's `scrollTop` > 0.
-  Open a body of 3 lines and assert the input stands at least 12 lines tall.
+  Replace the text with `{}` and assert the input stands at least 12 lines tall.
 - [ ] 5.3 In the same flow, type once and read the stale line. Apply a fixed text. The list then goes.
 - [ ] 5.4 Move REFUSE-1, REPAIR-1, REPAIR-2 and REPAIR-3 word for word from `docs/decisions.md` to `docs/decisions-archive.md`, with a closing note.
   Delete the section "Open from harden-studio-json-surface" once REFUSE-1 moves.
