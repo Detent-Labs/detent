@@ -1,9 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { applyChoiceName, applyChoiceValue, nextChoiceValue } from "../src/areas/studio/draft/choiceValue.js";
+import type { Draft } from "../src/areas/studio/draft/types.js";
 import type { DraftField } from "../src/areas/studio/draft/fields.js";
 import { collectOptionValues } from "../src/areas/studio/draft/publishedFields.js";
 
 const none: ReadonlySet<string> = new Set();
+
+const draftOf = (...fields: DraftField[]) => ({ fields }) as unknown as Draft;
 
 function field(options: { value: string; label: string }[], rest: Partial<DraftField> = {}): DraftField {
   return {
@@ -53,14 +56,14 @@ describe("nextChoiceValue", () => {
 describe("applyChoiceName", () => {
   it("names a new choice and sets its value from the first keystroke", () => {
     const f = field([{ value: "", label: "" }]);
-    applyChoiceName(f, 0, { en: "I" }, "en", false);
-    applyChoiceName(f, 0, { en: "In review" }, "en", false);
+    applyChoiceName(draftOf(f), f, 0, { en: "I" }, "en", false);
+    applyChoiceName(draftOf(f), f, 0, { en: "In review" }, "en", false);
     expect(f.options![0]).toEqual({ value: "in_review", label: { en: "In review" } });
   });
 
   it("renames a derived value", () => {
     const f = field([{ value: "in_review", label: "In review" }]);
-    applyChoiceName(f, 0, { en: "Under review" }, "en", false);
+    applyChoiceName(draftOf(f), f, 0, { en: "Under review" }, "en", false);
     expect(f.options![0]!.value).toBe("under_review");
   });
 
@@ -69,13 +72,13 @@ describe("applyChoiceName", () => {
       { value: "yes", label: "Yes" },
       { value: "", label: "" },
     ]);
-    applyChoiceName(f, 1, { en: "Yes" }, "en", false);
+    applyChoiceName(draftOf(f), f, 1, { en: "Yes" }, "en", false);
     expect(f.options!.map((o) => o.value)).toEqual(["yes", "yes_2"]);
   });
 
   it("keeps a locked choice's value and its default through a rename", () => {
     const f = field([{ value: "open", label: "Open" }], { default: "open" });
-    applyChoiceName(f, 0, { en: "Opened" }, "en", true);
+    applyChoiceName(draftOf(f), f, 0, { en: "Opened" }, "en", true);
     expect(f.options![0]).toEqual({ value: "open", label: { en: "Opened" } });
     expect(f.default).toBe("open");
   });
@@ -87,15 +90,15 @@ describe("applyChoiceName", () => {
       { value: "", label: "" },
     ]);
     const lockedAt = (i: number) => f.options![i]!.value !== "" && published.has(f.options![i]!.value!);
-    applyChoiceName(f, 0, { en: "Opened" }, "en", lockedAt(0));
-    applyChoiceName(f, 1, { en: "In review" }, "en", lockedAt(1));
-    applyChoiceName(f, 1, { en: "Under review" }, "en", lockedAt(1));
+    applyChoiceName(draftOf(f), f, 0, { en: "Opened" }, "en", lockedAt(0));
+    applyChoiceName(draftOf(f), f, 1, { en: "In review" }, "en", lockedAt(1));
+    applyChoiceName(draftOf(f), f, 1, { en: "Under review" }, "en", lockedAt(1));
     expect(f.options!.map((o) => o.value)).toEqual(["open", "under_review"]);
   });
 
   it("carries the field's default along with a moved value", () => {
     const f = field([{ value: "in_review", label: "In review" }], { default: "in_review" });
-    applyChoiceName(f, 0, { en: "Under review" }, "en", false);
+    applyChoiceName(draftOf(f), f, 0, { en: "Under review" }, "en", false);
     expect(f.default).toBe("under_review");
   });
 
@@ -107,7 +110,7 @@ describe("applyChoiceName", () => {
       ],
       { default: "open" },
     );
-    applyChoiceName(f, 1, { en: "Under review" }, "en", false);
+    applyChoiceName(draftOf(f), f, 1, { en: "Under review" }, "en", false);
     expect(f.default).toBe("open");
   });
 
@@ -119,19 +122,19 @@ describe("applyChoiceName", () => {
       ],
       { type: "list", default: ["a", "b"] },
     );
-    applyChoiceName(f, 1, { en: "Bee" }, "en", false);
+    applyChoiceName(draftOf(f), f, 1, { en: "Bee" }, "en", false);
     expect(f.default).toEqual(["a", "bee"]);
   });
 
   it("leaves an expression default", () => {
     const f = field([{ value: "a", label: "A" }], { default: { lang: "cel", src: "'a'" } });
-    applyChoiceName(f, 0, { en: "Alpha" }, "en", false);
+    applyChoiceName(draftOf(f), f, 0, { en: "Alpha" }, "en", false);
     expect(f.default).toEqual({ lang: "cel", src: "'a'" });
   });
 
   it("writes the name alone for a hand-set value", () => {
     const f = field([{ value: "rv", label: "In review" }], { default: "rv" });
-    applyChoiceName(f, 0, { en: "Under review" }, "en", false);
+    applyChoiceName(draftOf(f), f, 0, { en: "Under review" }, "en", false);
     expect(f.options![0]).toEqual({ value: "rv", label: { en: "Under review" } });
     expect(f.default).toBe("rv");
   });
@@ -141,7 +144,7 @@ describe("applyChoiceName", () => {
 describe("applyChoiceValue", () => {
   it("writes the value and carries the field's default along", () => {
     const f = field([{ value: "in_review", label: "In review" }], { default: "in_review" });
-    applyChoiceValue(f, 0, "reviewing");
+    applyChoiceValue(draftOf(f), f, 0, "reviewing");
     expect(f.options?.[0]?.value).toBe("reviewing");
     expect(f.default).toBe("reviewing");
   });
@@ -154,7 +157,7 @@ describe("applyChoiceValue", () => {
       ],
       { type: "list", default: ["a", "b"] } as Partial<DraftField>,
     );
-    applyChoiceValue(f, 1, "bee");
+    applyChoiceValue(draftOf(f), f, 1, "bee");
     expect(f.default).toEqual(["a", "bee"]);
   });
 
@@ -166,9 +169,9 @@ describe("applyChoiceValue", () => {
       ],
       { default: "open" },
     );
-    applyChoiceValue(f, 1, "shut");
+    applyChoiceValue(draftOf(f), f, 1, "shut");
     expect(f.default).toBe("open");
-    applyChoiceValue(f, 0, "");
+    applyChoiceValue(draftOf(f), f, 0, "");
     expect(f.options?.[0]?.value).toBe("");
     expect(f.default).toBe("open");
   });
@@ -179,26 +182,26 @@ describe("a name that derives nothing", () => {
 
   it("keeps the value and the default when the name is cleared", () => {
     const f = open();
-    applyChoiceName(f, 0, { en: "" }, "en", false);
+    applyChoiceName(draftOf(f), f, 0, { en: "" }, "en", false);
     expect(f.options![0]).toEqual({ value: "open", label: { en: "" } });
     expect(f.default).toBe("open");
   });
 
   it("moves the value and the default once the cleared name is retyped", () => {
     const f = open();
-    applyChoiceName(f, 0, { en: "" }, "en", false);
-    applyChoiceName(f, 0, { en: "C" }, "en", false);
-    applyChoiceName(f, 0, { en: "Closed" }, "en", false);
+    applyChoiceName(draftOf(f), f, 0, { en: "" }, "en", false);
+    applyChoiceName(draftOf(f), f, 0, { en: "C" }, "en", false);
+    applyChoiceName(draftOf(f), f, 0, { en: "Closed" }, "en", false);
     expect(f.options![0]!.value).toBe("closed");
     expect(f.default).toBe("closed");
   });
 
   it("treats a name such as '!' like a cleared name", () => {
     const f = open();
-    applyChoiceName(f, 0, { en: "!" }, "en", false);
+    applyChoiceName(draftOf(f), f, 0, { en: "!" }, "en", false);
     expect(f.options![0]).toEqual({ value: "open", label: { en: "!" } });
     expect(f.default).toBe("open");
-    applyChoiceName(f, 0, { en: "Closed" }, "en", false);
+    applyChoiceName(draftOf(f), f, 0, { en: "Closed" }, "en", false);
     expect(f.options![0]!.value).toBe("closed");
     expect(f.default).toBe("closed");
   });
@@ -215,8 +218,8 @@ describe("a name that derives nothing", () => {
 
   it("holds a locked value through clearing and retyping", () => {
     const f = open();
-    applyChoiceName(f, 0, { en: "" }, "en", true);
-    applyChoiceName(f, 0, { en: "Closed" }, "en", true);
+    applyChoiceName(draftOf(f), f, 0, { en: "" }, "en", true);
+    applyChoiceName(draftOf(f), f, 0, { en: "Closed" }, "en", true);
     expect(f.options![0]!.value).toBe("open");
     expect(f.default).toBe("open");
   });
@@ -238,5 +241,60 @@ describe("collectOptionValues", () => {
   it("answers an empty map for a body with no catalog", () => {
     expect(collectOptionValues(null).size).toBe(0);
     expect(collectOptionValues({}).size).toBe(0);
+  });
+});
+
+describe("comparisons with a moved value", () => {
+  const cel = (src: string) => ({ lang: "cel", src });
+  const withGuards = (f: DraftField, ...srcs: string[]): Draft =>
+    ({
+      fields: [f],
+      workflow: { steps: [{ id: "step_a", paths: srcs.map((src, i) => ({ id: `p${i}`, guard: cel(src) })) }] },
+    }) as unknown as Draft;
+  const guardsOf = (draft: Draft) => (draft.workflow as unknown as { steps: { paths: { guard: { src: string } }[] }[] }).steps[0]!.paths.map((p) => p.guard.src);
+
+  it("moves the guards of a derived value with a rename", () => {
+    const f = field([{ value: "in_review", label: "In review" }]);
+    const draft = withGuards(f, `data.status == "in_review"`);
+    applyChoiceName(draft, f, 0, { en: "Under review" }, "en", false);
+    expect(guardsOf(draft)).toEqual([`data.status == "under_review"`]);
+  });
+
+  it("leaves a locked choice's guards through a rename", () => {
+    const f = field([{ value: "open", label: "Open" }]);
+    const draft = withGuards(f, `data.status == "open"`);
+    applyChoiceName(draft, f, 0, { en: "Opened" }, "en", true);
+    expect(guardsOf(draft)).toEqual([`data.status == "open"`]);
+  });
+
+  it("moves the guards of a locked value on a hand commit", () => {
+    const f = field([{ value: "open", label: "Open" }]);
+    const draft = withGuards(f, `data.status == "open"`);
+    applyChoiceValue(draft, f, 0, "opened");
+    expect(f.options![0]!.value).toBe("opened");
+    expect(guardsOf(draft)).toEqual([`data.status == "opened"`]);
+  });
+
+  it("steps a name that derives an orphaned value to the suffixed one", () => {
+    const f = field([{ value: "", label: "" }]);
+    const draft = withGuards(f, `data.status == "held"`);
+    applyChoiceName(draft, f, 0, { en: "Held" }, "en", false);
+    expect(f.options![0]!.value).toBe("held_2");
+    expect(guardsOf(draft)).toEqual([`data.status == "held"`]);
+  });
+
+  it("leaves an orphaned guard while a name is typed through it", () => {
+    const f = field([{ value: "", label: "" }]);
+    const draft = withGuards(f, `data.status == "held"`);
+    for (const name of ["H", "He", "Hel", "Held", "Helde", "Helder"]) applyChoiceName(draft, f, 0, { en: name }, "en", false);
+    expect(f.options![0]!.value).toBe("helder");
+    expect(guardsOf(draft)).toEqual([`data.status == "held"`]);
+  });
+
+  it("adopts an orphaned value on a hand commit", () => {
+    const f = field([{ value: "open", label: "Open" }]);
+    const draft = withGuards(f, `data.status == "held"`);
+    applyChoiceValue(draft, f, 0, "held");
+    expect(guardsOf(draft)).toEqual([`data.status == "held"`]);
   });
 });

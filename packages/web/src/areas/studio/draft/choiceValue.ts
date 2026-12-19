@@ -1,6 +1,8 @@
+import { countChoiceRewrites, orphanedValues, rewriteChoiceComparisons } from "./choice-comparisons";
 import { dedupeKey, deriveKey, shouldAutoDeriveKey } from "./deriveKey";
 import type { DraftField } from "./fields";
 import { resolveDraftLocalizedText, type DraftLocalizedText } from "./localized-text";
+import type { Draft } from "./types";
 
 /**
  * A choice's stored value after a name edit, the twin of
@@ -56,15 +58,45 @@ export function rewriteDefaultValue(field: DraftField, from: string, to: string)
 }
 
 /**
+ * The value a name edit moves `field.options[index]` to, or `undefined` when
+ * the value stays (`nextChoiceValue`). The derived value steps past the
+ * sibling choices' values and past every value a comparison of the field
+ * reads that no choice stores, so a name never captures an orphaned
+ * comparison. `locked` is the card's verdict for this choice
+ * (`usePublishedOptionValues()`: loading counts a non-empty value as locked,
+ * else the base version's set for the field holds the value).
+ */
+export function derivedChoiceValue(
+  draft: Draft,
+  field: DraftField,
+  index: number,
+  label: DraftLocalizedText,
+  baseLocale: string,
+  locked: boolean,
+): string | undefined {
+  const option = field.options?.[index];
+  if (option === undefined) return undefined;
+  const taken = new Set((field.options ?? []).flatMap((o, i) => (i === index || !o.value ? [] : [o.value])));
+  if (field.id !== undefined) for (const value of orphanedValues(draft, field.id).keys()) taken.add(value);
+  return nextChoiceValue(option.value ?? "", option.label, label, baseLocale, taken, locked);
+}
+
+/** The comparisons a move of `field.options[index]` from `prior` to `next`
+ * counts: none while either value is empty. */
+export function countChoiceMove(draft: Draft, field: DraftField, index: number, prior: string, next: string | undefined): number {
+  if (field.id === undefined || next === undefined || prior === "" || next === "") return 0;
+  return countChoiceRewrites(draft, field.id, index, prior, next);
+}
+
+/**
  * The choice-name writer, a `mutate` recipe body: writes `label` onto
- * `field.options[index]`, moves its `value` where `nextChoiceValue` says it
- * follows (stepping past the sibling values), and carries the field's own
- * `default` along with a moved value. `locked` is the card's verdict for this
- * choice (`usePublishedOptionValues()`: loading counts a non-empty value as
- * locked, else the base version's set for the field holds the value).
+ * `field.options[index]` and moves its `value` where `derivedChoiceValue`
+ * says it follows. A moved value carries the field's own `default` along, and
+ * the comparisons of the field with the old value (`rewriteChoiceComparisons`).
  * A field with no option at `index` is left alone.
  */
 export function applyChoiceName(
+  draft: Draft,
   field: DraftField,
   index: number,
   label: DraftLocalizedText,
@@ -74,25 +106,29 @@ export function applyChoiceName(
   const option = field.options?.[index];
   if (option === undefined) return;
   const prior = option.value ?? "";
-  const taken = new Set((field.options ?? []).flatMap((o, i) => (i === index || !o.value ? [] : [o.value])));
-  const next = nextChoiceValue(prior, option.label, label, baseLocale, taken, locked);
+  const next = derivedChoiceValue(draft, field, index, label, baseLocale, locked);
   option.label = label as typeof option.label;
   if (next === undefined || next === prior) return;
   option.value = next;
-  if (prior !== "") rewriteDefaultValue(field, prior, next);
+  if (prior === "") return;
+  rewriteDefaultValue(field, prior, next);
+  if (field.id !== undefined) rewriteChoiceComparisons(draft, field.id, index, prior, next);
 }
 
 /**
  * The hand edit of a stored value, a `mutate` recipe body: writes `value`
- * onto `field.options[index]` and carries the field's own `default` along,
- * as `applyChoiceName` does for a value that follows its name. An empty
- * prior value names no default, and an empty value names no choice, so
- * nothing else moves then. A field with no option at `index` is left alone.
+ * onto `field.options[index]` and carries the field's own `default` and its
+ * comparisons along, as `applyChoiceName` does for a value that follows its
+ * name. A published value moves too. An empty prior value names no default or
+ * comparison, and an empty value names no choice, so nothing else moves then.
+ * A field with no option at `index` is left alone.
  */
-export function applyChoiceValue(field: DraftField, index: number, value: string): void {
+export function applyChoiceValue(draft: Draft, field: DraftField, index: number, value: string): void {
   const option = field.options?.[index];
   if (option === undefined) return;
   const prior = option.value ?? "";
   option.value = value;
-  if (prior !== "" && value !== "" && prior !== value) rewriteDefaultValue(field, prior, value);
+  if (prior === "" || value === "" || prior === value) return;
+  rewriteDefaultValue(field, prior, value);
+  if (field.id !== undefined) rewriteChoiceComparisons(draft, field.id, index, prior, value);
 }

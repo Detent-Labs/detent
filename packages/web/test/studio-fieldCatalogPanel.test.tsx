@@ -7,9 +7,12 @@ import type { ValidationResult } from "../src/areas/studio/draft/validation.js";
 import type { EditorIssue } from "../src/areas/studio/draft/issues.js";
 import { DraftContext, type DraftContextValue, type Mutate } from "../src/areas/studio/draft/store.js";
 import {
+  commitChoiceValue,
   commitKeyInput,
   FieldCatalogPanel,
   MoveFieldControl,
+  writeChoiceName,
+  writeChoiceValue,
   writeLabelFromCatalog,
 } from "../src/areas/studio/panels/FieldCatalogPanel.js";
 import {
@@ -389,7 +392,7 @@ describe("a choice row", () => {
     const write = source.slice(source.indexOf("const nameChoice = "), source.indexOf("const addChoice = "));
 
     expect(write).toContain("const locked = isLocked(option);");
-    expect(write).toContain("applyChoiceName(target, index, label, baseLocale, locked)");
+    expect(write).toContain("writeChoiceName(draft, mutate, field, index, label, baseLocale, locked)");
     expect(source).toContain('setOptions([...options, { value: "", label: seedLocalizedText(contentLocale) }])');
   });
 });
@@ -1414,5 +1417,124 @@ describe("the field card's check anchors", () => {
 
   it("prints no anchor where a zone holds no check", () => {
     expect(renderPanel(draftOf([fld("field_a", "a")]), "field_a")).not.toContain("check-anchor-field-");
+  });
+});
+
+/**
+ * The choice writes of the field card: `writeChoiceName` for a name,
+ * `writeChoiceValue` for a "Stored value" commit. Each answers the rewrite
+ * count from the draft before the write, so the rewrite line can show it.
+ */
+describe("a choice write in the field catalog", () => {
+  const status = () =>
+    fld("field_status", "status", {
+      options: [
+        { value: "in_review", label: { en: "In review" } },
+        { value: "open", label: { en: "Open" } },
+      ],
+    });
+  /** Two guards compare `status` with `in_review`. */
+  const guarded = (): Draft => {
+    const draft = stepDraft([status()], `data.status == "in_review"`);
+    const step = (draft.workflow as unknown as { steps: { paths: unknown[] }[] }).steps[0]!;
+    step.paths.push({ id: "path_b", key: "q", label: "Q", to: "step_a", trigger: "automatic", priority: 2, guard: cel(`data.status in ["in_review", "x"]`) });
+    return draft;
+  };
+  const guardSrcs = (draft: Draft) => (draft.workflow as unknown as { steps: { paths: { guard: Guard }[] }[] }).steps[0]!.paths.map((p) => p.guard.src);
+
+  it("routes both writes through the draft-aware recipes", () => {
+    expect(source).toContain("<ChoiceValueInput field={field} index={i} onCommitted={noteRewrites} />");
+    expect(source).toContain("applyChoiceValue(d, target, index, value)");
+    expect(source).toContain("noteRewrites(writeChoiceName(draft, mutate, field, index, label, baseLocale, locked))");
+  });
+
+  it("moves two guards with a rename and says so", () => {
+    const draft = guarded();
+    const { mutate } = applyingMutate(draft);
+    const rewrote = writeChoiceName(draft, mutate, fieldOf(draft, "field_status"), 0, { en: "Under review" }, "en", false);
+
+    expect(rewrote).toBe(2);
+    expect(rewriteLineFor(rewrote)).toBe("Updated 2 conditions.");
+    expect(guardSrcs(draft)).toEqual([`data.status == "under_review"`, `data.status in ["under_review", "x"]`]);
+  });
+
+  it("counts nothing for a rename of a locked choice", () => {
+    const draft = guarded();
+    const { mutate } = applyingMutate(draft);
+
+    expect(writeChoiceName(draft, mutate, fieldOf(draft, "field_status"), 0, { en: "Under review" }, "en", true)).toBe(0);
+    expect(guardSrcs(draft)[0]).toBe(`data.status == "in_review"`);
+  });
+
+  it("moves two guards with a stored value write", () => {
+    const draft = guarded();
+    const { mutate } = applyingMutate(draft);
+
+    expect(writeChoiceValue(draft, mutate, fieldOf(draft, "field_status"), 0, "reviewing")).toBe(2);
+    expect(fieldOf(draft, "field_status").options![0]!.value).toBe("reviewing");
+    expect(guardSrcs(draft)[0]).toBe(`data.status == "reviewing"`);
+  });
+
+  it("writes nothing for the value the choice already stores", () => {
+    const draft = guarded();
+    const { mutate, calls } = applyingMutate(draft);
+
+    expect(writeChoiceValue(draft, mutate, fieldOf(draft, "field_status"), 0, "in_review")).toBe(0);
+    expect(calls()).toBe(0);
+  });
+});
+
+describe("commitChoiceValue", () => {
+  const draftWith = () => stepDraft([fld("field_status", "status", { options: [{ value: "open", label: { en: "Open" } }] })], `data.status == "open"`);
+
+  it("writes nothing while text is typed, and everything at the commit", () => {
+    const draft = draftWith();
+    const { mutate, calls } = applyingMutate(draft);
+    const field = fieldOf(draft, "field_status");
+    let typed: string | undefined;
+    for (const char of ["o", "op", "ope", "open", "opene", "opened"]) typed = keyInputStep(typed, { kind: "type", text: char }, "open").typed;
+
+    expect(calls()).toBe(0);
+    expect(field.options![0]!.value).toBe("open");
+    const result = commitChoiceValue(draft, mutate, field, 0, typed);
+    expect(result).toEqual({ typed: undefined, wrote: true, rewrote: 1 });
+    expect(calls()).toBe(1);
+    expect(field.options![0]!.value).toBe("opened");
+    expect(guardOf(draft)).toBe(`data.status == "opened"`);
+  });
+
+  it("moves the guards once for a cleared input and a retyped value", () => {
+    const draft = draftWith();
+    const { mutate, calls } = applyingMutate(draft);
+    const field = fieldOf(draft, "field_status");
+    const cleared = keyInputStep(undefined, { kind: "type", text: "" }, "open").typed;
+    const retyped = keyInputStep(cleared, { kind: "type", text: "opened" }, "open").typed;
+
+    expect(commitChoiceValue(draft, mutate, field, 0, retyped).rewrote).toBe(1);
+    expect(calls()).toBe(1);
+    expect(guardOf(draft)).toBe(`data.status == "opened"`);
+  });
+
+  it("writes nothing for no typed text or the stored value", () => {
+    const draft = draftWith();
+    const { mutate, calls } = applyingMutate(draft);
+    const field = fieldOf(draft, "field_status");
+
+    expect(commitChoiceValue(draft, mutate, field, 0, undefined)).toEqual({ typed: undefined, wrote: false, rewrote: 0 });
+    expect(commitChoiceValue(draft, mutate, field, 0, "open")).toEqual({ typed: undefined, wrote: false, rewrote: 0 });
+    expect(calls()).toBe(0);
+  });
+
+  it("drops the typed text on Escape and writes nothing", () => {
+    const draft = draftWith();
+    const { mutate, calls } = applyingMutate(draft);
+    const field = fieldOf(draft, "field_status");
+    const typed = keyInputStep(undefined, { kind: "type", text: "other" }, "open").typed;
+    const dropped = keyInputStep(typed, { kind: "escape" }, "open").typed;
+
+    expect(dropped).toBeUndefined();
+    expect(commitChoiceValue(draft, mutate, field, 0, dropped).wrote).toBe(false);
+    expect(calls()).toBe(0);
+    expect(field.options![0]!.value).toBe("open");
   });
 });
