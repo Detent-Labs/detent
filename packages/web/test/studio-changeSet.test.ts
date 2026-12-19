@@ -733,6 +733,21 @@ describe("describeChanges: values", () => {
     });
   });
 
+  it("reads a changed contract signature as a statement, with both digests only in the raw entries", () => {
+    const spec = (contractRef: string) => ({ processId: "proc_child", versionBinding: "latest-at-spawn", contractRef, inputMapping: {}, outputMapping: {} });
+    const before = minimal([{ id: "step_call", key: "call", label: { en: "Call" }, type: "subprocess", subprocess: spec("sig_old_digest"), paths: [] }]);
+    const after = structuredClone(before);
+    after.workflow.steps[0].subprocess = spec("sig_new_digest");
+
+    const row = only(describeChanges(before, after));
+
+    expect(row.properties).toEqual([
+      { name: "The call to another process · Contract signature", kind: "order", after: { text: "Changed", mono: false } },
+    ]);
+    expect(row.raw.map((e) => JSON.stringify(e)).join("")).toContain("sig_old_digest");
+    expect(row.raw.map((e) => JSON.stringify(e)).join("")).toContain("sig_new_digest");
+  });
+
   it("finds no row naming the cancel sink between a stripped uncontracted body and a stripped contracted one", () => {
     // Compiling binds the reserved outcome to the sink in a contracted body
     // alone, so the two sinks differ and only stripping keeps them out.

@@ -22,23 +22,31 @@ function holdsPath(node: CelNode, paths: ReadonlySet<string>): boolean {
 /** A node the parser placed: every node of `parseAst` carries its range. */
 type PlacedNode = CelNode & { end: number };
 
-/** Every `data.<name>` member node in the tree, at any depth. */
-function dataReads(node: CelNode, out: { name: string; node: PlacedNode }[] = []): { name: string; node: PlacedNode }[] {
+/** The root a read starts from: the process's `data`, or a subprocess step's `child.data`. */
+export type ReadRoot = "data" | "child.data";
+
+/** Every `<root>.<name>` member node in the tree, at any depth. */
+function dataReads(
+  node: CelNode,
+  root: ReadRoot = "data",
+  out: { name: string; node: PlacedNode }[] = [],
+): { name: string; node: PlacedNode }[] {
   if (node.op === "." && Array.isArray(node.args)) {
     const [target, name] = node.args as [unknown, unknown];
-    if (isCelNode(target) && target.op === "id" && target.args === "data" && typeof name === "string") {
+    if (isCelNode(target) && memberPath(target) === root && typeof name === "string") {
       out.push({ name, node: node as PlacedNode });
     }
   }
-  for (const child of nodesIn(node.args)) dataReads(child, out);
+  for (const child of nodesIn(node.args)) dataReads(child, root, out);
   return out;
 }
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The text match for unparseable source: `data.<key>` on word boundaries,
- * with no identifier character or dot before `data`. */
-const textReadSource = (key: string) => `(?<![\\w.])data\\.${escapeRegExp(key)}\\b`;
+/** The text match for unparseable source: `<root>.<key>` on word boundaries,
+ * with no identifier character or dot before the root. `keyPattern` is regex
+ * source for the key; its match is capture group 1. */
+const textReadSource = (keyPattern: string, root: ReadRoot = "data") => `(?<![\\w.])${escapeRegExp(root)}\\.(${keyPattern})\\b`;
 
 /**
  * A test for whether CEL source reads `data.<key>` for one of `keys`. The
@@ -52,36 +60,62 @@ const textReadSource = (key: string) => `(?<![\\w.])data\\.${escapeRegExp(key)}\
 export function keyReader(keys: readonly string[]): (src: string) => boolean {
   if (keys.length === 0) return () => false;
   const paths = new Set(keys.map((key) => `data.${key}`));
-  const patterns = keys.map((key) => new RegExp(textReadSource(key)));
+  const pattern = new RegExp(textReadSource(keys.map(escapeRegExp).join("|")));
   return (src) => {
     const ast = parseAst(src);
-    if (!ast || !isCelNode(ast)) return patterns.some((pattern) => pattern.test(src));
+    if (!ast || !isCelNode(ast)) return pattern.test(src);
     return holdsPath(ast, paths);
   };
 }
 
 /**
- * `src` with every read of `data.<from>` reading `data.<to>`. The parsed tree
- * decides which reads count, as in `keyReader`. Only the name's own characters
- * change, the last `from.length` of the member node's range, so spacing and
- * parentheses stay as written. A range whose slice is not `from` stays.
- * Source that fails to parse changes by the text match `keyReader` uses. An
- * empty `from` or `to`, or a `to` equal to `from`, answers `src` as it is.
+ * `src` with every read of `<root>.<k>` reading `<root>.<renames[k]>`, all in
+ * one pass, so a swap of two keys stays correct. The parsed tree decides which
+ * reads count, as in `keyReader`. Only the name's own characters change, the
+ * last `k.length` of the member node's range, so spacing and parentheses stay
+ * as written. A range whose slice is not `k` stays. Source that fails to parse
+ * changes by a text match per root. An entry with an empty side, or with both
+ * sides equal, is ignored.
  */
-export function rewriteFieldRead(src: string, from: string, to: string): string {
-  if (from === "" || to === "" || from === to) return src;
+export function rewriteReads(src: string, root: ReadRoot, renames: ReadonlyMap<string, string>): string {
+  const active = new Map([...renames].filter(([from, to]) => from !== "" && to !== "" && from !== to));
+  if (active.size === 0) return src;
   const ast = parseAst(src);
   if (!ast || !isCelNode(ast)) {
-    return src.replace(new RegExp(textReadSource(from), "g"), () => `data.${to}`);
+    const pattern = new RegExp(textReadSource([...active.keys()].map(escapeRegExp).join("|"), root), "g");
+    return src.replace(pattern, (_whole, key: string) => `${root}.${active.get(key)}`);
   }
-  const ends = dataReads(ast)
-    .filter((read) => read.name === from)
-    .map((read) => read.node.end)
-    .filter((end) => typeof end === "number" && src.slice(end - from.length, end) === from)
-    .sort((a, b) => b - a);
+  const edits = new Map<number, { from: string; to: string }>();
+  for (const read of dataReads(ast, root)) {
+    const to = active.get(read.name);
+    const end = read.node.end;
+    if (to === undefined || typeof end !== "number" || src.slice(end - read.name.length, end) !== read.name) continue;
+    edits.set(end, { from: read.name, to });
+  }
   let out = src;
-  for (const end of new Set(ends)) out = out.slice(0, end - from.length) + to + out.slice(end);
+  for (const end of [...edits.keys()].sort((a, b) => b - a)) {
+    const { from, to } = edits.get(end)!;
+    out = out.slice(0, end - from.length) + to + out.slice(end);
+  }
   return out;
+}
+
+/**
+ * `src` with every read of `data.<from>` reading `data.<to>`. The one-entry
+ * case of `rewriteReads` on the `data` root.
+ */
+export function rewriteFieldRead(src: string, from: string, to: string): string {
+  return rewriteReads(src, "data", new Map([[from, to]]));
+}
+
+/**
+ * The `child.data` keys `src` reads, by the parsed tree, and by the text match
+ * for source that fails to parse.
+ */
+export function childKeyReads(src: string): Set<string> {
+  const ast = parseAst(src);
+  if (ast && isCelNode(ast)) return new Set(dataReads(ast, "child.data").map((read) => read.name));
+  return new Set([...src.matchAll(new RegExp(textReadSource("[A-Za-z_]\\w*", "child.data"), "g"))].map((match) => match[1]!));
 }
 
 /** One expression that reads a key: its JSON path from the draft root, and its source. */

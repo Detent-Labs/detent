@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  checkCalledChoiceValues,
   checkViewFlags,
   checkUnwrittenTechnicalFields,
   effectiveFlag,
@@ -12,6 +13,7 @@ import {
   type WrittenAccessor,
 } from "../src/areas/studio/draft/view-flags.js";
 import type { Draft } from "../src/areas/studio/draft/types.js";
+import type { ProcessBody } from "workflow-engine/schema";
 import type { DraftViewField } from "../src/areas/studio/draft/view-layout.js";
 
 describe("effectiveFlag", () => {
@@ -672,5 +674,69 @@ describe("fieldIsWritten", () => {
 
   it("is false for a field nothing places", () => {
     expect(fieldIsWritten(body((x) => delete x.workflow.steps[0].view), "field_vendor")).toBe(false);
+  });
+});
+
+describe("checkCalledChoiceValues", () => {
+  const child = (over: Record<string, unknown> = {}) =>
+    ({
+      baseLocale: "en",
+      fields: [{ id: "field_cs", key: "status", label: { en: "Status" }, type: "string", options: [{ value: "pending" }, { value: "closed" }], ...over }],
+      contract: { outputFields: ["field_cs"] },
+    }) as unknown as ProcessBody;
+  const caller = (guards: string[], mapping: Record<string, string> = {}): Draft =>
+    ({
+      key: "p",
+      label: { en: "P" },
+      baseLocale: "en",
+      workflow: {
+        initialStep: "step_c",
+        steps: [
+          {
+            id: "step_c",
+            key: "c",
+            label: { en: "C" },
+            type: "subprocess",
+            subprocess: { processId: "proc_x", versionBinding: "pinned", pinnedVersion: 1, outputMapping: Object.fromEntries(Object.entries(mapping).map(([k, src]) => [k, { lang: "cel", src }])) },
+            paths: guards.map((src, i) => ({ id: `path_${i}`, key: `p${i}`, label: "P", to: "step_c", trigger: "automatic", priority: i, guard: { lang: "cel", src } })),
+          },
+        ],
+      },
+    }) as unknown as Draft;
+  const run = (d: Draft, c: ProcessBody | undefined = child()) => checkCalledChoiceValues(d, c ? { step_c: c } : {});
+
+  it("raises one view issue per step, field and value, however many guards compare it", () => {
+    const found = run(caller(['child.data.status == "open"', 'child.data.status != "open"']));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ source: "view", message: `The called process's field "Status" is compared with "open", which none of its choices stores.`, loc: "workflow.steps[0].paths[0].guard", entityType: "path" });
+  });
+
+  it("raises one row per distinct value", () => {
+    expect(run(caller(['child.data.status == "a" || child.data.status in ["b", "pending"]']))).toHaveLength(2);
+  });
+
+  it("locates the first comparing site: guards by index before outputMapping", () => {
+    const found = run(caller(["true", 'child.data.status == "open"'], { field_m: 'child.data.status == "open"' }));
+    expect(found[0]!.loc).toBe("workflow.steps[0].paths[1].guard");
+    expect(run(caller(["true"], { field_m: 'child.data.status == "open"' }))[0]!.loc).toBe("workflow.steps[0].subprocess.outputMapping.field_m");
+  });
+
+  it("raises none for a stored value", () => {
+    expect(run(caller(['child.data.status == "pending"']))).toHaveLength(0);
+  });
+
+  it("raises none for a data-source field, a field with no choices, an empty literal or an unloaded child", () => {
+    expect(run(caller(['child.data.status == "open"']), child({ dataSource: "ds_a" }))).toHaveLength(0);
+    expect(run(caller(['child.data.status == "open"']), child({ options: undefined }))).toHaveLength(0);
+    expect(run(caller(['child.data.status == ""']))).toHaveLength(0);
+    expect(checkCalledChoiceValues(caller(['child.data.status == "open"']), {})).toHaveLength(0);
+  });
+
+  it("ignores a plain data read of the same key", () => {
+    expect(run(caller(['data.status == "open"']))).toHaveLength(0);
+  });
+
+  it("names an unnamed field by the catalog's placeholder", () => {
+    expect(run(caller(['child.data.status == "open"']), child({ label: {} }))[0]!.message).toContain('field "(unnamed field)"');
   });
 });

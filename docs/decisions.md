@@ -1552,22 +1552,6 @@ raised the last four.
 
   Upgrade entry: extend `rewriteFieldRead` and `keyReaderSites` in
   `draft/key-readers.ts` to match an index with a string literal.
-- **KEYFOLLOW-3: a child's key commit leaves its callers on the old key.** A parent
-  reads `child.data.<key>`, and the rewrite reaches only the open draft. The
-  hash `contractRef` covers field ids, so the signature stays and a
-  `latest-at-spawn` binding keeps the child. Risk (Medium): that parent's guard
-  then reads no match, and the path parks.
-
-  Upgrade entry: when a published child's key commits, list the callers in
-  `panels/FieldCatalogPanel.tsx` and rewrite their `child.data` reads.
-- **KEYFOLLOW-12: a child's choice rename leaves its callers on the old value.**
-  A parent guard such as `child.data.status == "open"` reads a contracted
-  child's choice. The child's studio rewrites only its own draft. A rename
-  there moves the child's comparisons, and the caller's literal keeps the old
-  value. Risk (Medium): that guard reads no match, and the path parks.
-
-  Upgrade entry: handle it with KEYFOLLOW-3. When a published child's choice
-  value moves, list the callers and rewrite their `child.data` comparisons.
 - **KEYFOLLOW-4: the form editor rewrites readers on a rename and shows no rewrite
   line.** Both screens share `draft/fieldLabel.ts::writeFieldLabel`. Only the
   Fields tab counts the rewrites. Risk (Low): an author renames in the form
@@ -2548,6 +2532,82 @@ its browser check found three gaps. The READERS tag is local to this section.
 
   Upgrade entry: repeat the sentence beside the Choices zone, or scroll the
   line into view on commit.
+
+## Open from contract-signature-covers-reads (needs its own OpenSpec change)
+
+The change made the contract signature cover what a caller reads. It also gave
+the subprocess section a binding line and "Call the newest version". It left
+four gaps, and its browser check found three more. The CALLS tag is local to
+this section.
+
+- **CALLS-1: the cross-process check and the `child` operands read a hand-loaded
+  child.** The checks and the condition builder take the child body an author
+  loads by hand (`loadedChildren` in `draft/store.tsx`). They never read the
+  bound version, which `calls` already holds. Risk (Medium): a call to a
+  process nobody loaded gets no cross-process check, and its `child` operands
+  stay empty.
+
+  Upgrade entry: feed `boundChildren` from `calls` into `runValidation`'s
+  `loadedChildren` argument and into `childOperands` in
+  `panels/shared/conditionLogic.ts`.
+
+- **CALLS-2: the studio reads each version list once per mount.** The
+  provider in `draft/callFetch.ts` fetches a called process's versions on
+  first sight and never again. A version published during the session shows
+  after a reload. Until then the binding line names an older newest version.
+  Risk (Low): "Call the newest version" stays absent, or adopts a stale newest
+  version.
+
+  Upgrade entry: refetch the list when the Steps tab opens, or on a timer.
+  Drop the cached entry in `draft/callFetch.ts` to force the read.
+
+- **CALLS-3: an adoption counts no `inputMapping` key the newest version
+  drops.** The result region counts `child.data` reads in path guards and
+  `outputMapping` values. An `inputMapping` key that names a field the newest
+  version no longer takes in shows only as the row's marked entry. Only
+  publish refuses it. Risk (Low): an author adopts a version and learns of
+  the dropped key at publish.
+
+  Upgrade entry: count those keys in `draft/adoptContract.ts`'s plan and add a
+  sentence to the result region.
+
+- **CALLS-4: a body read that always fails retries on every draft change.**
+  `resolveCalls` in `draft/callFetch.ts` drops a failed read and asks again
+  on the next draft change. A pinned version that does not exist answers 404,
+  so each keystroke sends one request. The step's status note flips between
+  failed, loading and failed. The chaining fetch behaves the same way. Risk
+  (Low): needless requests and a flickering note while the pin stays wrong.
+
+  Upgrade entry: tell a 404 apart from a network failure in
+  `draft/callFetch.ts`. Keep a 404 until the process id or version changes,
+  and retry a network failure with a backoff.
+
+- **CALLS-5: the stale-read sentence contradicts the line before it.** A press
+  that moves nothing reads "No condition needed a change." Then a second
+  sentence says a condition reads a value the newest version does not give
+  back. Both print in plain ink. Risk (Low): the author reads the first
+  sentence and misses the broken read.
+
+  Upgrade entry: print the stale sentence in the warning tone, and drop the
+  first sentence when the stale count is above zero.
+
+- **CALLS-6: a failed body read offers no Retry.** The failed sentence says a
+  change to the draft tries again. No control retries the read, and the
+  command has no undo either. Risk (Low): the author edits the draft to force
+  a retry.
+
+  Upgrade entry: add a Retry command beside the failed sentence in
+  `panels/SubprocessSpecEditor.tsx`.
+
+- **CALLS-7: the hand-loaded child's legend prints a code name, and the picker
+  lists the process itself.** The legend of the CALLS-1 file input reads
+  "cross-process check (checkSubprocessChildRefs)" (`steps.crossProcessLegend`).
+  The process picker also offers the parent as its own child, which publish
+  then refuses as a cycle. Both predate this change. Risk (Low): a machine
+  word on screen, and a choice that can never publish.
+
+  Upgrade entry: give the legend author's words, or retire the input with
+  CALLS-1. Leave the open process out of the picker's list.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 

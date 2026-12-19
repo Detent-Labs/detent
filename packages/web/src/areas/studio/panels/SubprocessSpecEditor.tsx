@@ -1,6 +1,6 @@
-import { useId } from "react";
+import { useId, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { colors, space } from "form-ui/tokens.stylex";
+import { colors, fonts, space } from "form-ui/tokens.stylex";
 import type { Expression, FieldId, SubprocessSpec } from "workflow-engine/schema";
 
 type VersionBinding = SubprocessSpec["versionBinding"];
@@ -13,6 +13,8 @@ import { specForProcess } from "../draft/subprocessSpec";
 import { FieldExpressionMapEditor } from "./shared/FieldExpressionMapEditor";
 import { fieldTargets, nextUnusedTarget, refTargets, type MapTarget } from "./shared/fieldExpressionMapLogic";
 import type { ChildInputFields } from "./shared/useChildInputFields";
+import type { CallsState } from "../draft/callFetch";
+import { bindingSwitch, callView, commandNote } from "./subprocessCall";
 
 type DraftSpec = DraftOf<SubprocessSpec>;
 type MappingKind = "inputMapping" | "outputMapping";
@@ -28,6 +30,39 @@ const styles = stylex.create({
     fontSize: "0.8rem",
     marginBlock: space.s1,
     marginInline: 0,
+  },
+  // The binding line: one sentence in ink. The `none` state takes the warning
+  // callout (`DESIGN.md`): refusal text beside a 3px rule in the advisory role.
+  line: {
+    marginBlock: space.s1,
+    marginInline: 0,
+  },
+  warning: {
+    color: colors.refusal,
+    borderLeftWidth: 3,
+    borderLeftStyle: "solid",
+    borderLeftColor: colors.advisory,
+    paddingLeft: space.s2,
+  },
+  result: {
+    margin: 0,
+  },
+  resultShown: {
+    marginBlock: space.s1,
+  },
+  developer: {
+    marginBlockStart: space.s3,
+  },
+  developerSummary: {
+    cursor: "pointer",
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: "0.1em",
+    color: colors.textMuted,
+  },
+  mono: {
+    fontFamily: fonts.mono,
+    fontSize: "0.8rem",
   },
 });
 
@@ -46,6 +81,14 @@ interface Props {
   contentLocale: string;
   /** The draft's base locale: an output-mapping field label falls back to it. */
   baseLocale: string;
+  /** What the studio knows of the called processes' versions and bodies. */
+  calls?: CallsState;
+  /** The result region's text after "Call the newest version", and the write that made it. */
+  adoption?: { text: string; write: number; processId: string; contractRef: string };
+  /** Runs "Call the newest version". Absent where the page cannot adopt. */
+  onAdopt?: () => void;
+  /** The binding select, where the focus lands after an adoption. */
+  bindingRef?: Ref<HTMLSelectElement>;
 }
 
 /**
@@ -59,6 +102,8 @@ function childInputsNote(childInputs: ChildInputFields, targets: readonly MapTar
       return t("subprocess.childInputsLoading");
     case "failed":
       return t("subprocess.childInputsFailed");
+    case "unmatched":
+      return t("subprocess.childInputsNoVersion");
     case "ready":
       if (targets.length === 0) return t("subprocess.childInputsNone");
       return nextUnusedTarget(targets, mappedKeys) === undefined ? t("subprocess.noteAllMapped") : undefined;
@@ -71,8 +116,9 @@ function childInputsNote(childInputs: ChildInputFields, targets: readonly MapTar
  * Call-and-return subprocess wiring on a `subprocess`-type step (design.md,
  * .claude/rules/process-contract.md "Subprocesses").
  */
-export function SubprocessSpecEditor({ value, fields, childInputs, onChange, processes, contentLocale, baseLocale }: Props) {
+export function SubprocessSpecEditor({ value, fields, childInputs, onChange, processes, contentLocale, baseLocale, calls, adoption, onAdopt, bindingRef }: Props) {
   const noteId = useId();
+  const commandNoteId = useId();
   const processId = value?.processId ?? "";
   // A stored id the list does not carry still has to keep its place in the
   // picker, or selecting the step would silently clear the call. It reads as
@@ -122,6 +168,13 @@ export function SubprocessSpecEditor({ value, fields, childInputs, onChange, pro
     update({ [kind]: next } as Partial<DraftSpec>);
   const inputTargets = refTargets(childInputs.fields);
   const note = childInputsNote(childInputs, inputTargets, Object.keys(value.inputMapping ?? {}));
+  const called = processes.find((p) => p.processId === processId);
+  const view = callView(value, calls, called ? processLabel(called, contentLocale) : undefined);
+  const command = view?.command;
+  const waitNote = command ? commandNote(command) : undefined;
+  const listState = calls?.versions[processId];
+  // The sentence holds only while the step still calls what the press moved it onto.
+  const current = adoption && adoption.processId === processId && adoption.contractRef === (value.contractRef ?? "") ? adoption : undefined;
 
   return (
     <fieldset className="subprocess-spec">
@@ -133,22 +186,16 @@ export function SubprocessSpecEditor({ value, fields, childInputs, onChange, pro
       <label {...stylex.props(styles.field)}>
         {t("subprocess.bindingLegend")}
         <select
+          ref={bindingRef}
           value={binding}
-          onChange={(e) => {
-            const versionBinding = e.target.value as VersionBinding;
-            update({
-              versionBinding,
-              pinnedVersion: versionBinding === "pinned" ? (value.pinnedVersion ?? 1) : undefined,
-              contractRef: versionBinding === "latest-at-spawn" ? (value.contractRef ?? "") : undefined,
-            });
-          }}
+          onChange={(e) => update(bindingSwitch(value, e.target.value as VersionBinding, listState?.status === "ready" ? listState.versions : undefined))}
         >
           <option value="pinned">{t("subprocess.bindingPinned")}</option>
           <option value="latest-at-spawn">{t("subprocess.bindingLatest")}</option>
         </select>
       </label>
       {binding === "latest-at-spawn" && <p {...stylex.props(styles.note)}>{t("subprocess.bindingNote")}</p>}
-      {binding === "pinned" ? (
+      {binding === "pinned" && (
         <label {...stylex.props(styles.field)}>
           {t("subprocess.pinnedVersionLabel")}
           <input
@@ -157,11 +204,31 @@ export function SubprocessSpecEditor({ value, fields, childInputs, onChange, pro
             onChange={(e) => update({ pinnedVersion: e.target.value === "" ? undefined : Number(e.target.value) })}
           />
         </label>
-      ) : (
-        <label>
-          {t("subprocess.contractRefCaption")}
-          <input type="text" value={value.contractRef ?? ""} onChange={(e) => update({ contractRef: e.target.value })} />
-        </label>
+      )}
+      {view && <p {...stylex.props(styles.line, view.line.warning && styles.warning)}>{view.line.text}</p>}
+      {command && (
+        <>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={command.state !== "ready"}
+            aria-describedby={waitNote ? commandNoteId : undefined}
+            onClick={onAdopt}
+          >
+            {t("subprocess.callNewest")}
+          </button>
+          {waitNote && (
+            <p id={commandNoteId} {...stylex.props(styles.note)}>
+              {waitNote}
+            </p>
+          )}
+        </>
+      )}
+      {/* The region stays in the DOM, and its text sits in a child keyed on the write, so each press is announced. */}
+      {binding === "latest-at-spawn" && (
+        <p role="status" aria-live="polite" {...stylex.props(styles.result, current && styles.resultShown)}>
+          {current && <span key={current.write}>{current.text}</span>}
+        </p>
       )}
 
       <FieldExpressionMapEditor
@@ -187,6 +254,20 @@ export function SubprocessSpecEditor({ value, fields, childInputs, onChange, pro
         targets={fieldTargets(fields, contentLocale, baseLocale)}
         onChange={(next) => updateMapping("outputMapping", next)}
       />
+      {binding === "latest-at-spawn" && (
+        <details {...stylex.props(styles.developer)}>
+          <summary {...stylex.props(styles.developerSummary)}>{t("subprocess.developerView")}</summary>
+          <label {...stylex.props(styles.field)}>
+            {t("subprocess.contractRefCaption")}
+            <input
+              type="text"
+              {...stylex.props(styles.mono)}
+              value={value.contractRef ?? ""}
+              onChange={(e) => update({ contractRef: e.target.value })}
+            />
+          </label>
+        </details>
+      )}
     </fieldset>
   );
 }

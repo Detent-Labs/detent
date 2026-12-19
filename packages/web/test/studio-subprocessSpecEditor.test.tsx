@@ -5,7 +5,9 @@
  * Read off the markup the editor renders, the way
  * `studio-fieldMatrixPanel-legend.test.tsx` reads its legend.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
+import { adoptionSentence, bindingSwitch } from "../src/areas/studio/panels/subprocessCall.js";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SubprocessSpecEditor } from "../src/areas/studio/panels/SubprocessSpecEditor.js";
 import { studioCatalog, type CatalogKey } from "../src/i18n/catalogs/studio.js";
@@ -261,6 +263,7 @@ describe("the note as a live region", () => {
       [{ status: "loading", fields: [] }, "subprocess.childInputsLoading"],
       [{ status: "failed", fields: [] }, "subprocess.childInputsFailed"],
       [{ status: "ready", fields: [] }, "subprocess.childInputsNone"],
+      [{ status: "unmatched", fields: [] }, "subprocess.childInputsNoVersion"],
     ];
     for (const [childInputs, key] of cases) {
       const html = renderWith(PINNED, childInputs);
@@ -268,7 +271,22 @@ describe("the note as a live region", () => {
       expect(id).toBeTruthy();
       expect(html).toContain(`>${studioCatalog.en[key]}</p>`);
       expect(addTag(html)).toContain(`aria-describedby="${id}"`);
+      if (childInputs.status === "unmatched") expect(addTag(html)).toContain("disabled");
     }
+  });
+
+  it("reads a loading list of a latest-at-spawn step as the loading note, with + add disabled", () => {
+    const latest = { ...PINNED, versionBinding: "latest-at-spawn" as const, pinnedVersion: undefined, contractRef: "ref" };
+    const html = renderWith(latest, { status: "loading", fields: [] });
+    expect(html).toContain(`>${studioCatalog.en["subprocess.childInputsLoading"]}</p>`);
+    expect(addTag(html)).toContain("disabled");
+  });
+
+  it("reads a pinned binding with no version as idle: no note, + add disabled", () => {
+    const html = renderWith({ ...PINNED, pinnedVersion: undefined }, { status: "idle", fields: [] });
+    expect(html).not.toContain(studioCatalog.en["subprocess.childInputsLoading"]);
+    expect(html).not.toContain(studioCatalog.en["subprocess.childInputsNoVersion"]);
+    expect(addTag(html)).toContain("disabled");
   });
 
   it("points the disabled + add at the all-mapped note", () => {
@@ -283,5 +301,237 @@ describe("the note as a live region", () => {
     const html = renderWith(PINNED, { status: "ready", fields: CHILD_FIELDS });
     expect(statusId(html)).toBeTruthy();
     expect(html).not.toContain("aria-describedby");
+  });
+});
+
+// The binding line, the command and the Developer view
+// (`contract-signature-covers-reads`, `studio-step-page`).
+const SIG = (v: number) => `sig_v${v}`;
+const versionOf = (version: number, signed = true) => ({
+  version,
+  definitionHash: `h${version}`,
+  status: "published",
+  publishedAt: "2026-07-01T00:00:00.000Z",
+  ...(signed ? { contractSignature: SIG(version) } : {}),
+});
+const LATEST = (contractRef: string) => ({
+  processId: CHILD as never,
+  versionBinding: "latest-at-spawn" as const,
+  contractRef,
+  inputMapping: {},
+  outputMapping: {},
+});
+type Calls = NonNullable<Parameters<typeof SubprocessSpecEditor>[0]["calls"]>;
+const callsOf = (versions: Calls["versions"][string], bodies: Calls["bodies"] = {}): Calls => ({ versions: { [CHILD]: versions }, bodies });
+const READY = (...vs: ReturnType<typeof versionOf>[]) => ({ status: "ready" as const, versions: vs });
+const BODY = { status: "ready" as const, body: { fields: [], contract: { outputFields: [] } } };
+
+function renderCalls(spec: Parameters<typeof SubprocessSpecEditor>[0]["value"], calls: Calls | undefined, adoption?: { text: string; write: number; processId: string; contractRef: string }): string {
+  return renderToStaticMarkup(
+    <SubprocessSpecEditor
+      value={spec}
+      fields={PARENT_FIELDS}
+      childInputs={{ status: "idle", fields: [] }}
+      onChange={() => {}}
+      onAdopt={() => {}}
+      processes={PROCESSES}
+      contentLocale="en"
+      baseLocale="en"
+      calls={calls}
+      adoption={adoption}
+    />,
+  );
+}
+const en = studioCatalog.en;
+const lineOf = (html: string) => html.match(/<p class="[^"]*">((?:Calls|No version of|Reading the versions|The versions of)[^<]*)<\/p>/)?.[1];
+const commandTag = (html: string) => html.match(/<button[^>]*>Call the newest version<\/button>/)?.[0];
+
+describe("the binding line", () => {
+  it("names the newest version", () => {
+    const html = renderCalls(LATEST(SIG(5)), callsOf(READY(versionOf(3), versionOf(5))));
+    expect(lineOf(html)).toBe("Calls version 5, the newest version of “Credit check”.");
+    expect(commandTag(html)).toBeUndefined();
+  });
+
+  it("names an older version and the newest", () => {
+    const html = renderCalls(LATEST(SIG(3)), callsOf(READY(versionOf(3), versionOf(5))));
+    expect(lineOf(html)).toBe("Calls version 3 of “Credit check”. Version 5 changed what it takes in or gives back.");
+  });
+
+  it("stands a none line in the warning callout", () => {
+    const html = renderCalls(LATEST("typed"), callsOf(READY(versionOf(3), versionOf(5))));
+    expect(lineOf(html)).toBe("No version of “Credit check” takes in and gives back what this step expects.");
+    const none = html.match(/<p class="([^"]*)">No version of/)![1]!;
+    const older = renderCalls(LATEST(SIG(3)), callsOf(READY(versionOf(3), versionOf(5)))).match(/<p class="([^"]*)">Calls version/)![1]!;
+    expect(none).not.toBe(older);
+    expect(none.split(" ").length).toBeGreaterThan(older.split(" ").length);
+  });
+
+  it("says the step stays when the newest version declares no contract", () => {
+    const html = renderCalls(LATEST(SIG(3)), callsOf(READY(versionOf(3), versionOf(5, false))));
+    expect(lineOf(html)).toBe("Calls version 3 of “Credit check”. Version 5 takes in and gives back nothing, so this step stays here.");
+    expect(commandTag(html)).toBeUndefined();
+  });
+
+  it("reads loading, absent and failed lists", () => {
+    const loading = renderCalls(LATEST(SIG(3)), callsOf({ status: "loading" }));
+    const absent = renderCalls(LATEST(SIG(3)), undefined);
+    const failed = renderCalls(LATEST(SIG(3)), callsOf({ status: "failed" }));
+    expect(lineOf(loading)).toBe("Reading the versions of “Credit check”.");
+    expect(lineOf(absent)).toBe("Reading the versions of “Credit check”.");
+    expect(lineOf(failed)).toBe("The versions of “Credit check” could not load.");
+    expect(commandTag(loading)).toBeUndefined();
+    expect(commandTag(absent)).toBeUndefined();
+    expect(commandTag(failed)).toBeUndefined();
+  });
+
+  it("shows no line for a pinned binding or a process the picker does not list", () => {
+    expect(lineOf(renderCalls({ ...PINNED }, callsOf(READY(versionOf(3)))))).toBeUndefined();
+    const html = renderCalls({ ...LATEST(SIG(3)), processId: "proc_99999999-9999-4999-8999-999999999999" as never }, callsOf(READY(versionOf(3))));
+    expect(lineOf(html)).toBeUndefined();
+  });
+
+  it("moves with a typed signature", () => {
+    const calls = callsOf(READY(versionOf(3), versionOf(5)));
+    expect(lineOf(renderCalls(LATEST(SIG(3)), calls))).toContain("Calls version 3");
+    expect(lineOf(renderCalls(LATEST(SIG(5)), calls))).toContain("Calls version 5");
+  });
+});
+
+describe("the Call the newest version command", () => {
+  const list = READY(versionOf(3), versionOf(5));
+
+  it("is enabled once the bound and the newest body are loaded", () => {
+    const html = renderCalls(LATEST(SIG(3)), callsOf(list, { "proc_11111111-1111-4111-8111-111111111111@3": BODY, "proc_11111111-1111-4111-8111-111111111111@5": BODY }));
+    expect(commandTag(html)).toBeDefined();
+    expect(commandTag(html)).not.toContain("disabled");
+  });
+
+  it("waits for the newest body and points at the waiting sentence", () => {
+    const html = renderCalls(LATEST(SIG(3)), callsOf(list, { [`${CHILD}@3`]: BODY }));
+    expect(commandTag(html)).toContain("disabled");
+    const id = commandTag(html)!.match(/aria-describedby="([^"]*)"/)![1];
+    expect(html).toContain(`<p id="${id}"`);
+    expect(html).toContain(">Reading version 5…</p>");
+  });
+
+  it("waits for the bound body", () => {
+    const html = renderCalls(LATEST(SIG(3)), callsOf(list, { [`${CHILD}@5`]: BODY }));
+    expect(commandTag(html)).toContain("disabled");
+    expect(html).toContain(">Reading version 3…</p>");
+  });
+
+  it("stays disabled after a failed body read and says so", () => {
+    const html = renderCalls(LATEST(SIG(3)), callsOf(list, { [`${CHILD}@3`]: BODY, [`${CHILD}@5`]: { status: "failed" } }));
+    expect(commandTag(html)).toContain("disabled");
+    expect(html).toContain(">Version 5 could not load. A change to the draft tries again.</p>");
+  });
+
+  it("needs only the newest body from none", () => {
+    const html = renderCalls(LATEST("typed"), callsOf(list, { [`${CHILD}@5`]: BODY }));
+    expect(commandTag(html)).toBeDefined();
+    expect(commandTag(html)).not.toContain("disabled");
+  });
+
+  it("is absent for a pinned binding", () => {
+    expect(commandTag(renderCalls({ ...PINNED }, callsOf(list, { [`${CHILD}@5`]: BODY })))).toBeUndefined();
+  });
+});
+
+describe("the result region", () => {
+  it("stands in the DOM, empty, until a press, and prints the sentence after it", () => {
+    const calls = callsOf(READY(versionOf(5)));
+    const empty = renderCalls(LATEST(SIG(5)), calls);
+    expect(empty).toMatch(/<p role="status" aria-live="polite"[^>]*><\/p>/);
+    const full = renderCalls(LATEST(SIG(5)), calls, { text: "This step now calls version 5. Updated 1 condition.", write: 1, processId: CHILD, contractRef: SIG(5) });
+    expect(full).toMatch(/<p role="status" aria-live="polite"[^>]*><span>This step now calls version 5\. Updated 1 condition\.<\/span><\/p>/);
+  });
+});
+
+describe("a result sentence that no longer holds", () => {
+  const calls = callsOf(READY(versionOf(5)));
+  const said = { text: "This step now calls version 5.", write: 1, processId: CHILD, contractRef: SIG(5) };
+  const region = /<p role="status" aria-live="polite"[^>]*><\/p>/;
+
+  it("stays for the process and signature the press wrote", () => {
+    expect(renderCalls(LATEST(SIG(5)), calls, said)).toContain("This step now calls version 5.");
+  });
+
+  it("empties, with the region still in the DOM, once the signature changes", () => {
+    expect(renderCalls(LATEST("typed"), calls, said)).toMatch(region);
+  });
+
+  it("empties once another process is called", () => {
+    const other = PROCESSES[1]!.processId;
+    expect(renderCalls({ ...LATEST(SIG(5)), processId: other as never }, calls, said)).toMatch(region);
+  });
+});
+
+describe("the adoption sentence", () => {
+  const plan = (moved: number, stale: number) => ({ moved, stale, contractRef: "x", sources: [] });
+  const rows: [string, boolean, number, number, string][] = [
+    ["moved 0", false, 0, 0, "This step now calls version 5. No condition needed a change."],
+    ["moved 1", false, 1, 0, "This step now calls version 5. Updated 1 condition."],
+    ["moved 2", false, 2, 0, "This step now calls version 5. Updated 2 conditions."],
+    ["from none", true, 0, 0, "This step now calls version 5."],
+    ["from none, count ignored", true, 3, 0, "This step now calls version 5."],
+    ["stale 1", false, 0, 1, "This step now calls version 5. No condition needed a change. 1 condition reads a value version 5 does not give back."],
+    ["moved 2, stale 2", false, 2, 2, "This step now calls version 5. Updated 2 conditions. 2 conditions read a value version 5 does not give back."],
+    ["from none, stale 1", true, 0, 1, "This step now calls version 5. 1 condition reads a value version 5 does not give back."],
+  ];
+  for (const [name, fromNone, moved, stale, expected] of rows) {
+    it(`reads ${name}`, () => {
+      expect(adoptionSentence(5, plan(moved, stale), fromNone)).toBe(expected);
+    });
+  }
+});
+
+describe("the Developer view", () => {
+  it("holds the signature alone, closed on open, and no other control prints it", () => {
+    const html = renderCalls(LATEST("sig_unique_digest"), callsOf(READY(versionOf(3))));
+    const at = html.indexOf("<details");
+    expect(at).toBeGreaterThan(-1);
+    expect(html.slice(at)).toContain('value="sig_unique_digest"');
+    expect(html.slice(0, at)).not.toContain("sig_unique_digest");
+    expect(html.slice(at, html.indexOf(">", at))).not.toContain("open");
+    expect(html.slice(at)).toContain(en["subprocess.developerView"]);
+    expect(html.slice(at)).toContain(en["subprocess.contractRefCaption"]);
+    expect(html.indexOf("</details>")).toBeGreaterThan(html.indexOf(en["subprocess.outputMappingLegend"]));
+  });
+
+  it("is absent for a pinned binding, which carries no signature", () => {
+    expect(renderCalls({ ...PINNED }, undefined)).not.toContain("<details");
+  });
+});
+
+describe("the binding switch", () => {
+  const spec = (over: object) => ({ processId: CHILD as never, inputMapping: {}, outputMapping: {}, ...over }) as never;
+  const vs = [versionOf(3), versionOf(4), versionOf(5, false)];
+
+  it("takes the pinned version's signature, or an empty one without a list or a contract", () => {
+    expect(bindingSwitch(spec({ versionBinding: "pinned", pinnedVersion: 3 }), "latest-at-spawn", vs).contractRef).toBe(SIG(3));
+    expect(bindingSwitch(spec({ versionBinding: "pinned", pinnedVersion: 3 }), "latest-at-spawn", undefined).contractRef).toBe("");
+    expect(bindingSwitch(spec({ versionBinding: "pinned", pinnedVersion: 5 }), "latest-at-spawn", vs).contractRef).toBe("");
+  });
+
+  it("takes the resolved version, else the newest listed, else 1", () => {
+    expect(bindingSwitch(spec({ versionBinding: "latest-at-spawn", contractRef: SIG(4) }), "pinned", vs).pinnedVersion).toBe(4);
+    expect(bindingSwitch(spec({ versionBinding: "latest-at-spawn", contractRef: "typed" }), "pinned", vs).pinnedVersion).toBe(5);
+    expect(bindingSwitch(spec({ versionBinding: "latest-at-spawn", contractRef: "typed" }), "pinned", undefined).pinnedVersion).toBe(1);
+  });
+});
+
+describe("the adoption wiring", () => {
+  const source = readFileSync(new URL("../src/areas/studio/panels/StepPage.tsx", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  const handler = source.slice(source.indexOf("const adoptNewest"), source.indexOf("const loadChildFile"));
+
+  it("moves the focus to the binding select after the mutate", () => {
+    expect(handler.indexOf("mutate(")).toBeGreaterThan(-1);
+    expect(handler.indexOf("bindingRef.current?.focus()")).toBeGreaterThan(handler.indexOf("mutate("));
+  });
+
+  it("hands the editor the ref the focus returns to", () => {
+    expect(source).toContain("bindingRef={bindingRef}");
+    expect(readFileSync(new URL("../src/areas/studio/panels/SubprocessSpecEditor.tsx", import.meta.url), "utf8")).toContain("ref={bindingRef}");
   });
 });

@@ -2126,6 +2126,9 @@ components:
         publishedAt:
           type: string
           format: date-time
+        contractSignature:
+          type: string
+          description: Present when the version's body declares a contract.
       required: [version, definitionHash, status, publishedAt]
 
     LoginRequest:
