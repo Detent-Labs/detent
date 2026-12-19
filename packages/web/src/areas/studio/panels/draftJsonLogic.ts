@@ -45,12 +45,12 @@ function positionAt(text: string, offset: number): JsonPosition {
 }
 
 /**
- * The place a JSON parser's message names. V8 writes `at position N`, Firefox
- * `at line N column M`; JavaScriptCore names none. Undefined when the message
- * names no place or the place lies outside `text`.
+ * The place a JSON parser's message names. V8 writes `in JSON at position N` or
+ * `after JSON at position N`, Firefox `at line N column M`; JavaScriptCore names
+ * none. Undefined when the message names no place or the place lies outside `text`.
  */
 export function readJsonPosition(message: string, text: string): JsonPosition | undefined {
-  const at = / in JSON at position (\d+)/.exec(message);
+  const at = / (?:in|after) JSON at position (\d+)/.exec(message);
   if (at) {
     const offset = Number(at[1]);
     return offset <= text.length ? positionAt(text, offset) : undefined;

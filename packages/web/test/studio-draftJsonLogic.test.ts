@@ -99,6 +99,12 @@ describe("readJsonPosition", () => {
     expect(readJsonPosition("JSON.parse: bad at line 3 column 8 of the JSON data", text)).toBeUndefined();
   });
 
+  it("reads V8's position for text after the root value", () => {
+    const trailing = "{}}";
+    const message = "Unexpected non-whitespace character after JSON at position 2 (line 1 column 3)";
+    expect(readJsonPosition(message, trailing)).toEqual({ offset: 2, line: 1, column: 3 });
+  });
+
   it("ignores a place the author's own quoted text names", () => {
     const quoted = '{"x": at position 3 oops, 1}';
     const message = `Unexpected token 'a', ..."{"x": at position 3 oops"... is not valid JSON`;
