@@ -59,6 +59,8 @@ function childInputsNote(childInputs: ChildInputFields, targets: readonly MapTar
       return t("subprocess.childInputsLoading");
     case "failed":
       return t("subprocess.childInputsFailed");
+    case "unmatched":
+      return t("subprocess.childInputsNoVersion");
     case "ready":
       if (targets.length === 0) return t("subprocess.childInputsNone");
       return nextUnusedTarget(targets, mappedKeys) === undefined ? t("subprocess.noteAllMapped") : undefined;

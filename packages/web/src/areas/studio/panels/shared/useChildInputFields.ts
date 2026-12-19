@@ -1,17 +1,20 @@
-import { useEffect, useState } from "react";
-import { getVersionBody } from "../../api/client.js";
+import type { CallsState } from "../../draft/callFetch";
+import { bodyKey } from "../../draft/callFetch";
+import { boundVersion } from "../../draft/callVersions";
+import type { DraftSubprocessSpec } from "../../draft/subprocessSpec";
 import { fieldsToRefs, type TargetRef } from "./useTargetProcessCatalog";
 
 /** One input field of the called process: the id the mapping stores and the label the select prints, read in the child's base locale. */
 export type ChildInputRef = TargetRef;
 
 /**
- * `idle` when the step names no readable child yet, `loading` while the read
+ * `idle` when the step names no readable child yet, `loading` while a read
  * runs, `ready` once the body arrived (`fields` may still be empty), `failed`
- * when the read threw. `fields` is empty in every state but `ready`.
+ * when a read threw, `unmatched` when no version carries the step's
+ * `contractRef`. `fields` is empty in every state but `ready`.
  */
 export interface ChildInputFields {
-  status: "idle" | "loading" | "ready" | "failed";
+  status: "idle" | "loading" | "ready" | "failed" | "unmatched";
   fields: ChildInputRef[];
 }
 
@@ -36,48 +39,31 @@ export function childInputRefs(body: unknown): ChildInputRef[] {
   });
 }
 
-/** A settled read and the `processId@version` it belongs to. */
-export interface ChildInputResult {
-  forKey: string | undefined;
-  status: "ready" | "failed";
-  fields: ChildInputRef[];
-}
-
 /**
- * The state to draw for `key`. A result fetched for another key reads as
- * loading, so a switch of process never shows the earlier child's fields, not
- * even for the frame before the new fetch starts.
+ * The editor's input-field state for a call, read from the provider's `calls`.
+ * No spec, no process, or a pinned binding with no `pinnedVersion` reads
+ * `idle`. A pinned binding reads its `pinnedVersion` body. A
+ * `latest-at-spawn` binding reads `loading` or `failed` with its version
+ * list, `unmatched` when the ready list holds no version carrying
+ * `contractRef`, and the bound version's body otherwise. An absent or
+ * loading body reads `loading`.
  */
-export function childInputsFor(result: ChildInputResult | undefined, key: string | undefined): ChildInputFields {
-  if (key === undefined) return IDLE;
-  if (!result || result.forKey !== key) return LOADING;
-  return { status: result.status, fields: result.fields };
-}
-
-/**
- * The input fields of the process a subprocess step calls, read from the body
- * of `version`. One read per process and version. `processId` or `version`
- * undefined (not a subprocess step, no process chosen, no version known) keeps
- * the hook idle. A failed read sets `failed`; the caller keeps its stored keys.
- */
-export function useChildInputFields(token: string, processId: string | undefined, version: number | undefined): ChildInputFields {
-  const [result, setResult] = useState<ChildInputResult | undefined>(undefined);
-  const key = processId !== undefined && processId !== "" && version !== undefined ? `${processId}@${version}` : undefined;
-
-  useEffect(() => {
-    if (key === undefined || processId === undefined || version === undefined) return;
-    let live = true;
-    getVersionBody(processId, version, token)
-      .then((body) => {
-        if (live) setResult({ forKey: key, status: "ready", fields: childInputRefs(body) });
-      })
-      .catch(() => {
-        if (live) setResult({ forKey: key, status: "failed", fields: [] });
-      });
-    return () => {
-      live = false;
-    };
-  }, [token, key, processId, version]);
-
-  return childInputsFor(result, key);
+export function childInputsFromCalls(spec: DraftSubprocessSpec | undefined, calls: CallsState | undefined): ChildInputFields {
+  const processId = spec?.processId;
+  if (!spec || !processId) return IDLE;
+  let version: number | undefined;
+  if (spec.versionBinding === "pinned") {
+    version = spec.pinnedVersion;
+  } else if (spec.versionBinding === "latest-at-spawn") {
+    const list = calls?.versions[processId];
+    if (list?.status === "failed") return { status: "failed", fields: [] };
+    if (list?.status !== "ready") return LOADING;
+    version = boundVersion(spec, list.versions);
+    if (version === undefined) return { status: "unmatched", fields: [] };
+  }
+  if (version === undefined) return IDLE;
+  const body = calls?.bodies[bodyKey(processId, version)];
+  if (body?.status === "failed") return { status: "failed", fields: [] };
+  if (body?.status !== "ready") return LOADING;
+  return { status: "ready", fields: childInputRefs(body.body) };
 }

@@ -261,6 +261,7 @@ describe("the note as a live region", () => {
       [{ status: "loading", fields: [] }, "subprocess.childInputsLoading"],
       [{ status: "failed", fields: [] }, "subprocess.childInputsFailed"],
       [{ status: "ready", fields: [] }, "subprocess.childInputsNone"],
+      [{ status: "unmatched", fields: [] }, "subprocess.childInputsNoVersion"],
     ];
     for (const [childInputs, key] of cases) {
       const html = renderWith(PINNED, childInputs);
@@ -269,6 +270,20 @@ describe("the note as a live region", () => {
       expect(html).toContain(`>${studioCatalog.en[key]}</p>`);
       expect(addTag(html)).toContain(`aria-describedby="${id}"`);
     }
+  });
+
+  it("reads a loading list of a latest-at-spawn step as the loading note, with + add disabled", () => {
+    const latest = { ...PINNED, versionBinding: "latest-at-spawn" as const, pinnedVersion: undefined, contractRef: "ref" };
+    const html = renderWith(latest, { status: "loading", fields: [] });
+    expect(html).toContain(`>${studioCatalog.en["subprocess.childInputsLoading"]}</p>`);
+    expect(addTag(html)).toContain("disabled");
+  });
+
+  it("reads a pinned binding with no version as idle: no note, + add disabled", () => {
+    const html = renderWith({ ...PINNED, pinnedVersion: undefined }, { status: "idle", fields: [] });
+    expect(html).not.toContain(studioCatalog.en["subprocess.childInputsLoading"]);
+    expect(html).not.toContain(studioCatalog.en["subprocess.childInputsNoVersion"]);
+    expect(addTag(html)).toContain("disabled");
   });
 
   it("points the disabled + add at the all-mapped note", () => {
