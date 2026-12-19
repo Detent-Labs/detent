@@ -142,7 +142,7 @@ export const en = {
   "users.disableConfirm": "Disabling blocks this user's next login.",
   "users.disableConfirmSessions": "Their open sessions end at their next request.",
   "users.disableConfirmAsk": "Continue?",
-  "users.roleCaveat": "A role change takes effect at the user's next login. Their active session keeps the roles it was issued with.",
+  "users.roleCaveat": "A role change takes effect at once. Pages already open for that account keep showing the old areas and controls until its next sign-in.",
   "users.managerCaveat":
     "A manager change applies to instances started from now on. An instance already waiting at an approval step keeps the manager resolved when it got there.",
   "users.createCaveat": "The engine sends no mail. Give the password to the account holder yourself.",
@@ -474,7 +474,7 @@ export const de: Record<keyof typeof en, string> = {
   "users.disableConfirm": "Eine Sperre blockiert die nächste Anmeldung dieses Benutzers.",
   "users.disableConfirmSessions": "Seine offenen Sitzungen enden mit der nächsten Anfrage.",
   "users.disableConfirmAsk": "Fortfahren?",
-  "users.roleCaveat": "Eine Rollenänderung gilt ab der nächsten Anmeldung. Die laufende Sitzung behält die Rollen, mit denen sie ausgestellt wurde.",
+  "users.roleCaveat": "Eine Rollenänderung gilt sofort. Bereits offene Seiten zeigen die alten Bereiche und Bedienelemente bis zur nächsten Anmeldung.",
   "users.managerCaveat":
     "Eine Änderung der vorgesetzten Person gilt für ab jetzt gestartete Instanzen. Eine Instanz, die schon an einem Genehmigungsschritt wartet, behält die dort aufgelöste Person.",
   "users.createCaveat": "Die Engine versendet keine Mail. Geben Sie das Passwort selbst an die Person weiter.",
