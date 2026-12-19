@@ -156,7 +156,7 @@ test.skipIf(!DB)("publishing the child first lets a pinned and a latest-at-spawn
   const p1 = await publishBody(PARENT, parentBody("parent", pinned(c.version, "field_c_amount")), reg, dataSourceReg);
   expect(p1.version).toBe(1);
 
-  // contractRef is the hash of the *compiled* child contract (what the store holds),
+  // contractRef is the signature of the *compiled* child contract (what the store holds),
   // as spawn-time resolution computes it.
   const ref = contractSignature(compileProcessBody(childBody()))!;
   const p2 = await publishBody(PARENT2, parentBody("parent2", latest(ref, "field_c_amount")), reg, dataSourceReg);

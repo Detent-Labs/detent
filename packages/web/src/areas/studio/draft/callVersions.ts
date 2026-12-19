@@ -23,7 +23,7 @@ export function collectCallSites(draft: Draft): CallSite[] {
 }
 
 /** The newest listed version, or `undefined` for an empty list. */
-function newestOf(versions: readonly VersionSummary[]): VersionSummary | undefined {
+export function newestOf(versions: readonly VersionSummary[]): VersionSummary | undefined {
   return versions.reduce<VersionSummary | undefined>((best, v) => (best === undefined || v.version > best.version ? v : best), undefined);
 }
 

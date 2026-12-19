@@ -139,6 +139,9 @@ test("the signature is the digest of D1's canonical object, sorted and deduplica
     outcomes: ["approved", "rejected"],
   };
   expect(sig(b)).toBe(createHash("sha256").update(canonicalize(expected)).digest("hex"));
+  // Literal digest of the object above under the canonical JSON encoding. A drift in
+  // `canonicalize` or in the signed shape changes every stored contractRef, and turns this red.
+  expect(sig(b)).toBe("62fe72536b2265a375e6e01994824fe549a2dac880a77d0d13e7a33152b02365");
 });
 
 test("a changed field id gives a new signature", () => {

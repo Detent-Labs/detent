@@ -1,7 +1,7 @@
 import type { VersionSummary } from "../../../api/types.js";
 import { t, type CatalogKey } from "../catalog.js";
 import { bodyKey, type BodyState, type CallsState } from "../draft/callFetch";
-import { bindingStatus, boundVersion } from "../draft/callVersions";
+import { bindingStatus, boundVersion, newestOf } from "../draft/callVersions";
 import { planAdoption, type AdoptionPlan, type ContractBody } from "../draft/adoptContract";
 import type { DraftSubprocessSpec } from "../draft/subprocessSpec";
 import type { Draft } from "../draft/types";
@@ -24,9 +24,6 @@ export interface CallView {
   /** Absent for the status newest, an uncontracted newest version and a failed list. */
   command: CallCommand | undefined;
 }
-
-const newestOf = (versions: readonly VersionSummary[]) =>
-  versions.reduce<VersionSummary | undefined>((best, v) => (best === undefined || v.version > best.version ? v : best), undefined);
 
 const line = (key: CatalogKey, slots: Record<string, string>, warning = false): BindingLine => ({ text: fill(t(key), slots), warning });
 

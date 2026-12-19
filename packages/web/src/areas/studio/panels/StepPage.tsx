@@ -20,12 +20,11 @@ import {
   pickPersonField,
   strategyWriteRoute,
 } from "../draft/assignmentWrites";
-import { assignmentWord, isCuratedAssignmentStrategy, stepKindPhrase, assignmentStrategyLabel } from "../draft/guided-labels";
+import { assignmentWord, isCuratedAssignmentStrategy, stepKindPhrase, assignmentStrategyLabel, processLabel } from "../draft/guided-labels";
 import { ActionListEditor } from "./ActionListEditor";
 import { SubprocessSpecEditor } from "./SubprocessSpecEditor";
 import { callView, planCommand } from "./subprocessCall";
-import { applyAdoption } from "../draft/adoptContract";
-import { processLabel } from "../draft/guided-labels.js";
+import { applyAdoption, planAdoption } from "../draft/adoptContract";
 import { KindSwitchDialog } from "./KindSwitchDialog";
 import { RemoveStepDialog } from "./RemoveStepDialog";
 import { PluginEnvelopeEditor } from "./shared/PluginEnvelopeEditor";
@@ -748,7 +747,7 @@ export function StepPage({
     // press saw. The recipe plans again on the draft it receives, so a second
     // run applies a plan made from its own input.
     const { plan, text } = planCommand(draft, stepId, command);
-    mutate((d) => applyAdoption(d, stepId, planCommand(d, stepId, command).plan));
+    mutate((d) => applyAdoption(d, stepId, planAdoption(d, stepId, command.from, command.to, command.contractRef)));
     setAdoption((prev) => ({ text, write: (prev?.write ?? 0) + 1, processId: processId!, contractRef: plan.contractRef }));
     bindingRef.current?.focus();
   };
