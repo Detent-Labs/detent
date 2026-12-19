@@ -41,6 +41,8 @@ interface Aim {
   place?: CheckPlace;
   section?: SectionName | null;
   value?: string;
+  /** The called process's field label, for the `{childField}` slot. */
+  label?: string;
 }
 
 /** One issue, read against the draft. */
@@ -378,6 +380,14 @@ const LITERAL_RULES: readonly LiteralRule[] = [
   { match: /^Field ".*" is required and read-only here, and nothing writes it: every submission will fail\.$/, aim: inSection("checks.form.unwritable", "form") },
   { match: /^Field ".*" is technical, and no structural source writes it: it can never hold a value\.$/, aim: onField("checks.field.technicalUnwritten") },
   { match: /^Field ".*" is compared with "([\s\S]*)", which none of its choices stores\.$/, aim: (_site, match) => ({ ...onField("checks.field.choiceValueMissing"), value: match[1]! }) },
+  {
+    match: /^The called process's field "([\s\S]*?)" is compared with "([\s\S]*)", which none of its choices stores\.$/,
+    aim: (site, match) => ({
+      ...inSection("checks.call.choiceValueMissing", site.rest[0]?.key === "paths" ? "paths" : "subprocess"),
+      label: match[1]!,
+      value: match[2]!,
+    }),
+  },
 ];
 
 /** The literal rule a message meets, if any. */
@@ -586,6 +596,7 @@ function settle(site: Site, picked: Aim, tier: CheckAnswer["tier"]): CheckAnswer
   slot("field", () => fieldLabel(site));
   slot("source", () => sourceName(site));
   slot("value", () => aim.value ?? "");
+  slot("childField", () => aim.label ?? "");
   slot("language", () => languageName(baseLocaleOf(site.body)));
 
   return { key: aim.key, tier, place: aim.place ?? section ?? undefined, sentence: fill(text, slots) };

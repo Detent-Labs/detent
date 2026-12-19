@@ -197,6 +197,12 @@ export function orphanedValues(draft: Draft, fieldId: string): Map<string, numbe
   return counts;
 }
 
+/** The values `ast` compares with `<root>.<key>` that are not empty and not in `stored`, in reading order, each once. */
+export function unstoredValues(ast: CelNode, key: string, stored: ReadonlySet<string>, root: ReadRoot = "data"): string[] {
+  const values = new Set(comparisonsIn(ast, key, root).map((c) => c.value));
+  return [...values].filter((value) => value !== "" && !stored.has(value));
+}
+
 /**
  * `orphanedValues` for every field at once, keyed by field id. Only a field
  * with at least one orphaned value has an entry. Each expression is parsed
@@ -218,9 +224,7 @@ export function orphanedValuesByField(draft: Draft): Map<string, Map<string, num
     if (!ast || !isCelNode(ast)) continue;
     for (const target of targets) {
       if (!site.src.includes(target.key)) continue;
-      const values = new Set(comparisonsIn(ast, target.key).map((c) => c.value));
-      for (const value of values) {
-        if (value === "" || target.stored.has(value)) continue;
+      for (const value of unstoredValues(ast, target.key, target.stored)) {
         const counts = result.get(target.id) ?? new Map<string, number>();
         counts.set(value, (counts.get(value) ?? 0) + 1);
         result.set(target.id, counts);

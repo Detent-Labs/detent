@@ -1153,6 +1153,7 @@ export const en = {
   "checks.field.groupFlag": "“{field}” is a group, so it cannot be technical or redactable. Correct it in the JSON surface.",
   "checks.field.technicalUnwritten": "“{field}” is technical, and nothing fills it, so it never holds a value. Fill it from an action, or clear Technical under More.",
   "checks.field.choiceValueMissing": "A condition compares “{field}” with “{value}”, which none of its choices stores. Fix the condition, or give a choice that stored value.",
+  "checks.call.choiceValueMissing": "A condition on “{step}” compares “{childField}” of the called process with “{value}”, which none of its choices stores. Under {section}, fix the condition.",
   "checks.source.key": "A place values come from has no name. Under Where values come from, type one.",
   "checks.source.reservedName": "“{source}” uses a name the studio keeps for itself. Under Where values come from, choose another.",
   "checks.source.unknownType": "“{source}” uses a kind this server does not offer. Under Where values come from, choose another.",
