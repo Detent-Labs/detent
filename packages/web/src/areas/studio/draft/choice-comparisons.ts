@@ -1,7 +1,7 @@
 import { parseAst } from "workflow-engine/cel/check";
 import { isCelNode, memberPath, type CelNode } from "../panels/shared/conditionLogic";
 import { draftFields } from "./fields";
-import { expressionSites, nodesIn, type KeyReaderSite } from "./key-readers";
+import { applyRewritePlan, expressionSites, nodesIn, type KeyReaderSite } from "./key-readers";
 import type { Draft } from "./types";
 
 // The comparisons of a choice field with string literals. `choiceComparisons`
@@ -136,14 +136,7 @@ function rewritePlan(
  * field's key. An empty `from` or `to`, and a field with no key, move nothing.
  */
 export function rewriteChoiceComparisons(draft: Draft, fieldId: string, index: number, from: string, to: string): number {
-  const plan = rewritePlan(draft, fieldId, index, from, to);
-  for (const { site, next } of plan) {
-    const expression = site.path.reduce<unknown>((node, step) => (node as Record<string | number, unknown>)[step], draft) as {
-      src: string;
-    };
-    expression.src = next;
-  }
-  return plan.length;
+  return applyRewritePlan(draft, rewritePlan(draft, fieldId, index, from, to));
 }
 
 /**

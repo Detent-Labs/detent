@@ -8,6 +8,7 @@ import type { EditorIssue } from "../src/areas/studio/draft/issues.js";
 import { DraftContext, type DraftContextValue, type Mutate } from "../src/areas/studio/draft/store.js";
 import {
   commitChoiceValue,
+  choiceValueInputStep,
   commitKeyInput,
   FieldCatalogPanel,
   MoveFieldControl,
@@ -1492,15 +1493,31 @@ describe("commitChoiceValue", () => {
     const { mutate, calls } = applyingMutate(draft);
     const field = fieldOf(draft, "field_status");
     let typed: string | undefined;
-    for (const char of ["o", "op", "ope", "open", "opene", "opened"]) typed = keyInputStep(typed, { kind: "type", text: char }, "open").typed;
+    for (const text of ["o", "op", "ope", "open", "opene", "opened"]) {
+      const result = choiceValueInputStep(draft, mutate, field, 0, typed, { kind: "type", text });
+      expect(result).toEqual({ typed: text, wrote: false, rewrote: 0 });
+      typed = result.typed;
+    }
+    typed = "opened";
 
     expect(calls()).toBe(0);
     expect(field.options![0]!.value).toBe("open");
-    const result = commitChoiceValue(draft, mutate, field, 0, typed);
+    const result = choiceValueInputStep(draft, mutate, field, 0, typed, { kind: "commit" });
     expect(result).toEqual({ typed: undefined, wrote: true, rewrote: 1 });
     expect(calls()).toBe(1);
     expect(field.options![0]!.value).toBe("opened");
     expect(guardOf(draft)).toBe(`data.status == "opened"`);
+  });
+
+  it("wires typing, blur, Enter and Escape of the input to choiceValueInputStep", () => {
+    const input = source.slice(source.indexOf("function ChoiceValueInput("), source.indexOf("interface FieldKeyInputProps"));
+
+    expect(input).toContain("choiceValueInputStep(draft, mutate, field, index, typed, event)");
+    expect(input).toContain('onChange={(e) => step({ kind: "type", text: e.target.value })}');
+    expect(input).toContain('onBlur={() => step({ kind: "commit" })}');
+    expect(input).toContain('if (e.key === "Enter") step({ kind: "commit" });');
+    expect(input).toContain('if (e.key === "Escape") step({ kind: "escape" });');
+    expect(input).not.toContain("mutate(");
   });
 
   it("moves the guards once for a cleared input and a retyped value", () => {
@@ -1529,11 +1546,12 @@ describe("commitChoiceValue", () => {
     const draft = draftWith();
     const { mutate, calls } = applyingMutate(draft);
     const field = fieldOf(draft, "field_status");
-    const typed = keyInputStep(undefined, { kind: "type", text: "other" }, "open").typed;
-    const dropped = keyInputStep(typed, { kind: "escape" }, "open").typed;
+    const typed = choiceValueInputStep(draft, mutate, field, 0, undefined, { kind: "type", text: "other" }).typed;
+    const dropped = choiceValueInputStep(draft, mutate, field, 0, typed, { kind: "escape" });
 
-    expect(dropped).toBeUndefined();
-    expect(commitChoiceValue(draft, mutate, field, 0, dropped).wrote).toBe(false);
+    expect(typed).toBe("other");
+    expect(dropped).toEqual({ typed: undefined, wrote: false, rewrote: 0 });
+    expect(commitChoiceValue(draft, mutate, field, 0, dropped.typed).wrote).toBe(false);
     expect(calls()).toBe(0);
     expect(field.options![0]!.value).toBe("open");
   });
