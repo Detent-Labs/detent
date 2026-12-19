@@ -12,6 +12,16 @@ const ISSUES = "Issues in the draft body";
 const STALE = "Found before your latest edits. Apply to check again.";
 const LONG_LINES = 100;
 
+/** The textarea's members this flow reads. The e2e tsconfig has no DOM lib. */
+interface Box {
+  value: string;
+  selectionStart: number;
+  selectionEnd: number;
+  scrollTop: number;
+  clientHeight: number;
+}
+declare function getComputedStyle(el: Box): { lineHeight: string; fontSize: string };
+
 /** The body text with `workflow` last, `"steps": {}` in it and enough fields to pass 100 lines. */
 function brokenText(body: Record<string, unknown>): string {
   const { workflow, ...rest } = body as { workflow: Record<string, unknown>; fields?: unknown[] };
@@ -63,14 +73,28 @@ test("a refused Apply on a long draft stays readable, announces again and select
   await expect(apply).toBeFocused();
 
   // A press on the path selects its key, deep in the text, and scrolls it into view.
+  // Fill left the input scrolled down, so reset it first to prove the press scrolls.
+  expect(await input.evaluate((el: Box) => {
+      el.scrollTop = 0;
+      return el.scrollTop;
+    })).toBe(0);
   await issues.getByRole("button", { name: "workflow.steps", exact: true }).click();
   await expect(input).toBeFocused();
-  const selected = await page.evaluate(`(() => {
-    const input = document.activeElement;
-    return input.value.slice(input.selectionStart, input.selectionEnd);
-  })()`);
-  expect(selected).toBe('"steps"');
-  expect(await page.evaluate<number>(`document.activeElement.scrollTop`)).toBeGreaterThan(0);
+  const placed = await input.evaluate((el: Box) => {
+    const style = getComputedStyle(el);
+    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
+    return {
+      selected: el.value.slice(el.selectionStart, el.selectionEnd),
+      line,
+      top: (el.value.slice(0, el.selectionStart).split("\n").length - 1) * line,
+      height: el.clientHeight,
+      scrollTop: el.scrollTop,
+    };
+  });
+  expect(placed.selected).toBe('"steps"');
+  expect(placed.scrollTop).toBeGreaterThan(0);
+  expect(placed.top).toBeGreaterThanOrEqual(placed.scrollTop - placed.line);
+  expect(placed.top).toBeLessThan(placed.scrollTop + placed.height);
 
   // An edit keeps the rows and adds the stale line.
   await input.press("End");
@@ -80,12 +104,11 @@ test("a refused Apply on a long draft stays readable, announces again and select
 
   // A short text still leaves the input 12 lines tall.
   await input.fill("{}");
-  const tall = await page.evaluate<{ height: number; line: number }>(`(() => {
-    const el = document.querySelector("textarea");
+  const tall = await input.evaluate((el: Box) => {
     const style = getComputedStyle(el);
     const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
     return { height: el.clientHeight, line };
-  })()`);
+  });
   expect(tall.height).toBeGreaterThanOrEqual(12 * tall.line);
 
   // A fixed text applies, and the list goes.
