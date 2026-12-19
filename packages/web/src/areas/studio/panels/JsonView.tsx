@@ -4,7 +4,8 @@ import { colors, space } from "form-ui/tokens.stylex";
 import type { Draft } from "../draft/types";
 import { t } from "../catalog.js";
 import { JSON_SURFACE_INPUT_ID } from "../draft/process-tabs";
-import { parseDraftText, formatDraftText, type DraftTextIssue } from "./draftJsonLogic";
+import { parseDraftText, formatDraftText } from "./draftJsonLogic";
+import { refuse, refusalStale, type Refusal } from "./refusalState";
 import { jsonViewIssuesLabel } from "./draftIssues";
 import { DraftShapeIssueList } from "./shared/DraftShapeIssueList";
 import { DraftTextInput, issueRange, selectInInput } from "./shared/DraftTextInput";
@@ -34,14 +35,6 @@ const styles = stylex.create({
 });
 
 const ISSUES_ID = "json-surface-issues";
-
-/** The issues of the last refused Apply and the text they came from. */
-interface Refusal {
-  issues: DraftTextIssue[];
-  text: string;
-  /** Counts refused Applies, so a repeated refusal announces again. */
-  count: number;
-}
 
 interface JsonViewProps {
   draft: Draft;
@@ -84,7 +77,7 @@ export function JsonView({ draft, onApply, note, onUnappliedChange }: JsonViewPr
   const apply = () => {
     const parsed = parseDraftText(text);
     if ("issues" in parsed) {
-      setRefusal({ issues: parsed.issues, text, count: (refusal?.count ?? 0) + 1 });
+      setRefusal(refuse(refusal, parsed.issues, text));
       return;
     }
     setRefusal(null);
@@ -102,7 +95,7 @@ export function JsonView({ draft, onApply, note, onUnappliedChange }: JsonViewPr
             listRef={listRef}
             issues={refusal.issues}
             label={jsonViewIssuesLabel()}
-            stale={text !== refusal.text}
+            stale={refusalStale(refusal, text)}
             refusal={refusal.count}
             onLocate={(issue) => {
               if (inputRef.current) selectInInput(inputRef.current, text, issueRange(text, issue));

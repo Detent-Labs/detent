@@ -4,6 +4,8 @@ import { isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DraftShapeIssueList } from "../src/areas/studio/panels/shared/DraftShapeIssueList.js";
 import { issueRange } from "../src/areas/studio/panels/shared/DraftTextInput.js";
+import { openRefusal, refuse, refusalStale } from "../src/areas/studio/panels/refusalState.js";
+import { DraftTextInput } from "../src/areas/studio/panels/shared/DraftTextInput.js";
 import type { DraftTextIssue } from "../src/areas/studio/panels/draftJsonLogic.js";
 
 const shape: DraftTextIssue = { path: "workflow.steps", segments: ["workflow", "steps"], kind: "array", message: "must be an array if present" };
@@ -108,5 +110,84 @@ describe("the JSON surface's compiled styles", () => {
     expect(src).toContain("12lh");
     expect(src).toContain("100dvh - 20rem");
     expect(src).toContain('fieldSizing: "content"');
+  });
+});
+
+describe("the alert's key", () => {
+  /** The element carrying role="alert" in the unrendered tree. */
+  function alertKey(node: ReactNode): string | null | undefined {
+    if (Array.isArray(node)) {
+      for (const n of node) {
+        const k = alertKey(n);
+        if (k !== undefined) return k;
+      }
+      return undefined;
+    }
+    if (!isValidElement(node)) return undefined;
+    const props = node.props as { role?: string; children?: ReactNode };
+    if (props.role === "alert") return node.key;
+    return alertKey(props.children);
+  }
+
+  it("changes between two refusals, so the second announces again", () => {
+    const one = alertKey(DraftShapeIssueList(list({ refusal: 1 })));
+    const two = alertKey(DraftShapeIssueList(list({ refusal: 2 })));
+    expect(one).toBe("1");
+    expect(two).toBe("2");
+  });
+
+  it("has no alert at refusal 0", () => {
+    expect(alertKey(DraftShapeIssueList(list({ refusal: 0 })))).toBeUndefined();
+  });
+});
+
+describe("refusal state", () => {
+  const issues = [shape];
+
+  it("counts each refusal, on the same text too", () => {
+    const first = refuse(null, issues, "a");
+    const second = refuse(first, issues, "a");
+    expect([first.count, second.count]).toEqual([1, 2]);
+  });
+
+  it("counts on from issues that stood on open at 0", () => {
+    const open = openRefusal(issues, "a");
+    expect(open.count).toBe(0);
+    expect(refuse(open, issues, "a").count).toBe(1);
+  });
+
+  it("replaces the issues and the text of the last check", () => {
+    const next = refuse(refuse(null, issues, "a"), [root], "b");
+    expect(next).toEqual({ issues: [root], text: "b", count: 2 });
+  });
+
+  it("is stale after an edit and fresh again when the text returns", () => {
+    const r = refuse(null, issues, "a");
+    expect(refusalStale(r, "a")).toBe(false);
+    expect(refusalStale(r, "ab")).toBe(true);
+    expect(refusalStale(r, "a")).toBe(false);
+  });
+});
+
+describe("DraftTextInput", () => {
+  const render = (over = {}) =>
+    renderToStaticMarkup(<DraftTextInput id="x" label="JSON" value="" onChange={() => {}} describedBy="l" {...over} />);
+
+  it("keeps the caller's id and 12 rows", () => {
+    const out = render();
+    expect(out).toContain('id="x"');
+    expect(out).toContain('rows="12"');
+  });
+
+  it("marks itself invalid and names the list while issues stand", () => {
+    const out = render({ invalid: true });
+    expect(out).toContain('aria-invalid="true"');
+    expect(out).toContain('aria-describedby="l"');
+  });
+
+  it("carries neither attribute with no issues", () => {
+    const out = render();
+    expect(out).not.toContain("aria-invalid");
+    expect(out).not.toContain("aria-describedby");
   });
 });
