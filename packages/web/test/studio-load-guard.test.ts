@@ -77,24 +77,24 @@ const stepsOf = (...steps: unknown[]) => ({ workflow: { steps } });
 
 describe("checkDraftShape nested containers", () => {
   it("flags workflow.steps typed as an object", () => {
-    expect(checkDraftShape({ workflow: { steps: {} } })).toEqual([{ path: "workflow.steps", message: "must be an array if present" }]);
+    expect(checkDraftShape({ workflow: { steps: {} } })).toEqual([{ path: "workflow.steps", segments: ["workflow", "steps"], kind: "array", message: "must be an array if present" }]);
   });
 
   it("flags a string where a step belongs, by index", () => {
-    expect(checkDraftShape(stepsOf({ id: "step_a" }, "oops"))).toEqual([{ path: "workflow.steps[1]", message: "must be an object" }]);
-    expect(checkDraftShape(stepsOf(null))).toEqual([{ path: "workflow.steps[0]", message: "must be an object" }]);
-    expect(checkDraftShape(stepsOf([]))).toEqual([{ path: "workflow.steps[0]", message: "must be an object" }]);
+    expect(checkDraftShape(stepsOf({ id: "step_a" }, "oops"))).toEqual([{ path: "workflow.steps[1]", segments: ["workflow", "steps", 1], kind: "object", message: "must be an object" }]);
+    expect(checkDraftShape(stepsOf(null))).toEqual([{ path: "workflow.steps[0]", segments: ["workflow", "steps", 0], kind: "object", message: "must be an object" }]);
+    expect(checkDraftShape(stepsOf([]))).toEqual([{ path: "workflow.steps[0]", segments: ["workflow", "steps", 0], kind: "object", message: "must be an object" }]);
   });
 
   it("flags a null view", () => {
     expect(checkDraftShape(stepsOf({ view: null }))).toEqual([
-      { path: "workflow.steps[0].view", message: "must be an object if present" },
+      { path: "workflow.steps[0].view", segments: ["workflow", "steps", 0, "view"], kind: "object", message: "must be an object if present" },
     ]);
   });
 
   it("flags a step's paths typed as an object, naming the step's index", () => {
     expect(checkDraftShape(stepsOf({ paths: [] }, { paths: [] }, { paths: {} }))).toEqual([
-      { path: "workflow.steps[2].paths", message: "must be an array if present" },
+      { path: "workflow.steps[2].paths", segments: ["workflow", "steps", 2, "paths"], kind: "array", message: "must be an array if present" },
     ]);
   });
 
@@ -124,42 +124,42 @@ describe("checkDraftShape nested containers", () => {
 
   it("checks the action lists under paths, timers and the entry hooks", () => {
     expect(checkDraftShape(stepsOf({ paths: [{ onPath: {} }] }))).toEqual([
-      { path: "workflow.steps[0].paths[0].onPath", message: "must be an array if present" },
+      { path: "workflow.steps[0].paths[0].onPath", segments: ["workflow", "steps", 0, "paths", 0, "onPath"], kind: "array", message: "must be an array if present" },
     ]);
     expect(checkDraftShape(stepsOf({ timers: [{ onFire: { actions: "x" } }] }))).toEqual([
-      { path: "workflow.steps[0].timers[0].onFire.actions", message: "must be an array if present" },
+      { path: "workflow.steps[0].timers[0].onFire.actions", segments: ["workflow", "steps", 0, "timers", 0, "onFire", "actions"], kind: "array", message: "must be an array if present" },
     ]);
     expect(checkDraftShape(stepsOf({ onCancel: [{ type: "a", config: [] }] }))).toEqual([
-      { path: "workflow.steps[0].onCancel[0].config", message: "must be an object if present" },
+      { path: "workflow.steps[0].onCancel[0].config", segments: ["workflow", "steps", 0, "onCancel", 0, "config"], kind: "object", message: "must be an object if present" },
     ]);
   });
 
   it("checks view fields, their elements and the tabs", () => {
     expect(checkDraftShape(stepsOf({ view: { fields: {} } }))).toEqual([
-      { path: "workflow.steps[0].view.fields", message: "must be an array if present" },
+      { path: "workflow.steps[0].view.fields", segments: ["workflow", "steps", 0, "view", "fields"], kind: "array", message: "must be an array if present" },
     ]);
     expect(checkDraftShape(stepsOf({ view: { fields: [{ ref: "fld_a" }, "oops"] } }))).toEqual([
-      { path: "workflow.steps[0].view.fields[1]", message: "must be an object" },
+      { path: "workflow.steps[0].view.fields[1]", segments: ["workflow", "steps", 0, "view", "fields", 1], kind: "object", message: "must be an object" },
     ]);
     expect(checkDraftShape(stepsOf({ view: { tabs: [{ label: "x" }] } }))).toEqual([
-      { path: "workflow.steps[0].view.tabs[0].label", message: "must be an object if present" },
+      { path: "workflow.steps[0].view.tabs[0].label", segments: ["workflow", "steps", 0, "view", "tabs", 0, "label"], kind: "localized-text", message: "must be an object if present" },
     ]);
   });
 
   it("checks a nested group's members and options at any depth", () => {
     const group = { type: "group", fields: [{ type: "string" }, { type: "group", fields: { not: "an array" } }] };
     expect(checkDraftShape({ fields: [{ type: "string" }, group] })).toEqual([
-      { path: "fields[1].fields[1].fields", message: "must be an array if present" },
+      { path: "fields[1].fields[1].fields", segments: ["fields", 1, "fields", 1, "fields"], kind: "array", message: "must be an array if present" },
     ]);
     expect(checkDraftShape({ fields: [{ options: [{ value: "a" }, 7] }] })).toEqual([
-      { path: "fields[0].options[1]", message: "must be an object" },
+      { path: "fields[0].options[1]", segments: ["fields", 0, "options", 1], kind: "object", message: "must be an object" },
     ]);
   });
 
   it("checks the id lists as arrays and their elements as strings", () => {
     expect(checkDraftShape({ allowedGroups: ["g"], contract: { inputFields: ["fld_a"], outcomes: ["done"] } })).toEqual([]);
     expect(checkDraftShape({ allowedGroups: [1, null, "g"] }).map((i) => i.path)).toEqual(["allowedGroups[0]", "allowedGroups[1]"]);
-    expect(checkDraftShape({ contract: { outcomes: "done" } })).toEqual([{ path: "contract.outcomes", message: "must be an array if present" }]);
+    expect(checkDraftShape({ contract: { outcomes: "done" } })).toEqual([{ path: "contract.outcomes", segments: ["contract", "outcomes"], kind: "array", message: "must be an array if present" }]);
   });
 
   it("does not descend into a container that failed its own type check", () => {
@@ -198,37 +198,37 @@ describe("checkDraftShape top-level keys", () => {
 
   it("flags a misspelled collaboration key by name", () => {
     expect(checkDraftShape({ colaboration: {} })).toEqual([
-      { path: "colaboration", message: "is not a top-level field of a process body" },
+      { path: "colaboration", segments: ["colaboration"], kind: "unknown-field", message: "is not a top-level field of a process body" },
     ]);
   });
 
   it("flags collaboration that is not an object", () => {
-    expect(checkDraftShape({ collaboration: "off" })).toEqual([{ path: "collaboration", message: "must be an object if present" }]);
-    expect(checkDraftShape({ collaboration: null })).toEqual([{ path: "collaboration", message: "must be an object if present" }]);
+    expect(checkDraftShape({ collaboration: "off" })).toEqual([{ path: "collaboration", segments: ["collaboration"], kind: "object", message: "must be an object if present" }]);
+    expect(checkDraftShape({ collaboration: null })).toEqual([{ path: "collaboration", segments: ["collaboration"], kind: "object", message: "must be an object if present" }]);
   });
 });
 
 describe("checkDraftShape", () => {
   it("rejects a non-object root", () => {
-    expect(checkDraftShape([])).toEqual([{ path: "", message: "root is not a JSON object" }]);
-    expect(checkDraftShape(null)).toEqual([{ path: "", message: "root is not a JSON object" }]);
-    expect(checkDraftShape("hello")).toEqual([{ path: "", message: "root is not a JSON object" }]);
-    expect(checkDraftShape(42)).toEqual([{ path: "", message: "root is not a JSON object" }]);
+    expect(checkDraftShape([])).toEqual([{ path: "", segments: [], kind: "root", message: "root is not a JSON object" }]);
+    expect(checkDraftShape(null)).toEqual([{ path: "", segments: [], kind: "root", message: "root is not a JSON object" }]);
+    expect(checkDraftShape("hello")).toEqual([{ path: "", segments: [], kind: "root", message: "root is not a JSON object" }]);
+    expect(checkDraftShape(42)).toEqual([{ path: "", segments: [], kind: "root", message: "root is not a JSON object" }]);
   });
 
   it("flags an unrecognized top-level key", () => {
     const issues = checkDraftShape({ notAField: true });
-    expect(issues).toContainEqual({ path: "notAField", message: "is not a top-level field of a process body" });
+    expect(issues).toContainEqual({ path: "notAField", segments: ["notAField"], kind: "unknown-field", message: "is not a top-level field of a process body" });
   });
 
   it("flags a known field with the wrong type", () => {
-    expect(checkDraftShape({ key: 42 })).toContainEqual({ path: "key", message: "must be a string if present" });
-    expect(checkDraftShape({ fields: "oops" })).toContainEqual({ path: "fields", message: "must be an array if present" });
-    expect(checkDraftShape({ dataSources: "oops" })).toContainEqual({ path: "dataSources", message: "must be an array if present" });
-    expect(checkDraftShape({ contract: [] })).toContainEqual({ path: "contract", message: "must be an object if present" });
-    expect(checkDraftShape({ label: "oops" })).toContainEqual({ path: "label", message: "must be an object if present" });
-    expect(checkDraftShape({ description: "oops" })).toContainEqual({ path: "description", message: "must be an object if present" });
-    expect(checkDraftShape({ workflow: "oops" })).toContainEqual({ path: "workflow", message: "must be an object if present" });
+    expect(checkDraftShape({ key: 42 })).toContainEqual({ path: "key", segments: ["key"], kind: "string", message: "must be a string if present" });
+    expect(checkDraftShape({ fields: "oops" })).toContainEqual({ path: "fields", segments: ["fields"], kind: "array", message: "must be an array if present" });
+    expect(checkDraftShape({ dataSources: "oops" })).toContainEqual({ path: "dataSources", segments: ["dataSources"], kind: "array", message: "must be an array if present" });
+    expect(checkDraftShape({ contract: [] })).toContainEqual({ path: "contract", segments: ["contract"], kind: "object", message: "must be an object if present" });
+    expect(checkDraftShape({ label: "oops" })).toContainEqual({ path: "label", segments: ["label"], kind: "localized-text", message: "must be an object if present" });
+    expect(checkDraftShape({ description: "oops" })).toContainEqual({ path: "description", segments: ["description"], kind: "localized-text", message: "must be an object if present" });
+    expect(checkDraftShape({ workflow: "oops" })).toContainEqual({ path: "workflow", segments: ["workflow"], kind: "object", message: "must be an object if present" });
   });
 
   it("returns no issues for an empty object", () => {
@@ -253,30 +253,42 @@ describe("checkDraftShape", () => {
 
 describe("checkDraftShape string leaves and LocalizedText values", () => {
   it("flags an object among contract.outcomes", () => {
-    expect(checkDraftShape({ contract: { outcomes: [{}] } })).toEqual([{ path: "contract.outcomes[0]", message: "must be a string" }]);
+    expect(checkDraftShape({ contract: { outcomes: [{}] } })).toEqual([{ path: "contract.outcomes[0]", segments: ["contract", "outcomes", 0], kind: "string", message: "must be a string" }]);
   });
 
   it("flags a number in fields[0].key", () => {
-    expect(checkDraftShape({ fields: [{ key: 7 }] })).toEqual([{ path: "fields[0].key", message: "must be a string if present" }]);
+    expect(checkDraftShape({ fields: [{ key: 7 }] })).toEqual([{ path: "fields[0].key", segments: ["fields", 0, "key"], kind: "string", message: "must be a string if present" }]);
   });
 
   it("flags a LocalizedText value that is an object", () => {
-    expect(checkDraftShape({ label: { en: {} } })).toEqual([{ path: "label.en", message: "must be a string" }]);
+    expect(checkDraftShape({ label: { en: {} } })).toEqual([{ path: "label.en", segments: ["label", "en"], kind: "string", message: "must be a string" }]);
   });
 
   it("flags a null string leaf", () => {
-    expect(checkDraftShape({ fields: [{ key: null }] })).toEqual([{ path: "fields[0].key", message: "must be a string if present" }]);
-    expect(checkDraftShape({ key: null })).toEqual([{ path: "key", message: "must be a string if present" }]);
+    expect(checkDraftShape({ fields: [{ key: null }] })).toEqual([{ path: "fields[0].key", segments: ["fields", 0, "key"], kind: "string", message: "must be a string if present" }]);
+    expect(checkDraftShape({ key: null })).toEqual([{ path: "key", segments: ["key"], kind: "string", message: "must be a string if present" }]);
   });
 
   it("flags a note's text holding an object", () => {
     expect(checkDraftShape(stepsOf({ view: { fields: [{ kind: "note", text: { en: {} } }] } }))).toEqual([
-      { path: "workflow.steps[0].view.fields[0].text.en", message: "must be a string" },
+      { path: "workflow.steps[0].view.fields[0].text.en", segments: ["workflow", "steps", 0, "view", "fields", 0, "text", "en"], kind: "string", message: "must be a string" },
     ]);
   });
 
+  it("names the kind and the segments of a nested container", () => {
+    const [issue] = checkDraftShape(stepsOf({ paths: [] }, { paths: [] }, { paths: {} }));
+    expect(issue?.kind).toBe("array");
+    expect(issue?.segments).toEqual(["workflow", "steps", 2, "paths"]);
+  });
+
+  it("keeps a localized key holding a dot as one segment", () => {
+    const [issue] = checkDraftShape({ label: { "en.x": 5 } });
+    expect(issue?.kind).toBe("string");
+    expect(issue?.segments).toEqual(["label", "en.x"]);
+  });
+
   it("flags a LocalizedText that is no object", () => {
-    expect(checkDraftShape({ label: "oops" })).toEqual([{ path: "label", message: "must be an object if present" }]);
+    expect(checkDraftShape({ label: "oops" })).toEqual([{ path: "label", segments: ["label"], kind: "localized-text", message: "must be an object if present" }]);
   });
 
   it("passes an absent leaf", () => {

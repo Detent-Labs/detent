@@ -142,8 +142,6 @@ export const en = {
   "draftRepair.apply": "Apply",
   "draftRepair.saving": "Saving…",
   "draftRepair.emptyText": "Enter the definition to save.",
-  "draftRepair.countOne": "1 issue remains",
-  "draftRepair.countMany": "{count} issues remain",
   "draftRepair.conflict": "This draft was changed elsewhere.",
   "draftRepair.reload": "Reload",
 
@@ -1167,6 +1165,20 @@ export const en = {
 
   "jsonView.label": "Draft body (JSON)",
   "jsonView.apply": "Apply",
+  "jsonView.issuesLabel": "Issues in the draft body",
+
+  // The sentence for each kind of draft shape issue; the path stays beside it in mono.
+  "draftIssue.array": "This needs a list in square brackets: [ ].",
+  "draftIssue.object": "This needs named values in braces: { }.",
+  "draftIssue.string": "This needs text in quotes.",
+  "draftIssue.localizedText": "This needs text for each language, such as { \"en\": \"…\" }.",
+  "draftIssue.unknownField": "A process has no setting by this name. Check the spelling.",
+  "draftIssue.root": "The definition needs to start with { and end with }.",
+  "draftIssue.json": "This is not valid JSON. The browser says: {detail}",
+  "draftIssue.jsonAt": "line {line}, column {column}",
+  "draftIssue.countOne": "1 issue to fix",
+  "draftIssue.countMany": "{count} issues to fix",
+  "draftIssue.stale": "Found before your latest edits. Apply to check again.",
 
   // The process has no name in its base locale. One whole sentence.
   "issues.processNeedsName": "The process needs a name in {language}. Type it in the name box at the top of the page.",

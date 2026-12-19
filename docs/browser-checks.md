@@ -7985,12 +7985,15 @@ Source: `guard-draft-shape-on-every-load` task 5.3.
 
 The flows in `e2e/draft-repair.e2e.ts` cover the issue list, both discards, a
 repaired Apply and a conflict on Apply. They also cover a malformed reload, a
-malformed save point restore and a damaged kept copy. Two things stay with a
-person.
+malformed save point restore and a damaged kept copy. The flow in
+`e2e/json-surface-refusal.e2e.ts` covers the same list on the JSON surface. Three
+things stay with a person.
 
 Open a draft whose stored body has `"steps": {}`. Narrow the window to 375 px,
 then to 320 px. Pass: the issue list, the text box and both buttons stay inside
 the window. A long path wraps and never scrolls the page sideways.
 
 Start a screen reader. Open the same draft. Pass: it reads the banner on open.
-Press Apply with the text unchanged. Pass: it reads how many issues remain.
+Press Apply with the text unchanged. Pass: it reads how many issues there are to fix.
+
+Open the JSON surface on a long draft. Press Apply on a refused text. Pass: a screen reader reads the count sentence on each press, a repeated one too. The focus stays on Apply.

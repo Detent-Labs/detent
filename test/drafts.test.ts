@@ -446,6 +446,11 @@ async function expectShapeRefusal(body: unknown, messagePart: string): Promise<s
   return (err as Error).message;
 }
 
+test.skipIf(!DB)("a save with workflow.steps as an object is refused with the exact message", async () => {
+  const message = await expectShapeRefusal({ workflow: { steps: {} } }, "workflow.steps");
+  expect(message).toBe("draft body has a malformed shape: workflow.steps must be an array if present");
+});
+
 test.skipIf(!DB)("a bad revision and a bad body report the revision", async () => {
   const processId = pid();
   const body = { ...(invalidBody("v2") as object), workflow: { initialStep: "step_a", steps: {} } };

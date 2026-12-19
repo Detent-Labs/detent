@@ -1,25 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { colors, fonts, space } from "form-ui/tokens.stylex";
+import { colors, space } from "form-ui/tokens.stylex";
 import type { Draft } from "../draft/types";
 import { t } from "../catalog.js";
 import { JSON_SURFACE_INPUT_ID } from "../draft/process-tabs";
 import { parseDraftText, formatDraftText } from "./draftJsonLogic";
+import { refuse, refusalStale, type Refusal } from "./refusalState";
+import { jsonViewIssuesLabel } from "./draftIssues";
+import { DraftShapeIssueList } from "./shared/DraftShapeIssueList";
+import { revealIssueList } from "./shared/revealIssueList";
+import { DraftTextInput, issueRange, selectInInput } from "./shared/DraftTextInput";
 
 const styles = stylex.create({
-  studioJsonEditor: {
-    display: "block",
-    width: "100%",
-    marginTop: space.s1,
-    fontFamily: fonts.mono,
-    fontSize: "0.85rem",
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.border,
-    padding: space.s2,
-    backgroundColor: colors.surface,
-    resize: "vertical",
-  },
   studioControls: {
     display: "flex",
     flexWrap: "wrap",
@@ -27,9 +19,8 @@ const styles = stylex.create({
     marginBottom: space.s3,
     alignItems: "center",
   },
-  studioJsonError: {
-    color: colors.refusal,
-    whiteSpace: "pre-line",
+  issues: {
+    marginBlockEnd: space.s2,
   },
   // A warning callout: refusal text beside a 3px rule in the advisory role
   // (`DESIGN.md`, Warning Callout).
@@ -43,6 +34,8 @@ const styles = stylex.create({
     marginBlockEnd: space.s2,
   },
 });
+
+const ISSUES_ID = "json-surface-issues";
 
 interface JsonViewProps {
   draft: Draft;
@@ -64,7 +57,10 @@ interface JsonViewProps {
  */
 export function JsonView({ draft, onApply, note, onUnappliedChange }: JsonViewProps) {
   const [text, setText] = useState(() => formatDraftText(draft));
-  const [error, setError] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const applyRef = useRef<HTMLButtonElement>(null);
   const [seed, setSeed] = useState(text);
   const unapplied = text !== seed;
   useEffect(() => {
@@ -72,13 +68,18 @@ export function JsonView({ draft, onApply, note, onUnappliedChange }: JsonViewPr
     return () => onUnappliedChange?.(false);
   }, [unapplied]);
 
+  // After a refusal, the list scrolls to the top of the view when its head or Apply is out of it. Focus stays on Apply.
+  useEffect(() => {
+    if (refusal !== null) revealIssueList(listRef.current, applyRef.current);
+  }, [refusal?.count]);
+
   const apply = () => {
     const parsed = parseDraftText(text);
-    if ("error" in parsed) {
-      setError(parsed.error);
+    if ("issues" in parsed) {
+      setRefusal(refuse(refusal, parsed.issues, text));
       return;
     }
-    setError(null);
+    setRefusal(null);
     setSeed(text);
     onApply(parsed.draft);
   };
@@ -86,23 +87,35 @@ export function JsonView({ draft, onApply, note, onUnappliedChange }: JsonViewPr
   return (
     <div className="studio-json-view">
       {note !== undefined && <p {...stylex.props(styles.note)}>{note}</p>}
-      <label>
-        {t("jsonView.label")}
-        <textarea
-          id={JSON_SURFACE_INPUT_ID}
-          {...stylex.props(styles.studioJsonEditor)}
-          rows={24}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          spellCheck={false}
-        />
-      </label>
+      {refusal !== null && (
+        <div {...stylex.props(styles.issues)}>
+          <DraftShapeIssueList
+            id={ISSUES_ID}
+            listRef={listRef}
+            issues={refusal.issues}
+            label={jsonViewIssuesLabel()}
+            stale={refusalStale(refusal, text)}
+            refusal={refusal.count}
+            onLocate={(issue) => {
+              if (inputRef.current) selectInInput(inputRef.current, text, issueRange(text, issue));
+            }}
+          />
+        </div>
+      )}
+      <DraftTextInput
+        id={JSON_SURFACE_INPUT_ID}
+        inputRef={inputRef}
+        label={t("jsonView.label")}
+        value={text}
+        onChange={setText}
+        invalid={refusal !== null}
+        describedBy={ISSUES_ID}
+      />
       <div {...stylex.props(styles.studioControls)}>
-        <button type="button" className="btn btn-secondary" onClick={apply}>
+        <button ref={applyRef} type="button" className="btn btn-secondary" onClick={apply}>
           {t("jsonView.apply")}
         </button>
       </div>
-      {error && <p {...stylex.props(styles.studioJsonError)}>{error}</p>}
     </div>
   );
 }
