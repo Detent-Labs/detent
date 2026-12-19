@@ -119,6 +119,7 @@ test("a refused Apply on a long draft stays readable, announces again and select
   const count = issues.getByRole("alert");
   await expect(count).toHaveText("1 issue to fix");
   await expect(count).toBeInViewport({ ratio: 1 });
+  await expect(apply).toBeInViewport({ ratio: 1 });
   await expect(issues.getByRole("listitem").first()).toBeInViewport();
   await expect(input).toHaveAttribute("aria-invalid", "true");
   const listId = await issues.getAttribute("id");

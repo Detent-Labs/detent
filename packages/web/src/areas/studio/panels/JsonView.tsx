@@ -8,6 +8,7 @@ import { parseDraftText, formatDraftText } from "./draftJsonLogic";
 import { refuse, refusalStale, type Refusal } from "./refusalState";
 import { jsonViewIssuesLabel } from "./draftIssues";
 import { DraftShapeIssueList } from "./shared/DraftShapeIssueList";
+import { revealIssueList } from "./shared/revealIssueList";
 import { DraftTextInput, issueRange, selectInInput } from "./shared/DraftTextInput";
 
 const styles = stylex.create({
@@ -59,6 +60,7 @@ export function JsonView({ draft, onApply, note, onUnappliedChange }: JsonViewPr
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const applyRef = useRef<HTMLButtonElement>(null);
   const [seed, setSeed] = useState(text);
   const unapplied = text !== seed;
   useEffect(() => {
@@ -66,12 +68,9 @@ export function JsonView({ draft, onApply, note, onUnappliedChange }: JsonViewPr
     return () => onUnappliedChange?.(false);
   }, [unapplied]);
 
-  // After a refusal, a list head above the viewport scrolls into view. Focus stays on Apply.
+  // After a refusal, the list scrolls to the top of the view when its head or Apply is out of it. Focus stays on Apply.
   useEffect(() => {
-    const list = listRef.current;
-    if (refusal !== null && list !== null && list.getBoundingClientRect().top < 0) {
-      list.scrollIntoView({ block: "nearest" });
-    }
+    if (refusal !== null) revealIssueList(listRef.current, applyRef.current);
   }, [refusal?.count]);
 
   const apply = () => {
@@ -113,7 +112,7 @@ export function JsonView({ draft, onApply, note, onUnappliedChange }: JsonViewPr
         describedBy={ISSUES_ID}
       />
       <div {...stylex.props(styles.studioControls)}>
-        <button type="button" className="btn btn-secondary" onClick={apply}>
+        <button ref={applyRef} type="button" className="btn btn-secondary" onClick={apply}>
           {t("jsonView.apply")}
         </button>
       </div>

@@ -182,15 +182,16 @@ An added requirement covers the compiled styles of the three files instead.
    their own words and reach each place with one press.
 3. **Direction.** The incumbent studio world. The list reuses the warning
    callout: refusal text beside a 3px advisory rule. The path stays a machine
-   value in mono. No new token, no new stamp tone and no motion.
+   value in mono. Each path is an authoring command in slate, and the accent
+   marks only Apply. No new token, no new stamp tone and no motion.
 4. **Layout, top to bottom.** On the JSON surface: any Fix note, the issue list,
    the input, the Apply row. On the repair screen: the heading,
    the banner, the issue list, the input, the controls. At 375 by 667 the count
    and the first row stand in the first viewport.
 5. **States.** No issue: no list. A refused Apply: the list with its count. An
-   edit after it: the stale line. A passing Apply: the list goes. After a
-   refused Apply whose list head stands above the viewport, the surface calls
-   `scrollIntoView({ block: "nearest" })` on the list. Focus stays on Apply.
+   edit after it: the stale line. A passing Apply: the list goes. A refusal
+   calls `scrollIntoView({ block: "start" })` on the list when its head stands
+   above the view or Apply ends below it. Focus stays on Apply.
 6. **Constraints.** Catalog strings in English only. A path wraps anywhere at
    320px. Every path button keeps the 2px focus ring.
 

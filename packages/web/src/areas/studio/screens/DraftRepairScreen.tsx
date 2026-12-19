@@ -11,6 +11,7 @@ import { is401 } from "../../../shell/useFail.js";
 import type { DraftTextIssue } from "../panels/draftJsonLogic.js";
 import { openRefusal, refuse, refusalStale, type Refusal } from "../panels/refusalState.js";
 import { DraftShapeIssueList } from "../panels/shared/DraftShapeIssueList.js";
+import { revealIssueList } from "../panels/shared/revealIssueList.js";
 import { DraftTextInput, issueRange, selectInInput } from "../panels/shared/DraftTextInput.js";
 import { failureText, repairProcessLabel, repairText, runApply, runDiscard } from "./draftRepairLogic.js";
 
@@ -110,17 +111,15 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
   const [discardRefusal, setDiscardRefusal] = useState<{ message: string; detail: string | null } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const applyRef = useRef<HTMLButtonElement>(null);
   const discardRef = useRef<HTMLButtonElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
   // The screen replaces the process surface, whose focused element unmounts with it.
   // The banner is the first thing to read, so focus lands there.
   useEffect(() => bannerRef.current?.focus(), []);
-  // After a refusal, a list head above the viewport scrolls into view. Focus stays on Apply.
+  // After a refusal, the list scrolls to the top of the view when its head or Apply is out of it. Focus stays on Apply.
   useEffect(() => {
-    const list = listRef.current;
-    if (refusal !== null && refusal.count > 0 && list !== null && list.getBoundingClientRect().top < 0) {
-      list.scrollIntoView({ block: "nearest" });
-    }
+    if (refusal !== null && refusal.count > 0) revealIssueList(listRef.current, applyRef.current);
   }, [refusal?.count]);
 
   const apply = async () => {
@@ -190,7 +189,7 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
         describedBy={ISSUE_LIST_ID}
       />
       <div {...stylex.props(styles.controls)}>
-        <button type="button" className="btn btn-primary" aria-disabled={saving ? "true" : undefined} onClick={() => void apply()}>
+        <button ref={applyRef} type="button" className="btn btn-primary" aria-disabled={saving ? "true" : undefined} onClick={() => void apply()}>
           {saving ? t("draftRepair.saving") : t("draftRepair.apply")}
         </button>
         <button
