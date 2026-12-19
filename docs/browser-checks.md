@@ -8094,17 +8094,19 @@ list's text.
 
 **Setup.** Make two processes. The child is "Credit check". Open its Settings
 tab and the view "What it takes in and gives back". Tick "Other processes can
-call this one". Add a field `decision` of kind "One choice", with the choices
-Approved and Rejected. Tick it under "What it gives back".
+call this one". Add a field labelled Decision, so its key reads `decision`. Give it the kind
+"One choice", with the choices Approved and Rejected.
 
-Add one outcome and bind the end step to it. Publish it as version 1.
+Tick it under "What it gives back". Add one outcome and bind the end step to it. Publish it as version 1.
 
 The parent has a first step and a step of kind subprocess, named "Check". On
 "Check", open "Which process it calls" and pick "Credit check". Set "Which
 version it calls" to "The newest version whose contract still matches". Give
 "Check" a way out with the guard `child.data.decision == "approved"`. Type it
-in the way out's Developer view. Reload the parent after every child publish,
-since the studio reads each version list once per mount.
+in the way out's Developer view. Publish the parent as version 1.
+
+Reload the parent after every child publish. The studio reads each version
+list once per mount.
 
 Open the call step. Pass: the line under "Which version it calls" reads the
 sentence below, and no command stands under it.
@@ -8133,6 +8135,11 @@ check”." The region under it reads "This step now calls version 2. Updated 1
 condition." Open the JSON surface. Pass: the guard reads `child.data.verdict`.
 Pass: `contractRef` holds a new digest.
 
+**The Publish dialog.** With the call at version 2, press Publish. Pass: the
+change list holds a row on "Check" named "Contract signature", with the value
+"Changed". No digest shows. Open that row's Developer view. Pass: it lists the
+raw path and both digests. Close the dialog without publishing.
+
 **A choice value change.** In the child's draft, select `verdict`. Open the
 Developer view of Choices. Type the Stored value `granted` for Approved.
 Publish it as version 3. Reload the parent.
@@ -8140,6 +8147,16 @@ Publish it as version 3. Reload the parent.
 Open another step, then the call step again, so the result region stands
 empty. Pass: the line names version 2. It says version 3 changed what it
 takes in or gives back.
+
+**A waiting body.** Set the network panel to a slow connection. Reload the
+parent and open "Check". Pass: the command stands disabled. A sentence under
+it reads "Reading version 3…" while the read waits.
+
+Block the request for the body of version 3, then reload and open "Check".
+Pass: after the read fails, the sentence reads "Version 3 could not load. A
+change to the draft tries again."
+
+Remove the block and the throttle. Reload, then open "Check".
 
 Press the button. Pass: the region reads "This step now calls version 3. No
 condition needed a change." The guard still reads `"approved"`, since the
@@ -8174,21 +8191,9 @@ sentence, "1 condition reads a value version 3 does not give back." The guard
 stays as typed.
 
 **An uncontracted newest version.** In the child, untick "Other processes can
-call this one". Fix what the Checks tab then asks, and publish version 4.
-Reload the parent and open "Check".
+call this one". Open the child's end step and clear its outcome, the entry
+"choose how it ended…". Pass: the Checks tab lists no Must fix row. Publish
+version 4. Reload the parent and open "Check".
 
 Pass: the line says version 4 takes in and gives back nothing, so this step
 stays here. No command shows.
-
-**A waiting body.** Block the request for a version's body in the browser's
-network panel. Reload the parent and open a call that trails the newest
-version. Pass: the command stands disabled. A sentence under it reads
-"Reading version 3…" while the read waits.
-
-Pass: after the read fails, the sentence reads "Version 3 could not load. A
-change to the draft tries again."
-
-**The Publish dialog.** After an adoption, press Publish. Pass: the change
-list holds a row on "Check" named "Contract signature", with the value
-"Changed". No digest shows. Open that row's Developer view. Pass: it lists the
-raw path and both digests. Close the dialog without publishing.
