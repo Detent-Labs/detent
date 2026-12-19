@@ -1,0 +1,112 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "bun:test";
+import { isValidElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { DraftShapeIssueList } from "../src/areas/studio/panels/shared/DraftShapeIssueList.js";
+import { issueRange } from "../src/areas/studio/panels/shared/DraftTextInput.js";
+import type { DraftTextIssue } from "../src/areas/studio/panels/draftJsonLogic.js";
+
+const shape: DraftTextIssue = { path: "workflow.steps", segments: ["workflow", "steps"], kind: "array", message: "must be an array if present" };
+const root: DraftTextIssue = { path: "", segments: [], kind: "root", message: "x" };
+const json: DraftTextIssue = { path: "", segments: [], kind: "json", message: "m", detail: "Unexpected token", position: { offset: 9, line: 2, column: 4 } };
+const jsonNoPlace: DraftTextIssue = { path: "", segments: [], kind: "json", message: "m", detail: "Unexpected end" };
+
+function list(over: Partial<Parameters<typeof DraftShapeIssueList>[0]> = {}) {
+  return { id: "l", issues: [shape], label: "Issues in the draft body", stale: false, refusal: 0, onLocate: () => {}, ...over };
+}
+const html = (over = {}) => renderToStaticMarkup(<DraftShapeIssueList {...list(over)} />);
+
+/** The buttons of a rendered element tree, by walking props.children. The component is a plain function. */
+function buttons(node: ReactNode, out: { text: string; onClick: () => void }[] = []) {
+  if (Array.isArray(node)) node.forEach((n) => buttons(n, out));
+  else if (isValidElement(node)) {
+    const props = node.props as { children?: ReactNode; onClick?: () => void };
+    if (node.type === "button") out.push({ text: String(props.children), onClick: props.onClick! });
+    buttons(props.children, out);
+  }
+  return out;
+}
+
+describe("DraftShapeIssueList", () => {
+  it("prints nothing with no issues", () => {
+    expect(html({ issues: [] })).toBe("");
+  });
+
+  it("leads with the count and a row per issue in the catalog's words", () => {
+    const out = html({ issues: [shape, root] });
+    expect(out).toContain("2 issues to fix");
+    expect(out).toContain("This needs a list in square brackets");
+    expect(out).not.toContain("must be an array if present");
+    expect(html()).toContain("1 issue to fix");
+  });
+
+  it("prints the stale line only when stale, outside the alert", () => {
+    expect(html()).not.toContain("Found before your latest edits");
+    const out = html({ stale: true, refusal: 1 });
+    expect(out).toContain("Found before your latest edits. Apply to check again.");
+    const alert = out.match(/<p role="alert"[^>]*>[\s\S]*?<\/p>/)![0];
+    expect(alert).not.toContain("Found before");
+  });
+
+  it("prints a row's path as a button, and no button for an empty path", () => {
+    const out = html({ issues: [shape, root] });
+    expect(out.match(/<button/g)?.length).toBe(1);
+    expect(out).toContain("workflow.steps</button>");
+  });
+
+  it("reads a json row with a position as a line and column button", () => {
+    expect(html({ issues: [json] })).toContain("line 2, column 4</button>");
+    expect(html({ issues: [jsonNoPlace] })).not.toContain("<button");
+  });
+
+  it("announces in a live region only from the first refusal", () => {
+    expect(html({ refusal: 0 })).not.toContain('role="alert"');
+    expect(html({ refusal: 0 })).toMatch(/<p[^>]*>1 issue to fix<\/p>/);
+    expect(html({ refusal: 2 })).toMatch(/<p role="alert"[^>]*>1 issue to fix<\/p>/);
+  });
+
+  it("names the group by its label and id", () => {
+    const out = html();
+    expect(out).toContain('id="l"');
+    expect(out).toContain('aria-label="Issues in the draft body"');
+  });
+
+  it("hands the issue to onLocate on a path press and on a line and column press", () => {
+    const got: DraftTextIssue[] = [];
+    const tree = DraftShapeIssueList(list({ issues: [shape, json], onLocate: (i: DraftTextIssue) => got.push(i) }));
+    const found = buttons(tree);
+    expect(found.map((b) => b.text)).toEqual(["workflow.steps", "line 2, column 4"]);
+    found.forEach((b) => b.onClick());
+    expect(got).toEqual([shape, json]);
+  });
+});
+
+describe("issueRange", () => {
+  it("selects a json issue's one character at its offset", () => {
+    expect(issueRange("0123456789", json)).toEqual({ start: 9, end: 10 });
+    expect(issueRange("x", jsonNoPlace)).toBeUndefined();
+  });
+
+  it("selects the key of a shape issue's path", () => {
+    const text = '{"workflow":{"steps":{}}}';
+    expect(issueRange(text, shape)).toEqual({ start: 13, end: 20 });
+  });
+});
+
+describe("the JSON surface's compiled styles", () => {
+  const read = (f: string) => readFileSync(new URL(`../src/areas/studio/panels/${f}`, import.meta.url).pathname, "utf8");
+  for (const file of ["JsonView.tsx", "shared/DraftShapeIssueList.tsx", "shared/DraftTextInput.tsx"]) {
+    it(`${file} reads form-ui/tokens.stylex and names no studio- stylesheet class`, () => {
+      const src = read(file);
+      expect(src).toContain('from "form-ui/tokens.stylex"');
+      expect(src).not.toMatch(/className="studio-(?!json-view)/);
+    });
+  }
+
+  it("the input holds a 12-row floor and a viewport cap", () => {
+    const src = read("shared/DraftTextInput.tsx");
+    expect(src).toContain("12lh");
+    expect(src).toContain("100dvh - 20rem");
+    expect(src).toContain('fieldSizing: "content"');
+  });
+});

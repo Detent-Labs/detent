@@ -1178,6 +1178,7 @@ export const en = {
   "draftIssue.jsonAt": "line {line}, column {column}",
   "draftIssue.countOne": "1 issue to fix",
   "draftIssue.countMany": "{count} issues to fix",
+  "draftIssue.stale": "Found before your latest edits. Apply to check again.",
 
   // The process has no name in its base locale. One whole sentence.
   "issues.processNeedsName": "The process needs a name in {language}. Type it in the name box at the top of the page.",
