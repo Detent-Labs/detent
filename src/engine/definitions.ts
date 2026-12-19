@@ -894,7 +894,7 @@ export async function listProcesses(db: SQL = sql): Promise<ProcessSummary[]> {
 export async function listVersions(processId: ProcessId, db: SQL = sql): Promise<VersionSummary[]> {
   // ponytail: sign each version's contract per row on read, with no stored
   // column. Ceiling: a process with many versions parses every body per call.
-  // Upgrade: a signature column filled at publish, as resolveLatestByContract's.
+  // Upgrade: a signature column filled at publish; listVersions would read it.
   const rows = (await db`
     SELECT version, definition_hash, status, published_at, body FROM definitions
     WHERE process_id = ${processId}
@@ -998,9 +998,10 @@ export function createDefinitionStore(
     checkPin(processId, version, rows[0].definition_hash, pinHash);
     return body;
   };
-  // ponytail: sign each candidate's contract (contractSignature) on read (newest-first, stop at the
-  // first match) rather than storing a signature column — no migration, and
-  // v1 has few versions per process. Add a persisted column if this ever scans hot.
+  // ponytail: sign each candidate's contract (contractSignature) on read
+  // (newest-first, stop at the first match) rather than storing a signature
+  // column: no migration, and v1 has few versions per process. Upgrade: a
+  // persisted column if this ever scans hot.
   const resolveLatestByContract: ResolveLatestByContract = async (processId, contractRef) => {
     const rows = (await db`SELECT version, definition_hash, body FROM definitions
       WHERE process_id = ${processId} ORDER BY version DESC`) as { version: number; definition_hash: string; body: unknown }[];

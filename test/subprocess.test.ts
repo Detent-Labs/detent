@@ -3,7 +3,7 @@
  * child's outcome/data to the parked parent, idempotent spawn, and downward
  * cancel propagation. DB-backed cases hit Postgres and skip when DATABASE_URL is
  * unset (a skip is visible, a false green is not). Pure cases (schema invariant,
- * deterministic ids, contract hash) always run.
+ * deterministic ids, contract signature) always run.
  */
 import { test, expect, beforeAll } from "bun:test";
 import { sql, initSchema, createInstance, withTransaction } from "../src/engine/store.js";
@@ -245,7 +245,7 @@ const callerBody = (key: string, childPid: string, childVersion: number): Proces
   }) as unknown as ProcessBody;
 
 // Child variant for latest-at-spawn: contract varies with `outputFields` (so the
-// contract hash changes), body varies with `labelSuffix` (so a same-contract body
+// contract signature changes), body varies with `labelSuffix` (so a same-contract body
 // gets a distinct version).
 const childBodyV = (outputFields: string[], labelSuffix: string, amountKey = "amount"): ProcessBody =>
   ({
@@ -614,7 +614,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 
-// --- pure: authoring invariant, deterministic ids, contract hash ---------------
+// --- pure: authoring invariant, deterministic ids, contract signature ---------------
 
 // harden-publish-validation: the reserved-prefix ban moved out of
 // authoredProcessBody into the compile pass (src/schema/compile.ts), so it

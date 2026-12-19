@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { bindingStatus, boundVersion, collectCallSites } from "../src/areas/studio/draft/callVersions.js";
+import { boundChildrenOf, bodyKey, type CallsState } from "../src/areas/studio/draft/callFetch.js";
 import type { DraftSubprocessSpec } from "../src/areas/studio/draft/subprocessSpec.js";
 import type { Draft } from "../src/areas/studio/draft/types.js";
 import type { VersionSummary } from "../src/api/types.js";
@@ -95,5 +96,35 @@ describe("collectCallSites", () => {
 
   it("reads a draft with no workflow as empty", () => {
     expect(collectCallSites({} as Draft)).toEqual([]);
+  });
+});
+
+describe("boundChildrenOf", () => {
+  const draftOf = (...specs: [string, DraftSubprocessSpec][]) => ({ workflow: { steps: specs.map(([id, subprocess]) => ({ id, subprocess })) } }) as unknown as Draft;
+  const body = (tag: string) => ({ status: "ready" as const, body: { tag } });
+  const ready = (...vs: VersionSummary[]) => ({ status: "ready" as const, versions: vs });
+  const calls = (over: Partial<CallsState>): CallsState => ({ versions: {}, bodies: {}, ...over });
+
+  it("gives a latest-at-spawn step the bound older body, not the newest", () => {
+    const state = calls({
+      versions: { [PID]: ready(v(3, "a"), v(5, "b")) },
+      bodies: { [bodyKey(PID, 3)]: body("bound"), [bodyKey(PID, 5)]: body("newest") },
+    });
+    expect(boundChildrenOf(draftOf(["s1", latest("a")]), state)).toEqual({ s1: { tag: "bound" } as never });
+  });
+
+  it("gives a pinned step its pinned body with no list loaded", () => {
+    const state = calls({ bodies: { [bodyKey(PID, 2)]: body("pinned"), [bodyKey(PID, 5)]: body("newest") } });
+    const draft = draftOf(["s1", { processId: PID, versionBinding: "pinned", pinnedVersion: 2 }]);
+    expect(boundChildrenOf(draft, state)).toEqual({ s1: { tag: "pinned" } as never });
+  });
+
+  it("gives an unmatched, unloaded or body-less step no entry", () => {
+    const list = { [PID]: ready(v(3, "a"), v(5, "b")) };
+    const bodies = { [bodyKey(PID, 3)]: body("bound"), [bodyKey(PID, 5)]: body("newest") };
+    expect(boundChildrenOf(draftOf(["s1", latest("zzz")]), calls({ versions: list, bodies }))).toEqual({});
+    expect(boundChildrenOf(draftOf(["s1", latest("a")]), calls({ bodies }))).toEqual({});
+    expect(boundChildrenOf(draftOf(["s1", latest("a")]), calls({ versions: { [PID]: { status: "loading" } }, bodies }))).toEqual({});
+    expect(boundChildrenOf(draftOf(["s1", latest("a")]), calls({ versions: list, bodies: { [bodyKey(PID, 3)]: { status: "loading" } } }))).toEqual({});
   });
 });

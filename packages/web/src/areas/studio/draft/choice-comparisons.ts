@@ -61,7 +61,7 @@ export function choiceComparisons(src: string, key: string, root: ReadRoot = "da
   return ast && isCelNode(ast) ? comparisonsIn(ast, key, root) : [];
 }
 
-export function comparisonsIn(ast: CelNode, key: string, root: ReadRoot = "data"): ChoiceComparison[] {
+function comparisonsIn(ast: CelNode, key: string, root: ReadRoot = "data"): ChoiceComparison[] {
   const out: ChoiceComparison[] = [];
   collect(ast, `${root}.${key}`, out);
   return out;

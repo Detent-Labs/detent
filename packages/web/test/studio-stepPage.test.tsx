@@ -1082,7 +1082,7 @@ describe("the Call the newest version command, end to end", () => {
         <StepPage fields={[]} token="t" processId="proc_x" step={callStep} stepNumber={1} previous={undefined} next={undefined} onSelectStep={() => {}} onRemoveStep={() => {}} navigate={() => {}} processes={processes as never} />
       </DraftContext.Provider>,
     );
-    expect(html).toContain("Call the newest version");
+    expect(html.match(/<button[^>]*>Call the newest version<\/button>/)?.[0]).not.toContain("disabled");
     expect(html).toContain("Calls version 3 of “Credit check”.");
   });
 

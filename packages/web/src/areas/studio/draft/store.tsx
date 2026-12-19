@@ -4,8 +4,8 @@ import type { Draft } from "./types";
 import { runValidation, type ValidationResult } from "./validation";
 import { collectUsedLocales } from "./localized-text";
 import { listProcesses, listVersions, getVersionBody } from "../api/client.js";
-import { collectCallSites, boundVersion } from "./callVersions";
-import { resolveCalls, snapshotCalls, bodyKey, type CallStore, type CallsState } from "./callFetch";
+import { collectCallSites } from "./callVersions";
+import { resolveCalls, snapshotCalls, boundChildrenOf, type CallStore, type CallsState } from "./callFetch";
 import { useRegistry } from "../panels/shared/useRegistry.js";
 import type { RegistryInfo } from "../api/types.js";
 import { collectChainingActionSites, resolveChainingTargets, syncLoadedTargets, type ChainingListing } from "./chainingFetch";
@@ -146,16 +146,7 @@ export function DraftProvider({ children, initial, token }: { children: ReactNod
   }, [draft, token]);
 
   // The body of the version each subprocess step's binding resolves, by step id.
-  const boundChildren = useMemo(() => {
-    const out: Record<string, ProcessBody> = {};
-    for (const site of collectCallSites(draft)) {
-      const list = calls.versions[site.processId];
-      const version = boundVersion(site.spec, list?.status === "ready" ? list.versions : undefined);
-      const body = version === undefined ? undefined : calls.bodies[bodyKey(site.processId, version)];
-      if (body?.status === "ready") out[site.stepId] = body.body as ProcessBody;
-    }
-    return out;
-  }, [draft, calls]);
+  const boundChildren = useMemo(() => boundChildrenOf(draft, calls), [draft, calls]);
 
   const usedLocales = useMemo(() => collectUsedLocales(draft), [draft]);
 

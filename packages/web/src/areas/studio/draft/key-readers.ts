@@ -44,8 +44,9 @@ function dataReads(
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** The text match for unparseable source: `<root>.<key>` on word boundaries,
- * with no identifier character or dot before the root. */
-const textReadSource = (key: string, root: ReadRoot = "data") => `(?<![\\w.])${escapeRegExp(root)}\\.${escapeRegExp(key)}\\b`;
+ * with no identifier character or dot before the root. `keyPattern` is regex
+ * source for the key; its match is capture group 1. */
+const textReadSource = (keyPattern: string, root: ReadRoot = "data") => `(?<![\\w.])${escapeRegExp(root)}\\.(${keyPattern})\\b`;
 
 /**
  * A test for whether CEL source reads `data.<key>` for one of `keys`. The
@@ -59,10 +60,10 @@ const textReadSource = (key: string, root: ReadRoot = "data") => `(?<![\\w.])${e
 export function keyReader(keys: readonly string[]): (src: string) => boolean {
   if (keys.length === 0) return () => false;
   const paths = new Set(keys.map((key) => `data.${key}`));
-  const patterns = keys.map((key) => new RegExp(textReadSource(key)));
+  const pattern = new RegExp(textReadSource(keys.map(escapeRegExp).join("|")));
   return (src) => {
     const ast = parseAst(src);
-    if (!ast || !isCelNode(ast)) return patterns.some((pattern) => pattern.test(src));
+    if (!ast || !isCelNode(ast)) return pattern.test(src);
     return holdsPath(ast, paths);
   };
 }
@@ -81,8 +82,7 @@ export function rewriteReads(src: string, root: ReadRoot, renames: ReadonlyMap<s
   if (active.size === 0) return src;
   const ast = parseAst(src);
   if (!ast || !isCelNode(ast)) {
-    const keys = [...active.keys()].map(escapeRegExp).join("|");
-    const pattern = new RegExp(`(?<![\\w.])${escapeRegExp(root)}\\.(${keys})\\b`, "g");
+    const pattern = new RegExp(textReadSource([...active.keys()].map(escapeRegExp).join("|"), root), "g");
     return src.replace(pattern, (_whole, key: string) => `${root}.${active.get(key)}`);
   }
   const edits = new Map<number, { from: string; to: string }>();
@@ -115,7 +115,7 @@ export function rewriteFieldRead(src: string, from: string, to: string): string 
 export function childKeyReads(src: string): Set<string> {
   const ast = parseAst(src);
   if (ast && isCelNode(ast)) return new Set(dataReads(ast, "child.data").map((read) => read.name));
-  return new Set([...src.matchAll(/(?<![\w.])child\.data\.([A-Za-z_]\w*)/g)].map((match) => match[1]!));
+  return new Set([...src.matchAll(new RegExp(textReadSource("[A-Za-z_]\\w*", "child.data"), "g"))].map((match) => match[1]!));
 }
 
 /** One expression that reads a key: its JSON path from the draft root, and its source. */

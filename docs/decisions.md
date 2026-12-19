@@ -2537,7 +2537,7 @@ its browser check found three gaps. The READERS tag is local to this section.
 
 The change made the contract signature cover what a caller reads. It also gave
 the subprocess section a binding line and "Call the newest version". It left
-three gaps. The CALLS tag is local to this section.
+four gaps. The CALLS tag is local to this section.
 
 - **CALLS-1: the cross-process check and the `child` operands read a hand-loaded
   child.** The checks and the condition builder take the child body an author
@@ -2569,6 +2569,16 @@ three gaps. The CALLS tag is local to this section.
 
   Upgrade entry: count those keys in `draft/adoptContract.ts`'s plan and add a
   sentence to the result region.
+
+- **CALLS-4: a body read that always fails retries on every draft change.**
+  `resolveCalls` in `draft/callFetch.ts` drops a failed read and asks again
+  on the next draft change. A pinned version that does not exist answers 404,
+  so each keystroke sends one request. The step's status note flips between
+  failed, loading and failed. The chaining fetch behaves the same way. Risk
+  (Low): needless requests and a flickering note while the pin stays wrong.
+
+  Upgrade entry: keep a failed entry until the process id or version changes.
+  Clear it in `draft/callFetch.ts` only on a token change.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 

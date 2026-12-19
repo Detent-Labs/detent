@@ -44,9 +44,6 @@ const styles = stylex.create({
     borderLeftColor: colors.advisory,
     paddingLeft: space.s2,
   },
-  command: {
-    alignSelf: "flex-start",
-  },
   result: {
     margin: 0,
   },
@@ -213,7 +210,7 @@ export function SubprocessSpecEditor({ value, fields, childInputs, onChange, pro
         <>
           <button
             type="button"
-            className={`btn btn-secondary ${stylex.props(styles.command).className ?? ""}`}
+            className="btn btn-secondary"
             disabled={command.state !== "ready"}
             aria-describedby={waitNote ? commandNoteId : undefined}
             onClick={onAdopt}

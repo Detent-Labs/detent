@@ -1,5 +1,7 @@
 import type { VersionSummary } from "../../../api/types.js";
-import { bindingStatus, boundVersion, type CallSite } from "./callVersions";
+import type { ProcessBody } from "workflow-engine/schema";
+import { bindingStatus, boundVersion, collectCallSites, type CallSite } from "./callVersions";
+import type { Draft } from "./types";
 
 export type VersionsState = { status: "loading" } | { status: "failed" } | { status: "ready"; versions: VersionSummary[] };
 export type BodyState = { status: "loading" } | { status: "failed" } | { status: "ready"; body: unknown };
@@ -22,6 +24,21 @@ export interface CallStore {
 }
 
 export const bodyKey = (processId: string, version: number) => `${processId}@${version}`;
+
+/**
+ * The loaded body of the version each subprocess step's binding resolves, by
+ * step id. A step whose list or bound body is not ready has no entry.
+ */
+export function boundChildrenOf(draft: Draft, calls: CallsState): Record<string, ProcessBody> {
+  const out: Record<string, ProcessBody> = {};
+  for (const site of collectCallSites(draft)) {
+    const list = calls.versions[site.processId];
+    const version = boundVersion(site.spec, list?.status === "ready" ? list.versions : undefined);
+    const body = version === undefined ? undefined : calls.bodies[bodyKey(site.processId, version)];
+    if (body?.status === "ready") out[site.stepId] = body.body as ProcessBody;
+  }
+  return out;
+}
 
 /**
  * The body keys one site needs now. A pinned site needs its `pinnedVersion`,

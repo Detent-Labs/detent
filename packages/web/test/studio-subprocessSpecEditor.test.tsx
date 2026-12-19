@@ -271,6 +271,7 @@ describe("the note as a live region", () => {
       expect(id).toBeTruthy();
       expect(html).toContain(`>${studioCatalog.en[key]}</p>`);
       expect(addTag(html)).toContain(`aria-describedby="${id}"`);
+      if (childInputs.status === "unmatched") expect(addTag(html)).toContain("disabled");
     }
   });
 
@@ -360,10 +361,10 @@ describe("the binding line", () => {
   it("stands a none line in the warning callout", () => {
     const html = renderCalls(LATEST("typed"), callsOf(READY(versionOf(3), versionOf(5))));
     expect(lineOf(html)).toBe("No version of “Credit check” takes in and gives back what this step expects.");
-    const tag = html.match(/<p class="([^"]*)">No version of/)![1]!;
-    const plain = html.match(/<p class="([^"]*)">Calls version/)?.[1];
-    expect(plain).toBeUndefined();
-    expect(tag.split(" ").length).toBeGreaterThan(1);
+    const none = html.match(/<p class="([^"]*)">No version of/)![1]!;
+    const older = renderCalls(LATEST(SIG(3)), callsOf(READY(versionOf(3), versionOf(5)))).match(/<p class="([^"]*)">Calls version/)![1]!;
+    expect(none).not.toBe(older);
+    expect(none.split(" ").length).toBeGreaterThan(older.split(" ").length);
   });
 
   it("says the step stays when the newest version declares no contract", () => {
@@ -373,9 +374,15 @@ describe("the binding line", () => {
   });
 
   it("reads loading, absent and failed lists", () => {
-    expect(lineOf(renderCalls(LATEST(SIG(3)), callsOf({ status: "loading" })))).toBe("Reading the versions of “Credit check”.");
-    expect(lineOf(renderCalls(LATEST(SIG(3)), undefined))).toBe("Reading the versions of “Credit check”.");
-    expect(lineOf(renderCalls(LATEST(SIG(3)), callsOf({ status: "failed" })))).toBe("The versions of “Credit check” could not load.");
+    const loading = renderCalls(LATEST(SIG(3)), callsOf({ status: "loading" }));
+    const absent = renderCalls(LATEST(SIG(3)), undefined);
+    const failed = renderCalls(LATEST(SIG(3)), callsOf({ status: "failed" }));
+    expect(lineOf(loading)).toBe("Reading the versions of “Credit check”.");
+    expect(lineOf(absent)).toBe("Reading the versions of “Credit check”.");
+    expect(lineOf(failed)).toBe("The versions of “Credit check” could not load.");
+    expect(commandTag(loading)).toBeUndefined();
+    expect(commandTag(absent)).toBeUndefined();
+    expect(commandTag(failed)).toBeUndefined();
   });
 
   it("shows no line for a pinned binding or a process the picker does not list", () => {
