@@ -3,6 +3,7 @@ import {
   choiceComparisons,
   countChoiceRewrites,
   orphanedValues,
+  orphanedValuesByField,
   rewriteChoiceComparisons,
   rewriteChoiceLiterals,
 } from "../src/areas/studio/draft/choice-comparisons.js";
@@ -156,5 +157,25 @@ describe("orphanedValues", () => {
     (bound.fields as { dataSource?: string }[])[0]!.dataSource = "ds_a";
     expect(orphanedValues(bound, "field_status").size).toBe(0);
     expect(orphanedValues(draftOf(["open"], [`data.status == ""`]), "field_status").size).toBe(0);
+  });
+});
+
+describe("orphanedValuesByField", () => {
+  it("answers the per-field map orphanedValues gives, for every field in one call", () => {
+    const other = { id: "field_kind", key: "kind", label: { en: "Kind" }, type: "string", options: [{ value: "a", label: { en: "a" } }] };
+    const draft = draftOf(["open"], [`data.status == "held" && data.kind == "b"`, `data.status == "held"`, `data.kind == "a"`], [other]);
+    const all = orphanedValuesByField(draft);
+    expect([...all.keys()]).toEqual(["field_status", "field_kind"]);
+    expect(all.get("field_status")).toEqual(orphanedValues(draft, "field_status"));
+    expect(all.get("field_kind")).toEqual(orphanedValues(draft, "field_kind"));
+    expect([...all.get("field_status")!]).toEqual([["held", 2]]);
+  });
+
+  it("holds no entry for a field without choices, with a data source, or with a stored value", () => {
+    expect(orphanedValuesByField(draftOf([], [`data.status == "held"`])).size).toBe(0);
+    const bound = draftOf(["open"], [`data.status == "held"`]);
+    (bound.fields as { dataSource?: string }[])[0]!.dataSource = "ds_a";
+    expect(orphanedValuesByField(bound).size).toBe(0);
+    expect(orphanedValuesByField(draftOf(["open"], [`data.status == "open"`, `data.status == ""`])).size).toBe(0);
   });
 });

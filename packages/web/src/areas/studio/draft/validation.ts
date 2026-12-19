@@ -6,7 +6,7 @@ import type { RegistryInfo } from "../api/types.js";
 import type { Draft } from "./types";
 import { resolveLoc, type EditorIssue, type IssueSource } from "./issues";
 import { hasNoSteps, isStartGap } from "./startGaps";
-import { checkViewFlags, checkUnwrittenTechnicalFields } from "./view-flags";
+import { checkViewFlags, checkUnwrittenTechnicalFields, checkChoiceValuesMissing } from "./view-flags";
 import { checkAnswer, checkSentence } from "./checkSentence";
 import { assignmentConfigGaps } from "./assignmentConfig";
 
@@ -130,6 +130,7 @@ export function runValidation(
   if (zodValid) {
     issues.push(...checkViewFlags(draft));
     issues.push(...checkUnwrittenTechnicalFields(draft));
+    issues.push(...checkChoiceValuesMissing(draft));
   }
 
   const subprocessStepStatus: Record<string, "checked" | "not-checked"> = {};
