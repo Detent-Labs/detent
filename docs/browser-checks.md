@@ -2540,6 +2540,44 @@ the underlying dedup guard and the rail's data-layer state as pure logic.
 This entry confirms the same behavior through a real fetch sequence a
 browser drives, which those two files cannot observe.
 
+### The field card keeps conditions on a renamed choice (`keep-readers-on-renamed-values`)
+
+Source: `keep-readers-on-renamed-values` task 5.5.
+
+Open a draft with a `select` field `status` and a way out whose guard reads
+`data.status == "open"`. Open `/edit/fields` and select `status`.
+
+Rename the choice that stores `open` to "Under review". Pass: the guard reads
+`data.status == "under_review"` on the JSON surface. The line under the label
+reads "Updated 1 condition."
+
+Open the Developer view. Clear a choice's "Stored value" input and type a new
+value, one character at a time. Pass: the draft holds the old value until the
+input loses focus. Press Escape instead of blur. Pass: the input shows the
+stored value again. The draft keeps its value.
+
+Commit a stored value that a guard compares with while no choice stores it.
+Pass: the line under the label reads "1 condition already compared with this
+value". It adds that the condition now compares with the choice, by name.
+
+Add a choice and type a name that derives a value an orphaned guard compares
+with. Pass: the choice stores the value with a `_2` suffix, and the guard stays
+as written.
+
+Commit a key by hand that a guard already reads, while no field carries it.
+Pass: the line reads "1 condition already read this key, so it now reads this
+field." Commit a key nothing reads. Pass: no such sentence shows.
+
+Leave a guard comparing a field with a value no choice stores. Open the Checks
+tab. Pass: a Worth a look row names the field and the value, and says none of
+its choices stores it. Two guards on one value give one row. Press its Fix.
+Pass: the field card opens, and its Choices zone holds the same sentence.
+
+Open the Read by section of a field that a guard reads and no step asks for.
+Give it no action output, column mapping or `default`. Pass: a warning callout
+opens the section and says the field stays empty. Add a `default`. Pass: the
+callout goes.
+
 ### The field matrix's checkbox colors (`field-matrix-checkbox-colors`)
 
 Open `purchase_requisition`'s draft at `/edit/fields/matrix`, the Fields

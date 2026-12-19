@@ -33,11 +33,11 @@
 
 ## 5. Records and the glossary
 
-- [ ] 5.1 Move FIELDS-18, FIELDS-26, FIELDCARD-1 and KEYFOLLOW-10 from `docs/decisions.md` to `docs/decisions-archive.md` word for word. Put them under a new section "Closed by `keep-readers-on-renamed-values`", with a line naming this change. KEYFOLLOW-3 stays open.
-- [ ] 5.2 Add a section "Open from keep-readers-on-renamed-values" to `docs/decisions.md`. Record one entry there, unfixed. The live studio-checks-rail requirement "The rail reports an unwritten technical field" and `checkUnwrittenTechnicalFields` read a stale premise. They say the engine applies no `default`, but `applyFieldDefaults` seeds it at instance start.
-- [ ] 5.3 Add a second entry beside KEYFOLLOW-3 in `docs/decisions.md`: a caller's `child.data.<key> == "v"` keeps the old value after a contracted child renames that choice.
-- [ ] 5.4 Widen the rewrite line's row in `.claude/rules/ui-glossary.md`. It counts a key change's and a choice rename's rewrites, and names inherited readers and adopted comparisons. Keep the file's antislop count at or below its base.
-- [ ] 5.5 Add a `docs/browser-checks.md` entry for the field card covering the behaviours of design D2 to D7. Include the Checks tab row, whose Fix lands on the field card's Choices zone. Keep its antislop count at or below its base.
+- [x] 5.1 Move FIELDS-18, FIELDS-26, FIELDCARD-1 and KEYFOLLOW-10 from `docs/decisions.md` to `docs/decisions-archive.md` word for word. Put them under a new section "Closed by `keep-readers-on-renamed-values`", with a line naming this change. KEYFOLLOW-3 stays open.
+- [x] 5.2 Add a section "Open from keep-readers-on-renamed-values" to `docs/decisions.md`. Record one entry there, unfixed. The live studio-checks-rail requirement "The rail reports an unwritten technical field" and `checkUnwrittenTechnicalFields` read a stale premise. They say the engine applies no `default`, but `applyFieldDefaults` seeds it at instance start.
+- [x] 5.3 Add a second entry beside KEYFOLLOW-3 in `docs/decisions.md`. A caller's `child.data.<key> == "v"` keeps the old value after a contracted child renames that choice.
+- [x] 5.4 Widen the rewrite line's row in `.claude/rules/ui-glossary.md`. It counts a key change's and a choice rename's rewrites, and names inherited readers and adopted comparisons. Keep the file's antislop count at or below its base.
+- [x] 5.5 Add a `docs/browser-checks.md` entry for the field card covering the behaviours of design D2 to D7. Include the Checks tab row, whose Fix lands on the field card's Choices zone. Keep its antislop count at or below its base.
 
 ## 6. Browser check
 

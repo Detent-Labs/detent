@@ -994,18 +994,6 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
   `draft/validation.ts::runValidation` (`:84`), calls `validateStructure` and
   `validateReferences` alone, so neither check runs before publish. Risk
   (Medium): an author sees no warning from the checks rail before publish.
-- **FIELDS-18: a reused key rebinds an old expression with no message.** A
-  removal leaves every CEL expression that reads a removed field's key,
-  since `fieldRemovalReach`'s `celReads` count and `removeFieldAndReferences`
-  both stop at counting and keeping them. The checks rail then reports each
-  one's key as unknown, the same way it reports any other guard reading a
-  key no field holds. A field the author later adds with that same key
-  resolves every such expression again: `data.<key>` becomes valid CEL,
-  against a different field than the one that wrote it. No check compares a
-  field's id across that gap, so the checks rail falls silent, and the
-  rebind has no message of its own. Risk (Medium): an old guard or
-  `validation.rule` reads a new field's value under an identity change
-  nobody marked.
 - **FIELDS-19: a label holding a `$` pattern breaks a sentence that fills
   it.** A string replacement to `String.prototype.replace` expands `$&`, `$$`,
   `$'` and `` $` `` instead of inserting the label as literal text. A label
@@ -1065,24 +1053,6 @@ of a fix. The `FIELDS-n` tags are local to this section; paths under
 
   Name the fix: separate the two commands, with spacing and a rule between
   them, or move Remove field into the field's own heading row.
-- **FIELDS-26: a changed option value leaves CEL comparisons on the old
-  string.** A change or deletion of an option `value` on a field leaves every
-  CEL comparison such as `data.priority == "high"` on the old string. The
-  type check raises no error and the studio shows no message.
-  The key follows its label until the first publish, and a key change
-  rewrites the expressions that read the old key. That rewrite leaves this
-  gap open on purpose, since finding a comparison needs a heuristic over CEL string literals, and that
-  heuristic gives false positives. Risk (Medium): a guard stops matching after
-  an option rename, and the path parks.
-
-  Narrowed 2026-12-18: a choice a published version holds now keeps its
-  stored value (`draft/publishedFields.tsx`'s `PublishedOptionValuesContext`).
-  The gap stays open for a rename or deletion before the first publish, and
-  FIELDCARD-1 records the same gap for a choice rename.
-
-  Upgrade entry: extend the reader walk in
-  `packages/web/src/areas/studio/draft/key-readers.ts` to report a string
-  literal compared with the field.
 - **FIELDS-28: the lock shows no notice while the base version loads or
   fails.** Until the base version body has loaded, a field with a non-empty
   key counts as published, so the label no longer sets its key. The notice
@@ -1590,6 +1560,14 @@ raised the last four.
 
   Upgrade entry: when a published child's key commits, list the callers in
   `panels/FieldCatalogPanel.tsx` and rewrite their `child.data` reads.
+- **KEYFOLLOW-12: a child's choice rename leaves its callers on the old value.**
+  A parent guard such as `child.data.status == "open"` reads a contracted
+  child's choice. The child's studio rewrites only its own draft. A rename
+  there moves the child's comparisons, and the caller's literal keeps the old
+  value. Risk (Medium): that guard reads no match, and the path parks.
+
+  Upgrade entry: handle it with KEYFOLLOW-3. When a published child's choice
+  value moves, list the callers and rewrite their `child.data` comparisons.
 - **KEYFOLLOW-4: the form editor rewrites readers on a rename and shows no rewrite
   line.** Both screens share `draft/fieldLabel.ts::writeFieldLabel`. Only the
   Fields tab counts the rewrites. Risk (Low): an author renames in the form
@@ -1626,12 +1604,6 @@ raised the last four.
 
   Upgrade entry: name up to three places in the line, and mark the rewritten
   rows in `panels/FieldCatalogPanel.tsx`.
-- **KEYFOLLOW-10: a condition on a field no step asks for can never match.** The
-  "Read by" section lists it like any other. Nothing says the field stays empty.
-  Risk (Medium): a way out that waits on such a field never opens.
-
-  Upgrade entry: compare `panels/readByRows.ts`'s rows with the "Used in"
-  rows and add a sentence when no step asks for the field.
 
 ## Open from studio-step-accordion (needs its own OpenSpec change)
 
@@ -1799,14 +1771,6 @@ On 2026-11-01 the critique scored the card 25/40 (Acceptable) and the audit
 15/20 (Good). The CSP blocked the overlay again. FIELDCARD-13 to FIELDCARD-27
 come from those two reports.
 
-- **FIELDCARD-1: a choice rename moves no guard literal that compares the old
-  value.** The stored value follows the name until the first publish. The
-  rewrite covers the field's own `default` and nothing else. A guard such as
-  `data.status == "open"` keeps the old literal. Risk (Medium): a rename
-  before the first publish leaves a guard that never matches.
-
-  Upgrade entry: rewrite the literals too, through the traversal that
-  `removeFieldAndReferences` uses.
 - **FIELDCARD-2: a Read by "Open" on a form-flag condition stops one press
   short.** It lands on the form editor. The flag's CEL stands in the strip's
   Developer view, one press further. Risk (Low): an author opens the field's
@@ -2536,6 +2500,26 @@ HARDEN tag is local to this section.
 
   Upgrade entry: refresh the roles from the server on each route change or
   after a 403. The fix belongs to `unified-shell`.
+
+## Open from keep-readers-on-renamed-values (needs its own OpenSpec change)
+
+The change closed four findings. It left one stale premise in a live spec.
+The READERS tag is local to this section.
+
+- **READERS-1: the checks rail says the engine applies no `default`.** The live
+  requirement "The rail reports an unwritten technical field" in
+  `openspec/specs/studio-checks-rail/spec.md` states that nothing in the
+  engine applies a `default` to `instance.data`. The function
+  `checkUnwrittenTechnicalFields` in
+  `packages/web/src/areas/studio/draft/view-flags.ts` follows that premise.
+  `applyFieldDefaults` (`src/runtime/fields.ts`) seeds every unset field from
+  its `default` at instance start. The rule still reports a technical field
+  whose only writer is a `default`. Risk (Low): the rail raises a warning for
+  a field that holds a value.
+
+  Upgrade entry: decide whether a `default` exempts a technical field. Then
+  align the requirement and the check, with the Read by section's writer
+  rule from this change.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 
