@@ -52,16 +52,16 @@
 
 ## 4. The repair screen
 
-- [ ] 4.1 Rebuild the repair screen's list and input in `screens/DraftRepairScreen.tsx` on the shared components.
+- [x] 4.1 Rebuild the repair screen's list and input in `screens/DraftRepairScreen.tsx` on the shared components.
   Move its count sentence into the list's head. Keep the banner, the heading, the controls and their focus rules.
   Pass `draftRepair.issuesLabel` as the list's label. The `refusal` number starts at 0 on open.
-- [ ] 4.2 On the repair screen, the stale flag is the text differing from the text the shown issues came from.
+- [x] 4.2 On the repair screen, the stale flag is the text differing from the text the shown issues came from.
   That text is the stored body's text on open, then the last refused text.
   A path press calls `locateInJsonText` on the current text.
-- [ ] 4.3 Update `studio-draftRepairScreen.test.tsx` and `studio-draftRepairLogic.test.ts` to the new markup and the `empty` kind.
+- [x] 4.3 Update `studio-draftRepairScreen.test.tsx` and `studio-draftRepairLogic.test.ts` to the new markup and the `empty` kind.
   Keep the "announces no count yet" case, reworded to "no alert holds the count".
   Move the `issueCountSentence` test to the new keys: "1 issue to fix" and "3 issues to fix".
-- [ ] 4.4 Update `e2e/draft-repair.e2e.ts` to the author's words.
+- [x] 4.4 Update `e2e/draft-repair.e2e.ts` to the author's words.
   Press `workflow.steps` and assert the selection covers `"steps"`.
 
 ## 5. End-to-end and documentation

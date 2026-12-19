@@ -43,19 +43,27 @@ describe("the repair screen's first markup", () => {
   });
 
   it("points the invalid textarea at the issue list's id", () => {
-    const id = /<ul id="([^"]+)"/.exec(html)?.[1];
+    const id = /<div id="([^"]+)" role="group" aria-label="Issues in the stored definition"/.exec(html)?.[1];
     expect(id).toBeDefined();
     expect(html).toContain('aria-invalid="true"');
     expect(html).toContain(`aria-describedby="${id}"`);
   });
 
-  it("prints each issue's path in its own element", () => {
-    expect(html).toMatch(/<span[^>]*>workflow\.steps<\/span><span[^>]*>must be an array<\/span>/);
+  it("prints the count sentence, then each issue's path and its sentence in the author's words", () => {
+    expect(html).toContain("1 issue to fix");
+    expect(html).toMatch(/<button[^>]*>workflow\.steps<\/button><span[^>]*>This needs a list in square brackets: \[ \]\.<\/span>/);
+    expect(html).not.toContain("must be an array");
   });
 
-  it("opens no discard dialog and announces no count yet", () => {
+  it("opens no discard dialog and no alert holds the count", () => {
     expect(html).not.toContain("<dialog");
-    expect(html).toMatch(/<p role="alert"[^>]*><\/p>/);
+    expect(html).toMatch(/<p class="[^"]*">1 issue to fix<\/p>/);
+    // The banner is the one live region on open.
+    expect(html.match(/role="alert"/g)?.length).toBe(1);
+  });
+
+  it("grows the input with its text", () => {
+    expect(html).toContain('rows="12"');
   });
 });
 
