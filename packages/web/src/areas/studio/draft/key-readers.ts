@@ -8,7 +8,7 @@ import type { Draft } from "./types";
 // that read one key, and `rewriteKeyReaders` moves them onto a new key.
 
 /** The CEL nodes an argument holds: an operand, an argument list or a map entry. */
-function nodesIn(value: unknown): CelNode[] {
+export function nodesIn(value: unknown): CelNode[] {
   if (isCelNode(value)) return [value];
   return Array.isArray(value) ? value.flatMap(nodesIn) : [];
 }
@@ -91,7 +91,7 @@ export interface KeyReaderSite {
 }
 
 /** Every expression in `draft`: any object that carries `lang: "cel"` and a string `src`. */
-function expressionSites(draft: Draft, keep: (src: string) => boolean): KeyReaderSite[] {
+export function expressionSites(draft: Draft, keep: (src: string) => boolean): KeyReaderSite[] {
   const sites: KeyReaderSite[] = [];
   const visit = (value: unknown, path: (string | number)[]): void => {
     if (typeof value !== "object" || value === null) return;

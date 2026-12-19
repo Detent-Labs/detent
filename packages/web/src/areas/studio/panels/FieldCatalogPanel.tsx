@@ -29,7 +29,7 @@ import { fieldLocaleGaps, missingTranslationWarning, resolveDraftLocalizedText, 
 import { flattenDraftFields } from "../draft/fields";
 import { firstWorkedStepId } from "../draft/performedBy.js";
 import { usePublishedFieldIds, usePublishedOptionValues } from "../draft/publishedFields.js";
-import { applyChoiceName, applyChoiceValue } from "../draft/choiceValue.js";
+import { applyChoiceName, applyChoiceValue, countChoiceMove, derivedChoiceValue } from "../draft/choiceValue.js";
 import { countKeyRewrites } from "../draft/key-readers.js";
 import { writeFieldKey } from "../draft/fieldKey.js";
 import { writeFieldLabel } from "../draft/fieldLabel.js";
@@ -528,6 +528,113 @@ export function writeLabelFromCatalog(
   return rewrote;
 }
 
+/**
+ * One choice-name write from the field catalog: the label, the value that
+ * follows it, the field's own default and the comparisons with the old value,
+ * in one `mutate` (`applyChoiceName`). Answers how many expressions the write
+ * rewrote, counted from the draft before the write.
+ */
+export function writeChoiceName(
+  draft: Draft,
+  mutate: Mutate,
+  field: DraftField,
+  index: number,
+  label: DraftOption["label"],
+  baseLocale: string,
+  locked: boolean,
+): number {
+  const fieldId = field.id;
+  const option = field.options?.[index];
+  if (fieldId === undefined || option === undefined) return 0;
+  const rewrote = countChoiceMove(draft, field, index, option.value ?? "", derivedChoiceValue(draft, field, index, label, baseLocale, locked));
+  mutate((d) => {
+    const target = flattenDraftFields(d.fields).find((f) => f.id === fieldId);
+    if (target) applyChoiceName(d, target, index, label, baseLocale, locked);
+  });
+  return rewrote;
+}
+
+/**
+ * One hand write of a choice's stored value, through `applyChoiceValue`: the
+ * default and the comparisons follow the value. Answers how many expressions
+ * the write rewrote, counted from the draft before the write. The value the
+ * choice already stores writes nothing.
+ */
+export function writeChoiceValue(draft: Draft, mutate: Mutate, field: DraftField, index: number, value: string): number {
+  const fieldId = field.id;
+  const option = field.options?.[index];
+  if (fieldId === undefined || option === undefined || (option.value ?? "") === value) return 0;
+  const rewrote = countChoiceMove(draft, field, index, option.value ?? "", value);
+  mutate((d) => {
+    const target = flattenDraftFields(d.fields).find((f) => f.id === fieldId);
+    if (target) applyChoiceValue(d, target, index, value);
+  });
+  return rewrote;
+}
+
+/** What one commit of a stored value did: the text the input keeps, whether
+ * it wrote the draft, and how many expressions that write rewrote. */
+export interface ChoiceValueCommit {
+  typed: string | undefined;
+  wrote: boolean;
+  rewrote: number;
+}
+
+/**
+ * One commit of a choice's "Stored value" input, on blur or Enter. No typed
+ * text, or the value the choice already stores, writes nothing.
+ */
+export function commitChoiceValue(
+  draft: Draft,
+  mutate: Mutate,
+  field: DraftField,
+  index: number,
+  typed: string | undefined,
+): ChoiceValueCommit {
+  const write = keyInputStep(typed, { kind: "commit" }, field.options?.[index]?.value ?? "").write;
+  if (write === undefined) return { typed: undefined, wrote: false, rewrote: 0 };
+  return { typed: undefined, wrote: true, rewrote: writeChoiceValue(draft, mutate, field, index, write) };
+}
+
+interface ChoiceValueInputProps {
+  field: DraftField;
+  index: number;
+  /** Fires after a commit that wrote the draft, with its rewrite count. */
+  onCommitted: (rewrote: number) => void;
+}
+
+/**
+ * A choice's "Stored value" input in the Developer view. It holds the typed
+ * text locally and commits it on blur or Enter, in one write, so typing
+ * writes nothing. Escape drops the typed text.
+ */
+function ChoiceValueInput({ field, index, onCommitted }: ChoiceValueInputProps) {
+  const { draft, mutate } = useDraft();
+  const [typed, setTyped] = useState<string | undefined>(undefined);
+  const current = field.options?.[index]?.value ?? "";
+  const commit = () => {
+    const result = commitChoiceValue(draft, mutate, field, index, typed);
+    setTyped(result.typed);
+    if (result.wrote) onCommitted(result.rewrote);
+  };
+  return (
+    <input
+      type="text"
+      spellCheck={false}
+      autoComplete="off"
+      translate="no"
+      {...stylex.props(styles.studioMono)}
+      value={typed ?? current}
+      onChange={(e) => setTyped(keyInputStep(typed, { kind: "type", text: e.target.value }, current).typed)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit();
+        if (e.key === "Escape") setTyped(keyInputStep(typed, { kind: "escape" }, current).typed);
+      }}
+    />
+  );
+}
+
 interface FieldKeyInputProps {
   field: DraftField;
   /** The sentence on where the key comes from (`keyNoticeFor`), or none. */
@@ -938,27 +1045,16 @@ function FieldEditor({
   };
   const anyLocked = options.some(isLocked);
 
-  /** A choice's name write: the label, the value that follows it, and the
-   * field's own default, in one draft change (`applyChoiceName`). */
+  /** A choice's name write: the label, the value that follows it, the
+   * field's own default and its comparisons, in one draft change
+   * (`writeChoiceName`). */
   const nameChoice = (index: number, label: DraftOption["label"]) => {
     const option = options[index];
-    if (fieldId === undefined || option === undefined) return;
+    if (option === undefined) return;
     const locked = isLocked(option);
-    mutate((d) => {
-      const target = flattenDraftFields(d.fields).find((f) => f.id === fieldId);
-      if (target) applyChoiceName(target, index, label, baseLocale, locked);
-    });
+    noteRewrites(writeChoiceName(draft, mutate, field, index, label, baseLocale, locked));
   };
   const addChoice = () => setOptions([...options, { value: "", label: seedLocalizedText(contentLocale) }]);
-  /** A hand edit of a stored value carries the field's own default along,
-   * as the name-driven move does (`applyChoiceValue`). */
-  const updateChoiceValue = (index: number, value: string) => {
-    if (fieldId === undefined) return;
-    mutate((d) => {
-      const target = flattenDraftFields(d.fields).find((f) => f.id === fieldId);
-      if (target) applyChoiceValue(target, index, value);
-    });
-  };
   const removeChoice = (index: number) => setOptions(removeAt(options, index));
 
   const mappingRows = columnMappingRows(field, dataSources, lists);
@@ -1192,15 +1288,7 @@ function FieldEditor({
                       </span>
                       <label {...stylex.props(styles.fieldRowLabel, styles.choiceValueLabel)}>
                         {t("fieldCard.choiceValueLabel")}
-                        <input
-                          type="text"
-                          spellCheck={false}
-                          autoComplete="off"
-                          translate="no"
-                          {...stylex.props(styles.studioMono)}
-                          value={opt.value ?? ""}
-                          onChange={(e) => updateChoiceValue(i, e.target.value)}
-                        />
+                        <ChoiceValueInput field={field} index={i} onCommitted={noteRewrites} />
                       </label>
                     </div>
                   ))}
