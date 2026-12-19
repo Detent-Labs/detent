@@ -37,11 +37,21 @@ test("a malformed draft opens the repair screen, and a repaired text opens the p
 
   // The repair screen stands in for the process surface and lists what is wrong.
   await expect(page.getByText("This draft cannot open.")).toBeVisible();
-  const issues = page.getByRole("list", { name: "Issues in the stored definition" });
+  const issues = page.getByRole("group", { name: "Issues in the stored definition" });
   await expect(issues).toBeVisible();
+  await expect(issues).toContainText("1 issue to fix");
   await expect(issues.getByRole("listitem")).toHaveCount(1);
   await expect(issues).toContainText("workflow.steps");
-  await expect(issues).toContainText("must be an array if present");
+  await expect(issues).toContainText("This needs a list in square brackets: [ ].");
+
+  // Pressing the path puts the focus in the input and selects the key.
+  await issues.getByRole("button", { name: "workflow.steps", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Stored definition (JSON)" })).toBeFocused();
+  const selected = await page.evaluate(`(() => {
+    const input = document.activeElement;
+    return input.value.slice(input.selectionStart, input.selectionEnd);
+  })()`);
+  expect(selected).toBe('"steps"');
   await expect(page.getByRole("tab", { name: /^Map/ })).toHaveCount(0);
 
   // Discard draft asks first. Cancel sends no delete and leaves the screen.
@@ -69,6 +79,21 @@ test("a malformed draft opens the repair screen, and a repaired text opens the p
   await expect(page.getByText("This draft cannot open.")).toHaveCount(0);
   await expect(page.locator("header").getByText("Unsaved changes", { exact: true })).toHaveCount(0);
   expect(deletes).toEqual([]);
+});
+
+test("an empty text on the repair screen reads in words", async ({ page }) => {
+  await page.goto("/studio");
+  await page.getByRole("link", { name: E2E_REPAIR_DISCARD_DRAFT_LABEL, exact: true }).click();
+  await expect(page.getByText(REPAIR_BANNER)).toBeVisible();
+  await page.getByRole("textbox", { name: "Stored definition (JSON)" }).fill("");
+  const apply = page.getByRole("button", { name: "Apply", exact: true });
+  await apply.click();
+  await expect(apply).toBeInViewport({ ratio: 1 });
+  await expect(apply).toBeFocused();
+  const issues = page.getByRole("group", { name: "Issues in the stored definition" });
+  await expect(issues.getByRole("listitem")).toHaveCount(1);
+  await expect(issues.getByRole("listitem")).toHaveText("Enter the definition to save.");
+  await expect(page.getByText(REPAIR_BANNER)).toBeVisible();
 });
 
 /** The field's name on the Fields tab, the change the reload flow makes. */
@@ -116,7 +141,7 @@ test("a reload that answers a malformed body opens the repair screen and keeps n
   reloading = true;
   await reload.click();
   await expect(page.getByText(REPAIR_BANNER)).toBeVisible();
-  await expect(page.getByRole("list", { name: "Issues in the stored definition" })).toContainText("workflow.steps");
+  await expect(page.getByRole("group", { name: "Issues in the stored definition" })).toContainText("workflow.steps");
   await expect(page.getByRole("tab", { name: /^Map/ })).toHaveCount(0);
   expect(await keptCopies(page)).toEqual([]);
 });
@@ -153,7 +178,7 @@ test("a save point restore that answers a malformed body opens the repair screen
   await page.getByRole("dialog", { name: "Restore “Broken point”?" }).getByRole("button", { name: "Restore", exact: true }).click();
 
   await expect(page.getByText(REPAIR_BANNER)).toBeVisible();
-  await expect(page.getByRole("list", { name: "Issues in the stored definition" })).toContainText("workflow.steps");
+  await expect(page.getByRole("group", { name: "Issues in the stored definition" })).toContainText("workflow.steps");
   await expect(page.getByRole("tab", { name: /^Map/ })).toHaveCount(0);
 });
 

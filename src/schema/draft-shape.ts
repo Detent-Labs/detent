@@ -8,8 +8,14 @@
  * depth. A key may be absent, since a draft is a deep partial. Real validation
  * parses through `authoredProcessBody`.
  */
+export type DraftShapeKind = "array" | "object" | "string" | "localized-text" | "unknown-field" | "root";
+
 export interface DraftShapeIssue {
   path: string;
+  /** The path as keys and indexes. A key holding a dot stays one segment. */
+  segments: (string | number)[];
+  /** The type the place needs, or `unknown-field` or `root`. */
+  kind: DraftShapeKind;
   /** What is wrong. It never repeats `path`. */
   message: string;
 }
@@ -130,67 +136,73 @@ export const KNOWN_KEYS = new Set([
 ]);
 
 /** Visits only a key that exists and is not `undefined`, and descends only after its type check passed. */
-function walkShape(value: Record<string, unknown>, shape: Shape, prefix: string, issues: DraftShapeIssue[]): void {
-  const at = (key: string) => (prefix ? `${prefix}.${key}` : key);
+function walkShape(value: Record<string, unknown>, shape: Shape, base: (string | number)[], issues: DraftShapeIssue[]): void {
+  const push = (segments: (string | number)[], kind: DraftShapeKind, message: string) =>
+    issues.push({ path: pathOf(segments), segments, kind, message });
 
   for (const key of shape.strings ?? []) {
     const found = value[key];
-    if (found !== undefined && typeof found !== "string") issues.push({ path: at(key), message: "must be a string if present" });
+    if (found !== undefined && typeof found !== "string") push([...base, key], "string", "must be a string if present");
   }
 
   for (const key of shape.localized ?? []) {
     const found = value[key];
     if (found === undefined) continue;
-    const path = at(key);
+    const at = [...base, key];
     if (!isPlainObject(found)) {
-      issues.push({ path, message: "must be an object if present" });
+      push(at, "localized-text", "must be an object if present");
       continue;
     }
     for (const [locale, text] of Object.entries(found)) {
-      if (text !== undefined && typeof text !== "string") issues.push({ path: `${path}.${locale}`, message: "must be a string" });
+      if (text !== undefined && typeof text !== "string") push([...at, locale], "string", "must be a string");
     }
   }
 
   for (const [key, child] of Object.entries(shape.objects ?? {})) {
     const found = value[key];
     if (found === undefined) continue;
-    const path = at(key);
-    if (!isPlainObject(found)) issues.push({ path, message: "must be an object if present" });
-    else walkShape(found, child, path, issues);
+    const at = [...base, key];
+    if (!isPlainObject(found)) push(at, "object", "must be an object if present");
+    else walkShape(found, child, at, issues);
   }
 
   for (const [key, element] of Object.entries(shape.arrays ?? {})) {
     const found = value[key];
     if (found === undefined) continue;
-    const path = at(key);
+    const at = [...base, key];
     if (!Array.isArray(found)) {
-      issues.push({ path, message: "must be an array if present" });
+      push(at, "array", "must be an array if present");
       continue;
     }
     found.forEach((item, index) => {
-      const itemPath = `${path}[${index}]`;
+      const itemAt = [...at, index];
       if (element === "strings") {
-        if (typeof item !== "string") issues.push({ path: itemPath, message: "must be a string" });
-      } else if (!isPlainObject(item)) issues.push({ path: itemPath, message: "must be an object" });
-      else walkShape(item, element, itemPath, issues);
+        if (typeof item !== "string") push(itemAt, "string", "must be a string");
+      } else if (!isPlainObject(item)) push(itemAt, "object", "must be an object");
+      else walkShape(item, element, itemAt, issues);
     });
   }
+}
+
+/** Dotted keys, with `[n]` for an index: `workflow.steps[2].paths`. */
+function pathOf(segments: (string | number)[]): string {
+  return segments.reduce<string>((path, segment) => (typeof segment === "number" ? `${path}[${segment}]` : path ? `${path}.${segment}` : segment), "");
 }
 
 export function checkDraftShape(value: unknown): DraftShapeIssue[] {
   const issues: DraftShapeIssue[] = [];
 
   if (!isPlainObject(value)) {
-    issues.push({ path: "", message: "root is not a JSON object" });
+    issues.push({ path: "", segments: [], kind: "root", message: "root is not a JSON object" });
     return issues;
   }
 
   // A top-level key the definition contract does not declare is an issue.
   for (const key of Object.keys(value)) {
-    if (!KNOWN_KEYS.has(key)) issues.push({ path: key, message: "is not a top-level field of a process body" });
+    if (!KNOWN_KEYS.has(key)) issues.push({ path: key, segments: [key], kind: "unknown-field", message: "is not a top-level field of a process body" });
   }
 
-  walkShape(value, DRAFT_SHAPE, "", issues);
+  walkShape(value, DRAFT_SHAPE, [], issues);
 
   return issues;
 }

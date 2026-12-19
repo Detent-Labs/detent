@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { colors, fonts, space } from "form-ui/tokens.stylex";
-import type { DraftShapeIssue } from "workflow-engine/schema/draft-shape";
 import { t } from "../catalog.js";
 import type { DraftRecord } from "../api/types.js";
 import { deleteDraft, saveDraft } from "../api/client.js";
@@ -9,7 +8,12 @@ import { clearStash, tabStorage } from "../draft/draftStash.js";
 import { DiscardDraftDialog } from "../panels/DiscardDraftDialog.js";
 import { ghost } from "../panels/shared/btn.js";
 import { is401 } from "../../../shell/useFail.js";
-import { failureText, issueCountSentence, repairProcessLabel, repairText, runApply, runDiscard } from "./draftRepairLogic.js";
+import type { DraftTextIssue } from "../panels/draftJsonLogic.js";
+import { openRefusal, refuse, refusalStale, type Refusal } from "../panels/refusalState.js";
+import { DraftShapeIssueList } from "../panels/shared/DraftShapeIssueList.js";
+import { revealIssueList } from "../panels/shared/revealIssueList.js";
+import { DraftTextInput, issueRange, selectInInput } from "../panels/shared/DraftTextInput.js";
+import { failureText, repairProcessLabel, repairText, runApply, runDiscard } from "./draftRepairLogic.js";
 
 const ISSUE_LIST_ID = "draft-repair-issues";
 
@@ -53,49 +57,6 @@ const styles = stylex.create({
     flex: 1,
     color: colors.text,
   },
-  issues: {
-    listStyle: "none",
-    margin: 0,
-    padding: 0,
-    display: "flex",
-    flexDirection: "column",
-    gap: space.s1,
-  },
-  issue: {
-    display: "flex",
-    flexWrap: "wrap",
-    columnGap: space.s2,
-    color: colors.refusal,
-    borderLeftWidth: 3,
-    borderLeftStyle: "solid",
-    borderLeftColor: colors.advisory,
-    paddingLeft: space.s2,
-  },
-  issuePath: {
-    fontFamily: fonts.mono,
-    fontSize: 12,
-    overflowWrap: "anywhere",
-  },
-  issueMessage: {
-    overflowWrap: "anywhere",
-  },
-  label: {
-    display: "block",
-  },
-  input: {
-    display: "block",
-    width: "100%",
-    boxSizing: "border-box",
-    marginTop: space.s1,
-    fontFamily: fonts.mono,
-    fontSize: "0.85rem",
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.border,
-    padding: space.s2,
-    backgroundColor: colors.surface,
-    resize: "vertical",
-  },
   controls: {
     display: "flex",
     flexWrap: "wrap",
@@ -111,10 +72,6 @@ const styles = stylex.create({
     color: colors.refusal,
     whiteSpace: "pre-line",
   },
-  count: {
-    margin: 0,
-    color: colors.refusal,
-  },
 });
 
 type Failure = { kind: "conflict" } | { kind: "message"; text: string };
@@ -123,7 +80,7 @@ interface Props {
   /** The stored record, with the permission flags the process surface will need. */
   record: DraftRecord;
   /** The issues the shape check found in `record.body`. */
-  issues: DraftShapeIssue[];
+  issues: DraftTextIssue[];
   token: string;
   /** The signed-in actor, who owns the kept copy. */
   actorId: string;
@@ -145,34 +102,38 @@ interface Props {
  */
 export function DraftRepairScreen({ record, issues: initialIssues, token, actorId, onBack, onRepaired, onReload, onDiscarded, onUnauthorized }: Props) {
   const [text, setText] = useState(() => repairText(record.body));
-  const [issues, setIssues] = useState(initialIssues);
-  // `seq` rises on every refused Apply and keys the alert, so a repeat of the same sentence still announces.
-  const [count, setCount] = useState({ seq: 0, text: "" });
+  // The shown issues and the text they came from. Count 0 on open, so only the banner announces.
+  const [refusal, setRefusalState] = useState<Refusal | null>(() => (initialIssues.length > 0 ? openRefusal(initialIssues, text) : null));
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [discarding, setDiscarding] = useState(false);
-  const [refusal, setRefusal] = useState<{ message: string; detail: string | null } | null>(null);
+  const [discardRefusal, setDiscardRefusal] = useState<{ message: string; detail: string | null } | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const applyRef = useRef<HTMLButtonElement>(null);
   const discardRef = useRef<HTMLButtonElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
   // The screen replaces the process surface, whose focused element unmounts with it.
   // The banner is the first thing to read, so focus lands there.
   useEffect(() => bannerRef.current?.focus(), []);
+  // After a refusal, the list scrolls to the top of the view when its head or Apply is out of it. Focus stays on Apply.
+  useEffect(() => {
+    if (refusal !== null && refusal.count > 0) revealIssueList(listRef.current, applyRef.current);
+  }, [refusal?.count]);
 
   const apply = async () => {
     if (saving) return;
     setFailure(null);
     const result = await runApply(text, record, (id, input) => saveDraft(id, input, token), () => {
       setSaving(true);
-      setIssues([]);
+      setRefusalState(null);
     });
     setSaving(false);
     if (result.kind === "refused") {
-      setIssues(result.issues);
-      setCount((c) => ({ seq: c.seq + 1, text: issueCountSentence(result.issues.length) }));
+      setRefusalState((prev) => refuse(prev, result.issues, text));
       return;
     }
-    setCount((c) => ({ seq: c.seq, text: "" }));
     if (result.kind === "loaded") onRepaired(result.record);
     else if (result.kind === "conflict") setFailure({ kind: "conflict" });
     else if (is401(result.error)) onUnauthorized();
@@ -180,7 +141,7 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
   };
 
   const discard = async () => {
-    setRefusal(null);
+    setDiscardRefusal(null);
     setDiscarding(true);
     const result = await runDiscard(
       record,
@@ -193,7 +154,7 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
     }
     setDiscarding(false);
     if (is401(result.error)) onUnauthorized();
-    else setRefusal({ message: failureText(result.error), detail: null });
+    else setDiscardRefusal({ message: failureText(result.error), detail: null });
   };
 
   return (
@@ -206,31 +167,29 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
         <span {...stylex.props(styles.stamp)}>{t("error.failed")}</span>
         <span {...stylex.props(styles.bannerMessage)}>{t("draftRepair.banner")}</span>
       </div>
-      <ul id={ISSUE_LIST_ID} aria-label={t("draftRepair.issuesLabel")} {...stylex.props(styles.issues)}>
-        {issues.map((issue, i) => (
-          <li key={`${issue.path}:${i}`} {...stylex.props(styles.issue)}>
-            {issue.path !== "" && <span {...stylex.props(styles.issuePath)}>{issue.path}</span>}
-            <span {...stylex.props(styles.issueMessage)}>{issue.message}</span>
-          </li>
-        ))}
-      </ul>
-      <label {...stylex.props(styles.label)}>
-        {t("draftRepair.inputLabel")}
-        <textarea
-          {...stylex.props(styles.input)}
-          rows={24}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          spellCheck={false}
-          aria-invalid={issues.length > 0 ? "true" : undefined}
-          aria-describedby={issues.length > 0 ? ISSUE_LIST_ID : undefined}
+      {refusal !== null && (
+        <DraftShapeIssueList
+          id={ISSUE_LIST_ID}
+          listRef={listRef}
+          issues={refusal.issues}
+          label={t("draftRepair.issuesLabel")}
+          stale={refusalStale(refusal, text)}
+          refusal={refusal.count}
+          onLocate={(issue) => {
+            if (inputRef.current) selectInInput(inputRef.current, text, issueRange(text, issue));
+          }}
         />
-      </label>
-      <p key={count.seq} role="alert" {...stylex.props(styles.count)}>
-        {count.text}
-      </p>
+      )}
+      <DraftTextInput
+        inputRef={inputRef}
+        label={t("draftRepair.inputLabel")}
+        value={text}
+        onChange={setText}
+        invalid={refusal !== null}
+        describedBy={ISSUE_LIST_ID}
+      />
       <div {...stylex.props(styles.controls)}>
-        <button type="button" className="btn btn-primary" aria-disabled={saving ? "true" : undefined} onClick={() => void apply()}>
+        <button ref={applyRef} type="button" className="btn btn-primary" aria-disabled={saving ? "true" : undefined} onClick={() => void apply()}>
           {saving ? t("draftRepair.saving") : t("draftRepair.apply")}
         </button>
         <button
@@ -239,7 +198,7 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
           className="btn btn-secondary btn-destructive"
           disabled={saving}
           onClick={() => {
-            setRefusal(null);
+            setDiscardRefusal(null);
             setDiscardOpen(true);
           }}
         >
@@ -263,7 +222,7 @@ export function DraftRepairScreen({ record, issues: initialIssues, token, actorI
       {discardOpen && (
         <DiscardDraftDialog
           processLabel={repairProcessLabel(record.body)}
-          refusal={refusal}
+          refusal={discardRefusal}
           busy={discarding}
           triggerRef={discardRef}
           onCancel={() => setDiscardOpen(false)}

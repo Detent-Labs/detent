@@ -1802,3 +1802,40 @@ system that resulted; this file explains why it took that shape.
   the crash. Whether the server should refuse such a body is a separate call.
 
   Moved 2026-12-18: `guard-draft-shape-on-every-load` runs the shape check on every load path, and `saveDraft` refuses a malformed body. A stored draft that fails the check opens a repair screen.
+
+## Closed by `readable-draft-shape-refusals`
+
+<!-- antislop: allow paragraph-length -->
+<!-- Why: the entry moved word for word from docs/decisions.md and stays undivided. -->
+- **REFUSE-1: the refusal reads poorly in the JSON surface.** The impeccable
+  critique and audit ran on the production build. The error `<p>` in
+  `panels/JsonView.tsx` sits below a 24-row textarea and the Apply row. At 1280
+  by 720 its top is 14 pixels inside the viewport, and at 375 by 667 none of it
+  shows. Apply looks like a no-op, and focus stays on Apply. The `<p>` has no
+  `role="alert"` and the textarea has no `aria-invalid` or `aria-describedby`,
+  so a screen reader hears nothing. `MigrationSpecEditor` sets both attributes,
+  and `MigrationPlanScreen` uses `role="alert"`. A path longer than the box
+  does not wrap at 320 pixels. `DESIGN.md` asks for a mono list at 12 pixels.
+  `parseDraftText` now returns `issues`, so the list can be built. A stale error
+  also stays after an edit. One change per screen should take these together.
+  The owner ruled that this change makes no layout change.
+
+  Moved 2026-12-19: a refused Apply lists its issues above the input, and `readable-draft-shape-refusals` closed the gap. Each row reads in the studio catalog's words, and each path is a button that selects its place. The count sentence announces each refusal, and the input carries `aria-invalid` and `aria-describedby`.
+
+- **REPAIR-1: issue paths do not lead to the text.** The repair screen lists
+  `workflow.steps[14].paths[2].guard` and the author traces it by hand. The
+  textarea has no line numbers and no jump. A path could select its key.
+
+  Moved 2026-12-19: a press on an issue's path selects its key in the text, on the repair screen and the JSON surface.
+
+- **REPAIR-2: the issue copy speaks schema.** A present key reads "must be an
+  array if present". An outcome name reads "must be a string". The author's
+  word would read better.
+
+  Moved 2026-12-19: each row reads the studio catalog's sentence for the issue's kind, in the author's words.
+
+- **REPAIR-3: the textarea pushes the controls below the fold on phones.** At
+  375 by 667 Apply sits about 500 pixels under the issues. Sizing the rows to
+  the body would keep it near.
+
+  Moved 2026-12-19: the input grows with its text between a 12-row floor and a viewport cap, so Apply stays near the issues.
