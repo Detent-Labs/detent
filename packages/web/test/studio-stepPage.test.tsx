@@ -11,6 +11,8 @@ import { DraftContext, type DraftContextValue, type Mutate } from "../src/areas/
 import { parseChildProcessJson } from "../src/areas/studio/draft/io.js";
 import { updateInDraftArray } from "../src/areas/studio/draft/draft-array-crud.js";
 import { ChildLoadError, StepPage } from "../src/areas/studio/panels/StepPage.js";
+import { callView, planCommand } from "../src/areas/studio/panels/subprocessCall.js";
+import { applyAdoption } from "../src/areas/studio/draft/adoptContract.js";
 import { RemoveStepDialog } from "../src/areas/studio/panels/RemoveStepDialog.js";
 import type { StepRemovalReach } from "../src/areas/studio/draft/stepRemoval.js";
 
@@ -1035,5 +1037,57 @@ describe("the removal dialog's step name", () => {
   it("reads the shared step text map, so steps sharing a label read apart", () => {
     const source = readFileSync(SRC + "panels/StepPage.tsx", "utf8");
     expect(source).toContain("stepTextMap(draft.workflow?.steps ?? [], contentLocale, baseLocale).get(step.id)");
+  });
+});
+
+describe("the Call the newest version command, end to end", () => {
+  const CHILD_ID = "proc_11111111-1111-4111-8111-111111111111";
+  const outBody = (key: string) => ({ fields: [{ id: "field_s", key, type: "string", label: { en: "S" } }], contract: { outputFields: ["field_s"] } });
+  const version = (n: number) => ({ version: n, definitionHash: `h${n}`, status: "published", publishedAt: "2026-07-01T00:00:00.000Z", contractSignature: `sig_${n}` });
+  const calls = {
+    versions: { [CHILD_ID]: { status: "ready" as const, versions: [version(3), version(5)] } },
+    bodies: {
+      [`${CHILD_ID}@3`]: { status: "ready" as const, body: outBody("status") },
+      [`${CHILD_ID}@5`]: { status: "ready" as const, body: outBody("state") },
+    },
+  };
+  const callStep = {
+    id: "step_call",
+    key: "call",
+    label: { en: "Call" },
+    type: "subprocess",
+    subprocess: { processId: CHILD_ID, versionBinding: "latest-at-spawn", contractRef: "sig_3", inputMapping: {}, outputMapping: {} },
+    paths: [{ id: "path_1", to: "step_b", trigger: "automatic", guard: { lang: "cel", src: 'child.data.status == "approved"' } }],
+  } as unknown as DraftStep;
+  const processes = [{ processId: CHILD_ID, version: 5, definitionHash: "h", key: "credit-check", label: { en: "Credit check" }, baseLocale: "en", publishedAt: "2026-07-01T00:00:00.000Z" }];
+
+  it("rewrites the guard, writes the new signature and says what moved", () => {
+    const draft = draftWith(structuredClone(callStep));
+    const view = callView(callStep.subprocess as never, calls, "Credit check");
+    expect(view?.command?.state).toBe("ready");
+    const { plan, text } = planCommand(draft, "step_call", view!.command as never);
+    const mutate: Mutate = (recipe) => recipe(draft);
+    mutate((d) => applyAdoption(d, "step_call", plan));
+
+    const written = (draft.workflow as any).steps[0];
+    expect(written.paths[0].guard.src).toBe('child.data.state == "approved"');
+    expect(written.subprocess.contractRef).toBe("sig_5");
+    expect(text).toBe("This step now calls version 5. Updated 1 condition.");
+    expect(callView(written.subprocess, calls, "Credit check")?.line.text).toBe("Calls version 5, the newest version of “Credit check”.");
+  });
+
+  it("renders the page with the command armed from the context's calls", () => {
+    const html = renderToStaticMarkup(
+      <DraftContext.Provider value={{ ...contextValue(draftWith(callStep), []), calls }}>
+        <StepPage fields={[]} token="t" processId="proc_x" step={callStep} stepNumber={1} previous={undefined} next={undefined} onSelectStep={() => {}} onRemoveStep={() => {}} navigate={() => {}} processes={processes as never} />
+      </DraftContext.Provider>,
+    );
+    expect(html).toContain("Call the newest version");
+    expect(html).toContain("Calls version 3 of “Credit check”.");
+  });
+
+  it("clears the region when another step opens, since the page remounts per step", () => {
+    const edit = readFileSync(SRC + "screens/EditScreen.tsx", "utf8");
+    expect(edit).toContain('key={pageStep?.id ?? "none"}');
   });
 });
