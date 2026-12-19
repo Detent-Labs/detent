@@ -677,8 +677,9 @@ The disable action SHALL carry a confirmation. That confirmation SHALL state
 that the action blocks the account's next login. It SHALL state that the
 account's open sessions end at their next request, per `jwt-authentication`.
 
-A role assignment SHALL carry the same caveat, for the same reason. The
-affected account's active token keeps the roles it carried at login.
+The roles editor SHALL carry a caveat too. That caveat SHALL state that a role
+edit takes effect at once. It SHALL also name a gap. Pages the account already
+has open keep showing the old areas and controls until it signs in again.
 
 The screen SHALL show each account's manager. It SHALL offer manager editing per
 row, over `PATCH /admin/users/:id/manager`. The control SHALL offer the other
@@ -857,6 +858,13 @@ polling.
 - **AND** it offers the creation form, the password reset and the password
   state save
 - **AND** no control deletes an account, which no route supports
+
+#### Scenario: The roles editor names when a role edit applies
+
+- **WHEN** the operator opens the roles editor on a row
+- **THEN** a caveat states that a role edit takes effect at once
+- **AND** it states that open pages keep showing the old areas and controls
+  until the account signs in again
 
 ### Requirement: The Users screen holds an Accounts view and a Password policy view
 
