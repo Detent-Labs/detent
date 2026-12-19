@@ -5,6 +5,7 @@ import { isDraftViewField, type DraftViewField } from "./view-layout";
 import type { DraftField } from "./fields";
 import { flattenDraftFields } from "./fields";
 import type { EditorIssue } from "./issues";
+import { orphanedValuesByField } from "./choice-comparisons";
 import type { BoolOrExpr } from "../panels/shared/overrideMode";
 
 export type FlagKey = "visible" | "required" | "readonly";
@@ -388,5 +389,32 @@ export function checkUnwrittenTechnicalFields(body: Draft): EditorIssue[] {
     });
   }
 
+  return issues;
+}
+
+/**
+ * A field with a static choice list that some condition compares with a value
+ * no choice stores. One issue per field and value, however many expressions
+ * compare it. Never blocking; reports under the `"view"` source and anchors on
+ * the field's `options`, which the card places in its Choices zone.
+ */
+// ponytail: reads every expression on each draft change through
+// `orphanedValuesByField`. The ceiling is a draft with thousands of
+// expressions. Cache per draft value under `cut-studio-render-cost`.
+export function checkChoiceValuesMissing(body: Draft): EditorIssue[] {
+  const issues: EditorIssue[] = [];
+  const fields = flattenDraftFields(body.fields);
+  for (const [fieldId, values] of orphanedValuesByField(body)) {
+    const label = readerLabel(fields.find((f) => f.id === fieldId), fieldId);
+    for (const value of values.keys()) {
+      issues.push({
+        entityType: "field",
+        entityId: fieldId,
+        source: "view",
+        message: `Field "${label}" is compared with "${value}", which none of its choices stores.`,
+        loc: `fields.${fieldId}.options`,
+      });
+    }
+  }
   return issues;
 }

@@ -270,3 +270,30 @@ describe("runValidation: an unwritten technical field surfaces under the view so
     expect(result.issues.some((i) => i.source === "view" && i.entityId === "field_amount")).toBe(false);
   });
 });
+
+// keep-readers-on-renamed-values: checkChoiceValuesMissing runs under the same
+// guard as the view-flag checks and reports under the "view" source.
+describe("runValidation: a comparison with a value no choice stores", () => {
+  const withGuard = (src: string, mutate?: (b: Draft) => void): Draft => {
+    const body = cleanBody();
+    body.fields = [{ id: "field_status", key: "status", label: { en: "Status" }, type: "string", options: [{ value: "open", label: { en: "Open" } }] }] as unknown as Draft["fields"];
+    const steps = body.workflow!.steps as unknown as Record<string, unknown>[];
+    steps[0] = { id: "step_a", key: "a", label: { en: "A" }, type: "task", paths: [{ id: "path_a", key: "p", label: "P", to: "step_b", trigger: "automatic", guard: { lang: "cel", src } }] };
+    steps.push({ id: "step_b", key: "b", label: { en: "B" }, type: "task", terminal: true });
+    mutate?.(body);
+    return body;
+  };
+  const rows = (body: Draft) => runValidation(body, undefined, {}, {}).issues.filter((i) => i.message.includes("none of its choices stores"));
+
+  it("raises one view issue on the field, located at its options", () => {
+    const found = rows(withGuard('data.status == "held" || data.status == "held"'));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ entityType: "field", entityId: "field_status", source: "view", loc: "fields.field_status.options" });
+  });
+
+  it("raises none for a stored value, an empty string or a data-source field", () => {
+    expect(rows(withGuard('data.status == "open"'))).toHaveLength(0);
+    expect(rows(withGuard('data.status == ""'))).toHaveLength(0);
+    expect(rows(withGuard('data.status == "held"', (b) => ((b.fields![0] as { dataSource?: string }).dataSource = "ds_a")))).toHaveLength(0);
+  });
+});

@@ -58,7 +58,10 @@ function collect(node: CelNode, path: string, out: ChoiceComparison[]): void {
 export function choiceComparisons(src: string, key: string): ChoiceComparison[] {
   if (key === "") return [];
   const ast = parseAst(src);
-  if (!ast || !isCelNode(ast)) return [];
+  return ast && isCelNode(ast) ? comparisonsIn(ast, key) : [];
+}
+
+function comparisonsIn(ast: CelNode, key: string): ChoiceComparison[] {
   const out: ChoiceComparison[] = [];
   collect(ast, `data.${key}`, out);
   return out;
@@ -171,4 +174,37 @@ export function orphanedValues(draft: Draft, fieldId: string): Map<string, numbe
     }
   }
   return counts;
+}
+
+/**
+ * `orphanedValues` for every field at once, keyed by field id. Only a field
+ * with at least one orphaned value has an entry. Each expression is parsed
+ * once, however many fields it reads.
+ */
+// ponytail: walks every expression on each call. The ceiling is a draft with
+// thousands of expressions changing on every keystroke. Cache per draft value
+// under `cut-studio-render-cost`.
+export function orphanedValuesByField(draft: Draft): Map<string, Map<string, number>> {
+  const targets = draftFields(draft).flatMap((field) => {
+    const options = field.options ?? [];
+    if (field.id === undefined || (field.key ?? "") === "" || options.length === 0 || field.dataSource !== undefined) return [];
+    return [{ id: field.id, key: field.key!, stored: new Set(options.map((o) => o.value ?? "")) }];
+  });
+  const result = new Map<string, Map<string, number>>();
+  if (targets.length === 0) return result;
+  for (const site of expressionSites(draft, (src) => targets.some((t) => src.includes(t.key)))) {
+    const ast = parseAst(site.src);
+    if (!ast || !isCelNode(ast)) continue;
+    for (const target of targets) {
+      if (!site.src.includes(target.key)) continue;
+      const values = new Set(comparisonsIn(ast, target.key).map((c) => c.value));
+      for (const value of values) {
+        if (value === "" || target.stored.has(value)) continue;
+        const counts = result.get(target.id) ?? new Map<string, number>();
+        counts.set(value, (counts.get(value) ?? 0) + 1);
+        result.set(target.id, counts);
+      }
+    }
+  }
+  return result;
 }

@@ -13,9 +13,9 @@
 
 ## 2. The check for a value no choice stores
 
-- [ ] 2.1 Add the check of design D3 beside `checkUnwrittenTechnicalFields` in `draft/view-flags.ts`, or in a sibling. It reads 1.3's orphaned values in one pass that parses each expression once. Give it a `ponytail:` comment naming `cut-studio-render-cost`. Push it from `draft/validation.ts::runValidation` under the same guard as the view-flag checks.
-- [ ] 2.2 Add its `LITERAL_RULES` entry in `draft/checkSentence.ts` with a captured value slot, aimed at the field with an aim that carries the value. Add the catalog key `checks.field.choiceValueMissing` to `packages/web/src/i18n/catalogs/studio.ts` with design D3's sentence verbatim.
-- [ ] 2.3 Test the check: one row per field and value. A stored value, a data-source field and an empty string raise none. Add the sentence row to `packages/web/test/studio-checkSentence.test.ts` and the wiring to `packages/web/test/studio-draftValidationLogic.test.ts`. Add a row to `packages/web/test/studio-fieldCheckZone.test.ts` that places the loc in the Choices zone.
+- [x] 2.1 Add the check of design D3 beside `checkUnwrittenTechnicalFields` in `draft/view-flags.ts`, or in a sibling. It reads 1.3's orphaned values in one pass that parses each expression once. Give it a `ponytail:` comment naming `cut-studio-render-cost`. Push it from `draft/validation.ts::runValidation` under the same guard as the view-flag checks.
+- [x] 2.2 Add its `LITERAL_RULES` entry in `draft/checkSentence.ts` with a captured value slot, aimed at the field. Add the catalog key `checks.field.choiceValueMissing` to `packages/web/src/i18n/catalogs/studio.ts` with design D3's sentence verbatim.
+- [x] 2.3 Test the check: one row per field and value. A stored value, a data-source field and an empty string raise none. Add the sentence row to `packages/web/test/studio-checkSentence.test.ts` and the wiring to `packages/web/test/studio-draftValidationLogic.test.ts`. Add a row to `packages/web/test/studio-fieldCheckZone.test.ts` that places the loc in the Choices zone.
 
 ## 3. The inherit and adopt sentences
 

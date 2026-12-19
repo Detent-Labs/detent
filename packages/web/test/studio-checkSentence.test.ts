@@ -8,7 +8,7 @@ import { checkAnswer, checkPlace, checkSentence, literalRuleFor, type CheckPlace
 import { issueText, resolveLoc } from "../src/areas/studio/draft/issues.js";
 import { runValidation } from "../src/areas/studio/draft/validation.js";
 import { checkTarget } from "../src/areas/studio/draft/process-tabs.js";
-import { checkUnwrittenTechnicalFields, checkViewFlags } from "../src/areas/studio/draft/view-flags.js";
+import { checkChoiceValuesMissing, checkUnwrittenTechnicalFields, checkViewFlags } from "../src/areas/studio/draft/view-flags.js";
 import type { Draft } from "../src/areas/studio/draft/types.js";
 import type { PerformedBy } from "../src/areas/studio/draft/performedBy.js";
 import { sectionOfOutputTarget } from "../src/areas/studio/panels/sectionIssues.js";
@@ -203,6 +203,7 @@ const ROWS: readonly Row[] = [
   { key: "checks.field.columnOnChoices", loc: "fields[1].columnMapping", message: "columnMapping needs a dataSource: an inline options array declares no columns", place: "json", holds: "Choice" },
   { key: "checks.field.groupFlag", loc: "fields.field_group.technical", message: "a group field must not declare technical: true", place: "json", holds: "Group" },
   { key: "checks.field.technicalUnwritten", loc: "fields.field_amount.technical", message: 'Field "amount" is technical, and no structural source writes it: it can never hold a value.', place: "fields", holds: "Amount" },
+  { key: "checks.field.choiceValueMissing", loc: "fields.field_amount.options", message: 'Field "amount" is compared with "held", which none of its choices stores.', place: "fields", holds: "held" },
 
   { key: "checks.source.key", loc: "dataSources[0].key", message: BAD_STRING, place: "sources" },
   { key: "checks.source.reservedName", loc: "dataSources[0].key", message: "data source key 'data' collides with a reserved CEL namespace", place: "sources", holds: "customers" },
@@ -757,6 +758,26 @@ describe("runValidation fills the sentence", () => {
     expect(checkSentence(body, flags[1]!)).toBe("“Amount” is required and read-only on “Review”, and nothing fills it, so every submission fails. Under Form, open the form and change it.");
     expect(technical.map((i) => checkAnswer(body, i).key)).toEqual(["checks.field.technicalUnwritten"]);
     expect(checkSentence(body, technical[0]!)).toBe("“Tech” is technical, and nothing fills it, so it never holds a value. Fill it from an action, or clear Technical under More.");
+  });
+});
+
+describe("the stored-value check sentence", () => {
+  it("names the field and the value, and aims at the field card", () => {
+    const guard = { lang: "cel", src: 'data.status == "held"' };
+    const body = {
+      key: "k",
+      label: { en: "Process" },
+      baseLocale: "en",
+      fields: [{ id: "field_s", key: "status", label: { en: "Status" }, type: "string", options: [{ value: "open", label: { en: "Open" } }] }],
+      workflow: { initialStep: "step_a", steps: [{ id: "step_a", key: "a", label: { en: "A" }, type: "task", paths: [{ id: "path_x", key: "x", label: "X", to: "step_a", trigger: "automatic", guard }] }] },
+    } as unknown as Draft;
+    const [issue] = checkChoiceValuesMissing(body);
+    expect(issue!.message).toBe('Field "status" is compared with "held", which none of its choices stores.');
+    const answer = checkAnswer(body, issue!);
+    expect(answer.key).toBe("checks.field.choiceValueMissing");
+    expect(answer.tier).toBe(1);
+    expect(answer.place).toBe("fields");
+    expect(checkSentence(body, issue!)).toBe("A condition compares “Status” with “held”, which none of its choices stores. Fix the condition, or give a choice that stored value.");
   });
 });
 
