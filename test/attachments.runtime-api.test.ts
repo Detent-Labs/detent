@@ -10,7 +10,8 @@ import { publishBody } from "../src/engine/definitions.js";
 import { createRegistry, createDataSourceRegistry } from "../src/engine/registry.js";
 import { createProcessInstance, uploadAttachment, listAttachments, getAttachment, submitAndTransition, CollaborationDisabledError } from "../src/runtime/api.js";
 import { AuthorizationError, ADMIN_ROLE } from "../src/auth/authorize.js";
-import { NotFoundError } from "../src/errors.js";
+import { NotFoundError, RequestShapeError } from "../src/errors.js";
+import { parseMaxInstanceAttachmentBytes } from "../src/runtime/attachments.js";
 import type { ProcessBody, ProcessId, PathId } from "../src/schema/definition.js";
 import type { Actor } from "../src/cel/eval.js";
 import { clearInstanceAudit } from "./audit-cleanup.js";
@@ -265,4 +266,54 @@ test.skipIf(!DB)("getAttachment throws NotFoundError for an attachment belonging
   const instB = await createProcessInstance(PID, starter, dataSourceReg);
   const uploadedOnB = await uploadAttachment(instB.instanceId, candidate, file("belongs to B"), sql);
   await rejectsWith(getAttachment(instA.instanceId, uploadedOnB.id, candidate, sql), NotFoundError);
+});
+
+test("parseMaxInstanceAttachmentBytes defaults to 50 MiB and throws on a value that is not a positive integer, naming the variable", () => {
+  expect(parseMaxInstanceAttachmentBytes(undefined)).toBe(52428800);
+  expect(parseMaxInstanceAttachmentBytes("1024")).toBe(1024);
+  for (const bad of ["50MB", "0", "-1", "1.5", "", "abc"]) {
+    expect(() => parseMaxInstanceAttachmentBytes(bad)).toThrow("MAX_INSTANCE_ATTACHMENT_BYTES");
+  }
+});
+
+async function attachmentCount(instanceId: string): Promise<number> {
+  const rows = (await sql`SELECT COUNT(*)::int AS n FROM instance_attachments WHERE instance_id = ${instanceId}`) as { n: number }[];
+  return rows[0]!.n;
+}
+
+test.skipIf(!DB)("uploadAttachment refuses one byte past the instance ceiling and inserts nothing", async () => {
+  await publishBody(PID, assignedBody(), reg, dataSourceReg);
+  const inst = await createProcessInstance(PID, starter, dataSourceReg);
+  await uploadAttachment(inst.instanceId, candidate, file("123456789"), sql, 10);
+  await rejectsWith(uploadAttachment(inst.instanceId, candidate, file("ab"), sql, 10), RequestShapeError);
+  expect(await attachmentCount(inst.instanceId)).toBe(1);
+});
+
+test.skipIf(!DB)("uploadAttachment accepts an upload that reaches the instance ceiling exactly", async () => {
+  await publishBody(PID, assignedBody(), reg, dataSourceReg);
+  const inst = await createProcessInstance(PID, starter, dataSourceReg);
+  await uploadAttachment(inst.instanceId, candidate, file("123456789"), sql, 10);
+  await uploadAttachment(inst.instanceId, candidate, file("a"), sql, 10);
+  expect(await attachmentCount(inst.instanceId)).toBe(2);
+});
+
+test.skipIf(!DB)("two concurrent uploads that fit alone but not together insert exactly one row", async () => {
+  await publishBody(PID, assignedBody(), reg, dataSourceReg);
+  const inst = await createProcessInstance(PID, starter, dataSourceReg);
+  const results = await Promise.allSettled([
+    uploadAttachment(inst.instanceId, candidate, file("123456"), sql, 10),
+    uploadAttachment(inst.instanceId, candidate, file("abcdef"), sql, 10),
+  ]);
+  expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+  expect(rejected).toHaveLength(1);
+  expect(rejected[0]!.reason).toBeInstanceOf(RequestShapeError);
+  expect(await attachmentCount(inst.instanceId)).toBe(1);
+});
+
+test.skipIf(!DB)("an actor with no relation meets AuthorizationError at a full instance, not RequestShapeError", async () => {
+  await publishBody(PID, assignedBody(), reg, dataSourceReg);
+  const inst = await createProcessInstance(PID, starter, dataSourceReg);
+  await uploadAttachment(inst.instanceId, candidate, file("1234567890"), sql, 10);
+  await rejectsWith(uploadAttachment(inst.instanceId, outsider, file("a"), sql, 10), AuthorizationError);
 });

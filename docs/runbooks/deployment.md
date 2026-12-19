@@ -28,6 +28,7 @@ default is safe for a deployment.
 | `DATA_RETENTION_DAYS` | The age, in days of 24 hours, at which the sweep redacts a terminal instance. A positive integer. | No | Unset, which runs no sweep. | |
 | `LOG_LEVEL` | The emission threshold: `debug`, `info`, `warn` or `error`. | No | `info` | |
 | `MAX_ATTACHMENT_BYTES` | The size bound on one decoded upload. A positive integer. | No | `5242880`, which is 5 MiB. | |
+| `MAX_INSTANCE_ATTACHMENT_BYTES` | The size bound on all attachments of one instance together. A positive integer. | No | `52428800`, which is 50 MiB. | |
 | `ASSIGNMENT_RESOLUTION_TIMEOUT_MS` | The deadline an assignment resolver gets. A positive number. | No | `5000` | |
 | `METRICS_TOKEN` | The bearer token `GET /metrics` needs. An empty value counts as unset. | No | Unset, which leaves `GET /metrics` unregistered. | |
 | `TRUST_PROXY` | `1` reads the caller's address from `X-Forwarded-For`. | No | Unset, which reads the peer address. | `1` without a proxy that overwrites the header. Read "The proxy rule" below first. |
@@ -52,11 +53,12 @@ accepts a locally signed token and an externally signed one together.
 as long as its hash output. The engine stops at start on a shorter one. The
 command `openssl rand -base64 32` prints a key of the right length.
 
-### Two variables stop the engine on a bad value
+### Three variables stop the engine on a bad value
 
-`DATA_RETENTION_DAYS` and `MAX_ATTACHMENT_BYTES` each need a positive integer.
+`DATA_RETENTION_DAYS`, `MAX_ATTACHMENT_BYTES` and `MAX_INSTANCE_ATTACHMENT_BYTES`
+each need a positive integer.
 A value that is not one stops the engine at start, and names the variable.
-Neither one keeps its default in silence. A mistyped retention value governs
+None of them keeps its default in silence. A mistyped retention value governs
 an irreversible delete. An operator must learn about that at once.
 
 `ASSIGNMENT_RESOLUTION_TIMEOUT_MS` and `LOG_LEVEL` differ. Each one keeps its

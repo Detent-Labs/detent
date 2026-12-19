@@ -1427,6 +1427,25 @@ test.skipIf(!DB)("POST /instances/:instanceId/attachments accepts a MIME type ca
   expect(((await res.json()) as { contentType: string }).contentType).toBe("image/svg+xml");
 });
 
+test.skipIf(!DB)("POST /instances/:instanceId/attachments past the instance ceiling maps to 400 request-shape and keeps the stored rows", async () => {
+  const PID = pid("proc_http_attachment_instance_ceiling");
+  await publishBody(PID, assignedBody(), reg, dataSourceReg);
+  const created = (await (await fetch(jsonReq(`http://x/processes/${PID}/instances`, "POST", user1))).json()) as { instanceId: string };
+  await sql`
+    INSERT INTO instance_attachments (id, instance_id, actor_id, filename, content_type, size_bytes, data)
+    VALUES ('attachment_ceiling_fill', ${created.instanceId}, 'user_1', 'fill.bin', 'application/octet-stream', 52428800, ${Buffer.from("x")})
+  `;
+  const dataBase64 = Buffer.from("a").toString("base64");
+  const res = await fetch(
+    jsonReq(`http://x/instances/${created.instanceId}/attachments`, "POST", user1, { filename: "a.txt", contentType: "text/plain", dataBase64 }),
+  );
+  expect(res.status).toBe(400);
+  const body = (await res.json()) as { error: { type: string } };
+  expect(body.error.type).toBe("request-shape");
+  const rows = (await sql`SELECT COUNT(*)::int AS n FROM instance_attachments WHERE instance_id = ${created.instanceId}`) as { n: number }[];
+  expect(rows[0]!.n).toBe(1);
+});
+
 test("parseMaxAttachmentBytes throws on a value that is not a positive integer, naming the variable", () => {
   for (const bad of ["5MB", "0", "-1", "1.5", "", "abc"]) {
     expect(() => parseMaxAttachmentBytes(bad)).toThrow("MAX_ATTACHMENT_BYTES");

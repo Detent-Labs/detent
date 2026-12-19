@@ -6,7 +6,7 @@
 import type { SQL } from "bun";
 import { sql } from "../engine/store.js";
 import type { Actor } from "../cel/eval.js";
-import { NotFoundError } from "../errors.js";
+import { NotFoundError, RequestShapeError } from "../errors.js";
 import type { InstanceId } from "../schema/definition.js";
 import {
   DEFAULT_RECORD_LIMIT,
@@ -32,20 +32,47 @@ export type InstanceAttachment = {
   createdAt: string;
 };
 
+const DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+/**
+ * `MAX_INSTANCE_ATTACHMENT_BYTES`, read once at module load. A set-but-invalid
+ * value throws instead of resolving to `NaN`, since every comparison against
+ * `NaN` is false and a mistyped ceiling would remove the bound. Follows
+ * `parseMaxAttachmentBytes` in `http/routes.ts`.
+ *
+ * Exported for the test that asserts the throw.
+ */
+export function parseMaxInstanceAttachmentBytes(
+  raw: string | undefined = process.env.MAX_INSTANCE_ATTACHMENT_BYTES,
+): number {
+  if (raw === undefined) return DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES;
+  const bytes = Number(raw);
+  if (!Number.isInteger(bytes) || bytes <= 0) {
+    throw new Error(`MAX_INSTANCE_ATTACHMENT_BYTES must be a positive integer, got '${raw}'`);
+  }
+  return bytes;
+}
+const MAX_INSTANCE_ATTACHMENT_BYTES = parseMaxInstanceAttachmentBytes();
+
 /**
  * Upload a file attachment to an instance. Uses `loadInstanceForActor`'s
  * visibility rule, the same one `postComment` applies.
  *
  * `data` and `sizeBytes` are trusted as already decoded and checked against
- * the configured size cap by the caller (the HTTP wrapper): the same
- * division of labour `postComment` already applies to `text`. This function
- * performs no independent decoding and no independent size check.
+ * the per-file cap by the caller (the HTTP wrapper), as `postComment` does for
+ * `text`. This function performs no decoding and no per-file size check.
+ *
+ * It does check the instance's total. After the visibility and collaboration
+ * checks, one transaction locks the instance row, compares the stored bytes
+ * plus `sizeBytes` against `ceiling` in SQL, and inserts. Past the ceiling it
+ * throws `RequestShapeError` and inserts nothing. The lock makes two
+ * concurrent uploads count each other.
  */
 export async function uploadAttachment(
   instanceId: InstanceId,
   actor: Actor,
   attachment: { filename: string; contentType: string; data: Uint8Array; sizeBytes: number },
   db: SQL = sql,
+  ceiling: number = MAX_INSTANCE_ATTACHMENT_BYTES,
 ): Promise<InstanceAttachment> {
   const { instance, body } = await loadInstanceForActor(instanceId, actor, db);
   const step = findStep(body, instance.currentStepId as string);
@@ -53,11 +80,21 @@ export async function uploadAttachment(
     throw new CollaborationDisabledError(instance.instanceId, "attachments");
   }
   const id = `attachment_${crypto.randomUUID()}`;
-  const rows = (await db`
-    INSERT INTO instance_attachments (id, instance_id, actor_id, filename, content_type, size_bytes, data)
-    VALUES (${id}, ${instance.instanceId}, ${actor.id}, ${attachment.filename}, ${attachment.contentType}, ${attachment.sizeBytes}, ${Buffer.from(attachment.data)})
-    RETURNING id, instance_id, actor_id, filename, content_type, size_bytes, created_at
-  ` as unknown) as { id: string; instance_id: string; actor_id: string; filename: string; content_type: string; size_bytes: number; created_at: Date }[];
+  const rows = await db.begin(async (tx) => {
+    await tx`SELECT 1 FROM instances WHERE instance_id = ${instance.instanceId} FOR UPDATE`;
+    const fit = (await tx`
+      SELECT COALESCE(SUM(size_bytes), 0) + ${attachment.sizeBytes} <= ${ceiling} AS fits
+      FROM instance_attachments WHERE instance_id = ${instance.instanceId}
+    ` as unknown) as { fits: boolean }[];
+    if (!fit[0]!.fits) {
+      throw new RequestShapeError(`attachments on instance '${instance.instanceId}' would exceed the ${ceiling}-byte instance limit`);
+    }
+    return (await tx`
+      INSERT INTO instance_attachments (id, instance_id, actor_id, filename, content_type, size_bytes, data)
+      VALUES (${id}, ${instance.instanceId}, ${actor.id}, ${attachment.filename}, ${attachment.contentType}, ${attachment.sizeBytes}, ${Buffer.from(attachment.data)})
+      RETURNING id, instance_id, actor_id, filename, content_type, size_bytes, created_at
+    ` as unknown) as { id: string; instance_id: string; actor_id: string; filename: string; content_type: string; size_bytes: number; created_at: Date }[];
+  });
   const row = rows[0]!;
   return {
     id: row.id,
