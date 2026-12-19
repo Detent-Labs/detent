@@ -656,7 +656,7 @@ export function StepPage({
   const developerRef = useRef<HTMLDetailsElement | null>(null);
   // The subprocess section's result region and the select the focus returns to.
   // The page remounts per step, so another step starts with the region empty.
-  const [adoption, setAdoption] = useState<{ text: string; write: number } | undefined>(undefined);
+  const [adoption, setAdoption] = useState<{ text: string; write: number; processId: string; contractRef: string } | undefined>(undefined);
   const bindingRef = useRef<HTMLSelectElement | null>(null);
 
   const index = steps.findIndex((s) => s.id === step?.id);
@@ -744,9 +744,12 @@ export function StepPage({
     const processInfo = processes.find((p) => p.processId === processId);
     const command = callView(callSpec, calls, processInfo ? processLabel(processInfo, contentLocale) : undefined)?.command;
     if (!stepId || command?.state !== "ready") return;
+    // The reducer runs the recipe later, so the sentence reads the draft the
+    // press saw. The recipe plans again on the draft it receives, so a second
+    // run applies a plan made from its own input.
     const { plan, text } = planCommand(draft, stepId, command);
-    mutate((d) => applyAdoption(d, stepId, plan));
-    setAdoption((prev) => ({ text, write: (prev?.write ?? 0) + 1 }));
+    mutate((d) => applyAdoption(d, stepId, planCommand(d, stepId, command).plan));
+    setAdoption((prev) => ({ text, write: (prev?.write ?? 0) + 1, processId: processId!, contractRef: plan.contractRef }));
     bindingRef.current?.focus();
   };
 

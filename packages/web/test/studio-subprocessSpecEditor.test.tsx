@@ -7,7 +7,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
-import { bindingSwitch } from "../src/areas/studio/panels/subprocessCall.js";
+import { adoptionSentence, bindingSwitch } from "../src/areas/studio/panels/subprocessCall.js";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SubprocessSpecEditor } from "../src/areas/studio/panels/SubprocessSpecEditor.js";
 import { studioCatalog, type CatalogKey } from "../src/i18n/catalogs/studio.js";
@@ -325,7 +325,7 @@ const callsOf = (versions: Calls["versions"][string], bodies: Calls["bodies"] = 
 const READY = (...vs: ReturnType<typeof versionOf>[]) => ({ status: "ready" as const, versions: vs });
 const BODY = { status: "ready" as const, body: { fields: [], contract: { outputFields: [] } } };
 
-function renderCalls(spec: Parameters<typeof SubprocessSpecEditor>[0]["value"], calls: Calls | undefined, adoption?: { text: string; write: number }): string {
+function renderCalls(spec: Parameters<typeof SubprocessSpecEditor>[0]["value"], calls: Calls | undefined, adoption?: { text: string; write: number; processId: string; contractRef: string }): string {
   return renderToStaticMarkup(
     <SubprocessSpecEditor
       value={spec}
@@ -436,9 +436,47 @@ describe("the result region", () => {
     const calls = callsOf(READY(versionOf(5)));
     const empty = renderCalls(LATEST(SIG(5)), calls);
     expect(empty).toMatch(/<p role="status" aria-live="polite"[^>]*><\/p>/);
-    const full = renderCalls(LATEST(SIG(5)), calls, { text: "This step now calls version 5. Updated 1 condition.", write: 1 });
+    const full = renderCalls(LATEST(SIG(5)), calls, { text: "This step now calls version 5. Updated 1 condition.", write: 1, processId: CHILD, contractRef: SIG(5) });
     expect(full).toMatch(/<p role="status" aria-live="polite"[^>]*><span>This step now calls version 5\. Updated 1 condition\.<\/span><\/p>/);
   });
+});
+
+describe("a result sentence that no longer holds", () => {
+  const calls = callsOf(READY(versionOf(5)));
+  const said = { text: "This step now calls version 5.", write: 1, processId: CHILD, contractRef: SIG(5) };
+  const region = /<p role="status" aria-live="polite"[^>]*><\/p>/;
+
+  it("stays for the process and signature the press wrote", () => {
+    expect(renderCalls(LATEST(SIG(5)), calls, said)).toContain("This step now calls version 5.");
+  });
+
+  it("empties, with the region still in the DOM, once the signature changes", () => {
+    expect(renderCalls(LATEST("typed"), calls, said)).toMatch(region);
+  });
+
+  it("empties once another process is called", () => {
+    const other = PROCESSES[1]!.processId;
+    expect(renderCalls({ ...LATEST(SIG(5)), processId: other as never }, calls, said)).toMatch(region);
+  });
+});
+
+describe("the adoption sentence", () => {
+  const plan = (moved: number, stale: number) => ({ moved, stale, contractRef: "x", sources: [] });
+  const rows: [string, boolean, number, number, string][] = [
+    ["moved 0", false, 0, 0, "This step now calls version 5. No condition needed a change."],
+    ["moved 1", false, 1, 0, "This step now calls version 5. Updated 1 condition."],
+    ["moved 2", false, 2, 0, "This step now calls version 5. Updated 2 conditions."],
+    ["from none", true, 0, 0, "This step now calls version 5."],
+    ["from none, count ignored", true, 3, 0, "This step now calls version 5."],
+    ["stale 1", false, 0, 1, "This step now calls version 5. No condition needed a change. 1 condition reads a value version 5 does not give back."],
+    ["moved 2, stale 2", false, 2, 2, "This step now calls version 5. Updated 2 conditions. 2 conditions read a value version 5 does not give back."],
+    ["from none, stale 1", true, 0, 1, "This step now calls version 5. 1 condition reads a value version 5 does not give back."],
+  ];
+  for (const [name, fromNone, moved, stale, expected] of rows) {
+    it(`reads ${name}`, () => {
+      expect(adoptionSentence(5, plan(moved, stale), fromNone)).toBe(expected);
+    });
+  }
 });
 
 describe("the Developer view", () => {
