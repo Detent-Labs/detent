@@ -46,7 +46,7 @@
 - [ ] 6.1 Run `bun run typecheck`, `bun run lint` and `bun run build` in the devcontainer. Verify each exits 0.
 - [ ] 6.2 Run the full `bun test` suite with `DATABASE_URL` set, in the foreground, and verify 0 fail with no skip-floor or pass-floor breach.
 - [ ] 6.3 Run the prose, whitespace and machine-paths gates on the host over `origin/main..HEAD`, and verify each exits 0.
-- [ ] 6.4 Run `OPENSPEC_TELEMETRY=0 openspec validate harden-server-before-1-0 --strict` on the host. Verify its only warning is the inherited length of the MODIFIED runtime-api block.
+- [ ] 6.4 Run `OPENSPEC_TELEMETRY=0 openspec validate harden-server-before-1-0 --strict` on the host. Verify its only warnings are the inherited lengths of the three MODIFIED blocks.
 
 ## Workflow follow-up
 
