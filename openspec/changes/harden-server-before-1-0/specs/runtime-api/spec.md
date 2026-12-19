@@ -5,7 +5,7 @@
 
 ### Requirement: Upload an attachment to an instance through the runtime API
 
-`uploadAttachment(instanceId, actor, { filename, contentType, data, sizeBytes }, db?)` SHALL apply the same
+`uploadAttachment(instanceId, actor, { filename, contentType, data, sizeBytes }, db?, ceiling?)` SHALL apply the same
 visibility rule `postComment` applies (`loadInstanceForActor`), including
 its test-instance narrowing. That rule admits `system:admin`, a live
 claimant, or an eligible candidate on the current step. It also admits a
@@ -23,7 +23,8 @@ the caller against the per-file limit.
 
 `uploadAttachment` performs no independent decoding and no per-file size
 check. It SHALL check the instance's total, as the requirement "An
-instance's attachments stay under a total byte ceiling" states.
+instance's attachments stay under a total byte ceiling" states. The argument
+`ceiling` defaults to the deployment's instance ceiling.
 
 An actor failing the visibility rule SHALL receive an
 `AuthorizationError`. This is the same error `postComment` raises for an
