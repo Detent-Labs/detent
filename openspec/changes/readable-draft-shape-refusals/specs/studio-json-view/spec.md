@@ -38,32 +38,65 @@ author's words.
 - **THEN** the issue list prints `workflow.steps` once
 - **AND** the row reads "This needs a list in square brackets: [ ]."
 
+## REMOVED Requirements
+
+<!-- antislop: allow synonym-rotation -->
+<!-- Why: a REMOVED heading must match the base requirement's name word for word. -->
+### Requirement: The JSON surface renders from compiled styles
+
+**Reason**: The surface's input and refusal list take a new layout on purpose
+(readable-draft-shape-refusals).
+
+**Migration**: See the added requirement on the compiled styles of the JSON
+surface and its refusal parts.
+
 ## ADDED Requirements
+
+<!-- antislop: allow synonym-rotation -->
+<!-- Why: the name follows the removed base requirement it replaces. -->
+### Requirement: The JSON surface and its refusal parts render from compiled styles
+
+`panels/JsonView.tsx`, `panels/shared/DraftShapeIssueList.tsx` and
+`panels/shared/DraftTextInput.tsx` SHALL compile from typed StyleX style
+objects that read `form-ui/tokens.stylex`. No stylesheet class SHALL style
+them.
+
+#### Scenario: The three files read the tokens
+
+- **WHEN** the web build compiles the JSON surface
+- **THEN** each of the three files reads its colors, faces and spaces from
+  `form-ui/tokens.stylex`
 
 ### Requirement: A refused Apply lists its issues above the input
 
-A refused Apply SHALL list its issues above the input, under any Fix
-note. A count sentence SHALL lead the list in a live region that announces each
-refusal, a repeated one too. While issues stand, the input SHALL carry
-`aria-invalid` and `aria-describedby` naming the list. The focus SHALL stay on
-Apply. With no issue, no list SHALL stand there.
+A refused Apply SHALL list its issues above the input, under any Fix note. This
+issue list is the inline error that the other requirements of this capability
+name. When the list's head stands above the viewport, the refusal SHALL scroll
+it into view. With no issue, no list SHALL stand there.
 
 #### Scenario: A refusal fits a phone
 
 - **WHEN** the developer applies `"steps": {}` inside `workflow` in a 375 by 667
   window
-- **THEN** the count sentence and the first row stand in view without scrolling
+- **THEN** the count sentence and the first row stand in view
+
+#### Scenario: No issue means no list
+
+- **WHEN** the JSON surface opens on a well-shaped draft
+- **THEN** neither an issue list nor a count sentence stands above the input
+
+### Requirement: The issue list announces each refusal
+
+A count sentence SHALL lead the list in a live region that announces each
+refusal, a repeated one too. While issues stand, the input SHALL carry
+`aria-invalid` and `aria-describedby` naming the list. The focus SHALL stay on
+Apply.
 
 #### Scenario: A repeated refusal announces again
 
 - **WHEN** the developer presses Apply twice on the same malformed text
 - **THEN** the live region announces the count both times
 - **AND** the focus stays on Apply
-
-#### Scenario: No issue means no list
-
-- **WHEN** the JSON surface opens on a well-shaped draft
-- **THEN** neither an issue list nor a count sentence stands above the input
 
 ### Requirement: Each issue reads in the author's words
 
@@ -87,9 +120,10 @@ parser's own text inside the sentence.
 
 Each path SHALL be a button. A press SHALL focus the input and select the path's
 place in the text. That place is a key's name, or an array element's first
-token. When the
-text no longer holds the whole path, the selection SHALL go to the deepest part
-it still holds. The input SHALL scroll the selection into view.
+token. When part of the path is gone from the text, the selection SHALL go to
+the deepest part left. The input SHALL scroll the selection into view.
+A row for unparsed text SHALL carry a line and column button when the parser
+names a place.
 
 #### Scenario: A press selects the key
 
@@ -102,6 +136,12 @@ it still holds. The input SHALL scroll the selection into view.
 - **WHEN** the developer deletes the `steps` key and then presses
   `workflow.steps`
 - **THEN** the selection covers `"workflow"`
+
+#### Scenario: A press on a line and column selects that character
+
+- **WHEN** Apply stops on text whose parser names a line and a column, and the
+  developer presses that row's button
+- **THEN** the selection covers the character there
 
 ### Requirement: The issue list stays after an edit
 
@@ -118,11 +158,13 @@ Apply SHALL replace the list, or remove it when the text passes.
 
 ### Requirement: The JSON input grows with its text
 
-The input SHALL hold at least 12 rows. It SHALL grow with its text up to 70% of
-the viewport height, then scroll. A browser that cannot size a field to its
+The input SHALL hold at least 12 rows. It SHALL grow with its text up to a cap,
+then scroll. The cap is the viewport height less the header stack and the
+list's head. A browser that cannot size a field to its
 content SHALL keep 12 rows and scroll.
 
 #### Scenario: A long body stops at the cap
 
-- **WHEN** the JSON surface opens on a draft of 300 lines
-- **THEN** the input stands no taller than 70% of the viewport height
+- **WHEN** Apply stops on a draft of 300 lines in a 375 by 667 window
+- **THEN** the list's count, the input and Apply stand in one 375 by 667
+  viewport
