@@ -2545,7 +2545,9 @@ browser drives, which those two files cannot observe.
 Source: `keep-readers-on-renamed-values` task 5.5.
 
 Open a draft with a field `status` of kind "One choice" and a way out whose
-guard reads `data.status == "open"`. Open `/edit/fields` and select `status`.
+guard reads `data.status == "open"`. That guard stands on the initial step,
+whose ways out all happen by themselves. Open `/edit/fields` and select
+`status`.
 
 Rename the choice that stores `open` to "Under review". Pass: the guard reads
 `data.status == "under_review"` on the JSON surface. The line under the label
@@ -2568,9 +2570,9 @@ the line under the label ends with "1 condition already compared with this
 value, so it now compares with the choice “Under review”." The name stands in
 curly quotes.
 
-Commit a new Stored value on a choice that a guard compares with. Pass: the
-guard's literal now holds the new value on the JSON surface. The line reads
-"Updated 1 condition."
+Add a choice and one guard that compares with its value. Commit a new Stored
+value on that choice. Pass: the guard's literal now holds the new value on the
+JSON surface. The line reads "Updated 1 condition."
 
 Switch the content locale to one that is not the base locale. Give the choice a
 name in that locale, then repeat the adopting commit. Pass: the sentence names

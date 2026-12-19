@@ -2503,8 +2503,8 @@ HARDEN tag is local to this section.
 
 ## Open from keep-readers-on-renamed-values (needs its own OpenSpec change)
 
-The change closed four findings. It left one stale premise in a live spec.
-The READERS tag is local to this section.
+The change closed four findings. It left one stale premise in a live spec, and
+its browser check found three gaps. The READERS tag is local to this section.
 
 - **READERS-1: the checks rail says the engine applies no `default`.** The live
   requirement "The rail reports an unwritten technical field" in
@@ -2520,6 +2520,34 @@ The READERS tag is local to this section.
   Upgrade entry: decide whether a `default` exempts a technical field. Then
   align the requirement and the check, with the Read by section's writer
   rule from this change.
+
+- **READERS-2: a choice rename announces and rewrites on every keystroke.**
+  The Name input of a choice commits per keystroke, as the field label does.
+  Typing "Under review" gave 11 announcements in the rewrite line's polite
+  region. Each partial value moved the guard's literal on the way. The final
+  draft is right. Risk (Medium): a screen reader user hears a stream of counts.
+
+  Upgrade entry: commit the derived value on blur, as the "Stored value" input
+  does, or announce only after a typing pause.
+
+- **READERS-3: an advisory check shows in the refusal tone on the field card.**
+  The new "Worth a look" check prints in slate on the Checks tab. The field
+  card's Choices heading and the entity rail badge show it in red.
+  `CardSection` and `EntityTabs` ignore the severity, which predates this
+  change. Risk (Low): the card overstates a hint as a blocker.
+
+  Upgrade entry: pass the severity to both, and pick the tone from it. The
+  badge's accessible name "1 issues" (`EntityTabs.tsx`) needs its plural there
+  too.
+
+- **READERS-4: a commit in the Choices Developer view confirms off screen.**
+  The rewrite line stands under the field's label, as design D7 places it. At
+  1280 by 720 it sits 242px above the visible area after a "Stored value"
+  commit. The polite region still announces. Risk (Low): a sighted author sees
+  no confirmation.
+
+  Upgrade entry: repeat the sentence beside the Choices zone, or scroll the
+  line into view on commit.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 

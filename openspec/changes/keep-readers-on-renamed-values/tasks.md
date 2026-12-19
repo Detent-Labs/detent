@@ -41,7 +41,7 @@
 
 ## 6. Browser check
 
-- [ ] 6.1 On the production build, run the browser-checks entry of 5.5 on a seeded process. Run it in the Catalog view and on the Checks tab. Run `/impeccable critique` and `/impeccable audit` on the field card and on the Checks tab, in one context. Record the results in the PR description.
+- [x] 6.1 On the production build, run the browser-checks entry of 5.5 on a seeded process. Run it in the Catalog view and on the Checks tab. Run `/impeccable critique` and `/impeccable audit` on the field card and on the Checks tab, in one context. Record the results in the PR description.
 
 ## 7. Verification
 
