@@ -170,13 +170,12 @@ reads that message rather than guessing.
 A written grant SHALL take effect on the next gated call, with no restart and
 no re-login. A revoked grant SHALL refuse on the next gated call.
 
-The engine SHALL NOT cache a grant across requests. A token carries
-`Actor.roles`, so that array stays subject to the token's lifetime.
-`jwt-authentication` already states as much. The grant itself does not.
+The engine SHALL NOT cache a grant across requests. A grant rides in no token,
+so nothing stale holds it.
 
-That differs on purpose from a role change on an account. The
-`admin-user-management` capability states that a role change does not reach an
-already-issued token. A grant rides in no token, so nothing stale holds it.
+A role change on a local account reaches the next request the same way. The
+`admin-user-management` capability states that rule. A token from an external
+issuer keeps the roles its claim carries until it expires.
 
 #### Scenario: A fresh grant admits at once
 

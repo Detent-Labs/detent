@@ -539,57 +539,6 @@ word. `ROADMAP.md` carries stage-by-stage status.
     200% zoom on a desktop window is no phone width.
 - **SEC-5 (closed as `postgres-login-rate-limit`)**: see
   `docs/decisions-archive.md`.
-- **SEC-6: no ceiling on an instance's total attachment bytes.**
-  `MAX_ATTACHMENT_BYTES` bounds one upload, 5 MiB by default
-  (`src/http/routes.ts:86`, enforced at `:369`). `uploadAttachment`
-  (`src/runtime/attachments.ts:44`) inserts the row without an aggregate. Risk: one
-  credentialed actor can grow an instance's stored bytes without bound. The
-  review puts this storage bound ahead of a general rate limit: one aggregate
-  query at the existing enforcement point.
-
-  Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
-  before 1.0. Shape: a new variable `MAX_INSTANCE_ATTACHMENT_BYTES`. One
-  `SUM` inside `uploadAttachment`'s transaction, under the instance row
-  lock, so two concurrent uploads cannot both pass. Over the limit answers
-  the same status as the per-file limit, 400 today (`RequestShapeError`,
-  `src/http/routes.ts:370`, mapped at `src/http/errors.ts:93`). Follow-up
-  change: `instance-attachment-byte-ceiling`.
-- **SEC-9: a role reduction waits for the issued token to expire.**
-  `src/auth/jwt.ts:170-177` checks `isActiveAccount` on every locally issued
-  token and reads roles from the token's own claim, and the comment there
-  points at the `admin-user-management` spec. Disabling an account ends its
-  session at the next request, while removing one role leaves the old set
-  effective until expiry, up to eight hours. Risk (Low): an operator who
-  revokes `system:admin` from an account that stays active waits for that
-  expiry.
-
-  The per-request check, `isLiveSession` (`src/auth/users.ts:285`), reads the
-  account's `disabled` flag and its session cutoff. Re-enabling the account
-  therefore revives the old token with its old roles. One zero-code method is
-  to keep the account disabled until its last issued token expires, up to
-  eight hours, and then re-enable it. The next login issues the reduced set.
-  A second method is an operator's password write, which ends the account's
-  sessions at once. Neither method sits in an operator document today.
-
-  Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
-  before 1.0. Shape: for a token this engine issued, the per-request
-  account read returns the roles too and replaces the token's claim; a
-  token from an external issuer keeps its own. This reverses the
-  `admin-user-management` rule "A role change does not reach an
-  already-issued token." Follow-up change: `live-roles-for-local-tokens`.
-- **`initSchema` takes no lock at startup.** `initSchema`
-  (`src/engine/store.ts:76`) runs its `CREATE ... IF NOT EXISTS` statements
-  with no lock, and the server calls it at startup
-  (`src/http/server.ts:970`). Two processes that start together against a
-  new or upgraded schema can race on those statements. One process that
-  finishes startup first leaves the others no table to add. The runbook's
-  "Running more than one engine process" section names the workaround
-  today: start one process first, then start the rest only after it
-  reports ready.
-
-  Decided 2026-09-23 (change `decide-security-findings-before-1-0`): build
-  before 1.0. Shape: an advisory lock around `initSchema`, which retires
-  that runbook rule.
 - **Service operations bind by copy.** The owner decided this on 2026-12-17.
   Predictability outranks fix propagation.
 
@@ -2552,6 +2501,41 @@ review found one path it left open. The DEGRADED tag is local to this section.
 
   Upgrade entry: route those load failures through the reader check, or
   answer them after the authority check. The fix belongs to `runtime-api`.
+
+## Open from harden-server-before-1-0 (needs its own OpenSpec change)
+
+The change closed three findings. It left two gaps in the web UI. The
+HARDEN tag is local to this section.
+
+- **HARDEN-1: the Task screen hides both attachment limits.** A 400
+  `request-shape` answers an upload past `MAX_ATTACHMENT_BYTES` and one past
+  `MAX_INSTANCE_ATTACHMENT_BYTES`. `describeError` in
+  `packages/web/src/areas/app/errors.ts` has no case for it. The participant
+  Task screen (`packages/web/src/areas/app/screens/TaskScreen.tsx`) then prints
+  the generic "Something went wrong". The participant cannot tell a full
+  instance from a failed upload.
+
+  Owner ruling 2026-12-19: this change stays server work. Risk (Low): a
+  participant retries an upload that can never pass.
+
+  Upgrade entry: one UI change for `end-user-app`. It adds a sentence for
+  each limit and the catalog keys in en and de.
+
+- **HARDEN-2: the web shell keeps the login-time roles.** The shell reads the
+  roles from the login response. The server now reads them from the account on
+  every request. After a role removal, four sites still offer what the server
+  refuses with 403:
+  - the account menu's area switch (`shell/Chrome.tsx`)
+  - the route guard (`shell/App.tsx`)
+  - the studio area's nav (`areas/studio/root.tsx`)
+  - the process list's controls (`areas/studio/screens/ProcessesScreen.tsx`)
+
+  Owner ruling 2026-12-19: this change leaves the shell alone. The roles
+  editor's caveat tells the operator about the gap. Risk (Low): the server
+  refuses every action, so a stale menu grants nothing.
+
+  Upgrade entry: refresh the roles from the server on each route change or
+  after a 403. The fix belongs to `unified-shell`.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 

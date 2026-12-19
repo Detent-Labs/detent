@@ -28,6 +28,7 @@ default is safe for a deployment.
 | `DATA_RETENTION_DAYS` | The age, in days of 24 hours, at which the sweep redacts a terminal instance. A positive integer. | No | Unset, which runs no sweep. | |
 | `LOG_LEVEL` | The emission threshold: `debug`, `info`, `warn` or `error`. | No | `info` | |
 | `MAX_ATTACHMENT_BYTES` | The size bound on one decoded upload. A positive integer. | No | `5242880`, which is 5 MiB. | |
+| `MAX_INSTANCE_ATTACHMENT_BYTES` | The size bound on all attachments of one instance together. A positive integer. | No | `52428800`, which is 50 MiB. | |
 | `ASSIGNMENT_RESOLUTION_TIMEOUT_MS` | The deadline an assignment resolver gets. A positive number. | No | `5000` | |
 | `METRICS_TOKEN` | The bearer token `GET /metrics` needs. An empty value counts as unset. | No | Unset, which leaves `GET /metrics` unregistered. | |
 | `TRUST_PROXY` | `1` reads the caller's address from `X-Forwarded-For`. | No | Unset, which reads the peer address. | `1` without a proxy that overwrites the header. Read "The proxy rule" below first. |
@@ -47,16 +48,19 @@ The engine reads three authentication variables, and needs one of the three.
 It stops at start when a deployment configures none. It names what is missing.
 `AUTH_JWT_SECRET` and `AUTH_ISSUERS` may both hold a value. The engine then
 accepts a locally signed token and an externally signed one together.
+A role change on a local account applies at that account's next request. A
+token from an `AUTH_ISSUERS` issuer keeps its roles claim until it expires.
 
 `AUTH_JWT_SECRET` must encode to at least 32 bytes. HS256 needs a key at least
 as long as its hash output. The engine stops at start on a shorter one. The
 command `openssl rand -base64 32` prints a key of the right length.
 
-### Two variables stop the engine on a bad value
+### Three variables stop the engine on a bad value
 
-`DATA_RETENTION_DAYS` and `MAX_ATTACHMENT_BYTES` each need a positive integer.
+`DATA_RETENTION_DAYS`, `MAX_ATTACHMENT_BYTES` and `MAX_INSTANCE_ATTACHMENT_BYTES`
+each need a positive integer.
 A value that is not one stops the engine at start, and names the variable.
-Neither one keeps its default in silence. A mistyped retention value governs
+None of them keeps its default in silence. A mistyped retention value governs
 an irreversible delete. An operator must learn about that at once.
 
 `ASSIGNMENT_RESOLUTION_TIMEOUT_MS` and `LOG_LEVEL` differ. Each one keeps its
@@ -151,20 +155,24 @@ process keeps state the engine enforces. The login rate-limit windows live in
 the tenant's `login_attempts` table. A second process or a restart changes no
 threshold the engine enforces.
 
-Start one process before the others on a new database. Do the same after
-an upgrade that adds a table or an index. Start the rest only after the
-first one reports ready. Readiness is what `GET /readyz` reports. The
-startup schema step takes no lock. Two processes that run it together
-can fail.
+Processes may start together, on a new database and after an upgrade.
+The startup schema step takes a database lock. Only one process runs it at
+a time. The others wait, then find the schema in place. Readiness is what
+`GET /readyz` reports.
+
+The wait has no timeout. A process hung in the schema step keeps the lock.
+It blocks every later start until you stop that process. The engine must
+connect to Postgres directly or through a session-mode pooler. A
+transaction-mode pooler breaks the session lock.
 
 The schema step creates missing tables and indexes only. It does not add
 a column to an existing table. For a database that predates a column,
 drop it, then seed or provision it again.
 
 In SaaS mode, with `TENANT_CONTROL_PLANE_URL` set, the server builds no
-schema at startup (`src/http/server.ts:940`). The provisioning command
-builds each tenant's schema instead. The startup rule above therefore
-covers a single-tenant start.
+schema at startup (`startHttpServer`). The provisioning command
+builds each tenant's schema instead, under the same lock in that tenant's
+database.
 
 A change that adds process-local state adds its entry here in the same
 commit. A change that moves such state into the database removes the

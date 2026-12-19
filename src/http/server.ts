@@ -25,7 +25,7 @@ import { hasBearer, tenantKeyOf, tenantsByIssuer } from "../auth/jwt.js";
 import { serveWebAsset, resolveWebRoot, isNavigationRequest } from "./static.js";
 import { jwtResolver, type IssuerConfig } from "../auth/jwt.js";
 import { handleLogin } from "../auth/login.js";
-import { isLiveSession } from "../auth/users.js";
+import { liveSessionRoles } from "../auth/users.js";
 import {
   handleCreateInstance,
   handleGetInstanceView,
@@ -430,9 +430,10 @@ export function resolveAuthResolver(
   return jwtResolver({
     localSecret: env.AUTH_JWT_SECRET,
     issuers,
-    // `db` arrives per call: an actor's liveness is a fact of that actor's own
-    // tenant, and a handle bound here would check one directory for every tenant.
-    isActiveAccount: (userId, issuedAt, db) => isLiveSession(userId, issuedAt, db),
+    // `db` arrives per call: an actor's liveness and roles are facts of that
+    // actor's own tenant, and a handle bound here would check one directory
+    // for every tenant.
+    liveAccountRoles: (userId, issuedAt, db) => liveSessionRoles(userId, issuedAt, db),
   });
 }
 
