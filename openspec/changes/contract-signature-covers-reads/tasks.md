@@ -32,8 +32,8 @@
 
 ## 5. The adoption plan
 
-- [ ] 5.1 Add `draft/adoptContract.ts`: a plan and an apply by design D11. The plan reads the rename map, the step's own guards and `outputMapping` values, and the `moved` and `stale` counts. The apply writes the moved sources and `contractRef` in one recipe.
-- [ ] 5.2 Test it in a new `packages/web/test/studio-adoptContract.test.ts`. Cover a renamed key, a swap, a choice literal kept, and a stale read. Cover a key another field took, which counts as stale. Cover an adoption from no version, and another step's guard left alone. Cover a group field left out of the map, and counts taken before the write.
+- [x] 5.1 Add `draft/adoptContract.ts`: a plan and an apply by design D11. The plan reads the rename map, the step's own guards and `outputMapping` values, and the `moved` and `stale` counts. The apply writes the moved sources and `contractRef` in one recipe.
+- [x] 5.2 Test it in a new `packages/web/test/studio-adoptContract.test.ts`. Cover a renamed key, a swap, a choice literal kept, and a stale read. Cover a key another field took, which counts as stale. Cover an adoption from no version, and another step's guard left alone. Cover a group field left out of the map, and counts taken before the write.
 
 ## 6. The check for a value no called choice stores
 
