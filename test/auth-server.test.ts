@@ -7,6 +7,7 @@
  */
 import { TEST_PASSWORD, TEST_PASSWORD_2 } from "./helpers/passwords.js";
 import { test, expect, beforeAll, beforeEach, afterEach, setSystemTime } from "bun:test";
+import { decodeJwt } from "jose";
 import { sql, initSchema } from "../src/engine/store.js";
 import { createUser, setRolesById, setPasswordById } from "../src/auth/users.js";
 import { devHeaderResolver } from "../src/auth/resolve.js";
@@ -171,36 +172,55 @@ test.skipIf(!DB)("with the JWT resolver active, a valid token reaches the route 
   expect(res.status).toBe(200);
 });
 
-// A role granted over PATCH /admin/users/:id/roles reaches the roles claim at
-// the next login only. Token verification does read the account behind a
-// locally issued token now (harden-local-account-sessions), but it reads only
-// whether that account is live: `Actor.roles` still comes from the token's own
-// claim, so an already-issued token keeps the roles it was signed with.
-test.skipIf(!DB)("a token issued before a grant keeps its old roles, and the next login carries the new ones", async () => {
+// Roles come from the account on every request, so a grant or a removal after
+// login applies to a token already issued. The token's own `roles` claim stays
+// what the login wrote.
+function roleTestServer(): { fetch: ReturnType<typeof createServer>; login: (email: string) => Promise<string> } {
   const resolver = resolveAuthResolver({ AUTH_JWT_SECRET: SECRET });
   const fetch = createServer(dataSourceReg, reg, sql, resolver, undefined, SECRET);
-  const login = async (): Promise<string> => {
+  const login = async (email: string): Promise<string> => {
     const res = await fetch(
       new Request("http://x/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: "grantee@example.com", password: TEST_PASSWORD }),
+        body: JSON.stringify({ email, password: TEST_PASSWORD }),
       }),
     );
     return ((await res.json()) as { token: string }).token;
   };
+  return { fetch, login };
+}
+const listUsers = (fetch: ReturnType<typeof createServer>, token: string): Promise<Response> =>
+  fetch(new Request("http://x/admin/users", { headers: { Authorization: `Bearer ${token}` } }));
 
+test.skipIf(!DB)("a role removed after login answers 403 on the already-issued token", async () => {
+  const { fetch, login } = roleTestServer();
+  const { userId } = await createUser("demoted@example.com", TEST_PASSWORD, [ADMIN_ROLE]);
+  const token = await login("demoted@example.com");
+  expect((await listUsers(fetch, token)).status).toBe(200);
+
+  await setRolesById(userId, []);
+
+  expect((await listUsers(fetch, token)).status).toBe(403);
+});
+
+test.skipIf(!DB)("a role granted after login admits the already-issued token", async () => {
+  const { fetch, login } = roleTestServer();
   const { userId } = await createUser("grantee@example.com", TEST_PASSWORD, []);
-  const staleToken = await login();
+  const token = await login("grantee@example.com");
+  expect((await listUsers(fetch, token)).status).toBe(403);
 
   await setRolesById(userId, [ADMIN_ROLE]);
 
-  const stale = await fetch(new Request("http://x/admin/users", { headers: { Authorization: `Bearer ${staleToken}` } }));
-  expect(stale.status).toBe(403);
+  expect((await listUsers(fetch, token)).status).toBe(200);
+});
 
-  const freshToken = await login();
-  const fresh = await fetch(new Request("http://x/admin/users", { headers: { Authorization: `Bearer ${freshToken}` } }));
-  expect(fresh.status).toBe(200);
+test.skipIf(!DB)("the next login's roles claim holds the granted role", async () => {
+  const { login } = roleTestServer();
+  const { userId } = await createUser("claimant@example.com", TEST_PASSWORD, []);
+  await setRolesById(userId, [ADMIN_ROLE]);
+  const claims = decodeJwt(await login("claimant@example.com"));
+  expect(claims.roles).toEqual([ADMIN_ROLE]);
 });
 
 // A password write ends every session token issued before it, through the
