@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { parseDraftText, formatDraftText, readJsonPosition } from "../src/areas/studio/panels/draftJsonLogic.js";
 
 describe("parseDraftText", () => {
@@ -93,12 +93,35 @@ describe("readJsonPosition", () => {
     expect(readJsonPosition("at line 9 column 1", text)).toBeUndefined();
   });
 
-  it("puts the position on the json issue of unparsed text", () => {
-    const result = parseDraftText('{"a": 1,\n nope}');
-    if (!("issues" in result)) throw new Error("expected issues");
-    const issue = result.issues[0]!;
-    if (issue.kind !== "json") throw new Error("expected a json issue");
-    // Bun parses with JavaScriptCore, which names no place; V8 and Firefox do.
-    if (issue.position) expect(issue.position.offset).toBeLessThanOrEqual(15);
+  // Bun parses with JavaScriptCore, which names no place, so each engine's text is stubbed in.
+  const TEXT = '{"a": 1,\n nope}';
+  const parseWithParserText = (parserText: string) => {
+    const spy = spyOn(JSON, "parse").mockImplementation(() => {
+      throw new SyntaxError(parserText);
+    });
+    try {
+      return parseDraftText(TEXT);
+    } finally {
+      spy.mockRestore();
+    }
+  };
+
+  it("stores a V8-style position on the json issue", () => {
+    const detail = "Expected double-quoted property name in JSON at position 11 (line 2 column 3)";
+    expect(parseWithParserText(detail)).toEqual({
+      issues: [{ path: "", segments: [], kind: "json", message: detail, detail, position: { offset: 11, line: 2, column: 3 } }],
+    });
+  });
+
+  it("stores a Firefox-style position on the json issue", () => {
+    const detail = "JSON.parse: expected double-quoted property name at line 2 column 3 of the JSON data";
+    expect(parseWithParserText(detail)).toEqual({
+      issues: [{ path: "", segments: [], kind: "json", message: detail, detail, position: { offset: 11, line: 2, column: 3 } }],
+    });
+  });
+
+  it("stores no position when the parser names none", () => {
+    const detail = "JSON Parse error: Expected '}'";
+    expect(parseWithParserText(detail)).toEqual({ issues: [{ path: "", segments: [], kind: "json", message: detail, detail }] });
   });
 });
