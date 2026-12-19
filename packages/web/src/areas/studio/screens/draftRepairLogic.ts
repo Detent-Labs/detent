@@ -43,7 +43,7 @@ export type ApplyPlan = { kind: "refuse"; issues: DraftShapeIssue[] } | { kind: 
 
 /** What Apply does with `text`: refuse with the issues that stand, or save with the stored revision and layout. An empty text never saves. */
 export function planApply(text: string, record: DraftRecord): ApplyPlan {
-  if (text.trim() === "") return { kind: "refuse", issues: [{ path: "", message: t("draftRepair.emptyText") }] };
+  if (text.trim() === "") return { kind: "refuse", issues: [{ path: "", segments: [], kind: "root", message: t("draftRepair.emptyText") }] };
   const parsed = parseDraftText(text);
   if ("error" in parsed) return { kind: "refuse", issues: parsed.issues };
   return { kind: "save", input: { body: parsed.draft, layout: record.layout, revision: record.revision } };

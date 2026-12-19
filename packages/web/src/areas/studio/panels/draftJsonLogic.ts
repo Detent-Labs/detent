@@ -19,7 +19,7 @@ export function parseDraftText(text: string): ParsedDraft {
     value = JSON.parse(text);
   } catch (e) {
     const message = e instanceof Error ? e.message : "invalid JSON";
-    return { error: message, issues: [{ path: "", message }] };
+    return { error: message, issues: [{ path: "", segments: [], kind: "root", message }] };
   }
 
   const issues = checkDraftShape(value);

@@ -1,12 +1,12 @@
 ## 1. Kind and segments on each shape issue
 
-- [ ] 1.1 Add `segments` and `kind` to `DraftShapeIssue` in `src/schema/draft-shape.ts`, per design.md decision 1.
+- [x] 1.1 Add `segments` and `kind` to `DraftShapeIssue` in `src/schema/draft-shape.ts`, per design.md decision 1.
   Set both at every push site. Keep `path` and `message` as they are.
   Give the two web literals, in `draftJsonLogic.ts` and `draftRepairLogic.ts`, `segments: []` and `kind: "root"` until task 2.1 retypes them.
-- [ ] 1.2 Update the expectations in `packages/web/test/studio-load-guard.test.ts` to the new fields.
+- [x] 1.2 Update the expectations in `packages/web/test/studio-load-guard.test.ts` to the new fields.
   Also add `segments` and `kind` to the fixture in `studio-draftRepairScreen.test.tsx`.
-- [ ] 1.3 Add tests for the two `process-drafts` scenarios: kind and segments of a nested container, and a localized key holding a dot.
-- [ ] 1.4 Add an exact assertion to `test/drafts.test.ts` for a body whose `workflow.steps` is an object.
+- [x] 1.3 Add tests for two `process-drafts` scenarios: a nested container, and a localized key holding a dot.
+- [x] 1.4 Add an exact assertion to `test/drafts.test.ts` for a body whose `workflow.steps` is an object.
   The message reads `draft body has a malformed shape: workflow.steps must be an array if present`.
 
 ## 2. Studio logic: words and places

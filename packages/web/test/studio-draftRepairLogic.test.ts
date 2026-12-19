@@ -76,7 +76,7 @@ describe("Apply", () => {
     const { calls, save } = recorder(undefined);
     for (const text of ["", "  \n "]) {
       const result = await runApply(text, RECORD, save, () => {});
-      expect(result).toEqual({ kind: "refused", issues: [{ path: "", message: "Enter the definition to save." }] });
+      expect(result).toEqual({ kind: "refused", issues: [{ path: "", segments: [], kind: "root", message: "Enter the definition to save." }] });
     }
     expect(calls).toEqual([]);
   });
