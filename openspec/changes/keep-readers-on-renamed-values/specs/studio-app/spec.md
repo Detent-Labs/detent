@@ -97,11 +97,11 @@ sentence SHALL go when another field opens.
 ### Requirement: A choice rename says how many comparisons it updated
 
 A choice rename that moves comparisons SHALL show its count in the rewrite
-line under the field's label. It SHALL use the key change's sentences: "Updated
+line under the field's label. A "Stored value" commit SHALL do the same. It SHALL use the key change's sentences: "Updated
 1 condition." and "Updated {count} conditions." One expression counts once.
 
-A rename that moves no comparison and adopts none SHALL leave the line as it
-stands.
+A rename or commit that moves no comparison and adopts none SHALL leave the
+line as it stands.
 
 #### Scenario: A rename that moves two guards says so
 
@@ -115,8 +115,7 @@ The Developer view's "Stored value" input SHALL hold the typed text locally.
 It SHALL commit the text on blur or Enter, in one write. Typing SHALL write nothing
 before the commit. A commit of the value the choice already stores SHALL
 write nothing. Escape SHALL drop the typed text and show the stored value
-again, writing nothing. A commit SHALL move the value whether or not a
-published version holds it, and carry its comparisons along.
+again, writing nothing.
 
 #### Scenario: Typing a stored value writes nothing until blur
 
@@ -139,6 +138,13 @@ published version holds it, and carry its comparisons along.
 - **AND** the developer presses Escape
 - **THEN** the input reads `open`
 - **AND** the draft still holds `open`
+
+### Requirement: A stored value commit carries its comparisons
+
+A "Stored value" commit SHALL move the value and carry its comparisons
+along. A published version that holds the value SHALL not stop it. A comparison stays where
+the `studio-condition-builder` requirement "A value move leaves comparisons
+another holder may own" keeps it.
 
 #### Scenario: A hand commit of a published value moves its comparisons
 
@@ -172,17 +178,18 @@ written, and the check for a value no choice stores SHALL keep reporting it.
 A "Stored value" commit may write a value that comparisons of the field read
 while no choice stored it. The rewrite line SHALL then add a
 sentence after any rewrite sentence. One reads "1 condition already compared
-with this value, so it now compares with this choice." More read "{count}
-conditions already compared with this value, so they now compare with this
-choice."
+with this value, so it now compares with the choice “{choice}”." More read
+"{count} conditions already compared with this value, so they now compare with
+the choice “{choice}”." The slot `{choice}` holds the committed choice's name.
 
 #### Scenario: A commit onto an orphaned value says so
 
 - **WHEN** two guards compare `data.status` with `"held"` and no choice
   stores `held`
-- **AND** the developer commits `held` in a choice's "Stored value" input
-- **THEN** the line under the label reads "2 conditions already compared
-  with this value, so they now compare with this choice."
+- **AND** the developer commits `held` in the "Stored value" input of the
+  choice "Held back"
+- **THEN** the line under the label shows the adopt sentence for 2
+  conditions, naming the choice “Held back”
 
 ### Requirement: The adopt count follows the inherit count's rules
 

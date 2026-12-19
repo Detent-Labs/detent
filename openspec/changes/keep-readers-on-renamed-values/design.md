@@ -65,7 +65,7 @@ the approach. All paths sit under `packages/web/src/areas/studio/`.
   key. It needs a server route over other processes and gets its own change.
 - The value twin of KEYFOLLOW-3. A caller's guard such as
   `child.data.status == "open"` keeps the old value after a contracted child
-  renames that choice. Task 5.1 records it in `docs/decisions.md`.
+  renames that choice. Task 5.3 records it in `docs/decisions.md`.
 - The `where` entries of an own-process `instance.query` data source. An
   entry may compare this field with a literal `value`
   (`src/engine/instance-query-source.ts`). That literal is no CEL. The walk
@@ -239,9 +239,13 @@ comparisons on purpose. The rewrite line then adds a sentence in the D4
 style:
 
 - one: "1 condition already compared with this value, so it now compares
-  with this choice."
+  with the choice “{choice}”."
 - more: "{count} conditions already compared with this value, so they now
-  compare with this choice."
+  compare with the choice “{choice}”."
+
+The line stands under the field's label, away from the Choices zone, so the
+sentence names the choice. The slot holds that choice's name in the content
+locale.
 
 The card counts them from the draft before the write. The count leaves out an
 expression the same commit rewrites. It stays 0 while another field carries
