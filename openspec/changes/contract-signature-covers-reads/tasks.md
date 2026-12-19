@@ -16,9 +16,9 @@
 
 ## 3. The readers take a root
 
-- [ ] 3.1 Give `draft/key-readers.ts` under `packages/web/src/areas/studio/` the root parameter of design D12. Add `rewriteReads(src, root, renames)`, which moves every mapped read in one pass. Add `childKeyReads(src)`. Make `rewriteFieldRead` delegate with root `"data"`. Keep `keyReader`, `readKeys` and the key rewrite as they behave today.
-- [ ] 3.2 Extend `packages/web/test/studio-keyReaders.test.ts`. Cover a `child.data.<key>` read that the `data` root leaves alone, and a swap of two keys in one pass. Cover the text fallback on unparseable source for the `child.data` root, a swap on unparseable source, and `childKeyReads`.
-- [ ] 3.3 Give `comparisonsIn` and `choiceComparisons` in `draft/choice-comparisons.ts` a root parameter that defaults to `"data"` (design D12). Extend `packages/web/test/studio-choiceComparisons.test.ts` with the four shapes on `child.data.<key>`. Add one case where the `data` root ignores a `child.data` comparison.
+- [x] 3.1 Give `draft/key-readers.ts` under `packages/web/src/areas/studio/` the root parameter of design D12. Add `rewriteReads(src, root, renames)`, which moves every mapped read in one pass. Add `childKeyReads(src)`. Make `rewriteFieldRead` delegate with root `"data"`. Keep `keyReader`, `readKeys` and the key rewrite as they behave today.
+- [x] 3.2 Extend `packages/web/test/studio-keyReaders.test.ts`. Cover a `child.data.<key>` read that the `data` root leaves alone, and a swap of two keys in one pass. Cover the text fallback on unparseable source for the `child.data` root, a swap on unparseable source, and `childKeyReads`.
+- [x] 3.3 Give `comparisonsIn` and `choiceComparisons` in `draft/choice-comparisons.ts` a root parameter that defaults to `"data"` (design D12). Extend `packages/web/test/studio-choiceComparisons.test.ts` with the four shapes on `child.data.<key>`. Add one case where the `data` root ignores a `child.data` comparison.
 
 ## 4. The studio resolves a call the way the engine does
 

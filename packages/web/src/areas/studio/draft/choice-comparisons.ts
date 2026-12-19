@@ -1,7 +1,7 @@
 import { parseAst } from "workflow-engine/cel/check";
 import { isCelNode, memberPath, type CelNode } from "../panels/shared/conditionLogic";
 import { draftFields } from "./fields";
-import { applyRewritePlan, expressionSites, nodesIn, type KeyReaderSite } from "./key-readers";
+import { applyRewritePlan, expressionSites, nodesIn, type KeyReaderSite, type ReadRoot } from "./key-readers";
 import type { Draft } from "./types";
 
 // The comparisons of a choice field with string literals. `choiceComparisons`
@@ -51,19 +51,19 @@ function collect(node: CelNode, path: string, out: ChoiceComparison[]): void {
 }
 
 /**
- * The comparisons of `data.<key>` with a string literal in `src`, read from
+ * The comparisons of `<root>.<key>` with a string literal in `src`, read from
  * the parsed tree. A string anywhere else, such as a `matches` pattern, is no
  * comparison. Source that fails to parse and an empty key answer none.
  */
-export function choiceComparisons(src: string, key: string): ChoiceComparison[] {
+export function choiceComparisons(src: string, key: string, root: ReadRoot = "data"): ChoiceComparison[] {
   if (key === "") return [];
   const ast = parseAst(src);
-  return ast && isCelNode(ast) ? comparisonsIn(ast, key) : [];
+  return ast && isCelNode(ast) ? comparisonsIn(ast, key, root) : [];
 }
 
-function comparisonsIn(ast: CelNode, key: string): ChoiceComparison[] {
+export function comparisonsIn(ast: CelNode, key: string, root: ReadRoot = "data"): ChoiceComparison[] {
   const out: ChoiceComparison[] = [];
-  collect(ast, `data.${key}`, out);
+  collect(ast, `${root}.${key}`, out);
   return out;
 }
 

@@ -179,3 +179,24 @@ describe("orphanedValuesByField", () => {
     expect(orphanedValuesByField(draftOf(["open"], [`data.status == "open"`, `data.status == ""`])).size).toBe(0);
   });
 });
+
+describe("choiceComparisons on the child.data root", () => {
+  const values = (src: string, root: "data" | "child.data" = "child.data") =>
+    choiceComparisons(src, "status", root).map((c) => c.value);
+
+  it("reads the four shapes on child.data.<key>", () => {
+    expect(values(`child.data.status == "a"`)).toEqual(["a"]);
+    expect(values(`"b" != child.data.status`)).toEqual(["b"]);
+    expect(values(`child.data.status in ["c", "d"]`)).toEqual(["c", "d"]);
+    expect(values(`"e" in child.data.status`)).toEqual(["e"]);
+  });
+
+  it("is ignored by the data root", () => {
+    expect(values(`child.data.status == "a"`, "data")).toEqual([]);
+    expect(choiceComparisons(`child.data.status == "a"`, "status")).toEqual([]);
+  });
+
+  it("leaves a data comparison out of the child.data root", () => {
+    expect(values(`data.status == "a"`)).toEqual([]);
+  });
+});
