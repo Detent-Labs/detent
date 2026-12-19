@@ -30,7 +30,7 @@ import {
   type Literal,
 } from "../schema/definition.js";
 import { DurationValidationError, CompileValidationError } from "../schema/compile.js";
-import { definitionHash, contractHash } from "../schema/hash.js";
+import { definitionHash, contractSignature } from "../schema/hash.js";
 import { checkSubprocessChildRefs, checkProcessChainingTarget, type CelIssue } from "../cel/check.js";
 import { collect, type RegistryIssue } from "./registry-check.js";
 import { sql } from "./store.js";
@@ -984,22 +984,22 @@ export function createDefinitionStore(
     checkPin(processId, version, rows[0].definition_hash, pinHash);
     return body;
   };
-  // ponytail: hash each candidate's contract on read (newest-first, stop at the
-  // first match) rather than storing a contract-hash column — no migration, and
+  // ponytail: sign each candidate's contract (contractSignature) on read (newest-first, stop at the
+  // first match) rather than storing a signature column — no migration, and
   // v1 has few versions per process. Add a persisted column if this ever scans hot.
   const resolveLatestByContract: ResolveLatestByContract = async (processId, contractRef) => {
     const rows = (await db`SELECT version, definition_hash, body FROM definitions
       WHERE process_id = ${processId} ORDER BY version DESC`) as { version: number; definition_hash: string; body: unknown }[];
     for (const row of rows) {
       const body = parseBody(row.body);
-      if (body.contract && contractHash(body.contract) === contractRef) {
+      if (contractSignature(body) === contractRef) {
         return { version: Number(row.version), body: verifyAndCache(processId, Number(row.version), body, row.definition_hash) };
       }
     }
     return undefined;
   };
   // Newest published version for a processId, no contract filter. Mirrors
-  // resolveLatestByContract minus the contractHash check.
+  // resolveLatestByContract minus the contractSignature check.
   const resolveLatest: ResolveLatest = async (processId) => {
     const rows = (await db`SELECT version, definition_hash, body FROM definitions
       WHERE process_id = ${processId} ORDER BY version DESC LIMIT 1`) as { version: number; definition_hash: string; body: unknown }[];

@@ -23,7 +23,7 @@ import {
   RETURN_ACTION_TYPE,
 } from "../src/engine/transition.js";
 import { publishBody, createDefinitionStore, DefinitionHashMismatch } from "../src/engine/definitions.js";
-import { contractHash, definitionHash } from "../src/schema/hash.js";
+import { contractSignature, definitionHash } from "../src/schema/hash.js";
 import { registerSubprocessHandlers } from "../src/engine/subprocess.js";
 import { drainOutbox } from "../src/engine/outbox.js";
 import { subprocessChildId } from "../src/engine/idempotency.js";
@@ -805,7 +805,7 @@ test.skipIf(!DB)("resolveLatestByContract throws DefinitionHashMismatch for an e
   const W_PID = "proc_cc_pin_latest_w" as Instance["processId"];
   const wv = await publishBody(W_PID, waitingChildBody(), publishRegistry, dataSourceReg);
   await sql`UPDATE definitions SET body = jsonb_set(body, '{label,en}', '"Edited"') WHERE process_id = ${W_PID}`;
-  const ref = contractHash(wv.definition.contract!);
+  const ref = contractSignature(wv.definition)!;
   const error = await thrownBy(() => createDefinitionStore(sql).resolveLatestByContract(W_PID, ref));
   expect(error).toBeInstanceOf(DefinitionHashMismatch);
   expect((error as DefinitionHashMismatch).reason).toBe("body");
