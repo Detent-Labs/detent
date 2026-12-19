@@ -8,6 +8,8 @@ import type { EditorIssue } from "./issues";
 import { orphanedValuesByField } from "./choice-comparisons";
 import type { BoolOrExpr } from "../panels/shared/overrideMode";
 
+type DraftStep = NonNullable<NonNullable<Draft["workflow"]>["steps"]>[number];
+
 export type FlagKey = "visible" | "required" | "readonly";
 
 /** The engine's own three defaults for an absent view-flag key.
@@ -360,16 +362,25 @@ export function structuralWriterIds(body: Draft): Set<string> {
  * too, because the engine seeds it at instance start (`applyFieldDefaults`). */
 export function fieldIsWritten(body: Draft, fieldId: string): boolean {
   if (structuralWriterIds(body).has(fieldId)) return true;
+  if (fieldHasDefault(body, fieldId)) return true;
   const field = flattenDraftFields(body.fields).find((f) => f.id === fieldId);
-  if (field?.default !== undefined) return true;
   if (field?.technical === true) return false;
   return (body.workflow?.steps ?? []).some(
-    (step) =>
-      (step.paths ?? []).some((p) => (p?.trigger ?? "manual") === "manual") &&
-      (step.view?.fields ?? [])
-        .filter(isDraftViewField)
-        .some((entry) => entry.ref === fieldId && entry.visible !== false && entry.readonly !== true),
+    (step) => (step.paths ?? []).some((p) => (p?.trigger ?? "manual") === "manual") && stepPlacesEditable(step, fieldId),
   );
+}
+
+/** Whether the catalog field carries a `default`, literal or expression. */
+export function fieldHasDefault(body: Draft, fieldId: string): boolean {
+  return flattenDraftFields(body.fields).some((f) => f.id === fieldId && f.default !== undefined);
+}
+
+/** Whether the step's view places the field with neither `visible: false` nor
+ * `readonly: true`. */
+export function stepPlacesEditable(step: DraftStep, fieldId: string): boolean {
+  return (step.view?.fields ?? [])
+    .filter(isDraftViewField)
+    .some((entry) => entry.ref === fieldId && entry.visible !== false && entry.readonly !== true);
 }
 
 /**

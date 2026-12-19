@@ -1,8 +1,6 @@
 import type { ConfigFieldDescriptor } from "../api/types.js";
 import type { Draft } from "./types";
-import { flattenDraftFields } from "./fields";
-import { isDraftViewField } from "./view-layout";
-import { structuralWriterIds } from "./view-flags";
+import { fieldHasDefault, stepPlacesEditable, structuralWriterIds } from "./view-flags";
 
 /**
  * Whether some source can write `fieldId` for the assignment on `stepId`. The
@@ -17,12 +15,8 @@ export function fieldHasWriter(draft: Draft, fieldId: string, stepId: string): b
   const steps = draft.workflow?.steps ?? [];
   const others = steps.filter((s) => s.id !== stepId);
   if (structuralWriterIds({ ...draft, workflow: { ...draft.workflow, steps: others } }).has(fieldId)) return true;
-  if (flattenDraftFields(draft.fields).some((f) => f.id === fieldId && f.default !== undefined)) return true;
-  return others.some((s) =>
-    (s.view?.fields ?? [])
-      .filter(isDraftViewField)
-      .some((entry) => entry.ref === fieldId && entry.visible !== false && entry.readonly !== true),
-  );
+  if (fieldHasDefault(draft, fieldId)) return true;
+  return others.some((s) => stepPlacesEditable(s, fieldId));
 }
 
 /** What the two config readers take of a strategy. A draft holds any JSON here. */
