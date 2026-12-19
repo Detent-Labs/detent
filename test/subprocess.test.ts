@@ -3,7 +3,7 @@
  * child's outcome/data to the parked parent, idempotent spawn, and downward
  * cancel propagation. DB-backed cases hit Postgres and skip when DATABASE_URL is
  * unset (a skip is visible, a false green is not). Pure cases (schema invariant,
- * deterministic ids, contract hash) always run.
+ * deterministic ids, contract signature) always run.
  */
 import { test, expect, beforeAll } from "bun:test";
 import { sql, initSchema, createInstance, withTransaction } from "../src/engine/store.js";
@@ -20,7 +20,7 @@ import { drainResolutions } from "../src/engine/resolution.js";
 import { subprocessChildId } from "../src/engine/idempotency.js";
 import { authoredProcessBody, processBody } from "../src/schema/definition.js";
 import { compileProcessBody, CompileValidationError } from "../src/schema/compile.js";
-import { contractHash } from "../src/schema/hash.js";
+import { contractSignature } from "../src/schema/hash.js";
 import { buildGuardContext, evalFieldMap, SYSTEM_ACTOR } from "../src/cel/eval.js";
 import type { ProcessBody, Instance } from "../src/schema/definition.js";
 import type { Registry as Reg, DataSourceRegistry } from "../src/engine/registry.js";
@@ -245,18 +245,18 @@ const callerBody = (key: string, childPid: string, childVersion: number): Proces
   }) as unknown as ProcessBody;
 
 // Child variant for latest-at-spawn: contract varies with `outputFields` (so the
-// contract hash changes), body varies with `labelSuffix` (so a same-contract body
+// contract signature changes), body varies with `labelSuffix` (so a same-contract body
 // gets a distinct version).
-const childBodyV = (outputFields: string[], labelSuffix: string): ProcessBody =>
+const childBodyV = (outputFields: string[], labelSuffix: string, amountKey = "amount"): ProcessBody =>
   ({
     key: "child", baseLocale: "en", label: { en: "Child" + labelSuffix },
     contract: { inputFields: ["field_c_amount"], outputFields, outcomes: ["approved", "rejected"] },
-    fields: [{ id: "field_c_amount", key: "amount", label: { en: "Amount" }, type: "number" }],
+    fields: [{ id: "field_c_amount", key: amountKey, label: { en: "Amount" }, type: "number" }],
     workflow: {
       initialStep: "step_c_auto",
       steps: [
         { id: "step_c_auto", key: "c_auto", label: { en: "Auto" + labelSuffix }, type: "task", paths: [
-          autoPath("path_c_rej", "step_c_rejected", 1, "data.amount > 1000.0"),
+          autoPath("path_c_rej", "step_c_rejected", 1, `data.${amountKey} > 1000.0`),
           autoPath("path_c_app", "step_c_approved", 2),
         ] },
         { id: "step_c_approved", key: "c_approved", label: { en: "Approved" }, type: "task", terminal: true, outcome: "approved" },
@@ -614,7 +614,7 @@ beforeAll(async () => {
   if (DB) await initSchema();
 });
 
-// --- pure: authoring invariant, deterministic ids, contract hash ---------------
+// --- pure: authoring invariant, deterministic ids, contract signature ---------------
 
 // harden-publish-validation: the reserved-prefix ban moved out of
 // authoredProcessBody into the compile pass (src/schema/compile.ts), so it
@@ -644,10 +644,17 @@ test("subprocessChildId is deterministic and varies by coordinate", () => {
   expect(subprocessChildId("inst_q", 1, "step_sub")).not.toBe(a);
 });
 
-test("contractHash is stable and changes when the contract changes", () => {
-  const c1 = { inputFields: ["field_a"], outputFields: ["field_b"], outcomes: ["ok"] };
-  expect(contractHash(c1 as never)).toBe(contractHash({ ...c1 } as never));
-  expect(contractHash({ ...c1, outcomes: ["ok", "no"] } as never)).not.toBe(contractHash(c1 as never));
+test("contractSignature is stable and changes when the contract changes", () => {
+  const body = (outcomes: string[]) =>
+    ({
+      fields: [
+        { id: "field_a", key: "a", type: "string" },
+        { id: "field_b", key: "b", type: "string" },
+      ],
+      contract: { inputFields: ["field_a"], outputFields: ["field_b"], outcomes },
+    }) as never;
+  expect(contractSignature(body(["ok"]))).toBe(contractSignature(body(["ok"])));
+  expect(contractSignature(body(["ok", "no"]))).not.toBe(contractSignature(body(["ok"])));
 });
 
 // --- DB: spawn --------------------------------------------------------------
@@ -1490,7 +1497,7 @@ test.skipIf(!DB)("latest-at-spawn spawns the newest version matching contractRef
   const v3 = await publishBody(CHILD_LV_PID, childBodyV(["field_c_amount"], "C"), emptyRegistry, dataSourceReg); // contract A again, newer body
   expect([v1.version, v2.version, v3.version]).toEqual([1, 2, 3]);
 
-  const contractRef = contractHash(v1.definition.contract!); // hash of the compiled (published) contract A
+  const contractRef = contractSignature(v1.definition)!; // signature of the compiled (published) contract A
   const pv = await publishBody(PARENT_LV_PID, parentLatestBody(CHILD_LV_PID, contractRef), emptyRegistry, dataSourceReg);
   const parent = await startInstance(pv.definition, { processId: PARENT_LV_PID, version: pv.version }, actor);
   await seedField(parent.instanceId, "field_p_amount", 500);
@@ -1499,6 +1506,24 @@ test.skipIf(!DB)("latest-at-spawn spawns the newest version matching contractRef
   const child = await loadInstance(subprocessChildId(parent.instanceId, 1, "step_p_sub"));
   expect(child!.version).toBe(3); // newest version whose contract signature matches; v2 (different) skipped
   expect(dataField(child, "field_c_amount")).toBe(500); // resolved-and-seeded via the latest-at-spawn path
+});
+
+test.skipIf(!DB)("a latest-at-spawn caller keeps the older child after a key rename", async () => {
+  const { registry } = engineRegistry();
+  const CHILD_PID = "proc_child_rename" as Instance["processId"];
+  const PARENT_PID = "proc_parent_rename" as Instance["processId"];
+  const v1 = await publishBody(CHILD_PID, childBodyV(["field_c_amount"], "A"), emptyRegistry, dataSourceReg);
+  const contractRef = contractSignature(v1.definition)!;
+  const pv = await publishBody(PARENT_PID, parentLatestBody(CHILD_PID, contractRef), emptyRegistry, dataSourceReg);
+  const v2 = await publishBody(CHILD_PID, childBodyV(["field_c_amount"], "A", "sum"), emptyRegistry, dataSourceReg);
+  expect([v1.version, v2.version]).toEqual([1, 2]);
+  expect(contractSignature(v2.definition)).not.toBe(contractRef);
+
+  const parent = await startInstance(pv.definition, { processId: PARENT_PID, version: pv.version }, actor);
+  await seedField(parent.instanceId, "field_p_amount", 500);
+  await drainOutbox(sql, registry); // spawn
+  const child = await loadInstance(subprocessChildId(parent.instanceId, 1, "step_p_sub"));
+  expect(child!.version).toBe(1);
 });
 
 // --- DB: independently cancelled child returns the reserved outcome ----------

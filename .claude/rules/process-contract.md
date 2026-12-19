@@ -269,13 +269,26 @@ itself a wait-state. A process used as a subprocess declares a
 `SubprocessSpec.versionBinding` is required, `latest-at-spawn` or
 `pinned`, with no default; the studio editor preselects `pinned`.
 
-A `latest-at-spawn` binding pins by `contractRef`, a hash of the child
-contract the parent validated against. A contract change starts a new
-signature. Existing callers keep the newest matching child instead of
-silently adopting the change. This pins the interface while the
-implementation floats. A spawn refuses a child once the parent's own
-nesting depth reaches 16 (`MAX_SUBPROCESS_DEPTH`,
-`src/engine/subprocess.ts`). The cap backs up `validateSubprocessCycle`.
+A `latest-at-spawn` binding pins by `contractRef`, the contract signature
+(`contractSignature` in `src/schema/hash.ts`) of the child the parent
+validated against. The signature covers what a caller reads. Each input and
+output field contributes its `id`, `key` and `type`. It adds `format` when
+declared and the `value` of each choice. The `outcomes` count too.
+
+Labels, descriptions, the `control`, validation, `default` and list order stay
+out. Every list counts as a set. A plugin type signs its type identity alone.
+A field signs its own key wherever it sits. A data-source field signs no
+choices.
+
+A renamed key, a changed choice value, type or format starts a new signature.
+Callers keep the newest version that still matches, instead of silently
+adopting the change. This pins the interface while the implementation floats.
+The studio command "Call the newest version" moves a caller to the newest
+signature. It carries the `child.data` reads along by field id.
+
+A spawn refuses a child once the parent's own nesting depth reaches 16
+(`MAX_SUBPROCESS_DEPTH`, `src/engine/subprocess.ts`). The cap backs up
+`validateSubprocessCycle`.
 
 A subprocess step parks the parent until its child returns. The cascade
 never evaluates the step's paths on entry, because `child` exists only

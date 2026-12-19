@@ -1010,6 +1010,20 @@ Publishing rejects `child` in a view entry's `visible`, `required` or
 scope when it renders. A path guard and an `outputMapping` can read it. The
 studio's condition builder offers `child` operands in path guards only.
 
+A call bound to the newest matching version takes the newest version with the stored
+contract signature. The signature covers each contract field's key, type,
+format and choice values, and the outcomes. A new version keeps the signature
+when it changes steps, labels, descriptions or the order of choices.
+
+A child version that renames a contract field's key or changes a choice value
+gets a new signature. Callers keep the older version, so nothing breaks. Such
+a call stays on that version until its author moves it.
+
+To move it, open the call's step. Read the line under "Which version it
+calls". Press "Call the newest version". The studio rewrites the `child.data`
+keys the step's conditions read. It never rewrites a choice value. A condition
+that compares a value the child dropped shows as a Worth a look check.
+
 For a worked pair, read `examples/subprocess-loan-parent.json` and
 `examples/subprocess-credit-check-child.json`.
 

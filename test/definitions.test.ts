@@ -16,7 +16,7 @@ import { createRegistry, createDataSourceRegistry } from "../src/engine/registry
 import { HTTP_ACTION_TYPE, httpHandlerDef } from "../src/handlers/http.js";
 import { NOTIFICATION_EMAIL_ACTION_TYPE, notificationEmailHandlerDef } from "../src/handlers/notification-email.js";
 import { compileProcessBody, CompileValidationError } from "../src/schema/compile.js";
-import { definitionHash } from "../src/schema/hash.js";
+import { definitionHash, contractSignature } from "../src/schema/hash.js";
 import { retryPolicy, type ProcessBody, type ProcessId, type Instance, type Action } from "../src/schema/definition.js";
 import type { Actor } from "../src/cel/eval.js";
 
@@ -683,6 +683,35 @@ test.skipIf(!DB)("listVersions lists a twice-published process's versions in ord
   expect(versions[0]!.definitionHash).toBe(v1.definitionHash);
   expect(versions[1]!.definitionHash).toBe(v2.definitionHash);
   for (const v of versions) expect((v as unknown as { body?: unknown }).body).toBeUndefined();
+});
+
+const contractedBody = (): ProcessBody => {
+  const b = waitBody("sayYes") as unknown as { workflow: { steps: { id: string; outcome?: string }[] } };
+  b.workflow.steps.find((st) => st.id === "step_done")!.outcome = "done";
+  return { ...b, contract: { inputFields: [], outputFields: ["field_go"], outcomes: ["done"] } } as unknown as ProcessBody;
+};
+
+test.skipIf(!DB)("a contracted version lists the signature the engine computes", async () => {
+  const v = await publishBody(PID, contractedBody(), reg, dataSourceReg);
+  const [listed] = await listVersions(PID);
+  expect(listed!.contractSignature).toBeString();
+  expect(listed!.contractSignature).toBe(contractSignature(v.definition)!);
+});
+
+test.skipIf(!DB)("an uncontracted version lists no contractSignature key", async () => {
+  await publishBody(PID, waitBody("sayYes"), reg, dataSourceReg);
+  const [listed] = await listVersions(PID);
+  expect("contractSignature" in listed!).toBe(false);
+});
+
+test.skipIf(!DB)("a version whose body fails to parse lists no contractSignature and the list still answers", async () => {
+  await publishBody(PID, contractedBody(), reg, dataSourceReg);
+  const v2 = await publishBody(PID, { ...contractedBody(), label: { en: "Second" } } as ProcessBody, reg, dataSourceReg);
+  await sql`UPDATE definitions SET body = ${JSON.stringify({ broken: true })}::jsonb WHERE process_id = ${PID} AND version = ${v2.version}`;
+  const versions = await listVersions(PID);
+  expect(versions.map((v) => v.version)).toEqual([1, 2]);
+  expect(typeof versions[0]!.contractSignature).toBe("string");
+  expect("contractSignature" in versions[1]!).toBe(false);
 });
 
 test.skipIf(!DB)("listVersions after an identical re-publish still lists exactly one version", async () => {

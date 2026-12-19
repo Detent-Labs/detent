@@ -3,7 +3,9 @@ import type { ActionId, ProcessBody } from "workflow-engine/schema";
 import type { Draft } from "./types";
 import { runValidation, type ValidationResult } from "./validation";
 import { collectUsedLocales } from "./localized-text";
-import { listProcesses, getVersionBody } from "../api/client.js";
+import { listProcesses, listVersions, getVersionBody } from "../api/client.js";
+import { collectCallSites } from "./callVersions";
+import { resolveCalls, snapshotCalls, boundChildrenOf, type CallStore, type CallsState } from "./callFetch";
 import { useRegistry } from "../panels/shared/useRegistry.js";
 import type { RegistryInfo } from "../api/types.js";
 import { collectChainingActionSites, resolveChainingTargets, syncLoadedTargets, type ChainingListing } from "./chainingFetch";
@@ -30,6 +32,10 @@ export interface DraftContextValue {
    * the same action array can shift (design.md's "loadedChainingTargets and
    * chainingSiteStatus key by the action's own id" decision). */
   loadedChainingTargets: Record<ActionId, ProcessBody>;
+  /** The version lists and bodies of the processes subprocess steps call,
+   * read once per mount. Absent reads as nothing loaded, which keeps every
+   * hand-built context literal in the tests valid. */
+  calls?: CallsState;
   /** Which of the *authored process content* (label/description
    * text) is currently shown/edited — independent of the app's own
    * fixed-English UI-chrome text. Ephemeral editor
@@ -121,6 +127,27 @@ export function DraftProvider({ children, initial, token }: { children: ReactNod
     setLoadedChainingTargets((prev) => syncLoadedTargets(sites, chainingBodyCache.current, prev));
   }, [draft, token]);
 
+  // Version lists and bodies of called processes. The store lives outside
+  // React state; `calls` is its snapshot, which keeps its identity while no
+  // entry changes.
+  const callStore = useRef<CallStore>({ versions: new Map(), bodies: new Map() });
+  const [calls, setCalls] = useState<CallsState>({ versions: {}, bodies: {} });
+  useEffect(() => {
+    const sync = () => setCalls((prev) => snapshotCalls(callStore.current, prev));
+    resolveCalls(
+      collectCallSites(draft),
+      token,
+      callStore.current,
+      { listVersions, getVersionBody },
+      sync,
+      () => collectCallSites(draftRef.current),
+    );
+    sync();
+  }, [draft, token]);
+
+  // The body of the version each subprocess step's binding resolves, by step id.
+  const boundChildren = useMemo(() => boundChildrenOf(draft, calls), [draft, calls]);
+
   const usedLocales = useMemo(() => collectUsedLocales(draft), [draft]);
 
   // A plain, synchronous recompute on every Draft/children/registry/chaining
@@ -132,8 +159,8 @@ export function DraftProvider({ children, initial, token }: { children: ReactNod
   // resolves after mount, so the memoized result must recompute once each
   // fetch resolves, not only when `draft`/`loadedChildren` change.
   const validation = useMemo(
-    () => runValidation(draft, registry, loadedChildren, loadedChainingTargets),
-    [draft, loadedChildren, registry, loadedChainingTargets],
+    () => runValidation(draft, registry, loadedChildren, loadedChainingTargets, boundChildren),
+    [draft, loadedChildren, registry, loadedChainingTargets, boundChildren],
   );
 
   const setChildForStep = (stepId: string, childBody: ProcessBody | undefined) => {
@@ -156,12 +183,13 @@ export function DraftProvider({ children, initial, token }: { children: ReactNod
       setChildForStep,
       registry,
       loadedChainingTargets,
+      calls,
       contentLocale,
       setContentLocale,
       usedLocales,
       loadGeneration,
     }),
-    [draft, validation, loadedChildren, registry, loadedChainingTargets, contentLocale, usedLocales, loadGeneration],
+    [draft, validation, loadedChildren, registry, loadedChainingTargets, calls, contentLocale, usedLocales, loadGeneration],
   );
 
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;

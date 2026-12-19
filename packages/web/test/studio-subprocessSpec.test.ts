@@ -4,8 +4,10 @@
  * (`fix-subprocess-step-editor`, design.md decisions 1 and 2).
  */
 import { describe, expect, it } from "bun:test";
-import { childVersionFor, specForProcess } from "../src/areas/studio/draft/subprocessSpec.js";
-import { childInputRefs, childInputsFor } from "../src/areas/studio/panels/shared/useChildInputFields.js";
+import { specForProcess, type DraftSubprocessSpec } from "../src/areas/studio/draft/subprocessSpec.js";
+import { boundVersion } from "../src/areas/studio/draft/callVersions.js";
+import type { CallsState } from "../src/areas/studio/draft/callFetch.js";
+import { childInputRefs, childInputsFromCalls } from "../src/areas/studio/panels/shared/useChildInputFields.js";
 import type { ProcessSummary } from "../src/areas/studio/api/types.js";
 import type { ProcessId } from "workflow-engine/schema";
 
@@ -96,41 +98,78 @@ describe("childInputRefs", () => {
   });
 });
 
-describe("childInputsFor", () => {
-  const ready = { forKey: "p@1", status: "ready" as const, fields: [{ id: "fld_a", key: "a", label: "a" }] };
+const CHILD_BODY = {
+  baseLocale: "en",
+  fields: [{ id: "fld_a", key: "amount", type: "number", label: { en: "Amount" } }],
+  contract: { inputFields: ["fld_a"] },
+};
+const ver = (version: number, contractSignature?: string) => ({
+  version,
+  definitionHash: `h${version}`,
+  status: "published",
+  publishedAt: "2026-07-01T00:00:00.000Z",
+  ...(contractSignature === undefined ? {} : { contractSignature }),
+});
+const latestSpec = (contractRef: string): DraftSubprocessSpec => ({ processId: CREDIT, versionBinding: "latest-at-spawn", contractRef });
+const pinnedSpec = (pinnedVersion?: number): DraftSubprocessSpec => ({ processId: CREDIT, versionBinding: "pinned", pinnedVersion });
+const callsWith = (versions: CallsState["versions"], bodies: CallsState["bodies"] = {}): CallsState => ({ versions, bodies });
 
-  it("is idle with no key", () => {
-    expect(childInputsFor(ready, undefined)).toEqual({ status: "idle", fields: [] });
+describe("childInputsFromCalls", () => {
+  it("reads idle for no spec, no process and a pinned binding with no version", () => {
+    expect(childInputsFromCalls(undefined, undefined).status).toBe("idle");
+    expect(childInputsFromCalls({ processId: "" as ProcessId, versionBinding: "pinned", pinnedVersion: 1 }, undefined).status).toBe("idle");
+    expect(childInputsFromCalls(pinnedSpec(), undefined).status).toBe("idle");
   });
 
-  it("is loading when the result belongs to another key", () => {
-    expect(childInputsFor(ready, "p@2")).toEqual({ status: "loading", fields: [] });
+  it("reads a pinned binding's body before any list loads", () => {
+    const calls = callsWith({ [CREDIT]: { status: "loading" } }, { [`${CREDIT}@2`]: { status: "ready", body: CHILD_BODY } });
+    expect(childInputsFromCalls(pinnedSpec(2), calls)).toEqual({ status: "ready", fields: [{ id: "fld_a", key: "amount", label: "Amount", type: "number" }] });
   });
 
-  it("returns the result for the same key", () => {
-    expect(childInputsFor(ready, "p@1")).toEqual({ status: "ready", fields: ready.fields });
+  it("reads a pinned binding with no body yet as loading, and a failed body as failed", () => {
+    expect(childInputsFromCalls(pinnedSpec(2), undefined).status).toBe("loading");
+    expect(childInputsFromCalls(pinnedSpec(2), callsWith({}, { [`${CREDIT}@2`]: { status: "failed" } })).status).toBe("failed");
+  });
+
+  it("reads latest-at-spawn as loading while the list is absent or loading", () => {
+    expect(childInputsFromCalls(latestSpec("a"), undefined).status).toBe("loading");
+    expect(childInputsFromCalls(latestSpec("a"), callsWith({ [CREDIT]: { status: "loading" } })).status).toBe("loading");
+  });
+
+  it("reads latest-at-spawn as failed when the list failed", () => {
+    expect(childInputsFromCalls(latestSpec("a"), callsWith({ [CREDIT]: { status: "failed" } })).status).toBe("failed");
+  });
+
+  it("reads latest-at-spawn as unmatched when no listed version carries the signature", () => {
+    const calls = callsWith({ [CREDIT]: { status: "ready", versions: [ver(1, "b"), ver(2, "c")] } });
+    expect(childInputsFromCalls(latestSpec("a"), calls)).toEqual({ status: "unmatched", fields: [] });
+  });
+
+  it("reads the body of the highest matching version, not the newest", () => {
+    const calls = callsWith(
+      { [CREDIT]: { status: "ready", versions: [ver(3, "a"), ver(4, "a"), ver(5, "b")] } },
+      { [`${CREDIT}@4`]: { status: "ready", body: CHILD_BODY }, [`${CREDIT}@5`]: { status: "ready", body: { baseLocale: "en", fields: [] } } },
+    );
+    expect(childInputsFromCalls(latestSpec("a"), calls).fields.map((f) => f.key)).toEqual(["amount"]);
+  });
+
+  it("reads a matched version whose body is not loaded as loading", () => {
+    const calls = callsWith({ [CREDIT]: { status: "ready", versions: [ver(3, "a")] } });
+    expect(childInputsFromCalls(latestSpec("a"), calls).status).toBe("loading");
   });
 });
 
-describe("childVersionFor", () => {
+describe("boundVersion for the editor's list", () => {
   it("returns the pinned version of a pinned binding", () => {
-    expect(childVersionFor({ processId: CREDIT, versionBinding: "pinned", pinnedVersion: 2 }, PROCESSES)).toBe(2);
-  });
-
-  it("reads the process-list row's version for latest-at-spawn", () => {
-    expect(childVersionFor({ processId: VENDOR, versionBinding: "latest-at-spawn", contractRef: "r" }, PROCESSES)).toBe(7);
-  });
-
-  it("returns undefined for latest-at-spawn on a process the list does not carry", () => {
-    expect(childVersionFor({ processId: "proc_absent" as ProcessId, versionBinding: "latest-at-spawn" }, PROCESSES)).toBeUndefined();
+    expect(boundVersion(pinnedSpec(2), undefined)).toBe(2);
   });
 
   it("returns undefined for a pinned binding with no pinnedVersion", () => {
-    expect(childVersionFor({ processId: CREDIT, versionBinding: "pinned" }, PROCESSES)).toBeUndefined();
+    expect(boundVersion(pinnedSpec(), [])).toBeUndefined();
   });
 
   it("returns undefined for no spec or a spec with no binding", () => {
-    expect(childVersionFor(undefined, PROCESSES)).toBeUndefined();
-    expect(childVersionFor({ processId: CREDIT }, PROCESSES)).toBeUndefined();
+    expect(boundVersion(undefined, [])).toBeUndefined();
+    expect(boundVersion({ processId: CREDIT }, [])).toBeUndefined();
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { runValidation } from "../src/areas/studio/draft/validation.js";
-import { groupChecksBySource } from "../src/areas/studio/draft/checksRail.js";
+import { groupChecksBySource, issueSeverity } from "../src/areas/studio/draft/checksRail.js";
+import type { ProcessBody } from "workflow-engine/schema";
 import type { Draft } from "../src/areas/studio/draft/types.js";
 
 // harden-publish-validation: compileProcessBody now also throws
@@ -295,5 +296,41 @@ describe("runValidation: a comparison with a value no choice stores", () => {
     expect(rows(withGuard('data.status == "open"'))).toHaveLength(0);
     expect(rows(withGuard('data.status == ""'))).toHaveLength(0);
     expect(rows(withGuard('data.status == "held"', (b) => ((b.fields![0] as { dataSource?: string }).dataSource = "ds_a")))).toHaveLength(0);
+  });
+});
+
+describe("runValidation: a comparison with a value no choice of the called process stores", () => {
+  const body = (): Draft => {
+    const b = cleanBody();
+    const steps = b.workflow!.steps as unknown as Record<string, unknown>[];
+    steps[0] = {
+      id: "step_a",
+      key: "a",
+      label: { en: "A" },
+      type: "subprocess",
+      subprocess: { processId: "proc_x", versionBinding: "pinned", pinnedVersion: 1, inputMapping: {}, outputMapping: {} },
+      paths: [{ id: "path_a", key: "p", label: "P", to: "step_b", trigger: "automatic", guard: { lang: "cel", src: 'child.data.status == "open"' } }],
+    };
+    steps.push({ id: "step_b", key: "b", label: { en: "B" }, type: "task", terminal: true });
+    return b;
+  };
+  const child = {
+    baseLocale: "en",
+    fields: [{ id: "field_cs", key: "status", label: { en: "Status" }, type: "string", options: [{ value: "pending" }] }],
+    contract: { outputFields: ["field_cs"] },
+  } as unknown as ProcessBody;
+  const rows = (children: Record<string, ProcessBody>) =>
+    runValidation(body(), undefined, {}, {}, children).issues.filter((i) => i.message.includes("of its choices stores") && i.message.startsWith("The called"));
+
+  it("reads boundChildren and raises a Worth a look row", () => {
+    const found = rows({ step_a: child });
+    expect(found).toHaveLength(1);
+    expect(found[0]!.source).toBe("view");
+    expect(found[0]!.sentence).toBe("A condition on “A” compares “Status” of the called process with “open”, which none of its choices stores. Under Ways out, fix the condition.");
+    expect(issueSeverity(found[0]!)).toBe("advisory");
+  });
+
+  it("raises nothing with no bound child", () => {
+    expect(rows({})).toHaveLength(0);
   });
 });

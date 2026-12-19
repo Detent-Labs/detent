@@ -6,7 +6,7 @@ import type { RegistryInfo } from "../api/types.js";
 import type { Draft } from "./types";
 import { resolveLoc, type EditorIssue, type IssueSource } from "./issues";
 import { hasNoSteps, isStartGap } from "./startGaps";
-import { checkViewFlags, checkUnwrittenTechnicalFields, checkChoiceValuesMissing } from "./view-flags";
+import { checkViewFlags, checkUnwrittenTechnicalFields, checkChoiceValuesMissing, checkCalledChoiceValues } from "./view-flags";
 import { checkAnswer, checkSentence } from "./checkSentence";
 import { assignmentConfigGaps } from "./assignmentConfig";
 
@@ -95,6 +95,7 @@ export function runValidation(
   registry: (RegistryDescription & Partial<Pick<RegistryInfo, "assignmentStrategySchemas" | "closedAssignmentStrategyTypes">>) | undefined,
   loadedChildren: Record<string, ProcessBody>,
   loadedChainingTargets: Record<ActionId, ProcessBody>,
+  boundChildren: Readonly<Record<string, ProcessBody>> = {},
 ): ValidationResult {
   const structure = validateStructure(draft);
   const zodValid = structure.zodIssues.length === 0;
@@ -131,6 +132,7 @@ export function runValidation(
     issues.push(...checkViewFlags(draft));
     issues.push(...checkUnwrittenTechnicalFields(draft));
     issues.push(...checkChoiceValuesMissing(draft));
+    issues.push(...checkCalledChoiceValues(draft, boundChildren));
   }
 
   const subprocessStepStatus: Record<string, "checked" | "not-checked"> = {};

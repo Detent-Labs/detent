@@ -15,6 +15,7 @@ import { sql, createInstance, loadInstance } from "../src/engine/store.js";
 import { DB, initDb, authHeaders, authedReq } from "./helpers/http-fixture.js";
 import { clearInstanceAudit } from "./audit-cleanup.js";
 import { publishBody, createDefinitionStore } from "../src/engine/definitions.js";
+import { contractSignature } from "../src/schema/hash.js";
 import { createRegistry, createDataSourceRegistry } from "../src/engine/registry.js";
 import { INSTANCE_QUERY_DATA_SOURCE_TYPE, createInstanceQueryDataSourceHandlerDef } from "../src/engine/instance-query-source.js";
 import { drainOutbox } from "../src/engine/outbox.js";
@@ -3279,6 +3280,20 @@ test.skipIf(!DB)("GET /processes/:processId/versions lists a twice-published pro
   expect(res.status).toBe(200);
   const versions = (await res.json()) as { version: number }[];
   expect(versions.map((v) => v.version)).toEqual([1, 2]);
+});
+
+test.skipIf(!DB)("GET /processes/:processId/versions carries contractSignature for a contracted version", async () => {
+  const PID = "proc_http_versions_sig";
+  const plain = simpleBody() as unknown as { workflow: { steps: { id: string; outcome?: string }[] } };
+  plain.workflow.steps.find((st) => st.id === "step_b")!.outcome = "done";
+  const body = { ...plain, contract: { inputFields: [], outputFields: ["field_amount"], outcomes: ["done"] } };
+  const published = await fetch(publishReq(admin, PID, body as unknown as ProcessBody));
+  expect(published.status).toBe(200);
+  const res = await fetch(authedReq(`http://x/processes/${PID}/versions`, "GET", user1));
+  const versions = (await res.json()) as { contractSignature?: string }[];
+  const stored = await createDefinitionStore().resolveBody(PID as ProcessId, 1);
+  expect(versions[0]!.contractSignature).toBeString();
+  expect(versions[0]!.contractSignature).toBe(contractSignature(stored!));
 });
 
 test.skipIf(!DB)("GET /processes/:processId/versions for an unpublished process returns an empty list", async () => {

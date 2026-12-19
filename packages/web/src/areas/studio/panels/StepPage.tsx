@@ -20,16 +20,17 @@ import {
   pickPersonField,
   strategyWriteRoute,
 } from "../draft/assignmentWrites";
-import { assignmentWord, isCuratedAssignmentStrategy, stepKindPhrase, assignmentStrategyLabel } from "../draft/guided-labels";
+import { assignmentWord, isCuratedAssignmentStrategy, stepKindPhrase, assignmentStrategyLabel, processLabel } from "../draft/guided-labels";
 import { ActionListEditor } from "./ActionListEditor";
 import { SubprocessSpecEditor } from "./SubprocessSpecEditor";
+import { callView, planCommand } from "./subprocessCall";
+import { applyAdoption, planAdoption } from "../draft/adoptContract";
 import { KindSwitchDialog } from "./KindSwitchDialog";
 import { RemoveStepDialog } from "./RemoveStepDialog";
 import { PluginEnvelopeEditor } from "./shared/PluginEnvelopeEditor";
 import { FixedListEditor, GroupPicker, PersonFieldPicker } from "./WhoActsPickers.js";
 import { mintPersonField, personPickerState } from "./whoActsLogic.js";
-import { useChildInputFields } from "./shared/useChildInputFields";
-import { childVersionFor } from "../draft/subprocessSpec";
+import { childInputsFromCalls } from "./shared/useChildInputFields";
 import { PathsPanel } from "./PathsPanel";
 import { TimersPanel } from "./TimersPanel";
 import { IssueItems, NotCheckedBadge } from "./shared/IssueList";
@@ -635,7 +636,7 @@ export function StepPage({
   processes,
   visible = true,
 }: Props) {
-  const { draft, mutate, validation, setChildForStep, contentLocale, registry } = useDraft();
+  const { draft, mutate, validation, setChildForStep, contentLocale, registry, calls } = useDraft();
   const steps = draft.workflow?.steps ?? [];
   const baseLocale = draft.baseLocale ?? "en";
   const [childLoadError, setChildLoadError] = useState<string | null>(null);
@@ -652,6 +653,10 @@ export function StepPage({
   // The author's own toggle of More's Developer view. A key check opens it too.
   const [developerOpen, setDeveloperOpen] = useState(false);
   const developerRef = useRef<HTMLDetailsElement | null>(null);
+  // The subprocess section's result region and the select the focus returns to.
+  // The page remounts per step, so another step starts with the region empty.
+  const [adoption, setAdoption] = useState<{ text: string; write: number; processId: string; contractRef: string } | undefined>(undefined);
+  const bindingRef = useRef<HTMLSelectElement | null>(null);
 
   const index = steps.findIndex((s) => s.id === step?.id);
 
@@ -724,10 +729,28 @@ export function StepPage({
   };
 
   // The child's input fields feed the subprocess editor's inputMapping. The
-  // version is the pinned one, or the process's newest for latest-at-spawn. A
-  // step of another kind, or one with no process, leaves the hook idle.
+  // version is the one the binding resolves. A step of another kind, or one
+  // with no process, reads idle.
   const callSpec = step?.type === "subprocess" ? step.subprocess : undefined;
-  const childInputs = useChildInputFields(token, callSpec?.processId, childVersionFor(callSpec, processes));
+  const childInputs = childInputsFromCalls(callSpec, calls);
+
+  // "Call the newest version". The plan reads the draft before the write, so
+  // its counts describe what the press changed. The command stands only with
+  // every needed body loaded (`callView`).
+  const adoptNewest = () => {
+    const stepId = step?.id;
+    const processId = callSpec?.processId;
+    const processInfo = processes.find((p) => p.processId === processId);
+    const command = callView(callSpec, calls, processInfo ? processLabel(processInfo, contentLocale) : undefined)?.command;
+    if (!stepId || command?.state !== "ready") return;
+    // The reducer runs the recipe later, so the sentence reads the draft the
+    // press saw. The recipe plans again on the draft it receives, so a second
+    // run applies a plan made from its own input.
+    const { plan, text } = planCommand(draft, stepId, command);
+    mutate((d) => applyAdoption(d, stepId, planAdoption(d, stepId, command.from, command.to, command.contractRef)));
+    setAdoption((prev) => ({ text, write: (prev?.write ?? 0) + 1, processId: processId!, contractRef: plan.contractRef }));
+    bindingRef.current?.focus();
+  };
 
   const loadChildFile = async (id: string | undefined, file: File | undefined) => {
     if (!id || !file) return;
@@ -927,6 +950,10 @@ export function StepPage({
               processes={[...processes]}
               contentLocale={contentLocale}
               baseLocale={baseLocale}
+              calls={calls}
+              adoption={adoption}
+              onAdopt={adoptNewest}
+              bindingRef={bindingRef}
             />
             {/* The only route to a loaded child body in the whole studio.
                 checkSubprocessChildRefs runs against nothing without it. */}
