@@ -31,24 +31,24 @@
 
 ## 3. Shared list and input, and the JSON surface
 
-- [ ] 3.1 Add `panels/shared/DraftShapeIssueList.tsx` per design.md decision 4.
+- [x] 3.1 Add `panels/shared/DraftShapeIssueList.tsx` per design.md decision 4.
   It takes issues, a `label`, a stale flag, a `refusal` number and a locate callback that takes the issue.
   In `panels/shared/IssueList.tsx`, move `item` into its own exported `stylex.create` block, `calloutRow`, which `IssueList.tsx` reads too.
   Use `calloutRow` for the rows.
-- [ ] 3.2 Add `panels/shared/DraftTextInput.tsx` per design.md decision 4: a labelled textarea that forwards a ref and keeps the caller's id.
+- [x] 3.2 Add `panels/shared/DraftTextInput.tsx` per design.md decision 4: a labelled textarea that forwards a ref and keeps the caller's id.
   Set the 12-row `minHeight` floor and the cap of design.md decision 4.
-- [ ] 3.3 Rebuild `panels/JsonView.tsx` on both, per design.md decisions 4 and 5. Pass `id={JSON_SURFACE_INPUT_ID}` as written.
+- [x] 3.3 Rebuild `panels/JsonView.tsx` on both, per design.md decisions 4 and 5. Pass `id={JSON_SURFACE_INPUT_ID}` as written.
   Pass `jsonView.issuesLabel` as the list's label.
   Keep the issues of the last refusal and the text they came from. The stale flag is the text differing from it.
   Style the three files with StyleX from `form-ui/tokens.stylex` only, with no stylesheet class.
-- [ ] 3.4 In `JsonView.tsx`, keep `const unapplied = text !== seed;`, the `onUnappliedChange` effect, and a refusal branch before `setSeed(text);`.
+- [x] 3.4 In `JsonView.tsx`, keep `const unapplied = text !== seed;`, the `onUnappliedChange` effect, and a refusal branch before `setSeed(text);`.
   After a refusal whose list head stands above the viewport, call `scrollIntoView({ block: "nearest" })` on the list.
-- [ ] 3.5 Add markup tests for the list. Cover no issues, the count head, the stale line, and rows with and without a path.
+- [x] 3.5 Add markup tests for the list. Cover no issues, the count head, the stale line, and rows with and without a path.
   Cover a `json` row with an offset: its button reads `line {line}, column {column}`.
   Keep `studio-jsonView-note.test.tsx` green: with no issue, no `<p>` stands before the input.
-- [ ] 3.6 Test the list's live region. At `refusal` 0 the count stands in a plain `<p>`. Above 0 it stands in `[role=alert]`.
+- [x] 3.6 Test the list's live region. At `refusal` 0 the count stands in a plain `<p>`. Above 0 it stands in `[role=alert]`.
   The stale line stands outside `[role=alert]`.
-- [ ] 3.7 Add a test that a path press calls the locate callback with that issue. Cover a `json` issue's line and column button too.
+- [x] 3.7 Add a test that a path press calls the locate callback with that issue. Cover a `json` issue's line and column button too.
 
 ## 4. The repair screen
 

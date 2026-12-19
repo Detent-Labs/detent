@@ -3,6 +3,18 @@ import { colors, space } from "form-ui/tokens.stylex";
 import { issueText, type EditorIssue } from "../../draft/issues";
 import { useDraft } from "../../draft/store";
 
+/** A warning callout: refusal text beside a 3px rule in the advisory role
+ * (`DESIGN.md`, Warning Callout). The row style of every issue list. */
+export const calloutRow = stylex.create({
+  item: {
+    color: colors.refusal,
+    borderLeftWidth: 3,
+    borderLeftStyle: "solid",
+    borderLeftColor: colors.advisory,
+    paddingLeft: space.s2,
+  },
+});
+
 const styles = stylex.create({
   list: {
     listStyle: "none",
@@ -11,15 +23,6 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     gap: space.s1,
-  },
-  // A warning callout: refusal text beside a 3px rule in the advisory role
-  // (`DESIGN.md`, Warning Callout).
-  item: {
-    color: colors.refusal,
-    borderLeftWidth: 3,
-    borderLeftStyle: "solid",
-    borderLeftColor: colors.advisory,
-    paddingLeft: space.s2,
   },
   // A `view` finding never blocks a publish, so it prints in slate.
   itemAdvisory: {
@@ -58,7 +61,7 @@ export function IssueItems({
       {issues.map((issue, i) => (
         <li
           key={i}
-          className={[`issue issue-${issue.source}`, stylex.props(styles.item, issue.source === "view" && styles.itemAdvisory).className].filter(Boolean).join(" ")}
+          className={[`issue issue-${issue.source}`, stylex.props(calloutRow.item, issue.source === "view" && styles.itemAdvisory).className].filter(Boolean).join(" ")}
         >
           {issueText(issue)}
         </li>
