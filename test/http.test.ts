@@ -3287,10 +3287,12 @@ test.skipIf(!DB)("GET /processes/:processId/versions carries contractSignature f
   const plain = simpleBody() as unknown as { workflow: { steps: { id: string; outcome?: string }[] } };
   plain.workflow.steps.find((st) => st.id === "step_b")!.outcome = "done";
   const body = { ...plain, contract: { inputFields: [], outputFields: ["field_amount"], outcomes: ["done"] } };
-  await fetch(publishReq(admin, PID, body as unknown as ProcessBody));
+  const published = await fetch(publishReq(admin, PID, body as unknown as ProcessBody));
+  expect(published.status).toBe(200);
   const res = await fetch(authedReq(`http://x/processes/${PID}/versions`, "GET", user1));
   const versions = (await res.json()) as { contractSignature?: string }[];
   const stored = await createDefinitionStore().resolveBody(PID as ProcessId, 1);
+  expect(versions[0]!.contractSignature).toBeString();
   expect(versions[0]!.contractSignature).toBe(contractSignature(stored!));
 });
 
