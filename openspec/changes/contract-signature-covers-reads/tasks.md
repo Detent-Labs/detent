@@ -66,10 +66,10 @@
 
 ## 10. Verification
 
-- [ ] 10.1 Run `bun run typecheck`, `bun run lint` and `bun run build` in the devcontainer. Verify each exits 0.
-- [ ] 10.2 Run the full `bun test` suite with `DATABASE_URL` set, in the foreground, and verify 0 fail with no gate breach.
-- [ ] 10.3 Run the prose, whitespace and machine-paths gates on the host over `origin/main..HEAD`, and verify each exits 0.
-- [ ] 10.4 Run `OPENSPEC_TELEMETRY=0 openspec validate contract-signature-covers-reads --strict` on the host. Verify it reports the change valid.
+- [x] 10.1 Run `bun run typecheck`, `bun run lint` and `bun run build` in the devcontainer. Verify each exits 0.
+- [x] 10.2 Run the full `bun test` suite with `DATABASE_URL` set, in the foreground, and verify 0 fail with no gate breach.
+- [x] 10.3 Run the prose, whitespace and machine-paths gates on the host over `origin/main..HEAD`, and verify each exits 0.
+- [x] 10.4 Run `OPENSPEC_TELEMETRY=0 openspec validate contract-signature-covers-reads --strict` on the host. Verify it reports the change valid.
 
 ## Workflow follow-up
 
