@@ -271,22 +271,25 @@ export async function recordFirstLogin(userId: string, db: SQL = sql): Promise<v
 }
 
 /**
- * True when `userId` names an enabled account and a token issued at `issuedAt`
- * (seconds, `0` when the token carries no `iat`) is not older than the
- * account's session cutoff (`auth_password_state.sessions_after`). A deleted
- * account, a disabled one and a token issued before the cutoff all answer
- * `false`. An account with no state row or no cutoff accepts every token.
+ * The stored roles of `userId` when it names an enabled account and a token
+ * issued at `issuedAt` (seconds, `0` when the token carries no `iat`) is not
+ * older than the account's session cutoff (`auth_password_state.sessions_after`).
+ * A deleted account, a disabled one and a token issued before the cutoff all
+ * answer `undefined`. An account with no state row or no cutoff accepts every
+ * token.
  *
- * Read by the JWT resolver behind every locally issued token: one indexed
+ * Read by the JWT resolver behind every locally issued token, which takes its
+ * actor's roles from the answer: one indexed
  * lookup, no cache, since a cached answer would hold open the gap the
  * per-request read exists to close. The cutoff is whole seconds, so a token
  * issued in the cutoff's own second passes.
  */
-export async function isLiveSession(userId: string, issuedAt: number, db: SQL = sql): Promise<boolean> {
-  const rows = (await db`SELECT 1 FROM auth_users u LEFT JOIN auth_password_state s ON s.user_id = u.user_id
+export async function liveSessionRoles(userId: string, issuedAt: number, db: SQL = sql): Promise<string[] | undefined> {
+  const rows = (await db`SELECT u.roles FROM auth_users u LEFT JOIN auth_password_state s ON s.user_id = u.user_id
     WHERE u.user_id = ${userId} AND NOT u.disabled
       AND (s.sessions_after IS NULL OR s.sessions_after <= to_timestamp(${issuedAt}))`) as unknown[];
-  return rows.length > 0;
+  const row = rows[0] as { roles: string[] } | undefined;
+  return row ? [...row.roles] : undefined;
 }
 
 /**
@@ -519,7 +522,7 @@ export async function setRolesById(userId: string, roles: string[], db: SQL = sq
  * `sessions_after` and `must_change`). Raises `PasswordStateConflictError` for
  * `mustChange: true` on an exempt account. A reset does not touch `disabled`. It ends every session
  * token issued before the write, through the `sessions_after` cutoff
- * (`isLiveSession`).
+ * (`liveSessionRoles`).
  */
 export async function setPasswordById(userId: string, password: string, db: SQL = sql, options: PasswordWriteOptions = {}): Promise<UserSummary | undefined> {
   const row = await replacePassword(userId, password, db, options);

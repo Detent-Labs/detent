@@ -9,10 +9,10 @@
  * identities are indistinguishable downstream and accepted simultaneously.
  *
  * The local branch also asks the account directory whether that subject is
- * still live and whether the token's `iat` falls at or after the account's
- * session cutoff, when configured with an `isActiveAccount` callback. That is
- * what makes an operator's disable, or a password write, end an open session on
- * the next request. A local token with a `purpose` claim resolves no actor.
+ * still live, whether the token's `iat` falls at or after the account's
+ * session cutoff, and which roles it holds now, when configured with a
+ * `liveAccountRoles` callback. That is what makes an operator's disable, a
+ * password write or a role change take effect on the next request. A local token with a `purpose` claim resolves no actor.
  */
 import type { SQL } from "bun";
 import { decodeJwt, jwtVerify, createRemoteJWKSet } from "jose";
@@ -112,23 +112,24 @@ export interface JwtResolverConfig {
   /** `AUTH_ISSUERS`, parsed. */
   issuers?: IssuerConfig[];
   /**
-   * Answers whether the local account directory still holds `userId` as a live
-   * account and the token, issued at `issuedAt` (`iat` in seconds, `0` when
-   * absent), is not older than the account's session cutoff. Called on every
-   * LOCALLY issued token, after the signature verifies, so an operator's
-   * disable or a password write ends that account's open session on its next
-   * request rather than at its token's `exp`. A deleted account answers the
-   * same as a disabled one.
+   * Answers the roles the local account directory holds for `userId`, or
+   * `undefined` when the account is not live: deleted, disabled, or the token,
+   * issued at `issuedAt` (`iat` in seconds, `0` when absent), is older than the
+   * account's session cutoff. Called on every LOCALLY issued token, after the
+   * signature verifies. `undefined` ends the session on its next request rather
+   * than at its token's `exp`. An array replaces the token's roles claim, so a
+   * grant or a removal applies on the next request too.
    *
    * A callback rather than a database handle, so this file keeps holding no
    * SQL. `resolveAuthResolver` (`src/http/server.ts`) supplies the real one.
-   * Omitted, this resolver reads no directory — the shape a unit test uses,
-   * and the shape any caller holding no database uses.
+   * Omitted, this resolver reads no directory and keeps the token's roles
+   * claim — the shape a unit test uses, and the shape any caller holding no
+   * database uses.
    *
    * Never called for an externally issued token: that issuer owns revocation,
    * and this engine holds no row for its subjects.
    */
-  isActiveAccount?: (userId: string, issuedAt: number, db: SQL) => Promise<boolean>;
+  liveAccountRoles?: (userId: string, issuedAt: number, db: SQL) => Promise<string[] | undefined>;
 }
 
 function claimToRoles(payload: Record<string, unknown>, rolesClaim: string): string[] {
@@ -168,12 +169,11 @@ export function jwtResolver(config: JwtResolverConfig): ActorResolver {
         const { payload } = await jwtVerify(token, localKey, { issuer: LOCAL_ISSUER, algorithms: LOCAL_ALGORITHMS });
         if ("purpose" in payload) throw new ActorResolutionError("token is issued for a purpose, not a session");
         const actor = toActor(payload, localRolesClaim);
-        // Only `Actor.id` comes from this read. `roles` stays the token's own
-        // claim, so a grant still reaches the actor at their next login and not
-        // before — see the admin-user-management spec, "A role change does not
-        // reach an already-issued token".
-        if (config.isActiveAccount && !(await config.isActiveAccount(actor.id, payload.iat ?? 0, db))) {
-          throw new ActorResolutionError("account is disabled, no longer exists or has a newer password");
+        if (config.liveAccountRoles) {
+          // The stored roles replace the token's claim, so a grant or a removal applies at once.
+          const roles = await config.liveAccountRoles(actor.id, payload.iat ?? 0, db);
+          if (!roles) throw new ActorResolutionError("account is disabled, no longer exists or has a newer password");
+          return { id: actor.id, roles };
         }
         return actor;
       }
