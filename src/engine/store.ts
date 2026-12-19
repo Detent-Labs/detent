@@ -18,10 +18,10 @@ import {
   type StepId,
 } from "../schema/definition.js";
 import { definitionHash } from "../schema/hash.js";
+import { log } from "../log.js";
 import { armStepTimers, minFireAt } from "./duration.js";
 import { idempotencyKey, subprocessChildId } from "./idempotency.js";
 import { SPAWN_ACTION_TYPE, outboxActorsOf } from "./registry.js";
-import { log } from "../log.js";
 
 /**
  * Constructs the real client on first use, throwing an error naming
