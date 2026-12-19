@@ -62,7 +62,7 @@ describe("the repair screen's first markup", () => {
     expect(html.match(/role="alert"/g)?.length).toBe(1);
   });
 
-  it("grows the input with its text", () => {
+  it("mounts the shared input with its 12-row floor", () => {
     expect(html).toContain('rows="12"');
   });
 });

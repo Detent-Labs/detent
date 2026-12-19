@@ -20,6 +20,8 @@ const styles = stylex.create({
     marginTop: space.s1,
     fontFamily: fonts.mono,
     fontSize: "0.85rem",
+    // DESIGN.md's body line-height role, so `12lh` and the scroll read a defined pitch.
+    lineHeight: 1.5,
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: colors.border,
@@ -67,16 +69,53 @@ export function DraftTextInput({ id, label, value, onChange, inputRef, invalid, 
   );
 }
 
+const MIRRORED = [
+  "fontFamily", "fontSize", "fontWeight", "fontStyle", "fontVariantLigatures", "letterSpacing", "wordSpacing",
+  "lineHeight", "tabSize", "textTransform", "textIndent", "wordBreak", "overflowWrap", "whiteSpace",
+  "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
+] as const;
+
+/** The pixel offset, inside the textarea's scrolled content, of the line holding `offset`.
+ * A hidden copy of the textarea's box lays out `text.slice(0, offset)` the way the textarea
+ * does, soft wraps included. */
+function contentTop(input: HTMLTextAreaElement, text: string, offset: number, getStyle: StyleReader): number {
+  const doc = input.ownerDocument;
+  const style = getStyle(input);
+  const mirror = doc.createElement("div");
+  for (const prop of MIRRORED) mirror.style[prop] = style[prop];
+  mirror.style.whiteSpace = "pre-wrap";
+  mirror.style.boxSizing = "border-box";
+  mirror.style.width = `${input.clientWidth}px`;
+  mirror.style.position = "absolute";
+  mirror.style.visibility = "hidden";
+  mirror.style.top = "0";
+  mirror.style.left = "-9999px";
+  mirror.style.border = "0";
+  mirror.textContent = text.slice(0, offset);
+  const marker = doc.createElement("span");
+  marker.textContent = text.charAt(offset) === "\n" || offset >= text.length ? "\u200b" : text.charAt(offset);
+  mirror.appendChild(marker);
+  doc.body.appendChild(mirror);
+  const top = marker.offsetTop;
+  mirror.remove();
+  return top;
+}
+
+/** Reads the computed style; a test passes its own. */
+export type StyleReader = (el: HTMLElement) => CSSStyleDeclaration;
+
 /** Focus `input`, select `range` and scroll it to the middle of the view. Each engine scrolls a
- * textarea its own way after `setSelectionRange`, so the scroll is set here. */
-export function selectInInput(input: HTMLTextAreaElement, text: string, range: TextRange | undefined): void {
+ * textarea its own way after `setSelectionRange`, so the scroll is set here from a measured position. */
+export function selectInInput(
+  input: HTMLTextAreaElement,
+  text: string,
+  range: TextRange | undefined,
+  getStyle: StyleReader = (el) => getComputedStyle(el),
+): void {
   input.focus();
   if (range === undefined) return;
   input.setSelectionRange(range.start, range.end);
-  const style = getComputedStyle(input);
-  const lineHeight = parseFloat(style.lineHeight) || (parseFloat(style.fontSize) || 14) * 1.2;
-  const line = text.slice(0, range.start).split("\n").length - 1;
-  input.scrollTop = Math.max(0, line * lineHeight - input.clientHeight / 2);
+  input.scrollTop = Math.max(0, contentTop(input, text, range.start, getStyle) - input.clientHeight / 2);
 }
 
 /** The text range a press on `issue` selects: a `json` issue's one character, else the path's place. */

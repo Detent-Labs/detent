@@ -50,17 +50,17 @@ function positionAt(text: string, offset: number): JsonPosition {
  * names no place or the place lies outside `text`.
  */
 export function readJsonPosition(message: string, text: string): JsonPosition | undefined {
-  const at = /\bat position (\d+)/.exec(message);
+  const at = / in JSON at position (\d+)/.exec(message);
   if (at) {
     const offset = Number(at[1]);
     return offset <= text.length ? positionAt(text, offset) : undefined;
   }
-  const lc = /\bline (\d+) column (\d+)/.exec(message);
+  const lc = /\bat line (\d+) column (\d+) of the JSON data/.exec(message);
   if (lc) {
     const lines = text.split("\n");
     const line = Number(lc[1]);
     const column = Number(lc[2]);
-    if (line < 1 || column < 1 || line > lines.length) return undefined;
+    if (line < 1 || column < 1 || line > lines.length || column > lines[line - 1]!.length + 1) return undefined;
     let offset = column - 1;
     for (let i = 0; i < line - 1; i++) offset += lines[i]!.length + 1;
     return offset <= text.length ? positionAt(text, offset) : undefined;
