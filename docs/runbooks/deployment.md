@@ -171,8 +171,8 @@ drop it, then seed or provision it again.
 
 In SaaS mode, with `TENANT_CONTROL_PLANE_URL` set, the server builds no
 schema at startup (`startHttpServer`). The provisioning command
-builds each tenant's schema instead. The lock above therefore covers
-a single-tenant start.
+builds each tenant's schema instead, under the same lock in that tenant's
+database.
 
 A change that adds process-local state adds its entry here in the same
 commit. A change that moves such state into the database removes the
