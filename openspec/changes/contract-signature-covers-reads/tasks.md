@@ -37,9 +37,9 @@
 
 ## 6. The check for a value no called choice stores
 
-- [ ] 6.1 Add `checkCalledChoiceValues` beside `checkChoiceValuesMissing` in `draft/view-flags.ts`, by design D13, with a `ponytail:` comment naming `cut-studio-render-cost`. Give `runValidation` in `draft/validation.ts` the optional fifth parameter `boundChildren`. Push the check there under the view-flag guard. Pass `boundChildren` from `DraftProvider`.
-- [ ] 6.2 Give `Aim` in `draft/checkSentence.ts` the optional `label` and `settle` the `{childField}` slot. Add the `LITERAL_RULES` entry of design D13. Add the catalog key `checks.call.choiceValueMissing` to `packages/web/src/i18n/catalogs/studio.ts` with D13's sentence verbatim.
-- [ ] 6.3 Test the check in `packages/web/test/studio-viewFlags.test.ts`: one row per step, field and value, and a pinned binding. Cover the location order of D13. A data-source field, a field with no choices, an empty literal and an unloaded child raise none. Add the sentence rows to `packages/web/test/studio-checkSentence.test.ts`, one per section. Add the wiring and the Worth a look severity to `packages/web/test/studio-draftValidationLogic.test.ts`.
+- [x] 6.1 Add `checkCalledChoiceValues` beside `checkChoiceValuesMissing` in `draft/view-flags.ts`, by design D13, with a `ponytail:` comment naming `cut-studio-render-cost`. Give `runValidation` in `draft/validation.ts` the optional fifth parameter `boundChildren`. Push the check there under the view-flag guard. Pass `boundChildren` from `DraftProvider`.
+- [x] 6.2 Give `Aim` in `draft/checkSentence.ts` the optional `label` and `settle` the `{childField}` slot. Add the `LITERAL_RULES` entry of design D13. Add the catalog key `checks.call.choiceValueMissing` to `packages/web/src/i18n/catalogs/studio.ts` with D13's sentence verbatim.
+- [x] 6.3 Test the check in `packages/web/test/studio-viewFlags.test.ts`: one row per step, field and value, and a pinned binding. Cover the location order of D13. A data-source field, a field with no choices, an empty literal and an unloaded child raise none. Add the sentence rows to `packages/web/test/studio-checkSentence.test.ts`, one per section. Add the wiring and the Worth a look severity to `packages/web/test/studio-draftValidationLogic.test.ts`.
 
 ## 7. The subprocess section
 

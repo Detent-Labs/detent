@@ -156,7 +156,6 @@ export function DraftProvider({ children, initial, token }: { children: ReactNod
     }
     return out;
   }, [draft, calls]);
-  void boundChildren;
 
   const usedLocales = useMemo(() => collectUsedLocales(draft), [draft]);
 
@@ -169,8 +168,8 @@ export function DraftProvider({ children, initial, token }: { children: ReactNod
   // resolves after mount, so the memoized result must recompute once each
   // fetch resolves, not only when `draft`/`loadedChildren` change.
   const validation = useMemo(
-    () => runValidation(draft, registry, loadedChildren, loadedChainingTargets),
-    [draft, loadedChildren, registry, loadedChainingTargets],
+    () => runValidation(draft, registry, loadedChildren, loadedChainingTargets, boundChildren),
+    [draft, loadedChildren, registry, loadedChainingTargets, boundChildren],
   );
 
   const setChildForStep = (stepId: string, childBody: ProcessBody | undefined) => {

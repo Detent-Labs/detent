@@ -4,8 +4,12 @@ import type { Draft, DraftOf } from "./types";
 import { isDraftViewField, type DraftViewField } from "./view-layout";
 import type { DraftField } from "./fields";
 import { flattenDraftFields } from "./fields";
-import type { EditorIssue } from "./issues";
-import { orphanedValuesByField } from "./choice-comparisons";
+import { resolveLoc, type EditorIssue } from "./issues";
+import { orphanedValuesByField, unstoredValues } from "./choice-comparisons";
+import { isCelNode } from "../panels/shared/conditionLogic";
+import { parseAst } from "workflow-engine/cel/check";
+import type { ProcessBody } from "workflow-engine/schema";
+import { t } from "../catalog.js";
 import type { BoolOrExpr } from "../panels/shared/overrideMode";
 
 type DraftStep = NonNullable<NonNullable<Draft["workflow"]>["steps"]>[number];
@@ -450,5 +454,61 @@ export function checkChoiceValuesMissing(body: Draft): EditorIssue[] {
       });
     }
   }
+  return issues;
+}
+
+/**
+ * A subprocess step whose guard or `outputMapping` value compares
+ * `child.data.<key>` with a value no choice of the bound child's output field
+ * stores. `boundChildren` maps a step id to the body of its bound version; a
+ * step with no entry raises nothing. One issue per step, field and value, at
+ * the first comparing site: path guards by index, then `outputMapping`
+ * entries in key order. A data-source field, a field with no choices and an
+ * empty literal raise none. Never blocking.
+ */
+// ponytail: parses every guard and mapping value of each bound step on each
+// draft change. The ceiling is a draft with thousands of expressions. Cache per
+// draft value under `cut-studio-render-cost`.
+export function checkCalledChoiceValues(body: Draft, boundChildren: Readonly<Record<string, ProcessBody>>): EditorIssue[] {
+  const issues: EditorIssue[] = [];
+  const steps = body.workflow?.steps ?? [];
+  steps.forEach((step, stepIndex) => {
+    const child = step.id === undefined ? undefined : boundChildren[step.id];
+    if (!child) return;
+    const childFields = flattenDraftFields(child.fields as DraftField[] | undefined);
+    const outputIds = child.contract?.outputFields ?? [];
+    const sites: { loc: string; src: string }[] = [];
+    (step.paths ?? []).forEach((path, pathIndex) => {
+      if (typeof path.guard?.src === "string") sites.push({ loc: `workflow.steps[${stepIndex}].paths[${pathIndex}].guard`, src: path.guard.src });
+    });
+    for (const [fieldId, value] of Object.entries(step.subprocess?.outputMapping ?? {})) {
+      if (typeof value?.src === "string") sites.push({ loc: `workflow.steps[${stepIndex}].subprocess.outputMapping.${fieldId}`, src: value.src });
+    }
+    const asts = sites.map((site) => parseAst(site.src));
+    for (const id of outputIds) {
+      const field = childFields.find((f) => f.id === id);
+      const key = field?.key ?? "";
+      const options = field?.options ?? [];
+      if (field === undefined || key === "" || options.length === 0 || field.dataSource !== undefined) continue;
+      const stored = new Set(options.map((o) => o.value ?? ""));
+      const label = field.label?.[child.baseLocale ?? "en"];
+      const name = typeof label === "string" && label.trim() ? label : t("panelsScreen.unnamedField");
+      const seen = new Set<string>();
+      sites.forEach((site, i) => {
+        const ast = asts[i];
+        if (!site.src.includes(key) || !ast || !isCelNode(ast)) return;
+        for (const value of unstoredValues(ast, key, stored, "child.data")) {
+          if (seen.has(value)) continue;
+          seen.add(value);
+          issues.push({
+            ...resolveLoc(body, site.loc),
+            source: "view",
+            message: `The called process's field "${name}" is compared with "${value}", which none of its choices stores.`,
+            loc: site.loc,
+          });
+        }
+      });
+    }
+  });
   return issues;
 }

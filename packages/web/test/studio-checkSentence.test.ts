@@ -163,6 +163,8 @@ const ROWS: readonly Row[] = [
   { key: "checks.call.version", loc: "S.subprocess.pinnedVersion", message: "pinnedVersion is present iff versionBinding is 'pinned'", on: 1, section: "subprocess" },
   { key: "checks.call.outputGone", loc: "steps[1].subprocess.outputMapping", message: "outputMapping key does not resolve to a field in this process: field_x", on: 1, section: "subprocess" },
   { key: "checks.call.mapping", loc: "steps[1].subprocess.inputMapping.field_x", message: "no such key", on: 1, section: "subprocess" },
+  { key: "checks.call.choiceValueMissing", loc: "S.paths[0].guard", message: 'The called process\'s field "Status" is compared with "open", which none of its choices stores.', on: 1, section: "paths", holds: "“Status”" },
+  { key: "checks.call.choiceValueMissing", loc: "S.subprocess.outputMapping.field_x", message: 'The called process\'s field "Status" is compared with "open", which none of its choices stores.', on: 1, section: "subprocess", holds: "“open”" },
   { key: "checks.call.general", loc: "S.subprocess", message: "Invalid input: expected object, received string", on: 1, section: "subprocess" },
 
   { key: "checks.end.noOutcome", loc: "S.outcome", message: "contracted process: terminal step 's2' needs an outcome", on: 2, section: "howItEnds" },
@@ -231,7 +233,7 @@ const D3_FAMILIES = /^checks\.(process|step|paths|way|timer|action|assignment|ca
 describe("one sentence per key", () => {
   it("covers every sentence key in the catalog", () => {
     const sentenceKeys = Object.keys(en).filter((key) => D3_FAMILIES.test(key));
-    expect(ROWS.map((row): string => row.key).sort()).toEqual(sentenceKeys.sort());
+    expect([...new Set(ROWS.map((row): string => row.key))].sort()).toEqual(sentenceKeys.sort());
   });
 
   for (const row of ROWS) {
@@ -942,5 +944,42 @@ describe("the validators' literals", () => {
 
   it("leaves the migration spec's refinements out", () => {
     expect(literals.map((literal) => literal.text)).not.toContain("fieldMap is injective: no two sources may target one field");
+  });
+});
+
+describe("the called-process choice check sentence", () => {
+  const draftWith = (guard: unknown, mapping?: Record<string, unknown>): Draft =>
+    ({
+      key: "k",
+      label: { en: "Process" },
+      baseLocale: "en",
+      workflow: {
+        initialStep: "step_a",
+        steps: [{ id: "step_a", key: "a", label: { en: "Check credit" }, type: "subprocess", subprocess: { processId: "proc_x", versionBinding: "pinned", pinnedVersion: 1, outputMapping: mapping }, paths: [{ id: "path_x", key: "x", label: "X", to: "step_a", trigger: "automatic", guard }] }],
+      },
+    }) as unknown as Draft;
+  const message = 'The called process\'s field "Status" is compared with "open", which none of its choices stores.';
+
+  it("aims at Ways out for a path guard", () => {
+    const body = draftWith({ lang: "cel", src: "true" });
+    const issue = { entityType: "path" as const, entityId: "path_x", loc: "workflow.steps[0].paths[0].guard", message };
+    const answer = checkAnswer(body, issue);
+    expect(answer.key).toBe("checks.call.choiceValueMissing");
+    expect(answer.tier).toBe(1);
+    expect(answer.place).toBe("paths");
+    expect(checkSentence(body, issue)).toBe("A condition on “Check credit” compares “Status” of the called process with “open”, which none of its choices stores. Under Ways out, fix the condition.");
+  });
+
+  it("aims at Which process it calls for an outputMapping entry", () => {
+    const body = draftWith({ lang: "cel", src: "true" }, { field_m: { lang: "cel", src: "true" } });
+    const issue = { entityType: "step" as const, entityId: "step_a", loc: "workflow.steps[0].subprocess.outputMapping.field_m", message };
+    expect(checkAnswer(body, issue).place).toBe("subprocess");
+    expect(checkSentence(body, issue)).toContain("Under Which process it calls, fix the condition.");
+  });
+
+  it("keeps a quote inside the label and a line break in the value", () => {
+    const body = draftWith({ lang: "cel", src: "true" });
+    const issue = { entityType: "path" as const, entityId: "path_x", loc: "workflow.steps[0].paths[0].guard", message: 'The called process\'s field "Sta"tus" is compared with "a\nb", which none of its choices stores.' };
+    expect(checkSentence(body, issue)).toContain("compares “Sta\"tus” of the called process with “a\nb”,");
   });
 });
