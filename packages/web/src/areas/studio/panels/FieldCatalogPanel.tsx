@@ -76,6 +76,7 @@ import { previewViewFields } from "../draft/field-preview";
 import { ConditionInput } from "./shared/ConditionInput";
 import { fill } from "./shared/optionText";
 import { readByRows, type ReadByTarget } from "./readByRows";
+import { fieldIsWritten } from "../draft/view-flags";
 import { askedOnRows, type AskedOnMark } from "./askedOnRows";
 import type { EditorIssue } from "../draft/issues";
 
@@ -1149,6 +1150,10 @@ function FieldEditor({
     () => (isGroup ? [] : readByRows(draft, fieldKey, contentLocale)),
     [draft, fieldKey, contentLocale, isGroup],
   );
+  const readByUnwritten = useMemo(
+    () => !isGroup && readBy.length > 0 && fieldId !== undefined && !fieldIsWritten(draft, fieldId),
+    [draft, fieldId, readBy, isGroup],
+  );
   const stepLabel = (stepId: string) => asked.find((row) => row.stepId === stepId)?.stepLabel ?? t("steps.unnamedStep");
   const stepLabels = (stepIds: string[]) => stepIds.map(stepLabel).join(", ");
 
@@ -1437,24 +1442,27 @@ function FieldEditor({
           {readBy.length === 0 ? (
             <p {...stylex.props(styles.studioEmpty)}>{t("fieldCatalog.readByEmpty")}</p>
           ) : (
-            <ul {...stylex.props(styles.register)}>
-              {readBy.map((row, i) => (
-                // Rows carry no identity of their own; draft order is theirs.
-                <li key={i} {...stylex.props(styles.registerRow)}>
-                  <div {...stylex.props(styles.registerMain)}>
-                    <span>{row.place}</span>
-                    {row.sentence !== undefined && <span {...stylex.props(styles.registerSentence)}>{row.sentence}</span>}
-                  </div>
-                  {row.target !== undefined && (
-                    <span {...stylex.props(styles.registerCommands)}>
-                      <button type="button" {...commandProps()} onClick={() => row.target && onOpenPlace(row.target)}>
-                        {t("fieldCard.openPlace")}
-                      </button>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <>
+              {readByUnwritten && <p {...stylex.props(styles.studioWarning)}>{t("fieldCatalog.readByUnwritten")}</p>}
+              <ul {...stylex.props(styles.register)}>
+                {readBy.map((row, i) => (
+                  // Rows carry no identity of their own; draft order is theirs.
+                  <li key={i} {...stylex.props(styles.registerRow)}>
+                    <div {...stylex.props(styles.registerMain)}>
+                      <span>{row.place}</span>
+                      {row.sentence !== undefined && <span {...stylex.props(styles.registerSentence)}>{row.sentence}</span>}
+                    </div>
+                    {row.target !== undefined && (
+                      <span {...stylex.props(styles.registerCommands)}>
+                        <button type="button" {...commandProps()} onClick={() => row.target && onOpenPlace(row.target)}>
+                          {t("fieldCard.openPlace")}
+                        </button>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </CardSection>
       )}

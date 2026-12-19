@@ -200,6 +200,8 @@ export const en = {
   "fieldCatalog.showOnCanvas": "Show on the map",
   "fieldCatalog.readByHeading": "Read by",
   "fieldCatalog.readByEmpty": "No condition reads this field.",
+  "fieldCatalog.readByUnwritten":
+    "No step lets a person fill in this field, and nothing else fills it, so it stays empty. A condition that waits for its value never opens.",
   "fieldCatalog.onlyAskWhenHeading": "Only ask this when",
   "fieldCatalog.conditionClear": "Clear on {steps}",
   "fieldCatalog.conditionDivergentNote": "These steps currently disagree: {steps}.",

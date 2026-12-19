@@ -1361,6 +1361,88 @@ describe("the Read by section", () => {
   });
 });
 
+// `studio-app`: "The Read by section names a field nothing writes" and "A
+// field's writers are its form entries, its structural sources and its default".
+describe("the Read by warning", () => {
+  const sentence = "No step lets a person fill in this field, and nothing else fills it, so it stays empty.";
+  const amount = (extra: object = {}) => fld("field_amount", "amount", { label: { en: "Amount" }, type: "number", ...extra });
+  const manual = { id: "path_m", key: "m", label: "Send", to: "step_book", trigger: "manual" };
+  const auto = (guard?: string) => ({
+    id: "path_a",
+    key: "a",
+    label: "Approve",
+    to: "step_book",
+    trigger: "automatic",
+    priority: 0,
+    ...(guard === undefined ? {} : { guard: cel(guard) }),
+  });
+  const draftWith = (fields: DraftField[], first: object): Draft =>
+    ({
+      baseLocale: "en",
+      fields,
+      workflow: {
+        initialStep: "step_review",
+        steps: [
+          { id: "step_review", key: "review", label: { en: "Review" }, type: "task", ...first },
+          { id: "step_book", key: "book", label: { en: "Book" }, type: "task" },
+        ],
+      },
+    }) as unknown as Draft;
+  const reader = { paths: [auto("data.amount > 1000.0")] };
+  const warned = (html: string) => sectionOf(html, "Read by").includes(sentence);
+
+  it("opens the section with the sentence above the rows when nothing writes the field", () => {
+    const section = sectionOf(renderPanel(draftWith([amount()], reader), "field_amount"), "Read by");
+    const at = section.indexOf(sentence);
+
+    expect(at).toBeGreaterThan(-1);
+    expect(section).toContain("A condition that waits for its value never opens.");
+    expect(at).toBeLessThan(section.indexOf("<ul"));
+    expect(section.slice(section.lastIndexOf("<p", at), at)).toContain("studioWarning");
+  });
+
+  it("raises none for a field a step with a manual way out asks for", () => {
+    const first = { view: { fields: [{ ref: "field_amount" }] }, paths: [{ ...manual, guard: cel("data.amount > 1000.0") }] };
+    const html = renderPanel(draftWith([amount()], first), "field_amount");
+
+    expect(warned(html)).toBe(false);
+    expect(sectionOf(html, "Read by")).toContain("<li");
+  });
+
+  it("warns for a read-only entry", () => {
+    const first = { view: { fields: [{ ref: "field_amount", readonly: true }] }, paths: [{ ...manual, guard: cel("data.amount > 1.0") }] };
+
+    expect(warned(renderPanel(draftWith([amount()], first), "field_amount"))).toBe(true);
+  });
+
+  it("warns for an editable entry on a step with automatic ways out alone", () => {
+    expect(warned(renderPanel(draftWith([amount()], { ...reader, view: { fields: [{ ref: "field_amount" }] } }), "field_amount"))).toBe(true);
+  });
+
+  it("warns for a technical field's visible entry", () => {
+    const first = { ...reader, view: { fields: [{ ref: "field_amount" }] } };
+
+    expect(warned(renderPanel(draftWith([amount({ technical: true })], first), "field_amount"))).toBe(true);
+  });
+
+  it("raises none when an action output writes the field", () => {
+    const first = { ...reader, onEntry: [{ id: "action_1", type: "core.noop", output: { field_amount: cel("result") } }] };
+
+    expect(warned(renderPanel(draftWith([amount()], first), "field_amount"))).toBe(false);
+  });
+
+  it("raises none when the field carries a default", () => {
+    expect(warned(renderPanel(draftWith([amount({ default: 5 })], reader), "field_amount"))).toBe(false);
+  });
+
+  it("raises none where nothing reads the field, and keeps the empty line", () => {
+    const section = sectionOf(renderPanel(draftWith([amount()], {}), "field_amount"), "Read by");
+
+    expect(section).toContain(">No condition reads this field.<");
+    expect(section).not.toContain(sentence);
+  });
+});
+
 // The fix wave after the browser check: Asked on prints no "Writes to:" line,
 // reads a requiredness disagreement as a note over an indeterminate box, and a
 // group's card holds neither the box nor a condition.
