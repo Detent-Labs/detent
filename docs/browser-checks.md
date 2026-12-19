@@ -495,6 +495,25 @@ dropdown. Neither defect raises anything an operator can see as a defect.
 set and a partial one. `test/auth-users.test.ts` pins the paging. Neither
 reaches the screen's own cursor walk, which is what these two passes observe.
 
+### Users screen: the roles editor's caveat and a role removal (`harden-server-before-1-0`)
+
+Source: `harden-server-before-1-0` task 4.2.
+
+Sign in as an operator and open `/admin/users`. Open the roles editor on any
+other account. Pass: the caveat reads "A role change takes effect at once.
+Pages already open for that account keep showing the old areas and controls
+until its next sign-in."
+
+Switch the interface language to German. Pass: it reads "Eine Rollenänderung gilt sofort. Bereits offene Seiten zeigen die alten
+Bereiche und Bedienelemente bis zur nächsten Anmeldung."
+
+Sign in as that account in a second window and open an area its role admits.
+Remove that role in the first window. Pass: the second window still shows the
+old menu. Its next action answers 403, and a reload shows the refusal.
+
+The old menu stays on purpose. Refreshing the shell's roles is an open entry
+in `docs/decisions.md`.
+
 ### Studio canvas: the columns fill a tall window, and the other areas do not
 
 Source: `studio-canvas-fills-vertically` tasks 2.1, 2.2 and 2.6.
