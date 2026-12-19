@@ -155,6 +155,18 @@ export function applyRewritePlan(draft: Draft, plan: { site: KeyReaderSite; next
 }
 
 /**
+ * The expressions that already read `data.<to>` when `fieldId`'s key moves
+ * from `from` to `to`, and that the same move does not rewrite. They belonged
+ * to no field before the write and the field inherits them. Counted from the
+ * draft before the write. An empty `to` has none.
+ */
+export function countInheritedReaders(draft: Draft, fieldId: string, from: string, to: string): number {
+  if (to === "" || from === to) return 0;
+  const rewritten = new Set(rewritePlan(draft, fieldId, from, to).map(({ site }) => site.path.join("/")));
+  return keyReaderSites(draft, to).filter((site) => !rewritten.has(site.path.join("/"))).length;
+}
+
+/**
  * Moves every expression in `draft` that reads `data.<from>` onto
  * `data.<to>`, in place, and answers how many changed. While a field other
  * than `fieldId` carries `from`, the readers may be that field's, so nothing

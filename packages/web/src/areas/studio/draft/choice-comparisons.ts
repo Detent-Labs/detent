@@ -152,6 +152,27 @@ export function countChoiceRewrites(draft: Draft, fieldId: string, index: number
 }
 
 /**
+ * The expressions a hand write of `to` onto the choice at `index` adopts: the
+ * comparisons of the field with `to` while no choice stores it. An expression
+ * the same write rewrites (`rewriteChoiceComparisons`) is left out. Another
+ * field that carries the field's key makes it 0, since the comparisons may be
+ * that field's. Counted from the draft before the write.
+ */
+export function countAdoptedComparisons(draft: Draft, fieldId: string, index: number, from: string, to: string): number {
+  if (to === "" || from === to) return 0;
+  const fields = draftFields(draft);
+  const field = fields.find((f) => f.id === fieldId);
+  const key = field?.key ?? "";
+  if (field === undefined || key === "" || field.dataSource !== undefined) return 0;
+  if (fields.some((f) => f.id !== fieldId && f.key === key)) return 0;
+  if ((field.options ?? []).some((o) => o.value === to)) return 0;
+  const rewritten = new Set(rewritePlan(draft, fieldId, index, from, to).map(({ site }) => site.path.join("/")));
+  return expressionSites(draft, (src) => src.includes(key) && src.includes(to)).filter(
+    (site) => !rewritten.has(site.path.join("/")) && choiceComparisons(site.src, key).some((c) => c.value === to),
+  ).length;
+}
+
+/**
  * The values a comparison of the field reads that no choice stores, each with
  * the number of expressions that compare with it. An expression counts once
  * per value. A field with no choices, or bound to a data source, has none,
