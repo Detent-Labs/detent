@@ -2551,16 +2551,20 @@ Rename the choice that stores `open` to "Under review". Pass: the guard reads
 `data.status == "under_review"` on the JSON surface. The line under the label
 reads "Updated 1 condition."
 
-Open the Developer view of the Choices zone. Clear a choice's "Stored value"
-input and type a new value, one character at a time. Pass: the JSON surface
-keeps the old value until the input loses focus. After blur it holds the new
-value. Press Escape instead of blur. Pass: the input shows the stored value
-again, and no rewrite line appears.
+Open another field and come back to `status`, so no line stands under the
+label. Open the Developer view of the Choices zone. Clear the "Stored value"
+input of the choice the guard compares with, and type a new value. Pass: no
+line appears while the input keeps focus. Press Tab. Pass: the line reads
+"Updated 1 condition.", and the JSON surface then holds the new value.
+
+Open another field and come back again. Type into the same input and press
+Escape. Pass: the input shows the stored value again, and no line appears.
 
 <!-- antislop: allow sentence-length -->
-<!-- The quoted catalog sentence stays verbatim. -->
-Commit a stored value that a guard compares with while no choice stores it.
-Pass: the line under the label reads "1 condition already compared with this
+<!-- Why: the quoted catalog sentence stays verbatim. -->
+Add a second guard that reads `data.status == "held"`, a value no choice
+stores. Commit `held` in the "Stored value" input of "Under review". Pass:
+the line under the label ends with "1 condition already compared with this
 value, so it now compares with the choice “Under review”." The name stands in
 curly quotes.
 
@@ -2594,8 +2598,8 @@ Remove the `default`. Place the field editable on a non-initial step with
 automatic ways out alone. Pass: the warning still shows. Mark the field
 technical and place it on the initial step. Pass: the warning still shows.
 
-Place the field editable on the initial step, which has automatic ways out
-alone. Pass: the warning goes.
+Clear Technical. Keep the field editable on the initial step, which has
+automatic ways out alone. Pass: the warning goes.
 
 ### The field matrix's checkbox colors (`field-matrix-checkbox-colors`)
 
