@@ -640,6 +640,7 @@ export const en = {
   "subprocess.addOutputMapping": "+ Add output mapping",
   "subprocess.childInputsLoading": "Loading the input fields of the called process.",
   "subprocess.childInputsFailed": "The input fields of the called process could not load.",
+  "subprocess.childInputsNoVersion": "No version of the called process matches this step, so its input fields stay unknown.",
   "subprocess.childInputsNone": "The called process declares no input fields.",
   "subprocess.noteAllMapped": "Every input field of the called process is mapped.",
 

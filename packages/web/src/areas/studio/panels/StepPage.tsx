@@ -28,8 +28,7 @@ import { RemoveStepDialog } from "./RemoveStepDialog";
 import { PluginEnvelopeEditor } from "./shared/PluginEnvelopeEditor";
 import { FixedListEditor, GroupPicker, PersonFieldPicker } from "./WhoActsPickers.js";
 import { mintPersonField, personPickerState } from "./whoActsLogic.js";
-import { useChildInputFields } from "./shared/useChildInputFields";
-import { childVersionFor } from "../draft/subprocessSpec";
+import { childInputsFromCalls } from "./shared/useChildInputFields";
 import { PathsPanel } from "./PathsPanel";
 import { TimersPanel } from "./TimersPanel";
 import { IssueItems, NotCheckedBadge } from "./shared/IssueList";
@@ -635,7 +634,7 @@ export function StepPage({
   processes,
   visible = true,
 }: Props) {
-  const { draft, mutate, validation, setChildForStep, contentLocale, registry } = useDraft();
+  const { draft, mutate, validation, setChildForStep, contentLocale, registry, calls } = useDraft();
   const steps = draft.workflow?.steps ?? [];
   const baseLocale = draft.baseLocale ?? "en";
   const [childLoadError, setChildLoadError] = useState<string | null>(null);
@@ -724,10 +723,10 @@ export function StepPage({
   };
 
   // The child's input fields feed the subprocess editor's inputMapping. The
-  // version is the pinned one, or the process's newest for latest-at-spawn. A
-  // step of another kind, or one with no process, leaves the hook idle.
+  // version is the one the binding resolves. A step of another kind, or one
+  // with no process, reads idle.
   const callSpec = step?.type === "subprocess" ? step.subprocess : undefined;
-  const childInputs = useChildInputFields(token, callSpec?.processId, childVersionFor(callSpec, processes));
+  const childInputs = childInputsFromCalls(callSpec, calls);
 
   const loadChildFile = async (id: string | undefined, file: File | undefined) => {
     if (!id || !file) return;
