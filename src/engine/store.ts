@@ -21,6 +21,7 @@ import { definitionHash } from "../schema/hash.js";
 import { armStepTimers, minFireAt } from "./duration.js";
 import { idempotencyKey, subprocessChildId } from "./idempotency.js";
 import { SPAWN_ACTION_TYPE, outboxActorsOf } from "./registry.js";
+import { log } from "../log.js";
 
 /**
  * Constructs the real client on first use, throwing an error naming
@@ -82,8 +83,9 @@ export const SCHEMA_LOCK_KEY = "5724031988641";
 /**
  * Runs `fn` under a session advisory lock on one reserved connection. A
  * second caller on the same database waits for the lock. Postgres scopes the
- * lock to one database. `finally` unlocks and releases the connection; a dead
- * session drops the lock itself.
+ * lock to one database. `finally` unlocks and releases the connection. A failed
+ * unlock is logged and never replaces the run's error; a dead session drops
+ * the lock itself.
  */
 export async function withSchemaLock<T>(db: SQL, fn: () => Promise<T>): Promise<T> {
   const held = await db.reserve();
@@ -92,7 +94,12 @@ export async function withSchemaLock<T>(db: SQL, fn: () => Promise<T>): Promise<
     try {
       return await fn();
     } finally {
-      await held`SELECT pg_advisory_unlock(${SCHEMA_LOCK_KEY}::bigint)`;
+      try {
+        const [row] = (await held`SELECT pg_advisory_unlock(${SCHEMA_LOCK_KEY}::bigint) AS unlocked`) as Array<{ unlocked: boolean }>;
+        if (!row?.unlocked) log.warn("schema lock was not held at unlock");
+      } catch (e) {
+        log.warn("schema lock unlock failed", { error: e instanceof Error ? e.message : String(e) });
+      }
     }
   } finally {
     held.release();

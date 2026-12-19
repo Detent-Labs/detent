@@ -48,6 +48,8 @@ The engine reads three authentication variables, and needs one of the three.
 It stops at start when a deployment configures none. It names what is missing.
 `AUTH_JWT_SECRET` and `AUTH_ISSUERS` may both hold a value. The engine then
 accepts a locally signed token and an externally signed one together.
+A role change on a local account applies at that account's next request. A
+token from an `AUTH_ISSUERS` issuer keeps its roles claim until it expires.
 
 `AUTH_JWT_SECRET` must encode to at least 32 bytes. HS256 needs a key at least
 as long as its hash output. The engine stops at start on a shorter one. The
@@ -158,12 +160,17 @@ The startup schema step takes a database lock. Only one process runs it at
 a time. The others wait, then find the schema in place. Readiness is what
 `GET /readyz` reports.
 
+The wait has no timeout. A process hung in the schema step keeps the lock.
+It blocks every later start until you stop that process. The engine must
+connect to Postgres directly or through a session-mode pooler. A
+transaction-mode pooler breaks the session lock.
+
 The schema step creates missing tables and indexes only. It does not add
 a column to an existing table. For a database that predates a column,
 drop it, then seed or provision it again.
 
 In SaaS mode, with `TENANT_CONTROL_PLANE_URL` set, the server builds no
-schema at startup (`src/http/server.ts:940`). The provisioning command
+schema at startup (`startHttpServer`). The provisioning command
 builds each tenant's schema instead. The lock above therefore covers
 a single-tenant start.
 
