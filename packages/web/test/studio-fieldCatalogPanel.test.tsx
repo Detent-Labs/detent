@@ -897,7 +897,21 @@ describe("a key commit in the field catalog", () => {
     const { mutate } = applyingMutate(draft);
 
     expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_amount"), "total_cost").inherited).toBe(0);
-    expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_request"), "amount").inherited).toBe(0);
+  });
+
+  it("names no inherited reader for a group, though an expression reads the key it commits", () => {
+    const draft = stepDraft([grp("field_request", "request", [])], "data.amount > 1000.0");
+    const { mutate } = applyingMutate(draft);
+    const result = commitKeyInput(draft, mutate, fieldOf(draft, "field_request"), "amount");
+
+    expect(result).toEqual({ typed: undefined, wrote: true, rewrote: 0, inherited: 0 });
+  });
+
+  it("counts an expression the commit rewrites and that already reads the new key once, as a rewrite", () => {
+    const draft = stepDraft([fld("field_sum", "sum")], "data.sum > 0.0 && data.amount > 0.0");
+    const { mutate } = applyingMutate(draft);
+
+    expect(commitKeyInput(draft, mutate, fieldOf(draft, "field_sum"), "amount")).toEqual({ typed: undefined, wrote: true, rewrote: 1, inherited: 0 });
   });
 });
 
