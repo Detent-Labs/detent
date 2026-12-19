@@ -64,7 +64,10 @@ text that does not parse. The kind `"empty"` marks an empty text on the repair
 screen. The type
 `DraftTextIssue` in `panels/draftJsonLogic.ts` is `DraftShapeIssue` plus those
 two. A `"json"` issue carries the parser's own text as `detail`. When that text
-names a line and a column, the issue carries the offset too.
+names a position, or a line and a column, the issue carries the offset too.
+
+`ParsedDraft` becomes `{ draft } | { issues: DraftTextIssue[] }`. The joined
+`error` string goes, since no reader of it remains.
 
 Alternative: word the messages in the check. The owner chose the catalog, so an
 API client keeps the technical text.
@@ -72,7 +75,8 @@ API client keeps the technical text.
 ### Decision 2: the catalog words each kind
 
 `draftIssues.ts` in `panels/` maps a kind to one catalog key, under
-`draftIssue.*`. The English text:
+`draftIssue.*`, except `empty`. The catalog strings have no backticks:
+`This needs a list in square brackets: [ ].` The English text:
 
 | Kind | Sentence |
 |---|---|
@@ -97,38 +101,74 @@ returns `{ start, end }` offsets into `text`, or `undefined`.
   no valid parse, so it works on edited text.
 - For a key it selects the key's string token, quotes included. For an array
   index it selects the first token of that element.
+- Among equal keys in one object it selects the last, as `JSON.parse` keeps
+  the last.
 - It may no longer hold the full path. It then returns the deepest part it
   found. It returns `undefined` when it finds no part.
 
-A press on the path focuses the input, sets that selection and scrolls the input
-so the selection shows. With `undefined` the press only focuses the input. A
-`json` issue with an offset selects one character there.
+A press on the path focuses the input and sets that selection. With `undefined`
+the press only focuses the input. A `json` issue with an offset selects one
+character there.
+
+After `setSelectionRange`, the press sets `scrollTop` to the selection's line
+times the computed `line-height`, less half of `clientHeight`. The line count
+comes from `text.slice(0, start)`. Each engine scrolls a textarea on its own
+terms after `setSelectionRange`, so the press sets the scroll itself.
 
 ### Decision 4: one shared list and one shared input
 
-`panels/shared/DraftShapeIssueList.tsx` renders the list. Both screens mount it
+`panels/shared/DraftShapeIssueList.tsx` holds the list. Both screens mount it
 above their input.
 
-- Its head is a count sentence in a live region, `role="alert"`, keyed so a
-  repeated refusal announces again. It reads "1 issue to fix" or "{count} issues
-  to fix".
+- The list takes the issues, a `label`, a stale flag, a `refusal` number and a
+  locate callback. The repair screen passes `draftRepair.issuesLabel`. The JSON
+  surface passes a new key `jsonView.issuesLabel`, "Issues in the draft body".
+- Its head is a count sentence. The number `refusal` counts the refused
+  Applies. At 0 the count prints in a plain `<p>`. Above 0 it prints in
+  `<p role="alert" key={refusal}>`, so a repeated refusal announces again. The
+  repair screen opens at 0, so only the banner speaks on open.
+- The count reads from new keys: `draftIssue.countOne` "1 issue to fix" and
+  `draftIssue.countMany` "{count} issues to fix". The function
+  `issueCountSentence` moves to `panels/draftIssues.ts`, and the two
+  `draftRepair.count*` keys go.
 - After an edit, a line in slate follows the count: "Found before your latest
-  edits. Apply to check again." The list keeps its rows.
+  edits. Apply to check again." That line is a sibling `<p>` after the alert,
+  outside any live region. The list keeps its rows.
 - Each row prints the path as a button in mono at 12px, then the sentence in the
-  body face. A row with an empty path prints the sentence alone.
-- With no issues it renders nothing, so the Fix note stays the first thing above
+  body face. A row with an empty path prints the sentence alone. A `json` issue
+  with an offset prints a mono button `line {line}, column {column}`
+  (`draftIssue.jsonAt`) before its sentence. Its press selects one character
+  at the offset.
+- The locate callback takes the issue, so it can read the segments or the
+  offset.
+- The row style comes from the `item` style of `IssueList.tsx`, exported as
+  `calloutRow`. The list cannot reuse `IssueItems` itself, which reads
+  `EditorIssue`.
+- With no issues it prints nothing, so the Fix note stays the first thing above
   the input.
 
 Both screens mount `panels/shared/DraftTextInput.tsx`, a labelled `<textarea>`.
-It sets the look: mono, 12 rows at least and `field-sizing: content`. Its cap is
-70% of the viewport height. It forwards a ref, so a path press can set the
-selection. It keeps the id the caller passes, such as `JSON_SURFACE_INPUT_ID`.
+It sets the look: mono and `field-sizing: content`. It forwards a ref, so a path
+press can set the selection. It keeps the id the caller passes, such as
+`JSON_SURFACE_INPUT_ID`.
 
-A browser with no `field-sizing` keeps 12 rows and scrolls. While issues stand
-the input carries `aria-invalid="true"` and `aria-describedby` naming the list.
+- The floor of 12 rows comes from `minHeight: "calc(12lh + 2 * <padding>)"`,
+  since `field-sizing: content` ignores `rows`. The padding is today's
+  `space.s2`. The input keeps `rows={12}` for browsers without `field-sizing`.
+- Its cap is `max(<12 rows>, calc(100dvh - 20rem))`, so on a 375 by 667 phone
+  the list's head, the input and Apply share one viewport. 20rem stands for
+  the header, the header bar and the list's head. The browser check
+  measures that stack at 375 by 667 and corrects the constant.
+- A browser with no `field-sizing` keeps 12 rows and scrolls.
+- While issues stand the input carries `aria-invalid="true"` and
+  `aria-describedby` naming the list.
 
 The repair screen moves its count sentence from under the controls into the
 list's head. Its own list markup goes.
+
+The base requirement "The JSON surface renders from compiled styles" pins the
+old layout declaration for declaration. The `studio-json-view` delta removes it.
+An added requirement covers the compiled styles of the three files instead.
 
 ### Decision 5: the design brief, from `/impeccable shape`
 
@@ -146,8 +186,9 @@ list's head. Its own list markup goes.
    the banner, the issue list, the input, the controls. At 375 by 667 the count
    and the first row stand in the first viewport.
 5. **States.** No issue: no list. A refused Apply: the list with its count. An
-   edit after it: the stale line. A passing Apply: the list goes. Focus stays on
-   Apply after a refusal.
+   edit after it: the stale line. A passing Apply: the list goes. After a
+   refused Apply whose list head stands above the viewport, the surface calls
+   `scrollIntoView({ block: "nearest" })` on the list. Focus stays on Apply.
 6. **Constraints.** Catalog strings in English only. A path wraps anywhere at
    320px. Every path button keeps the 2px focus ring.
 
@@ -155,8 +196,11 @@ list's head. Its own list markup goes.
 
 - **The scanner can miss in heavily edited text.** It falls back to the
   deepest part found. The author sees where the selection lands.
-- **The parser's text differs between browsers.** Only some name a line and a
-  column. Without one, the `json` row has no path button.
+- **The parser's text differs between browsers.** V8 names a position, and
+  newer V8 a line and a column too. Firefox names a line and a column. JSC, in
+  Bun and Safari, names none. Without one, the `json` row has no line button.
+- **The cap's 20rem is an estimate.** The browser check measures the stack
+  above the input at 375 by 667 and corrects it.
 - **`field-sizing` lacks support in some browsers.** They keep 12 rows and
   scroll, which still fits a phone better than 24.
 - **One-way door.** None. The new fields are additive, and the server reads

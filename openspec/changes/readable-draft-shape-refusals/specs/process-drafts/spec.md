@@ -23,4 +23,4 @@ refusal SHALL read the path string and the message alone.
 #### Scenario: The server's message stays as it was
 
 - **WHEN** a save supplies a body whose `workflow.steps` is an object
-- **THEN** the refusal's message names `workflow.steps` and reads as before
+- **THEN** the refusal's message reads `draft body has a malformed shape: workflow.steps must be an array if present`
