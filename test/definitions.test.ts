@@ -694,6 +694,7 @@ const contractedBody = (): ProcessBody => {
 test.skipIf(!DB)("a contracted version lists the signature the engine computes", async () => {
   const v = await publishBody(PID, contractedBody(), reg, dataSourceReg);
   const [listed] = await listVersions(PID);
+  expect(listed!.contractSignature).toBeString();
   expect(listed!.contractSignature).toBe(contractSignature(v.definition)!);
 });
 

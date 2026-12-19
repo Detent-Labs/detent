@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { canonicalize } from "../src/schema/canonical-json.js";
 import { contractSignature } from "../src/schema/hash.js";
 import type { ProcessBody } from "../src/schema/definition.js";
 
@@ -112,4 +114,33 @@ test("an unresolved id signs its id alone", () => {
   expect(sig(withMissing)).not.toBe(sig(body()));
   const other = body({ contract: { outputFields: ["field_status", "field_gone_too"] } });
   expect(sig(other)).not.toBe(sig(withMissing));
+});
+
+test("the signature is the digest of D1's canonical object, sorted and deduplicated", () => {
+  const fields = [
+    amount({ format: "integer" }),
+    status({ options: opts("open", "closed", "open") }),
+    { id: "field_a_in", key: "ref", label: { en: "Ref" }, type: { type: "vendor.geo", config: { x: 1 } } },
+  ];
+  const b = body({
+    fields,
+    contract: {
+      inputFields: ["field_amount", "field_a_in", "field_amount"],
+      outputFields: ["field_status", "field_gone", "field_status"],
+      outcomes: ["rejected", "approved", "rejected"],
+    },
+  });
+  const expected = {
+    inputFields: [
+      { id: "field_a_in", key: "ref", type: { plugin: "vendor.geo" } },
+      { id: "field_amount", key: "amount", type: "number", format: "integer" },
+    ],
+    outputFields: [{ id: "field_gone" }, { id: "field_status", key: "status", type: "string", choices: ["closed", "open"] }],
+    outcomes: ["approved", "rejected"],
+  };
+  expect(sig(b)).toBe(createHash("sha256").update(canonicalize(expected)).digest("hex"));
+});
+
+test("a changed field id gives a new signature", () => {
+  expect(sig(body({ fields: [amount(), status({ id: "field_state" })], contract: { outputFields: ["field_state"] } }))).not.toBe(sig(body()));
 });
