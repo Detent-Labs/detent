@@ -1,6 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import type { FieldId } from "workflow-engine/schema";
-import { countKeyReaders, countKeyRewrites, keyReaderSites, readKeys, rewriteFieldRead, rewriteKeyReaders } from "../src/areas/studio/draft/key-readers";
+import {
+  childKeyReads,
+  countKeyReaders,
+  countKeyRewrites,
+  keyReaderSites,
+  readKeys,
+  rewriteFieldRead,
+  rewriteKeyReaders,
+  rewriteReads,
+} from "../src/areas/studio/draft/key-readers";
 import type { Draft } from "../src/areas/studio/draft/types";
 
 // The expressions that read `data.<key>`, anywhere in the draft. One
@@ -294,5 +303,59 @@ describe("readKeys", () => {
 
   it("answers the empty set for a draft with no expressions", () => {
     expect(readKeys(draftOf({ fields: [amount()] })).size).toBe(0);
+  });
+});
+
+describe("rewriteReads", () => {
+  it("moves a child.data read and leaves a data read of the same key alone", () => {
+    const src = "child.data.old > 1.0 && data.old > 2.0";
+
+    expect(rewriteReads(src, "child.data", new Map([["old", "fresh"]]))).toBe("child.data.fresh > 1.0 && data.old > 2.0");
+  });
+
+  it("leaves a child.data read alone under the data root", () => {
+    expect(rewriteReads("child.data.old > 1.0", "data", new Map([["old", "fresh"]]))).toBe("child.data.old > 1.0");
+  });
+
+  it("swaps two keys in one pass", () => {
+    const swap = new Map([
+      ["a", "b"],
+      ["b", "a"],
+    ]);
+
+    expect(rewriteReads("child.data.a + child.data.b", "child.data", swap)).toBe("child.data.b + child.data.a");
+  });
+
+  it("falls back to a text match for the child.data root on unparseable source", () => {
+    const out = rewriteReads("child.data.old > && data.old", "child.data", new Map([["old", "fresh"]]));
+
+    expect(out).toBe("child.data.fresh > && data.old");
+  });
+
+  it("swaps two keys on unparseable source", () => {
+    const swap = new Map([
+      ["a", "b"],
+      ["b", "a"],
+    ]);
+
+    expect(rewriteReads("child.data.a > child.data.b >", "child.data", swap)).toBe("child.data.b > child.data.a >");
+  });
+
+  it("keeps rewriteFieldRead on the data root", () => {
+    expect(rewriteFieldRead("data.old + child.data.old", "old", "fresh")).toBe("data.fresh + child.data.old");
+  });
+});
+
+describe("childKeyReads", () => {
+  it("answers the child.data keys a source reads", () => {
+    expect([...childKeyReads('child.data.a > 1.0 && data.b && "child.data.c" == child.data.d')].sort()).toEqual(["a", "d"]);
+  });
+
+  it("answers by text for unparseable source", () => {
+    expect([...childKeyReads("child.data.a > && data.b && xchild.data.c")]).toEqual(["a"]);
+  });
+
+  it("answers none for a source with no child.data read", () => {
+    expect(childKeyReads("data.a").size).toBe(0);
   });
 });
