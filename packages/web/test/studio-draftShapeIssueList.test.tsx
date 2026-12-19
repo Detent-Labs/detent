@@ -4,6 +4,7 @@ import { isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DraftShapeIssueList } from "../src/areas/studio/panels/shared/DraftShapeIssueList.js";
 import { openRefusal, refuse, refusalStale } from "../src/areas/studio/panels/refusalState.js";
+import { listNeedsReveal } from "../src/areas/studio/panels/shared/revealIssueList.js";
 import { DraftTextInput, issueRange } from "../src/areas/studio/panels/shared/DraftTextInput.js";
 import type { DraftTextIssue } from "../src/areas/studio/panels/draftJsonLogic.js";
 
@@ -104,6 +105,18 @@ describe("the JSON surface's compiled styles", () => {
     });
   }
 
+  it("a path button takes the authoring command: slate mono at 11px, weight 600, no accent", () => {
+    const src = read("shared/DraftShapeIssueList.tsx");
+    const place = src.slice(src.indexOf("place: {"), src.indexOf("sentence: {"));
+    expect(place).toContain("fontFamily: fonts.mono");
+    expect(place).toContain("fontSize: 11");
+    expect(place).toContain("fontWeight: 600");
+    expect(place).toContain("colors.textMuted");
+    expect(place).toContain("colors.surfaceMuted");
+    expect(place).toContain("14%");
+    expect(place).not.toContain("colors.accent");
+  });
+
   it("the input holds a 12-row floor and a viewport cap", () => {
     const src = read("shared/DraftTextInput.tsx");
     expect(src).toContain("12lh");
@@ -188,5 +201,21 @@ describe("DraftTextInput", () => {
     const out = render();
     expect(out).not.toContain("aria-invalid");
     expect(out).not.toContain("aria-describedby");
+  });
+});
+
+describe("listNeedsReveal", () => {
+  const view = { top: 0, bottom: 667 };
+  it("reveals when the list head stands above the view", () => {
+    expect(listNeedsReveal({ top: -10, bottom: 100 }, { top: 300, bottom: 340 }, view)).toBe(true);
+  });
+  it("reveals when Apply ends below the view", () => {
+    expect(listNeedsReveal({ top: 118, bottom: 260 }, { top: 722, bottom: 759 }, view)).toBe(true);
+  });
+  it("does nothing when both stand inside, even flush against the edges", () => {
+    expect(listNeedsReveal({ top: 0, bottom: 100 }, { top: 600, bottom: 667 }, view)).toBe(false);
+  });
+  it("compares against a narrowed view too", () => {
+    expect(listNeedsReveal({ top: 50, bottom: 100 }, { top: 300, bottom: 340 }, { top: 120, bottom: 600 })).toBe(true);
   });
 });

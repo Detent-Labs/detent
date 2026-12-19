@@ -35,9 +35,23 @@ const styles = stylex.create({
     alignItems: "baseline",
     columnGap: space.s2,
   },
+  // The authoring command (DESIGN.md Buttons): slate mono at 11px, a surface wash
+  // on hover and an ink wash on press, both turning the text to ink. The weight
+  // is 600, since mono takes 600. It pairs with `ghost()`'s reset and padding.
   place: {
     fontFamily: fonts.mono,
-    fontSize: 12,
+    fontSize: 11,
+    fontWeight: 600,
+    color: {
+      default: colors.textMuted,
+      ":hover": colors.text,
+      ":active": colors.text,
+    },
+    backgroundColor: {
+      default: "transparent",
+      ":hover": colors.surfaceMuted,
+      ":active": `color-mix(in srgb, ${colors.text} 14%, transparent)`,
+    },
     overflowWrap: "anywhere",
     textAlign: "start",
   },

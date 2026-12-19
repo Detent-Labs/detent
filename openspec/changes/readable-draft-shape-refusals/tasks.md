@@ -42,7 +42,7 @@
   Keep the issues of the last refusal and the text they came from. The stale flag is the text differing from it.
   Style the three files with StyleX from `form-ui/tokens.stylex` only, with no stylesheet class.
 - [x] 3.4 In `JsonView.tsx`, keep `const unapplied = text !== seed;`, the `onUnappliedChange` effect, and a refusal branch before `setSeed(text);`.
-  After a refusal whose list head stands above the viewport, call `scrollIntoView({ block: "nearest" })` on the list.
+  After a refusal whose list head or Apply stands out of the view, call `scrollIntoView({ block: "start" })` on the list.
 - [x] 3.5 Add markup tests for the list. Cover no issues, the count head, the stale line, and rows with and without a path.
   Cover a `json` row with an offset: its button reads `line {line}, column {column}`.
   Keep `studio-jsonView-note.test.tsx` green: with no issue, no `<p>` stands before the input.
