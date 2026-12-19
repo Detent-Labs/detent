@@ -255,11 +255,13 @@ A new module `draft/callVersions.ts` holds the pure reads:
   - `{ kind: "none", newest }` when none matches. `newest` is `undefined` for
     an empty list.
 
-A new module `draft/callFetch.ts` mirrors `chainingFetch.ts`. It reads each
-`latest-at-spawn` site's version list once per mount. It reads each needed
-body once per `processId@version`. A needed body is a site's bound version,
-plus the newest version while the status is `older` or `none`. A pinned site
-reads its `pinnedVersion` body without waiting for any list.
+A new module `draft/callFetch.ts` mirrors `chainingFetch.ts`. It reads the
+version list of every call site's process once per mount, pinned sites
+included. D10's switch from pinned reads the pinned version's signature from
+that list. It reads each needed body once per `processId@version`. A needed
+body is a site's bound version, plus the newest version while the status is
+`older` or `none`. A pinned site's body read starts at once and never waits
+for the list.
 
 A failed read clears its entry, so the next draft change retries, as the
 chaining fetch does. Its ponytail comment names the same missing backoff.
@@ -272,14 +274,20 @@ It holds `versions`, a record by process id of `{ status: "loading" }`,
 reads as nothing loaded. Optional keeps the twenty-four hand-built context
 literals in the tests as they are.
 
-`childVersionFor(spec, versions)` in `draft/subprocessSpec.ts` delegates to
-`boundVersion`. The input mapping editor reads the bound body from
-`calls.bodies`, so the page reads each body once, in the provider. The hook
-`useChildInputFields` loses its own fetch. A pure selector
-`childInputsFromCalls(spec, calls)` in the same file takes its place. It
-keeps `childInputRefs` and answers the editor's states:
+The input mapping editor reads the bound body from `calls.bodies`, so the
+page reads each body once, in the provider. The hook `useChildInputFields`
+goes, with its fetch, `childInputsFor` and `ChildInputResult`. So does
+`childVersionFor` in `draft/subprocessSpec.ts`, whose one caller was the
+hook's call site. Every reader of a bound version calls `boundVersion`
+instead: the selector below and D10's switch. No export stays alive through
+tests alone.
 
-- no spec or no process: `idle`;
+A pure selector `childInputsFromCalls(spec, calls)` takes the
+hook's place in `panels/shared/useChildInputFields.ts`. It keeps
+`childInputRefs` and answers the editor's states:
+
+- no spec, no process, or a pinned binding with no `pinnedVersion`: `idle`,
+  as today;
 - pinned: the `pinnedVersion` body's state. An absent or loading body reads
   `loading`, a failed read `failed`, a loaded body `ready`;
 - `latest-at-spawn`: a loading or absent list reads `loading`, a failed list
@@ -334,9 +342,11 @@ changed. The count `stale` holds the sites whose reads the newest version
 does not carry:
 
 - With `from` known, the plan judges each site's source before the move. A
-  site counts when it reads a `child.data.<k>` where `k` names no `from`
-  output field whose id the newest `outputFields` still holds. A field that
-  left the contract counts, even when another field took its key.
+  site counts when it reads a `child.data.<k>` where `k` names a `from`
+  output field whose id the newest `outputFields` lacks. It also counts when
+  `k` names no `from` output field and no output field of the newest version
+  holds `k`. A field that left the contract counts, even when another field
+  took its key. A key new in the newest version does not count.
 - With `from` undefined, the move changes nothing. A site counts when it
   reads a `child.data` key that no output field of the newest version holds.
 
