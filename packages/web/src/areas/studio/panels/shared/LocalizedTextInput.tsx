@@ -30,14 +30,36 @@ interface Props {
   ariaInvalid?: boolean;
   /** Passed through to the `<input>`: the id of the element holding that check's sentence. */
   ariaDescribedBy?: string;
+  /** Renders a `<textarea>` instead of `<input type="text">` for longer prose such as step descriptions. */
+  multiline?: boolean;
+  /** Row count when `multiline` is true (defaults to 2). */
+  rows?: number;
 }
 
 /** Edits one locale entry of a LocalizedText value at a time, bound to the
  * Draft's current content locale — independent of the app's own
  * UI-chrome locale. Writes only the
  * current locale's key, leaving every other locale entry untouched. */
-export function LocalizedTextInput({ value, onChange, placeholder, disabled, className, style, id, ariaLabel, autoComplete, ariaInvalid, ariaDescribedBy }: Props) {
+export function LocalizedTextInput({ value, onChange, placeholder, disabled, className, style, id, ariaLabel, autoComplete, ariaInvalid, ariaDescribedBy, multiline, rows }: Props) {
   const { contentLocale } = useDraft();
+
+  if (multiline) {
+    return (
+      <textarea
+        id={id}
+        rows={rows ?? 2}
+        aria-label={ariaLabel}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
+        placeholder={placeholder}
+        disabled={disabled}
+        className={className}
+        style={{ resize: "vertical", ...style }}
+        value={value?.[contentLocale] ?? ""}
+        onChange={(e) => onChange(mergeLocalizedTextEntry(value, contentLocale, e.target.value))}
+      />
+    );
+  }
 
   return (
     <input

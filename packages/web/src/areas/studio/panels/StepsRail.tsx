@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useRef, useState } from "react";
-import { GripVertical } from "lucide-react";
+import { GripVertical, Flag, Workflow, CircleCheck } from "lucide-react";
 import { colors, focus, fonts, space } from "form-ui/tokens.stylex";
 import { t } from "../catalog.js";
 import { useDraft } from "../draft/store.js";
@@ -162,18 +162,46 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
     borderWidth: 0,
   },
-  // The foot: the three add controls. The 2px divider is the structural rule
-  // between the steps above and the controls below.
+  // The foot: the three add controls. Sticky at the bottom of the rail so
+  // authors can add steps without scrolling past 20+ rows. The 2px divider
+  // is the structural rule between the steps above and the controls below.
   foot: {
+    position: "sticky",
+    bottom: 0,
+    zIndex: 1,
+    backgroundColor: colors.surface,
     display: "flex",
     flexDirection: "column",
     alignItems: "stretch",
-    gap: space.s2,
+    gap: space.s1,
     borderTopWidth: 2,
     borderTopStyle: "solid",
     borderTopColor: colors.divider,
-    paddingBlock: space.s3,
+    paddingBlock: space.s2,
     paddingInline: space.s3,
+  },
+  filterBar: {
+    position: "sticky",
+    top: 0,
+    zIndex: 1,
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: colors.border,
+    paddingBlock: space.s2,
+    paddingInline: space.s3,
+  },
+  filterInput: {
+    width: "100%",
+    fontSize: 13,
+  },
+  kindIcon: {
+    flex: "none",
+    alignSelf: "center",
+    color: colors.textMuted,
+  },
+  kindIconInitial: {
+    color: colors.accentOnMuted,
   },
   footHeading: {
     margin: 0,
@@ -303,6 +331,18 @@ export function StepsRail({ currentStepId, onSelectStep, onMove, onAddStep, pend
   // this: the delta spec's live-region assertion covers the keyboard
   // scenario alone.
   const [announcement, setAnnouncement] = useState("");
+  const [filter, setFilter] = useState("");
+  const normalizedFilter = filter.trim().toLowerCase();
+  const visibleSteps = normalizedFilter
+    ? ordered
+        .map((step, i) => ({ step, index: i }))
+        .filter(({ step }) => {
+          const label = stepText(step, contentLocale, baseLocale).toLowerCase();
+          const key = (step.key ?? "").toLowerCase();
+          return label.includes(normalizedFilter) || key.includes(normalizedFilter);
+        })
+    : ordered.map((step, i) => ({ step, index: i }));
+  const initialStepId = draft.workflow?.initialStep;
 
   // A step that moves under a Fix, the walk or the canvas may stand past the
   // rail's capped height below 64rem.
@@ -317,15 +357,32 @@ export function StepsRail({ currentStepId, onSelectStep, onMove, onAddStep, pend
 
   return (
     <nav {...stylex.props(styles.rail)} aria-label={t("stepsRail.label")}>
+      {ordered.length > 5 && (
+        <div {...stylex.props(styles.filterBar)}>
+          <input
+            type="search"
+            aria-label="Filter steps"
+            placeholder="Filter steps…"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            {...stylex.props(styles.filterInput)}
+          />
+        </div>
+      )}
       {ordered.length === 0 ? (
         <p {...stylex.props(styles.empty)}>{t("stepsRail.empty")}</p>
+      ) : visibleSteps.length === 0 ? (
+        <p {...stylex.props(styles.empty)}>No matching steps.</p>
       ) : (
         <ol {...stylex.props(styles.list)}>
-          {ordered.map((step, i) => {
+          {visibleSteps.map(({ step, index: i }) => {
             const issues = railRowIssues(validation.issues, step);
             const current = step.id !== undefined && step.id === currentStepId;
+            const isInitial = step.id !== undefined && step.id === initialStepId;
+            const isEnd = step.terminal === true;
+            const isSubprocess = step.type === "subprocess" && !isEnd;
             const label = stepText(step, contentLocale, baseLocale);
-            const gripDisabled = step.id === undefined || ordered.length <= 1;
+            const gripDisabled = step.id === undefined || ordered.length <= 1 || normalizedFilter.length > 0;
             const dropBefore = dragging && dropGap === i;
             const dropAfter = dragging && dropGap === ordered.length && i === ordered.length - 1;
             return (
@@ -368,6 +425,9 @@ export function StepsRail({ currentStepId, onSelectStep, onMove, onAddStep, pend
                 >
                   <span {...stylex.props(styles.number)}>{i + 1}</span>
                   <span {...stylex.props(styles.name, current && styles.nameCurrent)}>{label}</span>
+                  {isInitial && <Flag size={18} strokeWidth={1.75} aria-hidden="true" {...stylex.props(styles.kindIcon, styles.kindIconInitial)} />}
+                  {isSubprocess && <Workflow size={18} strokeWidth={1.75} aria-hidden="true" {...stylex.props(styles.kindIcon)} />}
+                  {isEnd && <CircleCheck size={18} strokeWidth={1.75} aria-hidden="true" {...stylex.props(styles.kindIcon)} />}
                   {issues.count > 0 && (
                     <span
                       {...stylex.props(styles.badge, issues.blocker ? styles.badgeBlocker : styles.badgeAdvisory)}
