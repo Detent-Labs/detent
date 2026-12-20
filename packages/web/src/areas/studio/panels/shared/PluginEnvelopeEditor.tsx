@@ -1,6 +1,6 @@
 import { useContext, useRef, useState, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { space } from "form-ui/tokens.stylex";
+import { colors, space } from "form-ui/tokens.stylex";
 import type { Plugin } from "workflow-engine/schema";
 import type { DraftOf } from "../../draft/types";
 import type { ConfigFieldDescriptor } from "../../api/types.js";
@@ -10,6 +10,39 @@ import { DraftContext } from "../../draft/store.js";
 import { memoryAt, parsedConfigBase, shownConfig, switchedConfig, type ConfigEdit, type PluginMemory } from "./pluginConfigText.js";
 
 const styles = stylex.create({
+  envelope: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s3,
+    borderWidth: 0,
+    margin: 0,
+    padding: 0,
+    minWidth: 0,
+  },
+  envelopeLegend: {
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: "0.1em",
+    color: colors.textMuted,
+    padding: 0,
+    marginBlockEnd: space.s2,
+  },
+  field: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s1,
+    minWidth: 0,
+  },
+  fieldLabelText: {
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: "0.1em",
+    color: colors.textMuted,
+  },
+  modeRow: {
+    display: "flex",
+    justifyContent: "flex-start",
+  },
   pluginField: {
     borderWidth: 0,
     margin: 0,
@@ -278,10 +311,10 @@ export function PluginEnvelopeEditor({
   };
 
   return (
-    <fieldset className="plugin-envelope">
-      <legend>{label}</legend>
-      <label>
-        {t("plugin.typeCaption")}
+    <fieldset className="plugin-envelope" {...stylex.props(styles.envelope)}>
+      <legend {...stylex.props(styles.envelopeLegend)}>{label}</legend>
+      <label {...stylex.props(styles.field)}>
+        <span {...stylex.props(styles.fieldLabelText)}>{t("plugin.typeCaption")}</span>
         {selectableTypes || noneOption ? (
           <select value={noneOption && value === undefined ? NONE_VALUE : currentType} onChange={(e) => changeType(e.target.value)}>
             {noneOption && <option value={NONE_VALUE}>{noneOption.label}</option>}
@@ -312,9 +345,11 @@ export function PluginEnvelopeEditor({
           {customEditor((value?.config as Record<string, unknown> | undefined) ?? {}, (config) => {
             onChange({ ...value, type: currentType, config });
           })}
-          <button type="button" className="btn btn-secondary" onClick={switchToJson}>
-            {t("plugin.switchToJson")}
-          </button>
+          <div {...stylex.props(styles.modeRow)}>
+            <button type="button" className="btn btn-secondary" onClick={switchToJson}>
+              {t("plugin.switchToJson")}
+            </button>
+          </div>
         </>
       ) : useGeneratedForm ? (
         <>
@@ -326,14 +361,16 @@ export function PluginEnvelopeEditor({
               onChange={(fieldValue) => setConfigField(descriptor.key, fieldValue)}
             />
           ))}
-          <button type="button" className="btn btn-secondary" onClick={switchToJson}>
-            {t("plugin.switchToJson")}
-          </button>
+          <div {...stylex.props(styles.modeRow)}>
+            <button type="button" className="btn btn-secondary" onClick={switchToJson}>
+              {t("plugin.switchToJson")}
+            </button>
+          </div>
         </>
       ) : (
         <>
-          <label>
-            {t("plugin.configCaption")}
+          <label {...stylex.props(styles.field)}>
+            <span {...stylex.props(styles.fieldLabelText)}>{t("plugin.configCaption")}</span>
             <textarea rows={3} value={configText} onChange={(e) => commitConfig(e.target.value)} />
           </label>
           {configError && (
@@ -342,16 +379,18 @@ export function PluginEnvelopeEditor({
             </p>
           )}
           {(descriptorList !== undefined || hasCustomEditor) && (
-            <button type="button" className="btn btn-secondary" onClick={() => setShowRawJson(false)}>
-              {t("plugin.switchToForm")}
-            </button>
+            <div {...stylex.props(styles.modeRow)}>
+              <button type="button" className="btn btn-secondary" onClick={() => setShowRawJson(false)}>
+                {t("plugin.switchToForm")}
+              </button>
+            </div>
           )}
         </>
       )}
 
       {!(noneOption && currentType === "") && (
-        <label>
-          {t("plugin.descriptionCaption")}
+        <label {...stylex.props(styles.field)}>
+          <span {...stylex.props(styles.fieldLabelText)}>{t("plugin.descriptionCaption")}</span>
           <input
             type="text"
             value={value?.description ?? ""}

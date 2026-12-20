@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { Check } from "lucide-react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { colors, focus, fonts, space } from "form-ui/tokens.stylex";
 import type { Step } from "workflow-engine/schema";
 import type { DraftOf } from "../draft/types";
@@ -89,13 +89,12 @@ const styles = stylex.create({
     // and clip its ring.
     scrollPaddingBlock: focus.reach,
   },
-  // The one reading column: the masthead, the sections and the walk, flush
-  // left and capped at 52rem.
+  // The reading/editing column: flush left and capped at 64rem.
   column: {
     display: "flex",
     flexDirection: "column",
     width: "100%",
-    maxWidth: "52rem",
+    maxWidth: "64rem",
     minWidth: 0,
   },
   empty: {
@@ -120,9 +119,21 @@ const styles = stylex.create({
   },
   mastheadTop: {
     display: "flex",
-    alignItems: "baseline",
-    gap: space.s3,
+    alignItems: "center",
+    gap: space.s2,
     flexWrap: "wrap",
+  },
+  mastheadGrid: {
+    display: "grid",
+    gridTemplateColumns: { default: "minmax(0, 1fr) minmax(0, 1fr)", [NARROW]: "minmax(0, 1fr)" },
+    gap: space.s3,
+    alignItems: "start",
+  },
+  mastheadField: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s1,
+    minWidth: 0,
   },
   // The kicker: the step's place in the walk and its kind, over the name
   // line. The number aligns with the rail's own, so it takes mono. It is the
@@ -312,9 +323,13 @@ const styles = stylex.create({
       width: 3,
       backgroundColor: colors.accent,
     },
+    backgroundColor: colors.surfaceMuted,
   },
   // The Legend style (`DESIGN.md`'s Typography).
   sectionName: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: space.s1,
     fontFamily: fonts.body,
     fontSize: 11,
     fontWeight: 400,
@@ -322,6 +337,9 @@ const styles = stylex.create({
     letterSpacing: "0.06em",
     color: colors.textMuted,
     overflowWrap: "anywhere",
+  },
+  sectionChevron: {
+    flex: "none",
   },
   // The open section's name prints in ink; the closed ones stay in slate.
   sectionNameOpen: {
@@ -417,6 +435,7 @@ const styles = stylex.create({
   walk: {
     display: "flex",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: space.s3,
     // Only the bottom edge faces the page box's own bottom edge, so it clears
     // the ring there; the top edge keeps the literal token.
@@ -1082,7 +1101,14 @@ export function StepPage({
             {...stylex.props(styles.sectionHeader, open && styles.sectionHeaderOpen)}
             onClick={() => setOpenSection(nextOpenSection(shownOpen, section))}
           >
-            <span {...stylex.props(styles.sectionName, open && styles.sectionNameOpen)}>{t(sectionLabel(section, performedBy))}</span>
+            <span {...stylex.props(styles.sectionName, open && styles.sectionNameOpen)}>
+              {open ? (
+                <ChevronDown size={18} strokeWidth={1.75} aria-hidden="true" {...stylex.props(styles.sectionChevron)} />
+              ) : (
+                <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" {...stylex.props(styles.sectionChevron)} />
+              )}
+              {t(sectionLabel(section, performedBy))}
+            </span>
             <span
               {...stylex.props(
                 styles.sectionSummary,
@@ -1126,7 +1152,22 @@ export function StepPage({
               </span>
               <span>{stepKindPhrase(performedBy)}</span>
             </h2>
-            {isInitialStep && <span {...stylex.props(styles.firstStep)}>{t("stepRole.initial")}</span>}
+            {isInitialStep ? (
+              <span {...stylex.props(styles.firstStep)}>{t("stepRole.initial")}</span>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() =>
+                  mutate((d) => {
+                    d.workflow ??= {};
+                    d.workflow.initialStep = step.id as DraftStep["id"];
+                  })
+                }
+              >
+                {t("stepSections.setInitialStep")}
+              </button>
+            )}
             <button
               ref={removeTriggerRef}
               type="button"
@@ -1152,58 +1193,51 @@ export function StepPage({
             />
           )}
 
-          {/* The name line takes the page's full width. The step's key stands
-              in the Developer view, inside More. */}
-          <label {...stylex.props(styles.fieldLabel)}>
-            <span {...stylex.props(styles.fieldLabelText)}>{t("stepSections.labelField")}</span>
-            <LocalizedTextInput id={STEP_PAGE_NAME_ID} value={step.label} onChange={updateStepLabel} />
-          </label>
-          {/* Sibling of the label, never nested inside it: a <label> takes
-              phrasing content, and the design language keeps a field's own
-              messages beside the label. */}
-          <IssueItems issues={masthead.name} />
-          {missingTranslationWarning(step.label, contentLocale, draft.baseLocale) && (
-            <p {...stylex.props(styles.warning)}>{missingTranslationWarning(step.label, contentLocale, draft.baseLocale)}</p>
-          )}
+          <div {...stylex.props(styles.mastheadGrid)}>
+            <div {...stylex.props(styles.mastheadField)}>
+              <label {...stylex.props(styles.fieldLabel)}>
+                <span {...stylex.props(styles.fieldLabelText)}>{t("stepSections.labelField")}</span>
+                <LocalizedTextInput id={STEP_PAGE_NAME_ID} value={step.label} onChange={updateStepLabel} />
+              </label>
+              {/* Sibling of the label, never nested inside it: a <label> takes
+                  phrasing content, and the design language keeps a field's own
+                  messages beside the label. */}
+              <IssueItems issues={masthead.name} />
+              {missingTranslationWarning(step.label, contentLocale, draft.baseLocale) && (
+                <p {...stylex.props(styles.warning)}>{missingTranslationWarning(step.label, contentLocale, draft.baseLocale)}</p>
+              )}
+            </div>
 
-          <label {...stylex.props(styles.fieldLabel)}>
-            <span {...stylex.props(styles.fieldLabelText)}>{t("stepSections.descriptionField")}</span>
-            <LocalizedTextInput value={step.description} onChange={(description) => updateStep({ description })} />
-          </label>
-          <IssueItems issues={masthead.description} />
-          {missingTranslationWarning(step.description, contentLocale, draft.baseLocale) && (
-            <p {...stylex.props(styles.warning)}>{missingTranslationWarning(step.description, contentLocale, draft.baseLocale)}</p>
-          )}
-
-          {/* The step's kind: a three-option restyle of the type/terminal
-              controls (`studio-canvas`). Sets the same two fields; adds nothing
-              new. It governs which sections stand below. The model keeps its
-              `performedBy` name; only the printed phrases changed. */}
-          <fieldset {...stylex.props(styles.segmented)} aria-label={t("stepKind.legend")}>
-            <legend {...stylex.props(styles.segmentedLegend)}>{t("stepKind.legend")}</legend>
-            {PERFORMED_BY_OPTIONS.map((option, optionIndex) => (
-              <button
-                key={option}
-                type="button"
-                {...stylex.props(
-                  styles.segmentedOption,
-                  optionIndex > 0 && styles.segmentedOptionAfterFirst,
-                  performedBy === option && styles.segmentedOptionPressed,
-                )}
-                aria-pressed={performedBy === option}
-                onClick={(e) => {
-                  if (pressDecision(step, option) === "apply") {
-                    updateStep(performedByEdit(step, option) as Partial<DraftStep>);
-                    return;
-                  }
-                  kindTriggerRef.current = e.currentTarget;
-                  setPendingKind(option);
-                }}
-              >
-                {stepKindPhrase(option)}
-              </button>
-            ))}
-          </fieldset>
+            {/* The step's kind: a three-option restyle of the type/terminal
+                controls (`studio-canvas`). Sets the same two fields; adds nothing
+                new. It governs which sections stand below. The model keeps its
+                `performedBy` name; only the printed phrases changed. */}
+            <fieldset {...stylex.props(styles.segmented)} aria-label={t("stepKind.legend")}>
+              <legend {...stylex.props(styles.segmentedLegend)}>{t("stepKind.legend")}</legend>
+              {PERFORMED_BY_OPTIONS.map((option, optionIndex) => (
+                <button
+                  key={option}
+                  type="button"
+                  {...stylex.props(
+                    styles.segmentedOption,
+                    optionIndex > 0 && styles.segmentedOptionAfterFirst,
+                    performedBy === option && styles.segmentedOptionPressed,
+                  )}
+                  aria-pressed={performedBy === option}
+                  onClick={(e) => {
+                    if (pressDecision(step, option) === "apply") {
+                      updateStep(performedByEdit(step, option) as Partial<DraftStep>);
+                      return;
+                    }
+                    kindTriggerRef.current = e.currentTarget;
+                    setPendingKind(option);
+                  }}
+                >
+                  {stepKindPhrase(option)}
+                </button>
+              ))}
+            </fieldset>
+          </div>
           {visible && pendingKind && (
             <KindSwitchDialog
               kind={pendingKind}
@@ -1217,22 +1251,16 @@ export function StepPage({
             />
           )}
 
-          {isInitialStep ? (
-            <p {...stylex.props(styles.note)}>{t("stepSections.isInitialStep")}</p>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() =>
-                mutate((d) => {
-                  d.workflow ??= {};
-                  d.workflow.initialStep = step.id as DraftStep["id"];
-                })
-              }
-            >
-              {t("stepSections.setInitialStep")}
-            </button>
+          <label {...stylex.props(styles.fieldLabel)}>
+            <span {...stylex.props(styles.fieldLabelText)}>{t("stepSections.descriptionField")}</span>
+            <LocalizedTextInput multiline rows={2} value={step.description} onChange={(description) => updateStep({ description })} />
+          </label>
+          <IssueItems issues={masthead.description} />
+          {missingTranslationWarning(step.description, contentLocale, draft.baseLocale) && (
+            <p {...stylex.props(styles.warning)}>{missingTranslationWarning(step.description, contentLocale, draft.baseLocale)}</p>
           )}
+
+          {isInitialStep && <p {...stylex.props(styles.note)}>{t("stepSections.isInitialStep")}</p>}
 
           <IssueItems issues={masthead.end} />
         </div>
