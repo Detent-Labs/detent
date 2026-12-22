@@ -1,0 +1,241 @@
+## ADDED Requirements
+
+### Requirement: The steps rail filters its rows by name
+
+Above five steps, a filter input SHALL stand at the rail's top. It SHALL stay
+in view while the rail scrolls. A typed query SHALL keep
+the rows whose printed label contains it, ignoring case and outer spaces. No
+key SHALL count. A query matching no row SHALL leave the words "No matching
+steps." in the list's place. A row SHALL keep its number from the whole draft.
+
+#### Scenario: A query keeps the matching rows
+
+- **WHEN** a draft holds seven steps, two of them labeled with "Review"
+- **AND** an author types "review" in the rail's filter
+- **THEN** the rail shows those two rows, each with its own draft number
+
+#### Scenario: A key never matches
+
+- **WHEN** a step labeled "Approve" has the key `review_gate`
+- **AND** an author types "review" in the rail's filter
+- **THEN** the rail does not show that step's row
+
+#### Scenario: A query with no match says so
+
+- **WHEN** an author types a query no step label contains
+- **THEN** the rail reads "No matching steps."
+
+#### Scenario: A short draft has no filter
+
+- **WHEN** a draft holds five steps
+- **THEN** the rail has no filter input
+
+### Requirement: The rail filter yields to the step the author goes to
+
+The filter SHALL apply only while its input shows. Adding a step from the
+foot SHALL clear the query. A change of the current step to a step the query
+hides SHALL also clear it. A query that excludes the current step as the
+author types SHALL stay.
+
+#### Scenario: A query outliving its input hides nothing
+
+- **WHEN** a draft holds six steps and an author types "xyz" in the filter
+- **AND** the author removes one step
+- **THEN** the rail lists all five steps
+
+#### Scenario: Adding a step clears the query
+
+- **WHEN** an author has typed "review" in the filter
+- **AND** adds a step named "Archive" from the foot
+- **THEN** the filter is empty and the "Archive" row holds keyboard focus
+
+#### Scenario: The walk to a hidden step clears the query
+
+- **WHEN** the filter hides the next step
+- **AND** an author walks to the next step from the step page
+- **THEN** the filter is empty and the rail marks that step's row
+
+### Requirement: A filtered rail holds its order still
+
+While the filter holds a query, every grip in the rail SHALL stand disabled.
+A drag or a keyboard move SHALL then move no row.
+
+#### Scenario: A filtered rail refuses a move
+
+- **WHEN** an author has typed a query in the rail's filter
+- **THEN** every visible row's grip stands disabled
+
+### Requirement: The rail's foot stays in view
+
+The rail's foot, with its three add controls, SHALL stay in view at the
+rail's bottom while the rows scroll.
+
+#### Scenario: A long rail keeps its add controls in view
+
+- **WHEN** a draft holds 25 steps and an author scrolls the rail to its top
+- **THEN** the foot's three add controls stand in the rail's view
+
+### Requirement: A rail row names its step's kind
+
+Three rows SHALL each carry an icon after the label: the first step's, a call
+step's and an end step's. The icon SHALL hide from assistive technology. The
+row SHALL carry its words instead: "First step", "Calls another process" or
+"End". The words SHALL stay out of view and form part of the row's accessible
+name. A row SHALL carry each mark that applies. A task step that is not the
+first SHALL carry none.
+
+#### Scenario: The first step's row names itself
+
+- **WHEN** a screen reader reaches the row of the draft's initial step
+- **THEN** the row's accessible name holds the step's label and "First step"
+
+#### Scenario: An end row carries its mark
+
+- **WHEN** the rail lists an end step
+- **THEN** its row carries the end icon and the hidden words "End"
+
+#### Scenario: A plain task row has no mark
+
+- **WHEN** the rail lists a task step that is not the first step
+- **THEN** its row has no kind icon and no kind words
+
+### Requirement: A section header shows whether it stands open
+
+Each section header SHALL lead its name with a chevron. It SHALL point down
+while the section stands open, and right while it stands closed. The chevron
+SHALL hide from assistive technology; the header's expanded state SHALL carry
+the same fact. The open header SHALL also take the ledger wash.
+
+#### Scenario: The open section's chevron points down
+
+- **WHEN** the step page opens on a task step with Who acts open
+- **THEN** the Who acts header's chevron points down
+- **AND** every other header's chevron points right
+
+### Requirement: The step page caps its reading column
+
+The step page's column SHALL cap at the narrow layout cap and stand flush
+left beside the rail. The Fields view card SHALL take the same cap.
+
+#### Scenario: A wide window keeps the column capped
+
+- **WHEN** an author opens the Steps tab at a 1600px window
+- **THEN** the step page's column ends at the narrow layout cap
+
+## MODIFIED Requirements
+
+### Requirement: The steps rail lists each step in the draft's own order
+
+With no filter set, the rail SHALL list every step of the draft, in the order
+`workflow.steps` holds them. No walk over the paths SHALL decide where a row
+stands. A row's number SHALL name the step's place in that order. A drag to
+any position SHALL move the row there, in the rail and the draft together.
+
+Each row SHALL carry a number, the step's label and any kind mark. No row
+SHALL carry a summary line, whatever the step's kind. A step with no label SHALL read
+"(unnamed step)". The row SHALL print no key.
+
+#### Scenario: The rail numbers steps in the draft's own order
+
+- **WHEN** a draft holds a call step, then an end step, then a task step
+- **THEN** the rail numbers the call one, the end two and the task three
+
+#### Scenario: A move control moves its own row
+
+- **WHEN** an author drags the rail's fourth row and drops it between the
+  first and second row
+- **THEN** that row stands second
+- **AND** the rows that stood first through third each move one place later
+
+#### Scenario: A keyboard move relocates the focused row
+
+- **WHEN** an author focuses the rail's third row's grip and issues the
+  move-later command
+- **THEN** that row stands fourth
+- **AND** keyboard focus stays on the moved row's grip
+- **AND** a live region announces the row's label and its new position
+
+#### Scenario: A task row names no assignment and no field count
+
+- **WHEN** a task step names a group as its assignment and carries four view
+  fields
+- **THEN** its rail row carries the step's number and label
+- **AND** the row names neither who works the step nor a field count
+
+#### Scenario: A call row names no process
+
+- **WHEN** a subprocess step calls the process labeled "Credit check"
+- **THEN** its rail row has no line naming that process
+
+#### Scenario: An end row names no outcome
+
+- **WHEN** an end step declares the outcome `approved`
+- **THEN** its rail row has no line naming that outcome
+
+#### Scenario: An unnamed step's row reads the placeholder
+
+- **WHEN** a step has an empty label and the key `review`
+- **THEN** its rail row reads "(unnamed step)"
+- **AND** the row does not contain `review`
+
+### Requirement: The step page names its step and keeps its key in the Developer view
+
+The step page SHALL open with a kicker naming the step's number and its
+kind. Under it, a writable line captioned "Name" SHALL sit beside the
+step-kind picker. "Description" SHALL follow as a text area. Typing in
+the name line SHALL rename the step. The masthead SHALL have no key input.
+
+The key input SHALL stand inside the Developer view under "Key" and write the
+key. The page SHALL mark the first step and carry one control that removes
+the step. That control SHALL open the confirmation dialog this capability
+requires.
+
+#### Scenario: Renaming the step on the page
+
+- **WHEN** an author types a new name in the step page's name line
+- **THEN** the draft carries the new label
+- **AND** the rail row for that step reads the new label
+
+#### Scenario: The page marks the first step
+
+- **WHEN** the step page holds the draft's initial step
+- **THEN** the page carries a mark naming it the first step
+
+#### Scenario: The masthead has no key input
+
+- **WHEN** an author opens a step on the step page
+- **THEN** the masthead carries the name line and the description
+- **AND** no input in the masthead holds the step's key
+
+#### Scenario: The key stands in the Developer view and still writes
+
+- **WHEN** an author opens the Developer view and types a new key
+- **THEN** the draft carries the new key for that step
+- **AND** the JSON in the same disclosure shows it
+
+#### Scenario: A missing-translation warning stays under the name
+
+- **WHEN** the step's label is missing a translation for the content locale
+- **THEN** the warning stands under the name line
+
+#### Scenario: A name check stands under the name
+
+- **WHEN** the step's label has no base-locale entry
+- **THEN** one sentence stands directly under the name line
+- **AND** it names no validator
+
+#### Scenario: The name stands beside the kind picker
+
+- **WHEN** an author opens a step at a 1280px window
+- **THEN** the name line and the step-kind picker stand side by side
+- **AND** the description text area stands under both, two rows high
+
+#### Scenario: A narrow window stacks the name and the kind picker
+
+- **WHEN** an author opens a step at a 420px window
+- **THEN** the step-kind picker stands under the name line
+
+#### Scenario: Any other step offers the set-first control in the kicker row
+
+- **WHEN** the step page holds a step that is not the initial step
+- **THEN** the kicker row carries the control that makes it the first step
