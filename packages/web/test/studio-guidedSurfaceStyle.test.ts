@@ -72,11 +72,35 @@ describe("the steps rail scrolls, not the document", () => {
     const block = styleBlock(stripComments(read(GUIDED[0]!)), "rail");
 
     // Below the breakpoint the rail stands over the step page, in a row of
-    // its own that no grid bounds, so it caps itself. Above it the tab body's
-    // bounded height does the work and a cap would fight the column.
+    // its own that no grid bounds, so it caps itself and scrolls. Above it the
+    // rail is a frame that clips, and only its rows box scrolls.
     expect(block).toMatch(/maxHeight: \{ default: "none", \[NARROW\]: "20rem" \}/);
-    expect(block).toMatch(/overflowY: "auto"/);
+    expect(block).toMatch(/overflowY: \{ default: "hidden", \[NARROW\]: "auto" \}/);
     expect(block).toMatch(/minHeight: 0/);
+  });
+
+  it("scrolls only the rows box above the breakpoint, between the filter and the foot", () => {
+    const source = stripComments(read(GUIDED[0]!));
+    const rows = styleBlock(source, "rows");
+    const foot = styleBlock(source, "foot");
+
+    expect(rows).toMatch(/overflowY: \{ default: "auto", \[NARROW\]: "visible" \}/);
+    expect(rows).toMatch(/flex: \{ default: "1 1 auto", \[NARROW\]: "0 0 auto" \}/);
+    expect(rows).toMatch(/minHeight: 0/);
+    expect(rows).toMatch(/scrollPadding: focus\.reach/);
+    // The foot is a plain flex item: nothing sticks over a row.
+    expect(foot).not.toContain("sticky");
+  });
+
+  it("sticks the rail filter only below the breakpoint, at the block size its scroll padding clears", () => {
+    const source = stripComments(read(GUIDED[0]!));
+    const bar = styleBlock(source, "filterBar");
+    const rail = styleBlock(source, "rail");
+
+    expect(bar).toMatch(/position: \{ default: "static", \[NARROW\]: "sticky" \}/);
+    expect(bar).toMatch(/blockSize: FILTER_BLOCK/);
+    expect(rail).toMatch(/scrollPaddingTop: \{ default: 0, \[NARROW\]: FILTER_SCROLL_CLEARANCE \}/);
+    expect(source).toMatch(/FILTER_SCROLL_CLEARANCE = `calc\(\$\{FILTER_BLOCK\} \+ \$\{focus\.reach\}\)`/);
   });
 });
 
