@@ -3,7 +3,7 @@
 ### Requirement: The steps rail filters its rows by name
 
 Above five steps, a filter input SHALL stand at the rail's top. It SHALL stay
-in view while the rail scrolls. A typed query SHALL keep
+in view while the rows scroll. A typed query SHALL keep
 the rows whose printed label contains it, ignoring case and outer spaces. No
 key SHALL count. A query matching no row SHALL leave the words "No matching
 steps." in the list's place. A row SHALL keep its number from the whole draft.
@@ -30,9 +30,20 @@ steps." in the list's place. A row SHALL keep its number from the whole draft.
 - **WHEN** a draft holds five steps
 - **THEN** the rail has no filter input
 
+### Requirement: The rail filter announces its result
+
+While a query applies, the rail's polite status region SHALL count its shown
+rows against the draft's steps. Without a query it SHALL read
+nothing.
+
+#### Scenario: A query reads its count
+
+- **WHEN** a draft holds seven steps and a query keeps two of them
+- **THEN** the rail's status region reads "2 of 7 steps"
+
 ### Requirement: The rail filter yields to the step the author goes to
 
-The filter SHALL apply only while its input shows. Adding a step from the
+A query SHALL apply only while its input shows. Adding a step from the
 foot SHALL clear the query. A change of the current step to a step the query
 hides SHALL also clear it. A query that excludes the current step as the
 author types SHALL stay.
@@ -42,6 +53,7 @@ author types SHALL stay.
 - **WHEN** a draft holds six steps and an author types "xyz" in the filter
 - **AND** the author removes one step
 - **THEN** the rail lists all five steps
+- **AND** every grip but a lone row's stands enabled
 
 #### Scenario: Adding a step clears the query
 
@@ -57,8 +69,8 @@ author types SHALL stay.
 
 ### Requirement: A filtered rail holds its order still
 
-While the filter holds a query, every grip in the rail SHALL stand disabled.
-A drag or a keyboard move SHALL then move no row.
+While a query applies, every grip in the rail SHALL stand disabled. A drag
+or a keyboard move SHALL then move no row.
 
 #### Scenario: A filtered rail refuses a move
 
@@ -67,22 +79,36 @@ A drag or a keyboard move SHALL then move no row.
 
 ### Requirement: The rail's foot stays in view
 
-The rail's foot, with its three add controls, SHALL stay in view at the
-rail's bottom while the rows scroll.
+Above 64rem the rail's foot SHALL stay in view at the rail's bottom while the
+rows scroll. Below 64rem the foot SHALL follow
+the last row and scroll with the list. At no width SHALL the rail filter or
+the foot cover a row or a focused row's ring.
 
 #### Scenario: A long rail keeps its add controls in view
 
-- **WHEN** a draft holds 25 steps and an author scrolls the rail to its top
+- **WHEN** a draft holds 25 steps at a 1280px window
+- **AND** an author scrolls the rail to its top
 - **THEN** the foot's three add controls stand in the rail's view
+
+#### Scenario: A narrow rail ends with its foot
+
+- **WHEN** a draft holds 25 steps at a 420px window
+- **THEN** the foot stands after the last row, inside the rail's scroll
+
+#### Scenario: A focused last row keeps its whole ring
+
+- **WHEN** keyboard focus lands on the last row of a 25-step rail at 1280px
+- **THEN** the row's whole focus ring stands in view, clear of the foot
 
 ### Requirement: A rail row names its step's kind
 
-Three rows SHALL each carry an icon after the label: the first step's, a call
-step's and an end step's. The icon SHALL hide from assistive technology. The
-row SHALL carry its words instead: "First step", "Calls another process" or
-"End". The words SHALL stay out of view and form part of the row's accessible
-name. A row SHALL carry each mark that applies. A task step that is not the
-first SHALL carry none.
+Three kinds of row SHALL carry an icon after the label. They are the first
+step's row, a call step's and an end step's. The icon SHALL hide from assistive technology.
+Its tooltip SHALL read its words: "First step", "Calls another process" or
+"End". The same words SHALL stand out of view, in the row's accessible name.
+
+A row SHALL carry each mark that applies. A task step that is not the first
+SHALL carry none.
 
 #### Scenario: The first step's row names itself
 
@@ -93,6 +119,11 @@ first SHALL carry none.
 
 - **WHEN** the rail lists an end step
 - **THEN** its row carries the end icon and the hidden words "End"
+
+#### Scenario: A call row carries its mark
+
+- **WHEN** the rail lists a step that calls another process
+- **THEN** its row carries the call icon and the hidden words "Calls another process"
 
 #### Scenario: A plain task row has no mark
 
@@ -181,14 +212,14 @@ SHALL carry a summary line, whatever the step's kind. A step with no label SHALL
 ### Requirement: The step page names its step and keeps its key in the Developer view
 
 The step page SHALL open with a kicker naming the step's number and its
-kind. Under it, a writable line captioned "Name" SHALL sit beside the
-step-kind picker. "Description" SHALL follow as a text area. Typing in
-the name line SHALL rename the step. The masthead SHALL have no key input.
+kind. Under it, a line captioned "Name" SHALL sit beside the step-kind
+picker. "Description" SHALL follow as a text area. Typing a name SHALL rename
+the step. The masthead SHALL have no key input; the Developer view SHALL hold
+it under "Key".
 
-The key input SHALL stand inside the Developer view under "Key" and write the
-key. The page SHALL mark the first step and carry one control that removes
-the step. That control SHALL open the confirmation dialog this capability
-requires.
+The page SHALL mark the first step. Any other step's kicker row SHALL carry
+the control that makes it the first. One control SHALL remove the step, after
+the confirmation dialog.
 
 #### Scenario: Renaming the step on the page
 

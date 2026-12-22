@@ -2,41 +2,49 @@
 
 ## 1. The steps rail
 
-- [ ] 1.1 Add six keys to `packages/web/src/i18n/catalogs/studio.ts`. Design D2 and the fourth cause under Context hold their English text. They are `stepsRail.filterLabel`, `stepsRail.filterPlaceholder`, `stepsRail.filterNoMatch`, `stepsRail.kindInitial`, `stepsRail.kindSubprocess` and `stepsRail.kindEnd`. Print them through `t()` in `StepsRail.tsx`. Verify that the literal-text scan in `studio-panels-literal-text.test.ts` passes.
-- [ ] 1.2 Put the filter logic in a pure module beside `StepsRail.tsx`. It matches the printed label only (design D3). It applies only above five steps (D4). It also answers whether a current-step change clears the query (D5). Cover each rule with a `bun:test` case. Each case must fail once its rule goes.
-- [ ] 1.3 Wire the module into `StepsRail.tsx`. Clear the query when the foot adds a step. Clear it when the current step moves to a hidden step. Keep the grips disabled while the filter holds a query (D6). Drop the filter input's `fontSize: 13` (D7).
-- [ ] 1.4 Give each kind icon a visually hidden span with its catalog text, inside the row button (D2). Reuse the rail's `visuallyHidden` style. Extend `studio-stepsRail.test.tsx` for three rows. The first step's row names "First step", and an end row names "End". A plain task row names no kind.
-- [ ] 1.5 Extend `studio-stepsRail.test.tsx` for the filter. Five steps draw no input, and six draw one. A query with no match prints the no-match words. Every grip stands disabled while the filter holds a query. Each new assertion must fail once its behavior goes.
+- [ ] 1.1 Add seven keys to `packages/web/src/i18n/catalogs/studio.ts`. Design D2, D12 and the fourth cause under Context hold their English text. They are `stepsRail.filterLabel`, `stepsRail.filterPlaceholder`, `stepsRail.filterNoMatch`, `stepsRail.filterStatus`, `stepsRail.kindInitial`, `stepsRail.kindSubprocess` and `stepsRail.kindEnd`. Print them through `t()` in `StepsRail.tsx`. Verify that the literal-text scan in `studio-panels-literal-text.test.ts` passes.
+- [ ] 1.2 Put the rail filter's logic in a pure module beside `StepsRail.tsx`. It matches the printed label only (design D3). Its one "applies" answer holds only above five steps, and it drives rows and grips alike (D4). It also answers whether a current-step move clears the query (D5). Cover each rule with a `bun:test` case, including five steps with a held query and enabled grips. Each case must fail once its rule goes.
+- [ ] 1.3 Split the row list into a presentational component that takes the query as a prop. A test can then render a held query. Keep `StepsRail` as the owner of the query state.
+- [ ] 1.4 Wire the module into `StepsRail.tsx` by design D5. The foot's commit empties the query in the same event, before `onPendingCommit` runs. A current-step move to a hidden step empties it during render. Keep the grips disabled while a query applies (D6). Set the input to 14px (D7). Add the polite status region of D12.
+- [ ] 1.5 Rebuild the rail's frame by design D10 and D11. Above 64rem, only the rows box scrolls, between the rail filter and the foot. Below 64rem, the rail scrolls and the foot follows the list. There the rail filter stays sticky, with a fixed block size its scroll padding matches. Rewrite the two rail assertions in `studio-guidedSurfaceStyle.test.ts` to read the new boxes.
+- [ ] 1.6 Give each kind icon an `aria-hidden` wrapper with the catalog word as its `title` (D2). Beside it, add a visually hidden span with the same word and a `data-kind-mark` attribute. Draw all three icons in slate.
+- [ ] 1.7 Repair `rowTexts()` in `studio-stepsRail.test.tsx` by design D9. It strips every `data-kind-mark` span with its text. Keep the six exact-match tests of the row text unchanged. Three sit under "A steps-rail row carries only its number and label". The other three check the order-draft numbering and the unnamed draft's row.
+- [ ] 1.8 Extend `studio-stepsRail.test.tsx` through the split component. Five steps draw no input, and six draw one. A held query with no match prints the no-match words, and its grips stand disabled. The status region counts the shown rows. The first, call and end rows each carry their word and tooltip; a plain task row carries none. Each new assertion must fail once its behavior goes.
 
 ## 2. The step page
 
 - [ ] 2.1 Cap the step page column at `layout.capNarrow` from `form-ui/tokens.stylex`, in place of `"64rem"` (D1). Rewrite the style's comment to match.
-- [ ] 2.2 Repair the section parser in `packages/web/test/studio-stepPage.test.tsx` by design D9. It reads the name span's text with any `<svg>` stripped. Prove once, on a copy of the tree, that a renamed section still fails a parser-based test.
-- [ ] 2.3 Repair the test "stands a description check directly under Description" by design D9. It counts one `<input` or `<textarea` between the caption and the sentence.
+- [ ] 2.2 Repair the section parser in `packages/web/test/studio-stepPage.test.tsx` by design D9. It reads the name span's text with any `<svg>` stripped. Repair the Form section's `summary` helper the same way. Prove once, on a copy of the tree, that a renamed section still fails a parser-based test.
+- [ ] 2.3 Repair the test "stands a description check directly under Description" by design D9. It counts one `<input` or `<textarea` between the caption and the sentence. It bounds the sentence by the first `<section` after the caption.
 - [ ] 2.4 Add three step page tests. The open header's chevron points down, and each closed one points right. The kicker row carries the set-first control on any step but the first. The description is a two-row text area.
+- [ ] 2.5 Move the text area's `resize: "vertical"` in `shared/LocalizedTextInput.tsx` into a `stylex.create` entry. Keep the caller's `style` pass-through.
 
 ## 3. The Fields card and the plugin envelope
 
 - [ ] 3.1 Cap the Fields view card in `FieldCatalogPanel.tsx` at `layout.capNarrow`, in place of `"52rem"` (D1). Fix its comment to match.
 - [ ] 3.2 Set the plugin envelope legend's tracking in `shared/PluginEnvelopeEditor.tsx` to 0.06em, the Legend style (D7). Keep the field captions at 0.1em.
 - [ ] 3.3 Repair the legend match in `packages/web/test/studio-dataSourcesPanel.test.tsx` to `<legend[^>]*>What kind of source</legend>` (D9).
+- [ ] 3.4 Rename the card test in `studio-guidedSurfaceStyle.test.ts` to "caps the card at the step page's narrow layout cap, flush left". Assert `maxWidth: layout.capNarrow` in the card block and in the step page's column block. Prove once, on a copy of the tree, that `"64rem"` in either block fails it.
 
 ## 4. Records
 
-- [ ] 4.1 Bring `DESIGN.md` in line with this change. The step page column and the Field Card cap at the narrow layout cap. The steps rail gains the filter bar, the sticky foot and the kind marks. An open section header leads with a chevron and takes the ledger wash. Keep the file's antislop count at or below its base.
-- [ ] 4.2 In `.claude/rules/ui-glossary.md`, add two rows: "rail filter" and "kind mark". The first is the input at the steps rail's top. The second is a rail row's icon plus its hidden words. Keep the file's antislop count at or below its base.
-- [ ] 4.3 Add a `docs/browser-checks.md` entry for this change. It covers the filter on a 25-step draft and the two clearing events of design D5. It also covers the kind marks under a screen reader and the chevrons. It ends with the first row's focus ring under the sticky filter bar. Keep its antislop count at or below its base.
+- [ ] 4.1 Bring `DESIGN.md` in line with this change. The step page column and the Field Card cap at the narrow layout cap. The steps rail gains the rail filter, its frame and the kind marks. An open section header leads with a chevron and takes the ledger wash. Say "rail filter", since "Filter bar" names other furniture there. Keep the file's antislop count at or below its base.
+- [ ] 4.2 In `.claude/rules/ui-glossary.md`, add two rows: "rail filter" and "kind mark". The first is the input at the steps rail's top. The second is a rail row's icon plus its hidden words. Add the kind picker and the set-first control to the masthead row, and the chevron to the section header row. Keep the file's antislop count at or below its base.
+- [ ] 4.3 Add a `docs/browser-checks.md` entry for this change, with a pass line per step. It covers the rail filter on a 25-step draft and the two clearing events of design D5. It covers the kind marks and their tooltips, and the chevrons. It covers each width scenario of the delta specs at 1600px, 1280px and 420px. It ends with the first and last rows' focus rings. Keep the file's antislop count at or below its base.
+- [ ] 4.4 In the `studio-field-card` entry of `docs/browser-checks.md`, step 1, change "at most 52rem" to "at most 61rem".
+- [ ] 4.5 In `docs/decisions.md`, close ACCORDION-10 with a pointer to this change. Narrow ACCORDION-8 to the plugin strategy's schema-key labels and its JSON switch. Widen ACCORDION-7 to the open header's ledger wash. Keep the file's antislop count at or below its base.
 
 ## 5. Browser check
 
-- [ ] 5.1 On the production build, run the entry of task 4.3 at 1600px, 1280px and 420px. Run `/impeccable critique` and `/impeccable audit` on the Steps tab and the Fields view, in one context. Record the results in the PR description.
+- [ ] 5.1 On the production build, run the entry of task 4.3 at 1600px, 1280px and 420px. Open one participant form with a text area, too. Run `/impeccable critique` and `/impeccable audit` on the Steps tab and the Fields view, in one context. Record the results in the PR description.
 
 ## 6. Verification
 
 - [ ] 6.1 Run `bun run typecheck`, `bun run lint` and `bun run build` in the devcontainer. Verify each exits 0.
 - [ ] 6.2 Run the full `bun test` suite with `DATABASE_URL` set, in the foreground, and verify 0 fail with no gate breach.
-- [ ] 6.3 Run the prose, whitespace and machine-paths gates on the host over `origin/main..HEAD`. Verify each exits 0.
-- [ ] 6.4 Run `OPENSPEC_TELEMETRY=0 openspec validate adopt-studio-steps-layout --strict` on the host. Verify it reports the change valid.
+- [ ] 6.3 Run `bun run e2e` in the devcontainer, never beside `dev-up`. Verify 0 failed.
+- [ ] 6.4 Run the prose, whitespace and machine-paths gates on the host over `origin/main..HEAD`. Verify each exits 0.
+- [ ] 6.5 Run `OPENSPEC_TELEMETRY=0 openspec validate adopt-studio-steps-layout --strict` on the host. Verify it reports the change valid.
 
 ## Workflow follow-up
 

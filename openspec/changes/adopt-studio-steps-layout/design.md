@@ -4,9 +4,11 @@
 
 See `proposal.md` for the motivation. Commit `78002bc7` already ships most of
 the layout in `StepsRail.tsx`, `StepPage.tsx` and
-`shared/PluginEnvelopeEditor.tsx`. This change keeps that code where the owner
-kept the design. It corrects the code where an owner decision or a project
-rule says otherwise.
+`shared/PluginEnvelopeEditor.tsx`. It also adds a multi-line branch to
+`shared/LocalizedTextInput.tsx` and a `textarea` field rule to
+`shell/global.css`. This change keeps that code where the owner kept the
+design. It corrects the code where an owner decision or a project rule says
+otherwise.
 
 Four causes turned 44 tests red:
 
@@ -25,19 +27,19 @@ Four causes turned 44 tests red:
 
 ## Design brief (`/impeccable shape`)
 
-The owner already decided the layout in code. Discovery was the three
-questions below, answered on 2026-12-22. The brief records the result.
+The owner already decided the layout in code. Discovery was four questions,
+answered on 2026-12-22. The brief records the result.
 
 - **Job and audience:** a process author working one step at a time. This is
   Operate mode: the author scans, so the page stays precise and quiet. A long
   process (20+ steps) must stay easy to move through.
-- **Direction:** the incumbent register world stays. The rail gains wayfinding
-  (filter, kind marks, a foot that stays in view). The page gains density
-  where it saves scrolling: Name beside the kind picker, set-first in the
-  kicker row. No new color, radius, shadow or motion.
-- **States:** a rail with five or fewer steps has no filter. A filter with
-  no match says so in words. A filter never hides the step the page holds
-  after an outside move (D5).
+- **Direction:** the incumbent register world stays. The rail gains wayfinding:
+  the rail filter, kind marks and a foot that stays in view. The page gains
+  density where it saves scrolling: Name beside the kind picker, set-first in
+  the kicker row. No new color, radius, shadow or motion.
+- **States:** a rail with five or fewer steps has no rail filter. A query with
+  no match says so in words. The rail filter never hides the step the page
+  holds after an outside move (D5).
 - **Anti-goals:** no visible keys and no machine chips in the rail. An icon
   never carries a fact a screen reader cannot read.
 - **Constraints:** catalog strings only, the 4-point space scale, the type
@@ -49,7 +51,7 @@ questions below, answered on 2026-12-22. The brief records the result.
 
 - `main` passes the full suite again, and the specs describe the shipped
   layout.
-- The three owner decisions (D1 to D3) land in code, spec and `DESIGN.md`.
+- The four owner decisions (D1 to D3, D11) land in code, spec and `DESIGN.md`.
 
 **Non-Goals:**
 
@@ -67,60 +69,77 @@ The step page column and the Fields view card both cap at `layout.capNarrow`
 64rem for both, or 64rem for the page alone. The owner picked the token. The
 checks rail keeps its own 52rem cap; nothing couples it to the step page.
 
-### D2. Rail kind icons carry hidden text (owner decision)
+### D2. Rail kind icons carry hidden words and a tooltip (owner decision)
 
-Each kind icon stays `aria-hidden`. A visually hidden span with catalog text
-sits beside it, inside the row's button. The text then joins the row's
-accessible name.
+Each kind icon sits in an `aria-hidden` wrapper whose `title` holds the
+catalog word. The design language makes that word the icon's tooltip. A
+visually hidden span with the same word sits beside it, inside the row's
+button. The word then joins the row's accessible name.
 
 The keys are `stepsRail.kindInitial` ("First step"),
 `stepsRail.kindSubprocess` ("Calls another process") and `stepsRail.kindEnd`
 ("End"). The rail already compiles a `visuallyHidden` style; the spans reuse
-it. A call step that is also the first step carries both marks. Alternatives
-were pure decoration or no icons at all.
+it. Each span carries a `data-kind-mark` attribute, so a test can strip it.
+A call step that is also the first step carries both marks. Alternatives were
+pure decoration or no icons at all.
 
-### D3. The filter matches the visible name only (owner decision)
+All three icons draw in slate (`colors.textMuted`). The commit drew the flag
+in `accentOnMuted` on paper. The design language keeps that role for the
+ledger ground, and the brief brings in no new color (my call).
 
-The filter compares the trimmed, lowercased query with the row's printed
+### D3. The rail filter matches the visible name only (owner decision)
+
+The rail filter compares the trimmed, lowercased query with the row's printed
 label, the one `stepText` returns. That includes the "(unnamed step)"
 placeholder. It never reads `step.key`. Every match then shows the typed text
 on screen. The owner turned down the alternative, name plus key, because the
 rail prints no key.
 
-### D4. The filter applies only while its bar shows (my call)
+### D4. The query applies only while its input shows (my call)
 
 The commit keeps the query in state when the step count drops to five or
-fewer. The bar then disappears while the query still hides rows. Nothing can
-clear it. The filter therefore applies only while the draft holds more
-than five steps. A typed query that outlives the bar hides nothing.
+fewer. The input then disappears while the query still hides rows. Nothing can
+clear it. The query therefore applies only while the draft holds more than
+five steps. One answer, "the query applies", drives both the rows and the
+grips. A query that outlives the input hides no row and disables no grip.
 
-### D5. The filter clears where it would hide the step the author goes to (my call)
+### D5. The query clears where it would hide the step the author goes to (my call)
 
 The rail's foot focuses a new step's row after Enter. A walk, a Fix or the
 canvas can move the current step to any step. A filtered rail would hide
 that row. Focus would fall nowhere, and the rail could not keep the current
 row in view.
 
-Two events therefore clear the filter. One is a step added from
-the foot. The other is a change of the current step to a step the query does
-not match. Typing a query that excludes the current step does not clear it.
-That event changes only the query; the current step stays.
+Two events therefore clear the query. One is a step added from the foot. The
+other is a change of the current step to a step the query does not match.
+Typing a query that excludes the current step does not clear it. That event
+changes only the query; the current step stays.
 
-### D6. Grips stay disabled while filtering (kept from the commit)
+Both clears must land before the commit's effects run. React runs a child's
+effects before its parent's. The rail's scroll effect and the pending-focus
+effect in `EditScreen.tsx` would otherwise look for a row one render too early.
+
+The foot's commit clears the query in the same event. The rail wraps
+`onPendingCommit` and empties the query before it calls through. A
+current-step move clears during render. The rail keeps the last
+`currentStepId` it saw in state. When the new one names a hidden step, the
+rail empties the query in that same render.
+
+### D6. Grips stay disabled while a query applies (kept from the commit)
 
 A filtered list numbers rows by their place in the whole draft. A drag or a
 keyboard move between two visible rows would land at a hidden position. The
-grips therefore stay disabled while the filter holds a query, as in the
-commit.
+grips therefore stay disabled while a query applies (D4), as in the commit.
 
 ### D7. Typography follows the scale (my call)
 
-The filter input drops the commit's `fontSize: 13` and takes the body control
-text (15px), as every other studio input does. The plugin envelope's legend
-takes the Legend style (0.06em tracking, not 0.1em). Its field captions keep
-the Label style (0.1em), which they already match.
+The rail filter's input takes 14px, the control size `DESIGN.md`'s Inputs /
+Fields entry states. The foot's name input already uses it, and
+`e2e/pending-step-view.e2e.ts` pins it there. The commit's 13px goes. The
+plugin envelope's legend takes the Legend style's 0.06em tracking. Its field
+captions keep the Label style's 0.1em, which they already match.
 
-### D8. Section headers show their state twice, by design (kept from the commit)
+### D8. Section headers mark their state twice, by design (kept from the commit)
 
 A `ChevronDown` (open) or `ChevronRight` (closed) leads each section name, at
 18px and a 1.75 stroke, `aria-hidden`. The button's `aria-expanded` stays the
@@ -130,22 +149,68 @@ the ledger wash (`colors.surfaceMuted`).
 ### D9. Tests read structure over exact markup (my call)
 
 The section parser takes the name span's text after stripping any `<svg>`
-element. It still reads the first span of the header. The description test
-counts one text control, `<input` or `<textarea`. The legend test matches
-`<legend[^>]*>What kind of source</legend>`.
+element. It still reads the first span of the header. The Form section's
+`summary` helper reads the header's second span after the same strip. The
+description test counts one text control, `<input` or `<textarea`. It bounds
+the sentence by the first `<section` after the caption, since the kind
+picker's fieldset now stands above Description.
 
-Each repaired test must still
-fail when the behavior it names breaks. The implementer proves this once per
-test, with a mutation on a copy of the tree. The shared tree stays untouched.
+The legend test matches `<legend[^>]*>What kind of source</legend>`. The
+rail's `rowTexts()` helper strips every `data-kind-mark` span with its text,
+then the tags. Its exact-match assertions then still prove that a row has no
+summary line.
+
+Each repaired test must still fail when the behavior it names breaks. The
+implementer proves this once per test, with a mutation on a copy of the tree.
+The shared tree stays untouched.
+
+### D10. Above 64rem only the row list scrolls (my call, from review)
+
+The commit made the rail filter and the foot sticky inside the rail's one
+scroll box. Rows then scroll under them. `scrollIntoView` and the focus
+scroll honor scroll padding, never a sticky box. A Fix could land a row under
+the foot. The first row's focus ring would run under the rail filter.
+
+Above 64rem the rail therefore becomes a frame. It is a flex column with
+`overflow: hidden` in the 22rem column. Its middle child, a rows box, holds
+the list, the empty sentence and the no-match sentence. That box takes
+`flex: 1 1 auto`, `minHeight: 0`, `overflowY: auto`,
+`overscrollBehavior: contain` and `padding` plus `scrollPadding` of
+`focus.reach`. The rail filter stands above it and the foot below it, as
+plain flex items. Neither takes `position: sticky`.
+
+### D11. Below 64rem the foot ends the list (owner decision)
+
+The 20rem narrow rail holds too little for a fixed foot and a fixed rail
+filter. The owner picked this: below 64rem the foot scrolls with the list.
+The rail filter stays at the rail's top at every width. Alternatives were a
+28rem narrow cap, or both parts fixed at 20rem.
+
+The same DOM serves both widths. Below 64rem the rail itself scrolls, capped
+at 20rem. The rows box drops its own scroll and takes its content's height,
+so the foot follows the list in flow. The rail filter takes `position:
+sticky` at the rail's top, with a fixed block size. The rail's top scroll
+padding equals that block size plus `focus.reach`. A scrolled or focused row
+then never lands under it.
+
+### D12. A query announces its result (my call, from review)
+
+A polite status region inside the rail reads "{shown} of {total} steps" while
+a query applies, from one key, `stepsRail.filterStatus`. It reads nothing
+without a query. The rail's keyboard-move region stays separate.
 
 ## Risks / Trade-offs
 
-- [The sticky bar hides a focus ring] → The browser check tabs to the first
-  row. The `spa-accessibility` spec requires the whole ring in view.
-- [A cleared filter surprises an author] → It clears only on a hidden step. A
+- [The rail filter's block size drifts from its scroll padding] → Both read
+  one value. The browser check focuses the first row at 420px and finds its
+  whole ring in view.
+- [A cleared query surprises an author] → It clears only on a hidden step. A
   visible match keeps the query.
 - [61rem is narrower than 64rem] → Each masthead column loses about 1.5rem.
   The browser check reads a long German step name at 1280px.
+- [The global `textarea` rule reaches participant forms] → It copies the
+  `input` and `select` field rule the forms already meet. The browser check
+  opens one participant form with a text area.
 
 ## Migration Plan
 
