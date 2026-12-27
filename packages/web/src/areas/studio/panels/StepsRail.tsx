@@ -41,6 +41,7 @@ const styles = stylex.create({
     borderRightColor: colors.divider,
     maxHeight: { default: "none", [NARROW]: "20rem" },
     scrollPaddingTop: { default: 0, [NARROW]: FILTER_SCROLL_CLEARANCE },
+    scrollPaddingBottom: { default: 0, [NARROW]: focus.reach },
   },
   // The rows box: the one scroll box above the breakpoint. A scroll box clips
   // at its padding edge, so the padding gives the first row's focus ring its
@@ -476,113 +477,113 @@ export function StepsRailView({
         ) : visibleSteps.length === 0 ? (
           <p {...stylex.props(styles.empty)}>{t("stepsRail.filterNoMatch")}</p>
         ) : (
-        <ol {...stylex.props(styles.list)}>
-          {visibleSteps.map(({ row: step, index: i }) => {
-            const issues = railRowIssues(allIssues, step);
-            const current = step.id !== undefined && step.id === currentStepId;
-            const isInitial = step.id !== undefined && step.id === initialStepId;
-            const isEnd = step.terminal === true;
-            const isSubprocess = step.type === "subprocess" && !isEnd;
-            const label = labelOf(step);
-            const gripDisabled = step.id === undefined || ordered.length <= 1 || applies;
-            const dropBefore = dragging && dropGap === i;
-            const dropAfter = dragging && dropGap === ordered.length && i === ordered.length - 1;
-            return (
-              <li
-                key={step.id ?? `unsaved-${i}`}
-                {...stylex.props(
-                  styles.row,
-                  i === dragIndex && styles.rowDragging,
-                  dropBefore && styles.rowDropBefore,
-                  dropAfter && styles.rowDropAfter,
-                )}
-                onDragOver={(e) => {
-                  if (!dragging) return;
-                  e.preventDefault();
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const midpoint = rect.top + rect.height / 2;
-                  setDropGap(e.clientY < midpoint ? i : i + 1);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (dragIndex === undefined || dropGap === undefined) {
-                    endDrag();
-                    return;
-                  }
-                  const moved = ordered[dragIndex];
-                  if (moved?.id !== undefined) {
-                    const target = dropGap > dragIndex ? dropGap - 1 : dropGap;
-                    onMove(moved.id, target);
-                  }
-                  endDrag();
-                }}
-              >
-                <button
-                  id={current ? STEPS_RAIL_CURRENT_ID : undefined}
-                  type="button"
-                  {...stylex.props(styles.rowMain, current && styles.rowMainCurrent)}
-                  aria-current={current ? "true" : undefined}
-                  disabled={step.id === undefined}
-                  onClick={() => step.id !== undefined && onSelectStep(step.id)}
-                >
-                  <span {...stylex.props(styles.number)}>{i + 1}</span>
-                  <span {...stylex.props(styles.name, current && styles.nameCurrent)}>{label}</span>
-                  {isInitial && (
-                    <KindMark word={t("stepsRail.kindInitial")}>
-                      <Flag size={18} strokeWidth={1.75} />
-                    </KindMark>
+          <ol {...stylex.props(styles.list)}>
+            {visibleSteps.map(({ row: step, index: i }) => {
+              const issues = railRowIssues(allIssues, step);
+              const current = step.id !== undefined && step.id === currentStepId;
+              const isInitial = step.id !== undefined && step.id === initialStepId;
+              const isEnd = step.terminal === true;
+              const isSubprocess = step.type === "subprocess" && !isEnd;
+              const label = labelOf(step);
+              const gripDisabled = step.id === undefined || ordered.length <= 1 || applies;
+              const dropBefore = dragging && dropGap === i;
+              const dropAfter = dragging && dropGap === ordered.length && i === ordered.length - 1;
+              return (
+                <li
+                  key={step.id ?? `unsaved-${i}`}
+                  {...stylex.props(
+                    styles.row,
+                    i === dragIndex && styles.rowDragging,
+                    dropBefore && styles.rowDropBefore,
+                    dropAfter && styles.rowDropAfter,
                   )}
-                  {isSubprocess && (
-                    <KindMark word={t("stepsRail.kindSubprocess")}>
-                      <Workflow size={18} strokeWidth={1.75} />
-                    </KindMark>
-                  )}
-                  {isEnd && (
-                    <KindMark word={t("stepsRail.kindEnd")}>
-                      <CircleCheck size={18} strokeWidth={1.75} />
-                    </KindMark>
-                  )}
-                  {issues.count > 0 && (
-                    <span
-                      {...stylex.props(styles.badge, issues.blocker ? styles.badgeBlocker : styles.badgeAdvisory)}
-                      aria-label={`${issues.count} ${t(issues.count === 1 ? "stepsRail.issueMarkOne" : "stepsRail.issueMark")}`}
-                    >
-                      {issues.count}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  {...stylex.props(styles.grip)}
-                  aria-label={t("stepsRail.dragHandle").replace("{step label}", label)}
-                  draggable={!gripDisabled}
-                  disabled={gripDisabled}
-                  onDragStart={(e) => {
-                    e.dataTransfer.effectAllowed = "move";
-                    // Firefox refuses to fire `drop` on the target at all
-                    // when `dragstart` sets no payload. The move itself
-                    // reads only React state, so the payload's content
-                    // carries nothing.
-                    e.dataTransfer.setData("text/plain", "");
-                    setDragIndex(i);
-                  }}
-                  onDragEnd={endDrag}
-                  onKeyDown={(e) => {
-                    if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+                  onDragOver={(e) => {
+                    if (!dragging) return;
                     e.preventDefault();
-                    if (step.id === undefined) return;
-                    const target = Math.max(0, Math.min(i + (e.key === "ArrowUp" ? -1 : 1), ordered.length - 1));
-                    if (target === i) return;
-                    setAnnouncement(t("stepsRail.movedAnnouncement").replace("{step label}", label).replace("{position}", String(target + 1)));
-                    onMove(step.id, target);
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const midpoint = rect.top + rect.height / 2;
+                    setDropGap(e.clientY < midpoint ? i : i + 1);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragIndex === undefined || dropGap === undefined) {
+                      endDrag();
+                      return;
+                    }
+                    const moved = ordered[dragIndex];
+                    if (moved?.id !== undefined) {
+                      const target = dropGap > dragIndex ? dropGap - 1 : dropGap;
+                      onMove(moved.id, target);
+                    }
+                    endDrag();
                   }}
                 >
-                  <GripVertical size={18} strokeWidth={1.75} aria-hidden="true" />
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+                  <button
+                    id={current ? STEPS_RAIL_CURRENT_ID : undefined}
+                    type="button"
+                    {...stylex.props(styles.rowMain, current && styles.rowMainCurrent)}
+                    aria-current={current ? "true" : undefined}
+                    disabled={step.id === undefined}
+                    onClick={() => step.id !== undefined && onSelectStep(step.id)}
+                  >
+                    <span {...stylex.props(styles.number)}>{i + 1}</span>
+                    <span {...stylex.props(styles.name, current && styles.nameCurrent)}>{label}</span>
+                    {isInitial && (
+                      <KindMark word={t("stepsRail.kindInitial")}>
+                        <Flag size={18} strokeWidth={1.75} />
+                      </KindMark>
+                    )}
+                    {isSubprocess && (
+                      <KindMark word={t("stepsRail.kindSubprocess")}>
+                        <Workflow size={18} strokeWidth={1.75} />
+                      </KindMark>
+                    )}
+                    {isEnd && (
+                      <KindMark word={t("stepsRail.kindEnd")}>
+                        <CircleCheck size={18} strokeWidth={1.75} />
+                      </KindMark>
+                    )}
+                    {issues.count > 0 && (
+                      <span
+                        {...stylex.props(styles.badge, issues.blocker ? styles.badgeBlocker : styles.badgeAdvisory)}
+                        aria-label={`${issues.count} ${t(issues.count === 1 ? "stepsRail.issueMarkOne" : "stepsRail.issueMark")}`}
+                      >
+                        {issues.count}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    {...stylex.props(styles.grip)}
+                    aria-label={t("stepsRail.dragHandle").replace("{step label}", label)}
+                    draggable={!gripDisabled}
+                    disabled={gripDisabled}
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = "move";
+                      // Firefox refuses to fire `drop` on the target at all
+                      // when `dragstart` sets no payload. The move itself
+                      // reads only React state, so the payload's content
+                      // carries nothing.
+                      e.dataTransfer.setData("text/plain", "");
+                      setDragIndex(i);
+                    }}
+                    onDragEnd={endDrag}
+                    onKeyDown={(e) => {
+                      if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+                      e.preventDefault();
+                      if (step.id === undefined) return;
+                      const target = Math.max(0, Math.min(i + (e.key === "ArrowUp" ? -1 : 1), ordered.length - 1));
+                      if (target === i) return;
+                      setAnnouncement(t("stepsRail.movedAnnouncement").replace("{step label}", label).replace("{position}", String(target + 1)));
+                      onMove(step.id, target);
+                    }}
+                  >
+                    <GripVertical size={18} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
         )}
       </div>
       {/* The filter's result count. Polite, and mounted always, like the move

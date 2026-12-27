@@ -436,7 +436,7 @@ describe("The steps rail's filter", () => {
     expect(rowTexts(renderView(steps, "review"))).toEqual([]);
   });
 
-  it("prints the no-match words and disables the grips of a query with no match", () => {
+  it("prints the no-match words and no row for a query with no match", () => {
     const html = renderView(plainSteps(6), "zzz");
 
     expect(html).toContain("No matching steps.");

@@ -100,6 +100,8 @@ describe("the steps rail scrolls, not the document", () => {
     expect(bar).toMatch(/position: \{ default: "static", \[NARROW\]: "sticky" \}/);
     expect(bar).toMatch(/blockSize: FILTER_BLOCK/);
     expect(rail).toMatch(/scrollPaddingTop: \{ default: 0, \[NARROW\]: FILTER_SCROLL_CLEARANCE \}/);
+    // A row scrolled in at the bottom edge keeps its whole ring too.
+    expect(rail).toMatch(/scrollPaddingBottom: \{ default: 0, \[NARROW\]: focus\.reach \}/);
     expect(source).toMatch(/FILTER_SCROLL_CLEARANCE = `calc\(\$\{FILTER_BLOCK\} \+ \$\{focus\.reach\}\)`/);
   });
 });

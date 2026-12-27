@@ -5,7 +5,7 @@
  */
 
 /** A draft with more steps than this shows the filter input. */
-export const RAIL_FILTER_AFTER = 5;
+const RAIL_FILTER_AFTER = 5;
 
 /** Whether the filter input shows for a draft of this size. */
 export function railFilterShows(stepCount: number): boolean {
@@ -13,7 +13,7 @@ export function railFilterShows(stepCount: number): boolean {
 }
 
 /** The query as compared: outer spaces off, case folded. */
-export function normalizeQuery(query: string): string {
+function normalizeQuery(query: string): string {
   return query.trim().toLowerCase();
 }
 
