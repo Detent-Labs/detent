@@ -15,14 +15,15 @@ change writes it into the specs and fixes what the commit broke.
     five steps. It matches the visible step name only, never the key. A polite
     status region counts its matches.
   - Above 64rem only the row list scrolls, between the rail filter and the
-    foot. Below 64rem the foot follows the last row. No fixed part covers a
-    row or a focus ring.
+    foot. Below 64rem the foot follows the last row. A focused row stands
+    clear of every fixed part, with its whole ring.
+  - A typed query starts at its first match.
   - An icon marks the first step, a call to another process and an end step.
     Each icon carries its word as a tooltip and as hidden text from the
     catalog, so a screen reader reads the same fact.
   - While a query applies, the grips stay disabled.
-  - Adding a step clears the query. So does a change of the current step to
-    a step the query hides.
+  - A press on an add control clears the query. So does a change of the
+    current step to a step the query hides.
   - Below six steps no query applies, even one typed earlier.
 - **Step page:**
   - Each section header leads with a chevron that shows its open state. The

@@ -43,8 +43,8 @@ nothing.
 
 ### Requirement: The rail filter yields to the step the author goes to
 
-A query SHALL apply only while its input shows. Adding a step from the
-foot SHALL clear the query. A change of the current step to a step the query
+A query SHALL apply only while its input shows. A press on one of the foot's
+add controls SHALL clear the query. A change of the current step to a step the query
 hides SHALL also clear it. A query that excludes the current step as the
 author types SHALL stay.
 
@@ -58,8 +58,9 @@ author types SHALL stay.
 #### Scenario: Adding a step clears the query
 
 - **WHEN** an author has typed "review" in the filter
-- **AND** adds a step named "Archive" from the foot
-- **THEN** the filter is empty and the "Archive" row holds keyboard focus
+- **AND** presses one of the foot's add controls
+- **THEN** the filter is empty and every row shows, before the author types a name
+- **AND** after Enter on the name "Archive", the "Archive" row holds keyboard focus
 
 #### Scenario: The walk to a hidden step clears the query
 
@@ -81,8 +82,9 @@ or a keyboard move SHALL then move no row.
 
 Above 64rem the rail's foot SHALL stay in view at the rail's bottom while the
 rows scroll. Below 64rem the foot SHALL follow
-the last row and scroll with the list. At no width SHALL the rail filter or
-the foot cover a row or a focused row's ring.
+the last row and scroll with the list. Above 64rem neither the rail filter
+nor the foot SHALL cover a row. At every width, a row that takes focus or
+scrolls into view SHALL stand clear of both. Its whole ring SHALL be in view.
 
 #### Scenario: A long rail keeps its add controls in view
 
@@ -99,6 +101,14 @@ the foot cover a row or a focused row's ring.
 
 - **WHEN** keyboard focus lands on the last row of a 25-step rail at 1280px
 - **THEN** the row's whole focus ring stands in view, clear of the foot
+
+#### Scenario: A focused mid-list row stands clear in a narrow window
+
+- **GIVEN** a draft of 25 steps at a 420px window
+- **AND** a middle row stands partly out of view
+- **WHEN** keyboard focus lands on that row
+- **THEN** the row's whole focus ring stands in view
+- **AND** neither the rail filter nor the foot covers the row
 
 ### Requirement: A rail row names its step's kind
 

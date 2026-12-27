@@ -5,7 +5,7 @@
 - [x] 1.1 Add seven keys to `packages/web/src/i18n/catalogs/studio.ts`. Design D2, D12 and the fourth cause under Context hold their English text. They are `stepsRail.filterLabel`, `stepsRail.filterPlaceholder`, `stepsRail.filterNoMatch`, `stepsRail.filterStatus`, `stepsRail.kindInitial`, `stepsRail.kindSubprocess` and `stepsRail.kindEnd`. Print them through `t()` in `StepsRail.tsx`. Verify that the literal-text scan in `studio-panels-literal-text.test.ts` passes.
 - [x] 1.2 Put the rail filter's logic in a pure module beside `StepsRail.tsx`. It matches the printed label only (design D3). Its one "applies" answer holds only above five steps, and it drives rows and grips alike (D4). It also answers whether a current-step move clears the query (D5). Cover each rule with a `bun:test` case, including five steps with a held query and enabled grips. Each case must fail once its rule goes.
 - [x] 1.3 Split the row list into a presentational component that takes the query as a prop. A test can then render a held query. Keep `StepsRail` as the owner of the query state.
-- [x] 1.4 Wire the module into `StepsRail.tsx` by design D5. The foot's commit empties the query in the same event, before `onPendingCommit` runs. A current-step move to a hidden step empties it during render. Keep the grips disabled while a query applies (D6). Set the input to 14px (D7). Add the polite status region of D12.
+- [x] 1.4 Wire the module into `StepsRail.tsx` by design D5. A press on an add control empties the query and keeps the current row in view. A current-step move to a hidden step empties it during render. Keep the grips disabled while a query applies (D6). Set the input to 14px (D7). Add the polite status region of D12.
 - [x] 1.5 Rebuild the rail's frame by design D10 and D11. Above 64rem, only the rows box scrolls, between the rail filter and the foot. Below 64rem, the rail scrolls and the foot follows the list. There the rail filter stays sticky, with a fixed block size its scroll padding matches. Rewrite the two rail assertions in `studio-guidedSurfaceStyle.test.ts` to read the new boxes.
 - [x] 1.6 Give each kind icon an `aria-hidden` wrapper with the catalog word as its `title` (D2). Beside it, add a visually hidden span with the same word and a `data-kind-mark` attribute. Draw all three icons in slate.
 - [x] 1.7 Repair `rowTexts()` in `studio-stepsRail.test.tsx` by design D9. It strips every `data-kind-mark` span with its text. Keep the five exact-match tests of the row text unchanged. Three sit under "A steps-rail row carries only its number and label". The other two check the order-draft numbering and the unnamed draft's row.
@@ -36,7 +36,7 @@
 
 ## 5. Browser check
 
-- [ ] 5.1 On the production build, run the entry of task 4.3 at 1600px, 1280px and 420px. Open one participant form with a text area, too. Run `/impeccable critique` and `/impeccable audit` on the Steps tab and the Fields view, in one context. Record the results in the PR description.
+- [x] 5.1 On the production build, run the entry of task 4.3 at 1600px, 1280px and 420px. Open one participant form with a text area, too. Run `/impeccable critique` and `/impeccable audit` on the Steps tab and the Fields view, in one context. Record the results in the PR description.
 
 ## 6. Verification
 
@@ -45,6 +45,16 @@
 - [ ] 6.3 Run `bun run e2e` in the devcontainer, never beside `dev-up`. Verify 0 failed.
 - [ ] 6.4 Run the prose, whitespace and machine-paths gates on the host over `origin/main..HEAD`. Verify each exits 0.
 - [ ] 6.5 Run `OPENSPEC_TELEMETRY=0 openspec validate adopt-studio-steps-layout --strict` on the host. Verify it reports the change valid.
+
+## 7. Review fixes
+
+- [x] 7.1 Move the clear from the name's commit to the add press (design D5).
+- [x] 7.2 Raise a focused row button and grip over their neighbours, under the rail filter. Position the rail so its status regions stay in its clip. Extend the source-level style tests.
+- [x] 7.3 Put the scrolling box back at its top when the author changes the query.
+- [x] 7.4 Align a section name's baseline with its summary's, and level the kind picker with the name line.
+- [x] 7.5 Draw the rail filter's placeholder in the muted text role. Say "rail filter" in the code comment.
+- [x] 7.6 Add two flows to `e2e/pending-step-view.e2e.ts`, one for each event that empties the query. Prove each on a copy.
+- [x] 7.7 Bring the delta spec, the design, `docs/browser-checks.md` and `docs/decisions.md` in line with the two owner decisions.
 
 ## Workflow follow-up
 

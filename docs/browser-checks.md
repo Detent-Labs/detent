@@ -6306,8 +6306,8 @@ row. Pass: the step stays in place. The live region keeps the text it held
 before the press: empty, on a fresh load. Press `Alt+ArrowDown` on that
 same row. Pass: the step moves down one position.
 
-The rail's own `<nav aria-label="Steps">` holds a visually hidden
-`role="status"` region. It now reads `"<label> moved to position <n>"`
+The rail's own `<nav aria-label="Steps">` holds two visually hidden
+`role="status"` regions. The second now reads `"<label> moved to position <n>"`
 (`stepsRail.movedAnnouncement`), naming the step's new position. Focus
 stays on that step's own grip after the move. The row keeps its React key
 across the reorder, so the button stays the same DOM node.
@@ -8201,7 +8201,8 @@ stays here. No command shows.
 
 Source: `adopt-studio-steps-layout` tasks 4.3 and 5.1. The bun tests pin the
 filter's rules, the kind words and the chevrons. A scroll box, a focus ring, a
-tooltip and a column width need a real browser.
+tooltip and a column width need a real browser. The smoke suite holds the two
+events that empty the query (`e2e/pending-step-view.e2e.ts`).
 
 <!-- antislop: allow long-words -->
 <!-- Why: "Purchase Requisition" is the seeded process's name, quoted as the list prints it. -->
@@ -8220,7 +8221,8 @@ scroll.
 
 Type " FILLER " with the outer spaces. Pass: only the Filler rows show, each
 with its number from the whole draft. Pass: every grip stands disabled. Pass:
-the rail's status region reads the shown count, then "of 25 steps".
+in the inspector, the rail's first `role="status"` region reads the shown
+count, then "of 25 steps".
 
 Type `_`, which stands in step keys and in no label. Pass: the rail reads "No
 matching steps." and the region reads "0 of 25 steps".
@@ -8228,20 +8230,7 @@ matching steps." and the region reads "0 of 25 steps".
 Empty the input. Pass: all 25 rows show, every grip stands enabled, and the
 region reads nothing.
 
-**2. A typed query keeps the current step.** Choose "Manager Approval", then
-type "Filler". Pass: the query stays, and the step page still holds "Manager
-Approval".
-
-**3. A step added from the foot clears the query.** With "Filler" still typed,
-press "Add a step". Type "Archive" and press Enter. Pass: the filter is empty,
-and the "Archive" row holds the keyboard focus.
-
-**4. A move to a hidden step clears the query.** Choose "Manager Approval" and
-type "Manager Approval" in the filter. Press the Next control at the step
-page's foot. Pass: the filter is empty, and the rail marks the next step's row
-in view.
-
-**5. Kind marks.** Press "Add a call to another process", type "Call" and press
+**2. Kind marks.** Press "Add a call to another process", type "Call" and press
 Enter. Read the first step's row, the "Closed" row and the "Call" row. Pass:
 each carries a slate icon after its label.
 
@@ -8249,18 +8238,18 @@ Hover each icon. Pass: the tooltips read "First step", "End" and "Calls another
 process". Pass: each row's accessible name holds its label and the same words.
 Pass: a Filler row has no icon.
 
-**6. Chevrons.** Choose "Manager Approval". Pass: the open section header's
+**3. Chevrons.** Choose "Manager Approval". Pass: the open section header's
 chevron points down, and every closed one points right. Pass: the open header
 carries the current mark and the ledger wash. Press it again. Pass: every
 chevron points right.
 
-**7. The column at 1600px.** Resize the window to 1600x900. Pass: the step
-page's column measures at most 61rem and stands flush left beside the rail.
+**4. The column at 1600px.** Resize the window to 1600x900. Pass: the step
+page's column measures 61rem (976px) and stands flush left beside the rail.
 
 Open the Fields tab and select a field. Pass: the card stands as wide as the
 step page's column. Return to the Steps tab.
 
-**8. The page at 1280px.** Resize the window to 1280x800 and choose "Finance
+**5. The page at 1280px.** Resize the window to 1280x800 and choose "Finance
 Review". Pass: the name line and the step-kind picker stand side by side. Pass:
 the description is a text area under both, two rows high. Pass: "Set as the
 process's first step" stands in the kicker row.
@@ -8272,14 +8261,14 @@ Scroll the rail's rows to the top. Pass: the foot's three add controls stand in
 view under the rows. Scroll to the bottom. Pass: the foot and the rail filter
 stay put.
 
-**9. The page at 420px.** Resize the window to 420x900. Pass: the step-kind
+**6. The page at 420px.** Resize the window to 420x900. Pass: the step-kind
 picker stands under the name line. Pass: the rail stands above the step page,
 no taller than 20rem. Pass: nothing scrolls sideways.
 
 Scroll the rail. Pass: the rail filter stays at its top. Pass: the foot stands
 after the last row and scrolls with the list.
 
-**10. Focus rings.** Resize the window to 1280x800. Tab to the rail's first
+**7. Focus rings.** Resize the window to 1280x800. Tab to the rail's first
 row. Pass: its whole focus ring shows, clear of the rail filter. Tab to the
 last row. Pass: its whole ring shows, clear of the foot.
 

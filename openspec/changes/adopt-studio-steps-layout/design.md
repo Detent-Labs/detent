@@ -103,25 +103,32 @@ clear it. The query therefore applies only while the draft holds more than
 five steps. One answer, "the query applies", drives both the rows and the
 grips. A query that outlives the input hides no row and disables no grip.
 
-### D5. The query clears where it would hide the step the author goes to (my call)
+### D5. The query clears where it would hide the step the author goes to (owner decision)
 
 The rail's foot focuses a new step's row after Enter. A walk, a Fix or the
 canvas can move the current step to any step. A filtered rail would hide
 that row. Focus would fall nowhere, and the rail could not keep the current
 row in view.
 
-Two events therefore clear the query. One is a step added from the foot. The
-other is a change of the current step to a step the query does not match.
-Typing a query that excludes the current step does not clear it. That event
-changes only the query; the current step stays.
+Two events therefore clear the query. One is a press on one of the foot's add
+controls. The other is a change of the current step to a step the query does
+not match. Typing a query that excludes the current step does not clear it.
+That event changes only the query; the current step stays.
+
+The owner picked the press over the commit on 2026-12-27. A clear at the
+commit moved the rows during a press, and the rail lost that press. With a
+clear at the add press, the full list stands before the author types the name.
+Esc then leaves the filter empty, which the owner accepts.
 
 Both clears must land before the commit's effects run. React runs a child's
 effects before its parent's. The rail's scroll effect and the pending-focus
 effect in `EditScreen.tsx` would otherwise look for a row one render too early.
 
-The foot's commit clears the query in the same event. The rail wraps
-`onPendingCommit` and empties the query before it calls through. A
-current-step move clears during render. The rail keeps the last
+The add press empties the query in its own event. A layout effect then brings
+the current row back into view. It runs before the pending input scrolls
+itself into view, so the input wins inside a capped rail.
+
+A current-step move clears during render. The rail keeps the last
 `currentStepId` it saw in state. When the new one names a hidden step, the
 rail empties the query in that same render.
 
@@ -195,6 +202,13 @@ then never lands under it.
 
 The rail also keeps a bottom scroll padding of
 `focus.reach`, so the lowest row's ring stays whole.
+
+Rows therefore pass under the rail filter during a free scroll below 64rem.
+The owner accepted this on 2026-12-27. The rule there covers a row that takes
+focus or scrolls into view.
+
+A query the author changes puts the scrolling box back at its top. No match
+then hides above it. The two clears of D5 do not.
 
 ### D12. A query announces its result (my call, from review)
 

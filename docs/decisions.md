@@ -2284,6 +2284,9 @@ The change repaired the UI-strings screen and left six points to a later change.
 
   Upgrade entry: a global `::placeholder` rule in
   `packages/web/src/shell/global.css` that uses the muted text token.
+
+  Still open, and global (2026-12-27). The participant comment box shares the
+  grey. The steps rail filter sets its own placeholder color.
 - **UISTR-7: the column headers scroll away, and the slice is not in the
   address.** Mid-list in 1223 studio rows, nothing names the override column.
   Area, locale and search stay out of the URL, so a reload or Back opens
