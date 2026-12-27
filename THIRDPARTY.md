@@ -60,7 +60,7 @@ Declared directly in a `package.json` (root or a `packages/*` workspace).
 | `@stylexjs/stylex` | 0.19.2 | MIT |
 | `@stylexjs/unplugin` | 0.19.2 | MIT |
 | `@types/bun` | 1.4.5 | MIT |
-| `@types/react` | 19.3.0 | MIT |
+| `@types/react` | 19.3.4 | MIT |
 | `@types/react-dom` | 19.3.0 | MIT |
 | `@vitejs/plugin-react` | 6.3.0 | MIT |
 | `jose` | 6.3.1 | MIT |
