@@ -8279,4 +8279,8 @@ Scroll the rail until a middle row sits half hidden at its bottom edge. Tab
 onto that row from the row before it. Pass: the rail scrolls the row into view,
 and its whole ring shows.
 
+Scroll until a middle row sits half hidden under the rail filter. Press
+Shift+Tab onto it from the row after it. Pass: its whole ring shows, and the
+filter does not cover the row.
+
 Discard the draft from the process list and press Discard draft in the dialog.

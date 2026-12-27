@@ -5,8 +5,11 @@
 Above five steps, a filter input SHALL stand at the rail's top. It SHALL stay
 in view while the rows scroll. A typed query SHALL keep
 the rows whose printed label contains it, ignoring case and outer spaces. No
-key SHALL count. A query matching no row SHALL leave the words "No matching
+key SHALL count.
+
+A query matching no row SHALL leave the words "No matching
 steps." in the list's place. A row SHALL keep its number from the whole draft.
+A changed query SHALL show the list from its top.
 
 #### Scenario: A query keeps the matching rows
 
@@ -24,6 +27,12 @@ steps." in the list's place. A row SHALL keep its number from the whole draft.
 
 - **WHEN** an author types a query no step label contains
 - **THEN** the rail reads "No matching steps."
+
+#### Scenario: A changed query starts at the first match
+
+- **GIVEN** a long rail scrolled to its end
+- **WHEN** an author types a query that keeps more rows than the rail can show
+- **THEN** the first matching row stands in view
 
 #### Scenario: A short draft has no filter
 

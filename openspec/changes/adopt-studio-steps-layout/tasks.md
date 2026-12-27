@@ -30,7 +30,7 @@
 
 - [x] 4.1 Bring `DESIGN.md` in line with this change. The step page column and the Field Card cap at the narrow layout cap. The steps rail gains the rail filter, its frame and the kind marks. An open section header leads with a chevron and takes the ledger wash. Say "rail filter", since "Filter bar" names other furniture there. Keep the file's antislop count at or below its base.
 - [x] 4.2 In `.claude/rules/ui-glossary.md`, add two rows: "rail filter" and "kind mark". The first is the input at the steps rail's top. The second is a rail row's icon plus its hidden words. Add the kind picker and the set-first control to the masthead row, and the chevron to the section header row. Keep the file's antislop count at or below its base.
-- [x] 4.3 Add a `docs/browser-checks.md` entry for this change, with a pass line per step. It covers the rail filter on a 25-step draft and the two clearing events of design D5. It covers the kind marks and their tooltips, and the chevrons. It covers each width scenario of the delta specs at 1600px, 1280px and 420px. It ends with the first and last rows' focus rings. Keep the file's antislop count at or below its base.
+- [x] 4.3 Add a `docs/browser-checks.md` entry for this change, with a pass line per step. It covers the rail filter on a 25-step draft; the smoke suite holds the two clearing events of D5. It covers the kind marks and their tooltips, and the chevrons. It covers each width scenario of the delta specs at 1600px, 1280px and 420px. It ends with the first and last rows' focus rings. Keep the file's antislop count at or below its base.
 - [x] 4.4 In the `studio-field-card` entry of `docs/browser-checks.md`, step 1, change "at most 52rem" to "at most 61rem".
 - [x] 4.5 In `docs/decisions.md`, close ACCORDION-10 with a pointer to this change. Narrow ACCORDION-8 to the plugin strategy's schema-key labels and its JSON switch. Widen ACCORDION-7 to the open header's ledger wash. Keep the file's antislop count at or below its base.
 
@@ -55,6 +55,10 @@
 - [x] 7.5 Draw the rail filter's placeholder in the muted text role. Say "rail filter" in the code comment.
 - [x] 7.6 Add two flows to `e2e/pending-step-view.e2e.ts`, one for each event that empties the query. Prove each on a copy.
 - [x] 7.7 Bring the delta spec, the design, `docs/browser-checks.md` and `docs/decisions.md` in line with the two owner decisions.
+- [x] 7.8 While a name is open, commit it at a rail row's release, then select the row (design D5).
+- [x] 7.9 Add smoke flows for that press: at the scroll end, across the sixth step, released outside, and by touch. Prove them on a copy.
+- [x] 7.10 Add a smoke flow and a spec scenario for the scroll to the top on a changed query. Prove the flow on a copy.
+- [x] 7.11 Correct the flow header comment, the design's risk line and decision count, task 4.3 and the focus ring check.
 
 ## Workflow follow-up
 

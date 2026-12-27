@@ -51,7 +51,8 @@ answered on 2026-12-22. The brief records the result.
 
 - `main` passes the full suite again, and the specs describe the shipped
   layout.
-- The four owner decisions (D1 to D3, D11) land in code, spec and `DESIGN.md`.
+- The five owner decisions (D1 to D3, D5, D11) land in code, spec and
+  `DESIGN.md`.
 
 **Non-Goals:**
 
@@ -131,6 +132,21 @@ itself into view, so the input wins inside a capped rail.
 A current-step move clears during render. The rail keeps the last
 `currentStepId` it saw in state. When the new one names a hidden step, the
 rail empties the query in that same render.
+
+The name's commit still moves the list. The foot's input leaves, one row
+arrives, and a sixth step brings the filter. A blur at mouse down ran that
+commit, so the release missed the pressed row. The owner approved this rule.
+While a name is open, a press on a rail row commits at release. It then
+selects that row.
+
+The row cancels the default action of mouse down, so the input keeps focus.
+The row's click then moves focus to the row. That blur commits the name by the
+same path as any blur, and the selection follows it. An empty name cancels, as
+on any blur. A release outside the row leaves the name open. Tab, Enter and
+Esc do not change.
+
+The grip takes no such guard: a cancelled mouse down also cancels its drag. A
+grip has no click action, so its press loses nothing.
 
 ### D6. Grips stay disabled while a query applies (kept from the commit)
 
@@ -221,8 +237,9 @@ without a query. The rail's keyboard-move region stays separate.
 - [The rail filter's block size drifts from its scroll padding] → Both read
   one value. The browser check focuses the first row at 420px and finds its
   whole ring in view.
-- [A cleared query surprises an author] → It clears only on a hidden step. A
-  visible match keeps the query.
+- [A cleared query surprises an author] → Only an add press and a move to a
+  hidden step clear it. After an add press, Esc does not restore it. The owner
+  accepts that loss.
 - [61rem is narrower than 64rem] → Each masthead column loses about 1.5rem.
   The browser check reads a long German step name at 1280px.
 - [The global `textarea` rule reaches participant forms] → It copies the
