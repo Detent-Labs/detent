@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { GripVertical, Flag, Workflow, CircleCheck } from "lucide-react";
 import { colors, focus, fonts, space } from "form-ui/tokens.stylex";
 import { t } from "../catalog.js";
@@ -152,6 +152,11 @@ const styles = stylex.create({
     font: "inherit",
     opacity: { default: 1, ":disabled": 0.45 },
     cursor: { default: "grab", ":disabled": "not-allowed" },
+  },
+  // A disabled button gets no mouse event. A press on a held grip goes to its
+  // row, whose guard keeps the name open.
+  gripHeld: {
+    pointerEvents: "none",
   },
   // The dragged row: "this row is momentarily not where it belongs"
   // (design.md), the same 45% opacity a disabled control already uses. No
@@ -466,6 +471,12 @@ export function StepsRailView({
   const rowsRef = useRef<HTMLDivElement>(null);
   // The foot's name input is open.
   const naming = pendingStep?.origin === "rail";
+  // Each add press opens a fresh input, even for the kind already open.
+  const [addPresses, setAddPresses] = useState(0);
+  // A blur at mouse down would commit the name and move the pressed control
+  // before the release, and the click would miss. The input keeps focus, and
+  // the click moves it to the control: the blur commits, then the control acts.
+  const holdName = naming ? (e: MouseEvent) => e.preventDefault() : undefined;
   const applies = queryApplies(ordered.length, query);
   const labelOf = (step: DraftStep) => stepText(step, contentLocale, baseLocale);
   const visibleSteps = filterRows(ordered, labelOf, query);
@@ -508,7 +519,7 @@ export function StepsRailView({
               const isEnd = step.terminal === true;
               const isSubprocess = step.type === "subprocess" && !isEnd;
               const label = labelOf(step);
-              const gripDisabled = step.id === undefined || ordered.length <= 1 || applies;
+              const gripDisabled = step.id === undefined || ordered.length <= 1 || applies || naming;
               const dropBefore = dragging && dropGap === i;
               const dropAfter = dragging && dropGap === ordered.length && i === ordered.length - 1;
               return (
@@ -520,6 +531,10 @@ export function StepsRailView({
                     dropBefore && styles.rowDropBefore,
                     dropAfter && styles.rowDropAfter,
                   )}
+                  // The row and its disabled grip alike. A grip press that committed
+                  // the name would enable the grips again and start a drag on the row
+                  // the commit moved under the pointer.
+                  onMouseDown={holdName}
                   onDragOver={(e) => {
                     if (!dragging) return;
                     e.preventDefault();
@@ -547,11 +562,6 @@ export function StepsRailView({
                     {...stylex.props(styles.rowMain, current && styles.rowMainCurrent)}
                     aria-current={current ? "true" : undefined}
                     disabled={step.id === undefined}
-                    // A blur at mouse down would commit the name and move the
-                    // list before the release, and the click would miss. The
-                    // input keeps focus, and the click moves it here: the blur
-                    // commits, then the row is selected.
-                    onMouseDown={naming ? (e) => e.preventDefault() : undefined}
                     onClick={(e) => {
                       if (step.id === undefined) return;
                       if (naming) e.currentTarget.focus();
@@ -586,7 +596,7 @@ export function StepsRailView({
                   </button>
                   <button
                     type="button"
-                    {...stylex.props(styles.grip)}
+                    {...stylex.props(styles.grip, naming && styles.gripHeld)}
                     aria-label={t("stepsRail.dragHandle").replace("{step label}", label)}
                     draggable={!gripDisabled}
                     disabled={gripDisabled}
@@ -639,14 +649,19 @@ export function StepsRailView({
             id={STEPS_RAIL_ADD_IDS[kind]}
             type="button"
             className="btn btn-secondary"
-            onClick={() => onAddStep(kind)}
+            onMouseDown={holdName}
+            onClick={(e) => {
+              if (naming) e.currentTarget.focus();
+              setAddPresses((n) => n + 1);
+              onAddStep(kind);
+            }}
           >
             {t(label)}
           </button>
         ))}
         {naming && onPendingCommit && onPendingClear && (
           <PendingStepInput
-            key={pendingStep.kind}
+            key={addPresses}
             kind={pendingStep.kind}
             onCommit={onPendingCommit}
             onClear={onPendingClear}

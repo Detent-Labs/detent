@@ -25,6 +25,8 @@ change writes it into the specs and fixes what the commit broke.
   - A press on an add control clears the query. So does a change of the
     current step to a step the query hides.
   - Below six steps no query applies, even one typed earlier.
+  - While the foot's name input is open, the grips stand disabled. A press on a
+    row or an add control takes effect at release.
 - **Step page:**
   - Each section header leads with a chevron that shows its open state. The
     open header also takes the ledger wash.
@@ -55,7 +57,8 @@ None.
 
 - `studio-step-page`: the rail filters by name and marks step kinds in words
   and icons. It keeps its foot in view and disables grips while filtering. The
-  masthead layout changes. A section header shows its open state. The
+  masthead layout changes. A section header shows its open state. An open
+  name holds the rail's order, and a rail press takes effect at release. The
   reading column takes the narrow layout cap.
 - `studio-app`: the Fields view card caps at the narrow layout cap instead
   of 52rem.

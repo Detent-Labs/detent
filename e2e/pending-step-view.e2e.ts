@@ -9,10 +9,13 @@
  * filter. Defect record: `StepsRail.tsx:334-342` at 119b505e, filter state
  * nothing cleared.
  *
- * The row press flows hold the press on a rail row while a name is open. Defect
- * record: `StepsRail.tsx:369-385` at b76fe3d2, a blur commit that moved the list
- * before the release. The last flow holds the scroll to the top on a typed query
- * (the same file's filter `onChange`).
+ * The row press flows and the add press flows hold a press on a rail row or a
+ * foot add control while a name is open. Defect record: `StepsRail.tsx:369-385`
+ * at b76fe3d2, a blur commit that moved the list and the foot before the
+ * release. The grip flow holds the press on a grip: at 583bdac7 a drag from a
+ * grip moved the step that the commit had shifted under the pointer. The flow
+ * "a typed query shows the list from its top" holds the scroll to the top (the
+ * same file's filter `onChange`).
  */
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
@@ -242,6 +245,108 @@ test.describe("on a touch screen", () => {
     await expect(filter).toBeVisible();
     await expect(current).toContainText("Filler 1");
   });
+});
+
+for (const size of [
+  { width: 1280, height: 800 },
+  { width: 420, height: 900 },
+]) {
+  test(`an add control pressed with a typed name adds it and opens the next name, at ${size.width} px`, async ({ page }) => {
+    const { rail, rows, rowsBox, filter, input } = await openRail(page, size, 2);
+    await expect(filter).toHaveCount(0);
+    const addStep = page.getByRole("button", { name: "Add a step", exact: true });
+    const addEnd = page.getByRole("button", { name: "Add an end", exact: true });
+    await addStep.click();
+    await input.fill("Fifth");
+    await scrollToEnd(rowsBox, rail);
+
+    // Released away from the control: no click, so the name stays open.
+    await expect(addStep).toBeInViewport();
+    const at = await pressPoint(addStep);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(size.width - 5, 5);
+    await page.mouse.up();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("Fifth");
+    await expect(rows).toHaveCount(4);
+
+    // The same kind again, twice in a row. The second commit brings the filter.
+    await pressRow(page, addStep);
+    await expect(rows).toHaveCount(5);
+    await expect(input).toHaveValue("");
+    await expect(input).toBeFocused();
+    await expect(input).toBeInViewport({ ratio: 1 });
+    await input.fill("Sixth");
+    await scrollToEnd(rowsBox, rail);
+    await pressRow(page, addStep);
+    await expect(rows).toHaveCount(6);
+    await expect(filter).toHaveValue("");
+    await expect(input).toHaveValue("");
+    await expect(input).toBeFocused();
+    await expect(input).toBeInViewport({ ratio: 1 });
+
+    // Another kind.
+    await input.fill("Seventh");
+    await scrollToEnd(rowsBox, rail);
+    await pressRow(page, addEnd);
+    await expect(rows).toHaveCount(7);
+    await expect(rows.last()).toContainText("Seventh");
+    const end = page.getByRole("textbox", { name: "New end" });
+    await expect(end).toHaveValue("");
+    await expect(end).toBeFocused();
+    await expect(end).toBeInViewport({ ratio: 1 });
+
+    // A blank name adds nothing, and the pressed kind opens.
+    await end.fill("   ");
+    await scrollToEnd(rowsBox, rail);
+    await pressRow(page, addStep);
+    await expect(input).toHaveValue("");
+    await expect(input).toBeFocused();
+    await expect(end).toHaveCount(0);
+    await expect(rows).toHaveCount(7);
+  });
+}
+
+test("a grip drag with a name open moves no step", async ({ page }) => {
+  const { rows, input } = await openRail(page, { width: 1280, height: 800 }, 3);
+  const names = async () => (await rows.locator("button:first-child > span:nth-child(2)").allTextContents()).map((t) => t.trim());
+  const before = await names();
+  await page.getByRole("button", { name: "Add a step", exact: true }).click();
+  await input.fill("Sixth");
+
+  const grip = rows.filter({ hasText: "Filler 2" }).locator("button").nth(1);
+  const from = await pressPoint(grip);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  // Read after the press, which may have moved the rows.
+  const top = await rows.first().boundingBox();
+  if (!top) throw new Error("the first row has no box");
+  await page.mouse.move(from.x, top.y + 8, { steps: 8 });
+  await page.mouse.move(from.x - 100, top.y + 6);
+  await page.mouse.up();
+  // A disabled grip takes no press: the name stays open and nothing moves.
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("Sixth");
+  await expect(rows).toHaveCount(5);
+  expect(await names()).toEqual(before);
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(6);
+  expect(await names()).toEqual([...before, "Sixth"]);
+});
+
+test("a press on a row with a blank name open selects it and adds nothing", async ({ page }) => {
+  const { rail, rows, rowsBox, input, current } = await openRail(page, { width: 1280, height: 800 }, 12);
+  await rows.first().locator("button").first().click();
+  await page.getByRole("button", { name: "Add a step", exact: true }).click();
+  await input.fill("   ");
+  // At the scroll end the leaving input moves the rows.
+  await scrollToEnd(rowsBox, rail);
+  await pressRow(page, rows.filter({ hasText: "Filler 12" }).locator("button").first());
+  await expect(input).toHaveCount(0);
+  await expect(rows).toHaveCount(14);
+  await expect(current).toContainText("Filler 12");
+  await expect(current).toBeFocused();
 });
 
 test("a typed query shows the list from its top", async ({ page }) => {

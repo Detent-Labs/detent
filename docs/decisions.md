@@ -2484,6 +2484,21 @@ HARDEN tag is local to this section.
   Upgrade entry: refresh the roles from the server on each route change or
   after a 403. The fix belongs to `unified-shell`.
 
+## Open from adopt-studio-steps-layout (needs its own OpenSpec change)
+
+The change's last re-review derived one finding and did not reproduce it. The
+RAILPRESS tag is local to this section.
+
+- **RAILPRESS-1: a press on the step page can be lost in a narrow window.**
+  Below 64rem the rail stands above the step page, capped at 20rem. With one or
+  two steps, the rail is shorter than the cap once an open name commits. The
+  step page then moves up during a press on it. The press on rail rows and add
+  controls has a guard (`panels/StepsRail.tsx`); the step page has none. The
+  foot and the cap predate the change. Risk (Low): the author presses again.
+
+  Upgrade entry: confirm it in a browser first. Then hold the commit until the
+  release, or hold the rail's height.
+
 ## Open from keep-readers-on-renamed-values (needs its own OpenSpec change)
 
 The change closed four findings. It left one stale premise in a live spec, and

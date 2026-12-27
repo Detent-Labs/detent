@@ -59,6 +59,9 @@
 - [x] 7.9 Add smoke flows for that press: at the scroll end, across the sixth step, released outside, and by touch. Prove them on a copy.
 - [x] 7.10 Add a smoke flow and a spec scenario for the scroll to the top on a changed query. Prove the flow on a copy.
 - [x] 7.11 Correct the flow header comment, the design's risk line and decision count, task 4.3 and the focus ring check.
+- [x] 7.12 While a name is open, hold the grips disabled and keep the name on a grip press (design D6).
+- [x] 7.13 Give the foot's add controls the rows' press guard, with a fresh input for each press (design D5).
+- [x] 7.14 Add smoke flows for the grip, the add controls and a blank name, and prove them on a copy. Record both rules in the delta spec.
 
 ## Workflow follow-up
 

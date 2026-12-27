@@ -381,6 +381,13 @@ describe("The steps rail's pending step", () => {
     expect(html).toContain('id="studio-steps-rail-add-end"');
   });
 
+  it("disables every grip while a name is open", () => {
+    const grips = buttonTags(render({ pending: { origin: "rail", kind: "task" } })).filter((b) => b.includes('aria-label="Reorder '));
+
+    expect(grips).toHaveLength(3);
+    for (const grip of grips) expect(grip).toContain("disabled");
+  });
+
   it("draws no input without a pending step, or for a canvas origin", () => {
     expect(render()).not.toContain('type="text"');
     expect(render({ pending: { origin: "menu", at: { x: 0, y: 0 }, sourceStepId: "step_a" } })).not.toContain('type="text"');

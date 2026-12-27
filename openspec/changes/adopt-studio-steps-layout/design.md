@@ -51,8 +51,8 @@ answered on 2026-12-22. The brief records the result.
 
 - `main` passes the full suite again, and the specs describe the shipped
   layout.
-- The five owner decisions (D1 to D3, D5, D11) land in code, spec and
-  `DESIGN.md`.
+- The owner decisions (D1 to D3, D5, D6, D11) land in code and spec.
+  `DESIGN.md` records those that change the look.
 
 **Non-Goals:**
 
@@ -145,14 +145,25 @@ same path as any blur, and the selection follows it. An empty name cancels, as
 on any blur. A release outside the row leaves the name open. Tab, Enter and
 Esc do not change.
 
-The grip takes no such guard: a cancelled mouse down also cancels its drag. A
-grip has no click action, so its press loses nothing.
+The foot's add controls take the same guard (owner decision, 2026-12-27). A
+press adds the typed step at release and opens the next name for the pressed
+kind. Each press mounts a fresh input. The input's own settled flag and text
+therefore never carry over, even for the same kind.
 
-### D6. Grips stay disabled while a query applies (kept from the commit)
+### D6. Grips stay disabled while the order must hold
 
 A filtered list numbers rows by their place in the whole draft. A drag or a
 keyboard move between two visible rows would land at a hidden position. The
 grips therefore stay disabled while a query applies (D4), as in the commit.
+
+The owner added a second case on 2026-12-27: an open name in the foot. A press
+on a grip committed the name, the list moved, and the drag took another step.
+Disabling alone does not stop that. A commit at mouse down enables the grips
+again before the drag starts.
+
+A disabled button also receives no mouse event. While a name is open, the grip
+therefore takes no pointer events. The press reaches its row, and the row's
+guard cancels mouse down. The name stays open, and nothing moves.
 
 ### D7. Typography follows the scale (my call)
 

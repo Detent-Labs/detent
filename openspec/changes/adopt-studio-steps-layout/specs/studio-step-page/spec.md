@@ -87,6 +87,45 @@ or a keyboard move SHALL then move no row.
 - **WHEN** an author has typed a query in the rail's filter
 - **THEN** every visible row's grip stands disabled
 
+### Requirement: An open name holds the order still
+
+While the foot's name input is open, every grip in the rail SHALL stand
+disabled. A press on a grip SHALL then leave the name open and move no row.
+
+#### Scenario: A drag while a name is open moves nothing
+
+- **WHEN** an author has typed "Review" in the foot's name input
+- **AND** drags a row's grip to another row
+- **THEN** every grip stands disabled and no row moves
+- **AND** the foot's name input still holds "Review"
+
+### Requirement: A press in the rail keeps an open name until release
+
+A press on a rail row or a foot add control SHALL act at release while a name is
+open. A row press SHALL add the typed step and then select that row. An add
+control press SHALL add it and open the next name input. That input SHALL stand
+focused and empty. A blank name SHALL add nothing. A release outside the control
+SHALL leave the name open.
+
+#### Scenario: A row press adds the step and selects the row
+
+- **WHEN** an author types "Review" in the foot's name input and presses a rail row
+- **THEN** the draft holds a new step named "Review"
+- **AND** the step page holds the pressed row's step, and that row has focus
+
+#### Scenario: An add control press opens the next name
+
+- **WHEN** an author types "Review" in the foot's name input and presses "Add an end"
+- **THEN** the draft holds a new step named "Review"
+- **AND** a "New end" input stands focused and empty
+
+#### Scenario: A release outside keeps the name open
+
+- **WHEN** an author presses down on a rail row while a name is open
+- **AND** releases outside that row
+- **THEN** the draft has no new step
+- **AND** the foot's name input keeps its text and focus
+
 ### Requirement: The rail's foot stays in view
 
 Above 64rem the rail's foot SHALL stay in view at the rail's bottom while the
@@ -289,3 +328,55 @@ the confirmation dialog.
 
 - **WHEN** the step page holds a step that is not the initial step
 - **THEN** the kicker row carries the control that makes it the first step
+
+### Requirement: The steps rail's foot asks the new step's name before it adds the step
+
+A press on one of the foot's add controls SHALL open one focused name input in the
+foot. Its label SHALL name the kind: "New step", "New call to another process" or
+"New end". A hint SHALL name the Enter and Esc keys.
+
+Enter SHALL add the named step at the end of the list and open the step page on
+it. Focus SHALL then stand on the step's row in the steps rail. A blur SHALL add a
+typed step and leave the selection as it stands. Esc SHALL write nothing and
+return focus to the pressed control.
+
+#### Scenario: Enter adds the named step and selects it
+
+- **WHEN** an author presses "Add a step" in the foot, types "Review" and presses
+  Enter
+- **THEN** the draft's last step is a task step named "Review", keyed `review`
+- **AND** the step page holds "Review"
+- **AND** focus stands on the row of "Review" in the steps rail
+
+#### Scenario: Esc returns to the add control
+
+- **WHEN** an author presses "Add a step" in the foot, then presses Esc
+- **THEN** the foot's name input leaves
+- **AND** the draft has no new step
+- **AND** focus stands on "Add a step"
+
+#### Scenario: An empty name adds nothing
+
+- **WHEN** an author presses Enter in the foot's name input while it holds only
+  spaces
+- **THEN** the draft has no new step
+
+#### Scenario: A blur keeps a typed name
+
+- **WHEN** an author types "Review" in the foot's name input
+- **AND** presses a control that is no rail row, grip or foot add control
+- **THEN** the draft holds a new step named "Review"
+- **AND** the step page keeps the step it held
+- **AND** focus stays on the control the author pressed
+
+#### Scenario: The step page keeps its step while a name waits
+
+- **WHEN** the step page holds "Submit" and an author presses "Add a step" in
+  the foot
+- **THEN** the step page still holds "Submit" while the foot's input waits
+
+#### Scenario: A first task step raises no banner
+
+- **WHEN** an author adds a first task step named "Review" to a named process
+- **THEN** no structural banner stands
+- **AND** the step's missing way out prints under its Ways out
