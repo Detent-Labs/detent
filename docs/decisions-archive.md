@@ -1968,3 +1968,16 @@ This change built the two entries below. They moved word for word from
 
   Upgrade entry: handle it with KEYFOLLOW-3. When a published child's choice
   value moves, list the callers and rewrite their `child.data` comparisons.
+
+## Closed by `adopt-studio-steps-layout`
+
+This change settled the entry below. It moved word for word from
+`docs/decisions.md`. The first-step control now stands in the kicker row, and
+the name line stands beside the step-kind picker.
+
+- **ACCORDION-10: the masthead stands about 300px tall before the first
+  header at 1440x900.** "Set as the process's first step" shows on every step
+  but the first, end steps included. Change 14 owns the header rows. Risk
+  (Low): the sections start a third of the way down the window.
+  `studio-checks-by-subject` leaves it: the masthead's height and the
+  first-step control's place need their own look.

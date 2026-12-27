@@ -4,7 +4,7 @@ import type { ValidationResult } from "../src/areas/studio/draft/validation.js";
 import type { Draft } from "../src/areas/studio/draft/types.js";
 import type { EditorIssue } from "../src/areas/studio/draft/issues.js";
 import { DraftContext, type DraftContextValue } from "../src/areas/studio/draft/store.js";
-import { StepsRail } from "../src/areas/studio/panels/StepsRail.js";
+import { StepsRail, StepsRailView } from "../src/areas/studio/panels/StepsRail.js";
 import { stepText } from "../src/areas/studio/panels/shared/optionText.js";
 import type { PendingStep } from "../src/areas/studio/draft/pendingStep.js";
 import type { DraftStep } from "../src/areas/studio/draft/createStep.js";
@@ -148,11 +148,11 @@ function rawRows(html: string): string[] {
   return html.match(/<li[^>]*>[\s\S]*?<\/li>/g) ?? [];
 }
 
-/** Every rendered rail row, one `<li>…</li>` per step, with every tag
- * stripped. A move control's name sits in an attribute, so the strip removes
- * it. */
+/** Every rendered rail row, one `<li>…</li>` per step, with every kind mark's
+ * span and text, then every tag, stripped. A move control's name sits in an
+ * attribute, so the strip removes it. */
 function rowTexts(html: string): string[] {
-  return rawRows(html).map((row) => row.replace(/<[^>]+>/g, ""));
+  return rawRows(html).map((row) => row.replace(/<span[^>]*data-kind-mark[^>]*>[^<]*<\/span>/g, "").replace(/<[^>]+>/g, ""));
 }
 
 describe("The steps rail's order and numbering", () => {
@@ -381,8 +381,128 @@ describe("The steps rail's pending step", () => {
     expect(html).toContain('id="studio-steps-rail-add-end"');
   });
 
+  it("disables every grip while a name is open", () => {
+    const grips = buttonTags(render({ pending: { origin: "rail", kind: "task" } })).filter((b) => b.includes('aria-label="Reorder '));
+
+    expect(grips).toHaveLength(3);
+    for (const grip of grips) expect(grip).toContain("disabled");
+  });
+
   it("draws no input without a pending step, or for a canvas origin", () => {
     expect(render()).not.toContain('type="text"');
     expect(render({ pending: { origin: "menu", at: { x: 0, y: 0 }, sourceStepId: "step_a" } })).not.toContain('type="text"');
+  });
+});
+
+/** `n` plain task steps named "Step 1" to "Step n"; the first is the initial step. */
+function plainSteps(n: number, labelOf: (i: number) => string = (i) => `Step ${i}`): DraftStep[] {
+  return Array.from({ length: n }, (_, k) => ({ id: `step_${k + 1}`, key: `k${k + 1}`, label: { en: labelOf(k + 1) }, type: "task" }) as unknown as DraftStep);
+}
+
+function renderView(steps: DraftStep[], query: string, current?: string): string {
+  return renderToStaticMarkup(
+    <StepsRailView
+      steps={steps}
+      issues={[]}
+      initialStepId={steps[0]?.id}
+      contentLocale="en"
+      baseLocale="en"
+      currentStepId={current}
+      query={query}
+      onQueryChange={() => {}}
+      onSelectStep={() => {}}
+      onMove={() => {}}
+      onAddStep={() => {}}
+    />,
+  );
+}
+
+describe("The steps rail's filter", () => {
+  it("draws no input for five steps and one for six", () => {
+    expect(renderView(plainSteps(5), "")).not.toContain('type="search"');
+    expect(renderView(plainSteps(6), "").match(/type="search"/g)).toHaveLength(1);
+  });
+
+  it("names the input and its placeholder from the catalog", () => {
+    const html = renderView(plainSteps(6), "");
+
+    expect(html).toContain('aria-label="Filter steps"');
+    expect(html).toContain('placeholder="Filter steps…"');
+  });
+
+  it("keeps only the rows whose label holds the query, each with its draft number", () => {
+    const steps = plainSteps(7, (i) => (i === 3 || i === 6 ? `Review ${i}` : `Other ${i}`));
+
+    expect(rowTexts(renderView(steps, " REVIEW "))).toEqual(["3Review 3", "6Review 6"]);
+  });
+
+  it("never matches a step key", () => {
+    const steps = plainSteps(6);
+    (steps[0] as { key?: string }).key = "review_gate";
+
+    expect(rowTexts(renderView(steps, "review"))).toEqual([]);
+  });
+
+  it("prints the no-match words and no row for a query with no match", () => {
+    const html = renderView(plainSteps(6), "zzz");
+
+    expect(html).toContain("No matching steps.");
+    expect(rawRows(html)).toHaveLength(0);
+  });
+
+  it("disables every grip of the visible rows while a query applies", () => {
+    const grips = buttonTags(renderView(plainSteps(6), "step 2")).filter((b) => b.includes('aria-label="Reorder '));
+
+    expect(grips).toHaveLength(1);
+    expect(grips[0]).toContain("disabled");
+  });
+
+  it("applies a held query to nothing at five steps: all rows, enabled grips, no input", () => {
+    const html = renderView(plainSteps(5), "zzz");
+    const grips = buttonTags(html).filter((b) => b.includes('aria-label="Reorder '));
+
+    expect(rawRows(html)).toHaveLength(5);
+    expect(html).not.toContain("No matching steps.");
+    expect(grips).toHaveLength(5);
+    for (const grip of grips) expect(grip).not.toContain("disabled");
+  });
+
+  it("counts the shown rows against the draft in the status region", () => {
+    const steps = plainSteps(7, (i) => (i <= 2 ? `Review ${i}` : `Other ${i}`));
+
+    expect(renderView(steps, "review")).toMatch(/role="status"[^>]*>2 of 7 steps<\/p>/);
+  });
+
+  it("reads nothing in the status region without a query", () => {
+    expect(renderView(plainSteps(7), "")).toMatch(/role="status"[^>]*><\/p>/);
+    expect(renderView(plainSteps(5), "zzz")).toMatch(/role="status"[^>]*><\/p>/);
+  });
+});
+
+describe("A steps-rail row's kind mark", () => {
+  const html = render({ draft: DRAFT });
+  const [task, call, end] = rawRows(html);
+
+  it("gives the first step's row the word and a tooltip on a hidden icon", () => {
+    expect(task).toContain('title="First step"');
+    expect(task).toMatch(/<span[^>]*data-kind-mark[^>]*>First step<\/span>/);
+    expect(task).toMatch(/<span aria-hidden="true" title="First step"/);
+  });
+
+  it("gives the call row its word and tooltip", () => {
+    expect(call).toContain('title="Calls another process"');
+    expect(call).toMatch(/<span[^>]*data-kind-mark[^>]*>Calls another process<\/span>/);
+  });
+
+  it("gives the end row its word and tooltip", () => {
+    expect(end).toContain('title="End"');
+    expect(end).toMatch(/<span[^>]*data-kind-mark[^>]*>End<\/span>/);
+  });
+
+  it("gives a plain task row no mark", () => {
+    const plain = rawRows(renderView(plainSteps(3), ""))[1]!;
+
+    expect(plain).not.toContain("data-kind-mark");
+    expect(plain).not.toContain("title=");
   });
 });

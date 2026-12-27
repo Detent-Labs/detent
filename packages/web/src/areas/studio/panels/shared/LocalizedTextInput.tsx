@@ -1,6 +1,11 @@
 import type { CSSProperties } from "react";
+import * as stylex from "@stylexjs/stylex";
 import { useDraft } from "../../draft/store";
 import { mergeLocalizedTextEntry, type DraftLocalizedText } from "../../draft/localized-text";
+
+const styles = stylex.create({
+  textarea: { resize: "vertical" },
+});
 
 interface Props {
   value: DraftLocalizedText;
@@ -44,6 +49,7 @@ export function LocalizedTextInput({ value, onChange, placeholder, disabled, cla
   const { contentLocale } = useDraft();
 
   if (multiline) {
+    const own = stylex.props(styles.textarea);
     return (
       <textarea
         id={id}
@@ -53,8 +59,8 @@ export function LocalizedTextInput({ value, onChange, placeholder, disabled, cla
         aria-describedby={ariaDescribedBy}
         placeholder={placeholder}
         disabled={disabled}
-        className={className}
-        style={{ resize: "vertical", ...style }}
+        className={className ? `${own.className} ${className}` : own.className}
+        style={{ ...own.style, ...style }}
         value={value?.[contentLocale] ?? ""}
         onChange={(e) => onChange(mergeLocalizedTextEntry(value, contentLocale, e.target.value))}
       />

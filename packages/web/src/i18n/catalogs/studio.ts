@@ -914,6 +914,13 @@ export const en = {
   "pendingStep.end": "New end",
   "pendingStep.hint": "Enter or leaving the box adds the step, and Esc cancels.",
   "stepsRail.empty": "This process carries no step yet.",
+  "stepsRail.filterLabel": "Filter steps",
+  "stepsRail.filterPlaceholder": "Filter steps…",
+  "stepsRail.filterNoMatch": "No matching steps.",
+  "stepsRail.filterStatus": "{shown} of {total} steps",
+  "stepsRail.kindInitial": "First step",
+  "stepsRail.kindSubprocess": "Calls another process",
+  "stepsRail.kindEnd": "End",
 
   // The step page: one wide page holding everything one step declares.
   "stepPage.stepNumber": "Step {number}",
