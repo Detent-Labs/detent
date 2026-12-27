@@ -369,9 +369,9 @@ export function StepsRail({ currentStepId, onSelectStep, onMove, onAddStep, pend
   }, [currentStepId]);
 
   // A press on an add control empties the query, so the full list stands
-  // before the name is typed and nothing moves at the commit. The current row
-  // then comes back into view. A layout effect runs before the foot's input
-  // scrolls itself into view, which therefore wins where the rail is capped.
+  // before the name is typed. The current row then comes back into view. A
+  // layout effect runs before the foot's input scrolls itself into view, which
+  // therefore wins where the rail is capped.
   const currentRowDue = useRef(false);
   useLayoutEffect(() => {
     if (!currentRowDue.current) return;
@@ -464,6 +464,8 @@ export function StepsRailView({
   // The two boxes that scroll: the rows box above the breakpoint, the rail below.
   const railRef = useRef<HTMLElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
+  // The foot's name input is open.
+  const naming = pendingStep?.origin === "rail";
   const applies = queryApplies(ordered.length, query);
   const labelOf = (step: DraftStep) => stepText(step, contentLocale, baseLocale);
   const visibleSteps = filterRows(ordered, labelOf, query);
@@ -545,7 +547,16 @@ export function StepsRailView({
                     {...stylex.props(styles.rowMain, current && styles.rowMainCurrent)}
                     aria-current={current ? "true" : undefined}
                     disabled={step.id === undefined}
-                    onClick={() => step.id !== undefined && onSelectStep(step.id)}
+                    // A blur at mouse down would commit the name and move the
+                    // list before the release, and the click would miss. The
+                    // input keeps focus, and the click moves it here: the blur
+                    // commits, then the row is selected.
+                    onMouseDown={naming ? (e) => e.preventDefault() : undefined}
+                    onClick={(e) => {
+                      if (step.id === undefined) return;
+                      if (naming) e.currentTarget.focus();
+                      onSelectStep(step.id);
+                    }}
                   >
                     <span {...stylex.props(styles.number)}>{i + 1}</span>
                     <span {...stylex.props(styles.name, current && styles.nameCurrent)}>{label}</span>
@@ -633,7 +644,7 @@ export function StepsRailView({
             {t(label)}
           </button>
         ))}
-        {pendingStep?.origin === "rail" && onPendingCommit && onPendingClear && (
+        {naming && onPendingCommit && onPendingClear && (
           <PendingStepInput
             key={pendingStep.kind}
             kind={pendingStep.kind}

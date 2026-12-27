@@ -5,9 +5,14 @@
  * keeps Publish where it stands whatever its reason says. Each flow runs on the
  * suite's draft and stubs the draft's `PUT`, so nothing reaches the server.
  *
- * The last two flows hold the two events that empty the steps rail's filter.
- * Defect record: `StepsRail.tsx:334-342` at 119b505e, filter state nothing
- * cleared.
+ * The two rail filter flows hold the two events that empty the steps rail's
+ * filter. Defect record: `StepsRail.tsx:334-342` at 119b505e, filter state
+ * nothing cleared.
+ *
+ * The row press flows hold the press on a rail row while a name is open. Defect
+ * record: `StepsRail.tsx:369-385` at b76fe3d2, a blur commit that moved the list
+ * before the release. The last flow holds the scroll to the top on a typed query
+ * (the same file's filter `onChange`).
  */
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
@@ -118,25 +123,137 @@ test("the steps rail's Enter adds the step and moves focus to its row", async ({
   await expect(current).toContainText("Rail step");
 });
 
-/** Opens the Steps tab at 1280 x 800 and adds four steps from the foot, so the
- * rail holds six rows and shows its filter. */
-async function openFilteredRail(page: Page) {
-  await page.setViewportSize({ width: 1280, height: 800 });
+/** Opens the Steps tab and adds `count` steps from the foot, after the draft's
+ * own two. */
+async function openRail(page: Page, size: { width: number; height: number }, count: number) {
+  await page.setViewportSize(size);
   await openDraft(page);
   await page.getByRole("tab", { name: "Steps" }).click();
   const rail = page.locator("nav", { has: page.locator("#studio-steps-rail-add-first") });
   const rows = rail.locator("ol > li");
   await expect(rows).toHaveCount(2);
-  for (let n = 1; n <= 4; n++) {
+  for (let n = 1; n <= count; n++) {
     await page.getByRole("button", { name: "Add a step", exact: true }).click();
     await page.getByRole("textbox", { name: "New step" }).fill(`Filler ${n}`);
     await page.keyboard.press("Enter");
     await expect(rows).toHaveCount(2 + n);
   }
-  const filter = page.getByRole("searchbox", { name: "Filter steps" });
-  await expect(filter).toBeVisible();
-  return { rail, rows, filter, current: page.locator("#studio-steps-rail-current") };
+  return {
+    rail,
+    rows,
+    /** The box that holds the list, which scrolls above 64rem. */
+    rowsBox: rail.locator("ol").locator(".."),
+    filter: page.getByRole("searchbox", { name: "Filter steps" }),
+    input: page.getByRole("textbox", { name: "New step" }),
+    current: page.locator("#studio-steps-rail-current"),
+  };
 }
+
+/** At 1280 x 800 with four added steps, so the rail holds six rows and shows its
+ * filter. */
+async function openFilteredRail(page: Page) {
+  const opened = await openRail(page, { width: 1280, height: 800 }, 4);
+  await expect(opened.filter).toBeVisible();
+  return opened;
+}
+
+/** Scrolls the rows box and the rail to their ends. */
+async function scrollToEnd(...boxes: Locator[]): Promise<void> {
+  for (const box of boxes) {
+    await box.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+  }
+}
+
+/** The point low on a row's button, where a real press lands. */
+async function pressPoint(button: Locator): Promise<{ x: number; y: number }> {
+  const box = await button.boundingBox();
+  if (!box) throw new Error("the row has no box");
+  return { x: box.x + box.width / 2, y: box.y + box.height - 6 };
+}
+
+/** A real press and release on the spot, with no scroll of Playwright's own. */
+async function pressRow(page: Page, button: Locator): Promise<void> {
+  const at = await pressPoint(button);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.up();
+}
+
+for (const size of [
+  { width: 1280, height: 800 },
+  { width: 420, height: 900 },
+]) {
+  test(`a press on a row at the rail's scroll end selects it and adds the named step, at ${size.width} px`, async ({ page }) => {
+    const { rail, rows, rowsBox, input, current } = await openRail(page, size, 12);
+    await rows.first().locator("button").first().click();
+    await page.getByRole("button", { name: "Add a step", exact: true }).click();
+    await input.fill("Pressed away");
+    await scrollToEnd(rowsBox, rail);
+
+    const row = rows.filter({ hasText: "Filler 12" }).locator("button").first();
+    await expect(row).toBeInViewport();
+    await pressRow(page, row);
+    await expect(rows).toHaveCount(15);
+    await expect(input).toHaveCount(0);
+    await expect(current).toContainText("Filler 12");
+    await expect(current).toBeFocused();
+    await expect(current).toBeInViewport();
+  });
+
+  test(`a press on a row lands while its commit brings the filter, at ${size.width} px`, async ({ page }) => {
+    const { rail, rows, rowsBox, filter, input, current } = await openRail(page, size, 3);
+    await expect(filter).toHaveCount(0);
+    await rows.first().locator("button").first().click();
+    await page.getByRole("button", { name: "Add a step", exact: true }).click();
+    await input.fill("Sixth");
+    await scrollToEnd(rowsBox, rail);
+    const row = rows.filter({ hasText: "Filler 3" }).locator("button").first();
+
+    // Released away from the row: no click, so the name stays open.
+    const at = await pressPoint(row);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(size.width - 5, 5);
+    await page.mouse.up();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("Sixth");
+    await expect(rows).toHaveCount(5);
+
+    await pressRow(page, row);
+    await expect(rows).toHaveCount(6);
+    await expect(filter).toBeVisible();
+    await expect(current).toContainText("Filler 3");
+    await expect(current).toBeFocused();
+    await expect(current).toBeInViewport();
+  });
+}
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("a tap on a row commits the open name and selects the row", async ({ page }) => {
+    const { rows, filter, input, current } = await openRail(page, { width: 1280, height: 800 }, 3);
+    await page.getByRole("button", { name: "Add a step", exact: true }).click();
+    await input.fill("Sixth");
+    await rows.filter({ hasText: "Filler 1" }).locator("button").first().tap();
+    await expect(rows).toHaveCount(6);
+    await expect(filter).toBeVisible();
+    await expect(current).toContainText("Filler 1");
+  });
+});
+
+test("a typed query shows the list from its top", async ({ page }) => {
+  const { rail, rows, rowsBox, filter } = await openRail(page, { width: 1280, height: 600 }, 12);
+  await scrollToEnd(rowsBox, rail);
+  await expect(rows.filter({ hasText: "Filler 1" }).first()).not.toBeInViewport();
+  // Every filler matches, so the matches still overflow the box.
+  await filter.fill("Filler");
+  await expect(rows).toHaveCount(12);
+  await expect(rows.first()).toContainText("Filler 1");
+  await expect(rows.first()).toBeInViewport({ ratio: 1 });
+});
 
 test("an add control empties the rail's filter before the name is typed, so a press on a row lands", async ({ page }) => {
   const { rail, rows, filter, current } = await openFilteredRail(page);
@@ -150,10 +267,8 @@ test("an add control empties the rail's filter before the name is typed, so a pr
   const input = page.getByRole("textbox", { name: "New step" });
   await input.fill("Filler 5");
 
-  // A real press on another row, whose blur commits the name.
-  const box = await rows.filter({ hasText: "Filler 2" }).locator("button").first().boundingBox();
-  if (!box) throw new Error("the Filler 2 row has no box");
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // A real press on another row, which commits the name.
+  await pressRow(page, rows.filter({ hasText: "Filler 2" }).locator("button").first());
   await expect(rows).toHaveCount(7);
   await expect(current).toContainText("Filler 2");
 });
