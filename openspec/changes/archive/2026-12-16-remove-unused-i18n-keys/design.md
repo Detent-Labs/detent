@@ -8,7 +8,7 @@ The browser UI keeps five builtin catalogs under `packages/web/src/i18n/catalogs
 
 A screen reads a key through its area's `t()`. Most calls pass a string literal. Some screens build the key from a template literal, for example `` `fieldKind.${kind}.name` `` or `` `condition.group.${group}` ``. The test `studio-panels-literal-text.test.ts` already parses source files with `parseSync` from `vite`, so the parser is in the dependency tree today.
 
-A prototype of the rule below ran against the tree at commit 09b0a3ad. It parsed 275 production files and checked 1711 keys. It first pooled the readers of all areas and reported the five keys the refactors left behind. It then scoped the readers per area as D2 states. That run also reported the seven app keys. No other key appeared.
+A prototype of the rule below ran against the tree at commit 27751c93. It parsed 275 production files and checked 1711 keys. It first pooled the readers of all areas and reported the five keys the refactors left behind. It then scoped the readers per area as D2 states. That run also reported the seven app keys. No other key appeared.
 
 ## Goals / Non-Goals
 

@@ -10,10 +10,10 @@
  *   the Users screen loaded the whole directory on every focus. The second test
  *   asserts that a focus within 30 seconds of the load sends no directory
  *   request, while the Refresh button still sends one.
- * - `UiStringsScreen.tsx:142-152` at c43193e8 (`switchSlice` dropped the drafts): an area or locale switch dropped unsaved
+ * - `UiStringsScreen.tsx:142-152` at dbc1b558 (`switchSlice` dropped the drafts): an area or locale switch dropped unsaved
  *   input with no question. The third test switches with and without input and
  *   asserts the confirm, its count and what each answer keeps.
- * - `UiStringsScreen.tsx:57-61` at c43193e8 (the `table` style had no narrow layout): the table had no narrow layout, so a long key
+ * - `UiStringsScreen.tsx:57-61` at dbc1b558 (the `table` style had no narrow layout): the table had no narrow layout, so a long key
  *   widened the page past a 390px window. The fourth test reads the `main`
  *   element's `scrollWidth` against its `clientWidth` there.
  */
