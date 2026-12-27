@@ -68,7 +68,7 @@ Declared directly in a `package.json` (root or a `packages/*` workspace).
 | `oxlint` | 1.98.0 | MIT |
 | `react` | 19.3.1 | MIT |
 | `react-dom` | 19.3.1 | MIT |
-| `typescript` | 7.0.2 | Apache-2.0 |
+| `typescript` | 7.1.2 | Apache-2.0 |
 | `vite` | 8.3.8 | MIT |
 | `zod` | 4.6.7 | MIT |
 
