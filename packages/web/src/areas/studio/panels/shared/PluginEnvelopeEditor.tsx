@@ -22,7 +22,7 @@ const styles = stylex.create({
   envelopeLegend: {
     fontSize: 11,
     textTransform: "uppercase",
-    letterSpacing: "0.1em",
+    letterSpacing: "0.06em",
     color: colors.textMuted,
     padding: 0,
     marginBlockEnd: space.s2,

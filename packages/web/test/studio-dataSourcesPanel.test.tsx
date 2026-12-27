@@ -94,7 +94,7 @@ describe("DataSourcesPanel's name input", () => {
   it("legends the kind picker 'What kind of source'", () => {
     const html = renderPanel("ds_1");
 
-    expect(html).toContain("<legend>What kind of source</legend>");
+    expect(html).toMatch(/<legend[^>]*>What kind of source<\/legend>/);
     expect(html).not.toContain("Data source plugin");
   });
 });

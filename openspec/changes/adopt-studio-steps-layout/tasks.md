@@ -21,10 +21,10 @@
 
 ## 3. The Fields card and the plugin envelope
 
-- [ ] 3.1 Cap the Fields view card in `FieldCatalogPanel.tsx` at `layout.capNarrow`, in place of `"52rem"` (D1). Fix its comment to match.
-- [ ] 3.2 Set the plugin envelope legend's tracking in `shared/PluginEnvelopeEditor.tsx` to 0.06em, the Legend style (D7). Keep the field captions at 0.1em.
-- [ ] 3.3 Repair the legend match in `packages/web/test/studio-dataSourcesPanel.test.tsx` to `<legend[^>]*>What kind of source</legend>` (D9).
-- [ ] 3.4 Rename the card test in `studio-guidedSurfaceStyle.test.ts` to "caps the card at the step page's narrow layout cap, flush left". Assert `maxWidth: layout.capNarrow` in the card block and in the step page's column block. Prove once, on a copy of the tree, that `"64rem"` in either block fails it.
+- [x] 3.1 Cap the Fields view card in `FieldCatalogPanel.tsx` at `layout.capNarrow`, in place of `"52rem"` (D1). Fix its comment to match.
+- [x] 3.2 Set the plugin envelope legend's tracking in `shared/PluginEnvelopeEditor.tsx` to 0.06em, the Legend style (D7). Keep the field captions at 0.1em.
+- [x] 3.3 Repair the legend match in `packages/web/test/studio-dataSourcesPanel.test.tsx` to `<legend[^>]*>What kind of source</legend>` (D9).
+- [x] 3.4 Rename the card test in `studio-guidedSurfaceStyle.test.ts` to "caps the card at the step page's narrow layout cap, flush left". Assert `maxWidth: layout.capNarrow` in the card block and in the step page's column block. Prove once, on a copy of the tree, that `"64rem"` in either block fails it.
 
 ## 4. Records
 

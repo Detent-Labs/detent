@@ -166,10 +166,12 @@ describe("the Fields tab holds two scroll boxes below the breakpoint", () => {
     expect(block).toMatch(/scrollPadding: focus\.reach/);
   });
 
-  it("caps the card at the step page's 52rem column, flush left", () => {
+  it("caps the card at the step page's narrow layout cap, flush left", () => {
     const block = styleBlock(stripComments(read(CARD)), "card");
+    const column = styleBlock(stripComments(read(GUIDED[1]!)), "column");
 
-    expect(block).toMatch(/maxWidth: "52rem"/);
+    expect(block).toMatch(/maxWidth: layout\.capNarrow/);
+    expect(column).toMatch(/maxWidth: layout\.capNarrow/);
     expect(block).toMatch(/alignItems: "flex-start"/);
     expect(block).not.toMatch(/overflow/);
   });
