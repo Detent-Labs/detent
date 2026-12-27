@@ -243,6 +243,10 @@ const styles = stylex.create({
     paddingInline: 0,
     width: "100%",
   },
+  // The masthead's picker starts level with the name line beside it.
+  mastheadKind: {
+    marginBlockStart: 0,
+  },
   segmentedOption: {
     flex: "1 1 auto",
     // `background: none` leaves the UA's own `buttonface` color standing, so a
@@ -325,10 +329,11 @@ const styles = stylex.create({
     },
     backgroundColor: colors.surfaceMuted,
   },
-  // The Legend style (`DESIGN.md`'s Typography).
+  // The Legend style (`DESIGN.md`'s Typography). The text sets the baseline
+  // the header aligns by; the chevron centers itself.
   sectionName: {
     display: "inline-flex",
-    alignItems: "center",
+    alignItems: "baseline",
     gap: space.s1,
     fontFamily: fonts.body,
     fontSize: 11,
@@ -340,6 +345,7 @@ const styles = stylex.create({
   },
   sectionChevron: {
     flex: "none",
+    alignSelf: "center",
   },
   // The open section's name prints in ink; the closed ones stay in slate.
   sectionNameOpen: {
@@ -1212,7 +1218,7 @@ export function StepPage({
                 controls (`studio-canvas`). Sets the same two fields; adds nothing
                 new. It governs which sections stand below. The model keeps its
                 `performedBy` name; only the printed phrases changed. */}
-            <fieldset {...stylex.props(styles.segmented)} aria-label={t("stepKind.legend")}>
+            <fieldset {...stylex.props(styles.segmented, styles.mastheadKind)} aria-label={t("stepKind.legend")}>
               <legend {...stylex.props(styles.segmentedLegend)}>{t("stepKind.legend")}</legend>
               {PERFORMED_BY_OPTIONS.map((option, optionIndex) => (
                 <button

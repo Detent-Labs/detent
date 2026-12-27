@@ -42,3 +42,8 @@ export function currentMoveClears(stepCount: number, query: string, currentLabel
   if (currentLabel === undefined) return false;
   return queryApplies(stepCount, query) && !labelMatches(currentLabel, query);
 }
+
+/** Puts each scrolling box back at its top, so no match hides above it. */
+export function rewindBoxes(boxes: readonly ({ scrollTop: number } | null)[]): void {
+  for (const box of boxes) if (box !== null) box.scrollTop = 0;
+}

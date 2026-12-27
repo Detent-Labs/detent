@@ -106,6 +106,22 @@ describe("the steps rail scrolls, not the document", () => {
   });
 });
 
+describe("the steps rail paints no control over a focus ring", () => {
+  it("raises a focused row button or grip, under the sticky rail filter", () => {
+    const source = stripComments(read(GUIDED[0]!));
+    for (const name of ["rowMain", "grip"]) {
+      const block = styleBlock(source, name);
+      expect(block).toMatch(/position: "relative"/);
+      expect(block).toMatch(/zIndex: \{ default: "auto", ":focus-visible": 1 \}/);
+    }
+    expect(styleBlock(source, "filterBar")).toMatch(/zIndex: 2\b/);
+  });
+
+  it("positions the rail, so its hidden status regions stay in its clip", () => {
+    expect(styleBlock(stripComments(read(GUIDED[0]!)), "rail")).toMatch(/position: "relative"/);
+  });
+});
+
 describe("the Steps tab holds two scroll boxes below the breakpoint", () => {
   it("lets the step page's height follow its content under NARROW", () => {
     const block = styleBlock(stripComments(read(GUIDED[1]!)), "page");

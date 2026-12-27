@@ -4,6 +4,10 @@
  * border, and holds the canvas bar's selection commands back. The header bar
  * keeps Publish where it stands whatever its reason says. Each flow runs on the
  * suite's draft and stubs the draft's `PUT`, so nothing reaches the server.
+ *
+ * The last two flows hold the two events that empty the steps rail's filter.
+ * Defect record: `StepsRail.tsx:334-342` at 119b505e, filter state nothing
+ * cleared.
  */
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
@@ -112,6 +116,65 @@ test("the steps rail's Enter adds the step and moves focus to its row", async ({
   const current = page.locator("#studio-steps-rail-current");
   await expect(current).toBeFocused();
   await expect(current).toContainText("Rail step");
+});
+
+/** Opens the Steps tab at 1280 x 800 and adds four steps from the foot, so the
+ * rail holds six rows and shows its filter. */
+async function openFilteredRail(page: Page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openDraft(page);
+  await page.getByRole("tab", { name: "Steps" }).click();
+  const rail = page.locator("nav", { has: page.locator("#studio-steps-rail-add-first") });
+  const rows = rail.locator("ol > li");
+  await expect(rows).toHaveCount(2);
+  for (let n = 1; n <= 4; n++) {
+    await page.getByRole("button", { name: "Add a step", exact: true }).click();
+    await page.getByRole("textbox", { name: "New step" }).fill(`Filler ${n}`);
+    await page.keyboard.press("Enter");
+    await expect(rows).toHaveCount(2 + n);
+  }
+  const filter = page.getByRole("searchbox", { name: "Filter steps" });
+  await expect(filter).toBeVisible();
+  return { rail, rows, filter, current: page.locator("#studio-steps-rail-current") };
+}
+
+test("an add control empties the rail's filter before the name is typed, so a press on a row lands", async ({ page }) => {
+  const { rail, rows, filter, current } = await openFilteredRail(page);
+  await filter.fill("Filler");
+  await expect(rows).toHaveCount(4);
+  await expect(rail.getByRole("status").filter({ hasText: "4 of 6 steps" })).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Add a step", exact: true }).click();
+  await expect(filter).toHaveValue("");
+  await expect(rows).toHaveCount(6);
+  const input = page.getByRole("textbox", { name: "New step" });
+  await input.fill("Filler 5");
+
+  // A real press on another row, whose blur commits the name.
+  const box = await rows.filter({ hasText: "Filler 2" }).locator("button").first().boundingBox();
+  if (!box) throw new Error("the Filler 2 row has no box");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(rows).toHaveCount(7);
+  await expect(current).toContainText("Filler 2");
+});
+
+test("a walk to a step the rail's filter hides empties the filter", async ({ page }) => {
+  const { rows, filter, current } = await openFilteredRail(page);
+  await rows.filter({ hasText: "Issued" }).locator("button").first().click();
+  await filter.fill("Filler");
+  // Typing a query that hides the current step keeps both.
+  await expect(filter).toHaveValue("Filler");
+  await expect(page.locator("#step-page-name")).toHaveValue("Issued");
+
+  await filter.fill("Issued");
+  await expect(rows).toHaveCount(1);
+  const next = page.locator("#studio-step-walk-next");
+  await next.click();
+  await expect(filter).toHaveValue("");
+  await expect(rows).toHaveCount(6);
+  await expect(current).toContainText("Filler 1");
+  await expect(current).toBeInViewport();
+  await expect(next).toBeFocused();
 });
 
 test("the Map's pending node stands inside the page at 375 x 667, with an accent border", async ({ page }) => {

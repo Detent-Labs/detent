@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GripVertical, Flag, Workflow, CircleCheck } from "lucide-react";
 import { colors, focus, fonts, space } from "form-ui/tokens.stylex";
 import { t } from "../catalog.js";
@@ -8,7 +8,7 @@ import { useDraft } from "../draft/store.js";
 import type { DraftStep, StepKind } from "../draft/createStep.js";
 import { usePendingInput } from "./shared/usePendingInput.js";
 import { fill, stepText } from "./shared/optionText.js";
-import { currentMoveClears, filterRows, queryApplies, railFilterShows } from "./stepsRailFilter.js";
+import { currentMoveClears, filterRows, queryApplies, railFilterShows, rewindBoxes } from "./stepsRailFilter.js";
 import { pendingLabelKey, type PendingStep } from "../draft/pendingStep.js";
 import { railRowIssues, scrollCurrentRowIntoView, STEPS_RAIL_ADD_IDS, STEPS_RAIL_CURRENT_ID } from "./stepRailRow.js";
 
@@ -17,7 +17,7 @@ import { railRowIssues, scrollCurrentRowIntoView, STEPS_RAIL_ADD_IDS, STEPS_RAIL
  * down. `EntityTabs` turns its own rail at this same width. */
 const NARROW = "@media (max-width: 64rem)";
 
-/** The filter bar's fixed block size, and the rail's top scroll padding below
+/** The rail filter's fixed block size, and the rail's top scroll padding below
  * 64rem: that size plus the focus ring's reach. One value for both. */
 const FILTER_BLOCK = `calc(${space.s8} + ${space.s6})`;
 const FILTER_SCROLL_CLEARANCE = `calc(${FILTER_BLOCK} + ${focus.reach})`;
@@ -29,7 +29,9 @@ const styles = stylex.create({
   // scrolls, capped, and the foot follows the last row. The filter then sticks
   // at the rail's top, and the scroll padding clears it so a scrolled or
   // focused row never lands under it.
+  // Positioned, so the visually hidden status regions stay inside its clip.
   rail: {
+    position: "relative",
     display: "flex",
     flexDirection: "column",
     minWidth: 0,
@@ -70,9 +72,11 @@ const styles = stylex.create({
     borderBottomStyle: "solid",
     borderBottomColor: colors.border,
   },
-  // The row's identity, and the whole of what a press selects.
+  // The row's identity, and the whole of what a press selects. A focused
+  // control rises over its neighbours, so no row's wash paints over its ring.
   rowMain: {
     position: "relative",
+    zIndex: { default: "auto", ":focus-visible": 1 },
     display: "flex",
     alignItems: "baseline",
     gap: space.s2,
@@ -132,6 +136,8 @@ const styles = stylex.create({
   // CSS pixel hit area independent of the 18px icon inside it
   // (`spa-accessibility`'s pointer-target minimum).
   grip: {
+    position: "relative",
+    zIndex: { default: "auto", ":focus-visible": 1 },
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -198,7 +204,8 @@ const styles = stylex.create({
     flex: "none",
     position: { default: "static", [NARROW]: "sticky" },
     top: 0,
-    zIndex: 1,
+    // Over a focused row, which stands at 1.
+    zIndex: 2,
     boxSizing: "border-box",
     blockSize: FILTER_BLOCK,
     display: "flex",
@@ -212,6 +219,8 @@ const styles = stylex.create({
   filterInput: {
     width: "100%",
     fontSize: 14,
+    // The browser's own grey reads under 4.5:1.
+    "::placeholder": { color: colors.textMuted, opacity: 1 },
   },
   kindIcon: {
     flex: "none",
@@ -359,15 +368,21 @@ export function StepsRail({ currentStepId, onSelectStep, onMove, onAddStep, pend
     scrollCurrentRowIntoView(document);
   }, [currentStepId]);
 
-  // The foot's commit empties the query in the same event, before the edit
-  // screen's commit runs, so the new row stands in the list its focus effect
-  // reads.
-  const commitPending = onPendingCommit
-    ? (name: string, by: "enter" | "blur") => {
-        setQuery("");
-        return onPendingCommit(name, by);
-      }
-    : undefined;
+  // A press on an add control empties the query, so the full list stands
+  // before the name is typed and nothing moves at the commit. The current row
+  // then comes back into view. A layout effect runs before the foot's input
+  // scrolls itself into view, which therefore wins where the rail is capped.
+  const currentRowDue = useRef(false);
+  useLayoutEffect(() => {
+    if (!currentRowDue.current) return;
+    currentRowDue.current = false;
+    scrollCurrentRowIntoView(document);
+  });
+  const addStep = (kind: StepKind) => {
+    currentRowDue.current = queryApplies(ordered.length, query);
+    setQuery("");
+    onAddStep(kind);
+  };
 
   return (
     <StepsRailView
@@ -381,15 +396,15 @@ export function StepsRail({ currentStepId, onSelectStep, onMove, onAddStep, pend
       onQueryChange={setQuery}
       onSelectStep={onSelectStep}
       onMove={onMove}
-      onAddStep={onAddStep}
+      onAddStep={addStep}
       pendingStep={pendingStep}
-      onPendingCommit={commitPending}
+      onPendingCommit={onPendingCommit}
       onPendingClear={onPendingClear}
     />
   );
 }
 
-interface ViewProps extends Omit<Props, "onPendingCommit"> {
+interface ViewProps extends Props {
   steps: readonly DraftStep[];
   issues: readonly EditorIssue[];
   initialStepId: string | undefined;
@@ -398,7 +413,6 @@ interface ViewProps extends Omit<Props, "onPendingCommit"> {
   /** The filter's query as held. It applies only while its input shows. */
   query: string;
   onQueryChange: (query: string) => void;
-  onPendingCommit?: Props["onPendingCommit"];
 }
 
 /** One kind icon: an `aria-hidden` wrapper whose title is the catalog word,
@@ -447,6 +461,9 @@ export function StepsRailView({
   // this: the delta spec's live-region assertion covers the keyboard
   // scenario alone.
   const [announcement, setAnnouncement] = useState("");
+  // The two boxes that scroll: the rows box above the breakpoint, the rail below.
+  const railRef = useRef<HTMLElement>(null);
+  const rowsRef = useRef<HTMLDivElement>(null);
   const applies = queryApplies(ordered.length, query);
   const labelOf = (step: DraftStep) => stepText(step, contentLocale, baseLocale);
   const visibleSteps = filterRows(ordered, labelOf, query);
@@ -458,7 +475,7 @@ export function StepsRailView({
   };
 
   return (
-    <nav {...stylex.props(styles.rail)} aria-label={t("stepsRail.label")}>
+    <nav ref={railRef} {...stylex.props(styles.rail)} aria-label={t("stepsRail.label")}>
       {railFilterShows(ordered.length) && (
         <div {...stylex.props(styles.filterBar)}>
           <input
@@ -466,12 +483,16 @@ export function StepsRailView({
             aria-label={t("stepsRail.filterLabel")}
             placeholder={t("stepsRail.filterPlaceholder")}
             value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
+            onChange={(e) => {
+              onQueryChange(e.target.value);
+              // A typed query starts at its first match.
+              rewindBoxes([rowsRef.current, railRef.current]);
+            }}
             {...stylex.props(styles.filterInput)}
           />
         </div>
       )}
-      <div {...stylex.props(styles.rows)}>
+      <div ref={rowsRef} {...stylex.props(styles.rows)}>
         {ordered.length === 0 ? (
           <p {...stylex.props(styles.empty)}>{t("stepsRail.empty")}</p>
         ) : visibleSteps.length === 0 ? (

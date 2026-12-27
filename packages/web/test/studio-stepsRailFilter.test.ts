@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { currentMoveClears, filterRows, labelMatches, queryApplies, railFilterShows } from "../src/areas/studio/panels/stepsRailFilter.js";
+import { currentMoveClears, filterRows, labelMatches, queryApplies, railFilterShows, rewindBoxes } from "../src/areas/studio/panels/stepsRailFilter.js";
 
 describe("The rail filter's rules", () => {
   it("shows the input above five steps only", () => {
@@ -34,5 +34,14 @@ describe("The rail filter's rules", () => {
     expect(currentMoveClears(7, "review", undefined)).toBe(false);
     expect(currentMoveClears(7, "", "Approve")).toBe(false);
     expect(currentMoveClears(5, "review", "Approve")).toBe(false);
+  });
+
+  it("puts every scrolling box back at its top, skipping an unmounted one", () => {
+    const rows = { scrollTop: 198 };
+    const rail = { scrollTop: 40 };
+
+    rewindBoxes([rows, null, rail]);
+
+    expect([rows.scrollTop, rail.scrollTop]).toEqual([0, 0]);
   });
 });
