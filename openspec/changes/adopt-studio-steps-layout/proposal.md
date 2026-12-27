@@ -26,7 +26,8 @@ change writes it into the specs and fixes what the commit broke.
     current step to a step the query hides.
   - Below six steps no query applies, even one typed earlier.
   - While the foot's name input is open, the grips stand disabled. A press on a
-    row or an add control takes effect at release.
+    grip leaves the name open. A press on a row or an add control takes effect
+    at release.
 - **Step page:**
   - Each section header leads with a chevron that shows its open state. The
     open header also takes the ledger wash.

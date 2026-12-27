@@ -670,7 +670,7 @@ own.
   End. A row carries each mark that applies.
 - **Rail filter:** a 14px search input at the steps rail's top, above five
   steps. It matches the printed label only. While a query applies, every grip
-  stands disabled.
+  stands disabled. An open name in the foot disables them too.
 - **Steps rail frame:** above 64rem only the rows scroll, between the rail
   filter and the foot with its add controls. Below 64rem the rail scrolls,
   capped at 20rem. The foot then follows the last row, and the rail filter

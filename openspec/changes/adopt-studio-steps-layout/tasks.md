@@ -40,11 +40,11 @@
 
 ## 6. Verification
 
-- [ ] 6.1 Run `bun run typecheck`, `bun run lint` and `bun run build` in the devcontainer. Verify each exits 0.
-- [ ] 6.2 Run the full `bun test` suite with `DATABASE_URL` set, in the foreground, and verify 0 fail with no gate breach.
-- [ ] 6.3 Run `bun run e2e` in the devcontainer, never beside `dev-up`. Verify 0 failed.
-- [ ] 6.4 Run the prose, whitespace and machine-paths gates on the host over `origin/main..HEAD`. Verify each exits 0.
-- [ ] 6.5 Run `OPENSPEC_TELEMETRY=0 openspec validate adopt-studio-steps-layout --strict` on the host. Verify it reports the change valid.
+- [x] 6.1 Run `bun run typecheck`, `bun run lint` and `bun run build` in the devcontainer. Verify each exits 0.
+- [x] 6.2 Run the full `bun test` suite with `DATABASE_URL` set, in the foreground, and verify 0 fail with no gate breach.
+- [x] 6.3 Run `bun run e2e` in the devcontainer, never beside `dev-up`. Verify 0 failed.
+- [x] 6.4 Run the prose, whitespace and machine-paths gates on the host over `origin/main..HEAD`. Verify each exits 0.
+- [x] 6.5 Run `OPENSPEC_TELEMETRY=0 openspec validate adopt-studio-steps-layout --strict` on the host. Verify it reports the change valid.
 
 ## 7. Review fixes
 
