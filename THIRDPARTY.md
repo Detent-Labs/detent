@@ -62,7 +62,7 @@ Declared directly in a `package.json` (root or a `packages/*` workspace).
 | `@types/bun` | 1.4.5 | MIT |
 | `@types/react` | 19.3.4 | MIT |
 | `@types/react-dom` | 19.3.0 | MIT |
-| `@vitejs/plugin-react` | 6.3.0 | MIT |
+| `@vitejs/plugin-react` | 6.4.0 | MIT |
 | `jose` | 6.3.1 | MIT |
 | `lucide-react` | 1.96.0 | ISC |
 | `oxlint` | 1.98.0 | MIT |
