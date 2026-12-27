@@ -3997,7 +3997,8 @@ rule SHALL sit under a view's heading. No corner SHALL take a radius.
 ### Requirement: The Fields view draws one card in sections
 
 The Catalog view SHALL draw the selected field as one card in one column.
-The card SHALL cap at 52rem and stand flush left beside the entity rail. The
+The card SHALL cap at the step page's column width, flush left beside the
+entity rail. The
 card SHALL open with its name line, then the Name and Description inputs. Then its sections SHALL read Kind,
 Choices, Asked on, Read by and More, in that order.
 
@@ -4026,6 +4027,12 @@ SHALL close the card. The view SHALL draw no half, no zone and no tab set.
 - **WHEN** the developer opens the Fields view on any field
 - **THEN** each heading after Kind carries a 1px hairline above it
 - **AND** Remove field stands last, under a hairline of its own
+
+#### Scenario: The card and the step page share one width
+
+- **WHEN** the developer opens the Fields view at a 1600px window
+- **THEN** the card stands as wide as the step page's reading column at the
+  same window width
 
 ### Requirement: A group's card adds a field inside it
 

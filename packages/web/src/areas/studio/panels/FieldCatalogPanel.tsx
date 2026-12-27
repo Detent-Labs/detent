@@ -10,7 +10,7 @@ import {
   type FieldOption,
 } from "workflow-engine/schema";
 import { FieldForm } from "form-ui";
-import { colors, fonts, space } from "form-ui/tokens.stylex";
+import { colors, fonts, layout, space } from "form-ui/tokens.stylex";
 import type { Draft, DraftOf } from "../draft/types";
 import { useDraft, type Mutate } from "../draft/store";
 import { t, type CatalogKey } from "../catalog.js";
@@ -93,7 +93,7 @@ const MARK_KEY: Record<AskedOnMark, CatalogKey> = {
 
 /** Every style this file's own markup renders. The card follows the step
  * page's reading column (`StepPage.tsx`'s `column`): one column, flush left,
- * capped at 52rem. */
+ * capped at the narrow layout cap. */
 const styles = stylex.create({
   // The card: the field's name line, its inputs, its sections, then More and
   // Remove field, top to bottom in one column.
@@ -103,7 +103,7 @@ const styles = stylex.create({
     alignItems: "flex-start",
     gap: space.s2,
     width: "100%",
-    maxWidth: "52rem",
+    maxWidth: layout.capNarrow,
     minWidth: 0,
   },
   panelHeading: {

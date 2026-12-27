@@ -56,19 +56,19 @@ Declared directly in a `package.json` (root or a `packages/*` workspace).
 | `@dagrejs/dagre` | 3.1.3 | MIT |
 | `@marcbachmann/cel-js` | 8.0.0 | MIT |
 | `@panzoom/panzoom` | 4.6.2 | MIT |
-| `@playwright/test` | 1.66.0 | Apache-2.0 |
+| `@playwright/test` | 1.66.1 | Apache-2.0 |
 | `@stylexjs/stylex` | 0.19.2 | MIT |
 | `@stylexjs/unplugin` | 0.19.2 | MIT |
 | `@types/bun` | 1.4.5 | MIT |
-| `@types/react` | 19.3.0 | MIT |
+| `@types/react` | 19.3.4 | MIT |
 | `@types/react-dom` | 19.3.0 | MIT |
 | `@vitejs/plugin-react` | 6.3.0 | MIT |
 | `jose` | 6.3.1 | MIT |
-| `lucide-react` | 1.70.0 | ISC |
+| `lucide-react` | 1.96.0 | ISC |
 | `oxlint` | 1.98.0 | MIT |
 | `react` | 19.3.1 | MIT |
 | `react-dom` | 19.3.1 | MIT |
-| `typescript` | 7.0.2 | Apache-2.0 |
+| `typescript` | 7.1.2 | Apache-2.0 |
 | `vite` | 8.3.8 | MIT |
 | `zod` | 4.6.7 | MIT |
 

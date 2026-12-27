@@ -86,11 +86,13 @@ Every other term below belongs to one tab.
 | end handle | control at each end of a selected path; drags end to another docking point | `canvas/EndHandle.tsx` |
 | steps rail | Steps tab left column: numbered rows in draft order | `panels/StepsRail.tsx` |
 | grip | drag control trailing each steps rail row | `panels/StepsRail.tsx` (`GripVertical`) |
+| rail filter | input at the steps rail's top that filters rows by label | `panels/StepsRail.tsx`, `panels/stepsRailFilter.ts` |
+| kind mark | a rail row's icon plus its hidden words: first step, call or end | `panels/StepsRail.tsx` (`KindMark`) |
 | pending step | unnamed step in foot or dashed node; outside draft until named | `draft/pendingStep.ts`, `panels/StepsRail.tsx`, `canvas/PendingStepNode.tsx` |
 | step page | Steps tab right column for the selected step | `panels/StepPage.tsx` |
-| masthead | step page top zone: step number, kind phrase, name, description, name check, unclaimed issues | `panels/StepPage.tsx` |
+| masthead | step page top zone: step number, kind phrase, set-first control, name, kind picker, description, name check, unclaimed issues | `panels/StepPage.tsx` |
 | section | one of six step-page subject groups, open one at a time | `panels/sectionsFor.ts` |
-| section header | accordion button: name, one-line summary, mark | `panels/StepPage.tsx` |
+| section header | accordion button: chevron, name, one-line summary, mark | `panels/StepPage.tsx` |
 | Developer view | disclosure over raw JSON, CEL or machine values. Sites: step page More (key, JSON), way-out row (key), change-list row, process-list row, form editor, condition/rule input. Also: check row, checks rail line, subprocess section, field card (More, Choices, default value, validation rule). The Process view, Publish dialog (+revision) and import preview (+source hash) hold key and process id | `panels/StepPage.tsx`, `panels/PathsPanel.tsx`, `panels/ChecksRail.tsx`, `panels/ChangeList.tsx`, `panels/ProcessSettingsPanel.tsx`, `panels/ProcessHeaderBar.tsx`, `screens/ProcessesScreen.tsx`, `panels/FieldCatalogPanel.tsx`, `screens/FormEditorScreen.tsx`, `panels/shared/ConditionInput.tsx`, `panels/shared/RuleInput.tsx`, `panels/shared/DefaultValueEditor.tsx`, `panels/SubprocessSpecEditor.tsx` |
 | binding line | line under "Which version it calls" on a `latest-at-spawn` call. Names the version taken; "Call the newest version" and its result region follow. Never header bar's state line | `panels/SubprocessSpecEditor.tsx`, text from `panels/subprocessCall.ts` |
 | sentence | prose reading a condition or check issue. Condition: under input rows, Read by place, or canvas way-out line (e.g. "Otherwise"). Check: check row and placement | `panels/shared/ConditionInput.tsx`, `panels/shared/conditionLogic.ts::readerSentence`, `canvas/mapWords.ts`, `draft/checkSentence.ts` |
