@@ -390,15 +390,5 @@
     "tinyglobby/picomatch": ["picomatch@4.0.5", "", {}, "sha512-RvwwcruNjI1ncT5xRakeyS9Lf8lcItv34KD+aif+VH9kduAyfYBipGh12274xtenIPZ119/R9BdTBa8gAwSh0A=="],
 
     "unplugin/picomatch": ["picomatch@4.0.5", "", {}, "sha512-RvwwcruNjI1ncT5xRakeyS9Lf8lcItv34KD+aif+VH9kduAyfYBipGh12274xtenIPZ119/R9BdTBa8gAwSh0A=="],
-
-    "web/form-ui": ["form-ui@file:packages/form-ui", { "dependencies": { "workflow-engine": "file:../.." }, "devDependencies": { "@stylexjs/stylex": "0.19.2", "@types/react": "^19", "@types/react-dom": "^19" }, "peerDependencies": { "@stylexjs/stylex": "0.19.2", "react": "^19", "react-dom": "^19", "zod": "^4.4.3" } }],
-
-    "web/workflow-engine": ["workflow-engine@root:", {}],
-
-    "web/form-ui/workflow-engine": ["workflow-engine@file:.", {}],
-
-    "web/workflow-engine/form-ui": ["form-ui@workspace:packages/form-ui"],
-
-    "web/workflow-engine/form-ui/workflow-engine": ["workflow-engine@root:", {}],
   }
 }
