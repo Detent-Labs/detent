@@ -115,7 +115,7 @@ certificate for `127.0.0.1` completes the handshake. Without the CA, the same ce
 ### D6. STARTTLS comes from the extension lines alone
 
 Apply found a second gap. The handler tests the whole `EHLO` reply with `/\bSTARTTLS\b/i`
-(`src/handlers/notification-email.ts:353` at `0521ea96`). The reply's first line carries the server's own name. A
+(`src/handlers/notification-email.ts:353` at `11806198`). The reply's first line carries the server's own name. A
 server whose name holds "starttls" therefore reads as one that offers `STARTTLS`. This worktree's
 pod carries such a name. Mailpit repeats it, and the real-message test failed there with
 `502 STARTTLS rejected`.

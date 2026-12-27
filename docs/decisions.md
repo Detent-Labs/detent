@@ -1594,7 +1594,8 @@ raised the last four.
 The change folded the step page's sections into one accordion. Its task
 reviews, its browser check, its design critique and its technical audit left
 the points below. Each one falls outside the change's scope. The ACCORDION
-tag is local to this section.
+tag is local to this section. `adopt-studio-steps-layout` closed ACCORDION-10,
+now in `docs/decisions-archive.md`.
 
 - **ACCORDION-2: the check badge names itself on a span with no role.** Its
   `aria-label` sits on a generic element in `StepsRail.tsx` and `StepPage.tsx`
@@ -1606,22 +1607,17 @@ tag is local to this section.
 - **ACCORDION-5: a kind switch can bring back a hidden open section.** The page
   stores the open section across the switch. Risk (Low): the section shows
   again when the author switches back.
-- **ACCORDION-7: the header's hover wash runs flush to the text.** The header
-  sets `paddingInline: 0`. Risk (Low): the wash reads as clipped at the text's
-  edge. `studio-checks-by-subject` leaves it: a visual detail with no bearing
-  on checks.
-- **ACCORDION-8: the Who acts body is the inline form of
-  `PluginEnvelopeEditor`.** A plugin strategy prints schema-key labels. The
-  unstyled envelope and "Edit as JSON" stay outside a Developer view. This
-  needs its own change. Risk (Medium): an author meets machine words where the
-  guided vocabulary promises plain ones. `studio-checks-by-subject` leaves it: the plugin
-  envelope editor needs its own change.
-- **ACCORDION-10: the masthead stands about 300px tall before the first
-  header at 1440x900.** "Set as the process's first step" shows on every step
-  but the first, end steps included. Change 14 owns the header rows. Risk
-  (Low): the sections start a third of the way down the window.
-  `studio-checks-by-subject` leaves it: the masthead's height and the
-  first-step control's place need their own look.
+- **ACCORDION-7: the header's washes run flush to the text.** The header sets
+  `paddingInline: 0`. The hover wash and the open header's ledger wash both end
+  at the text's edge. Risk (Low): each wash reads as clipped.
+  `studio-checks-by-subject` leaves it: a visual detail with no bearing on
+  checks.
+- **ACCORDION-8 (narrowed): a plugin strategy's form prints schema-key
+  labels.** Who acts draws it through `PluginEnvelopeEditor`, and its "Edit as
+  JSON" switch stands outside a Developer view. This needs its own change. Risk
+  (Medium): an author meets machine words where the guided vocabulary promises
+  plain ones. `studio-checks-by-subject` leaves it: the plugin envelope editor
+  needs its own change.
 - **ACCORDION-11 (narrowed): the capped steps rail keeps its overscroll
   rule.** Its `overscroll-behavior: contain` keeps a wheel over the rail from
   reaching the page at its end. The rule comes from `DESIGN.md`.
@@ -2288,6 +2284,9 @@ The change repaired the UI-strings screen and left six points to a later change.
 
   Upgrade entry: a global `::placeholder` rule in
   `packages/web/src/shell/global.css` that uses the muted text token.
+
+  Still open, and global (2026-12-27). The participant comment box shares the
+  grey. The steps rail filter sets its own placeholder color.
 - **UISTR-7: the column headers scroll away, and the slice is not in the
   address.** Mid-list in 1223 studio rows, nothing names the override column.
   Area, locale and search stay out of the URL, so a reload or Back opens
@@ -2484,6 +2483,21 @@ HARDEN tag is local to this section.
 
   Upgrade entry: refresh the roles from the server on each route change or
   after a 403. The fix belongs to `unified-shell`.
+
+## Open from adopt-studio-steps-layout (needs its own OpenSpec change)
+
+The change's last re-review derived one finding and did not reproduce it. The
+RAILPRESS tag is local to this section.
+
+- **RAILPRESS-1: a press on the step page can be lost in a narrow window.**
+  Below 64rem the rail stands above the step page, capped at 20rem. With one or
+  two steps, the rail is shorter than the cap once an open name commits. The
+  step page then moves up during a press on it. The press on rail rows and add
+  controls has a guard (`panels/StepsRail.tsx`); the step page has none. The
+  foot and the cap predate the change. Risk (Low): the author presses again.
+
+  Upgrade entry: confirm it in a browser first. Then hold the commit until the
+  release, or hold the rail's height.
 
 ## Open from keep-readers-on-renamed-values (needs its own OpenSpec change)
 
