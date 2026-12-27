@@ -2,7 +2,7 @@
 
 ## Why
 
-Commit `78002bc7` (2026-12-20) changed the Studio Steps tab directly on
+Commit `efe641eb` (2026-12-20) changed the Studio Steps tab directly on
 `main`, with no OpenSpec change. It turned 44 tests red and put three English
 literals outside the studio catalog. It also left the code at odds with the
 `studio-step-page` spec and `DESIGN.md`. The owner keeps the new layout. This

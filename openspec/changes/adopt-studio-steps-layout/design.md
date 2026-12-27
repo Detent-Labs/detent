@@ -2,7 +2,7 @@
 
 ## Context
 
-See `proposal.md` for the motivation. Commit `78002bc7` already ships most of
+See `proposal.md` for the motivation. Commit `efe641eb` already ships most of
 the layout in `StepsRail.tsx`, `StepPage.tsx` and
 `shared/PluginEnvelopeEditor.tsx`. It also adds a multi-line branch to
 `shared/LocalizedTextInput.tsx` and a `textarea` field rule to
