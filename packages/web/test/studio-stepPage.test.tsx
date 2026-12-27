@@ -132,6 +132,9 @@ interface RenderedSection {
   body: string;
 }
 
+/** A header's markup without its icons, so a span's text reads plain. */
+const withoutSvg = (html: string) => html.replace(/<svg[\s\S]*?<\/svg>/g, "");
+
 /** Every section in DOM order. A section's markup runs from its `<section>`
  * to the next one, or to the page's terminal note or walk. */
 function sections(html: string): RenderedSection[] {
@@ -141,7 +144,7 @@ function sections(html: string): RenderedSection[] {
     const own = part.slice(0, end);
     const button = /<button[^>]*>/.exec(own)![0];
     const header = own.slice(own.indexOf(button) + button.length, own.indexOf("</button></h3>"));
-    const name = /<span[^>]*>([^<]*)<\/span>/.exec(header)![1]!;
+    const name = /<span[^>]*>([^<]*)<\/span>/.exec(withoutSvg(header))![1]!;
     const body = own.slice(own.indexOf("</h3>") + "</h3>".length);
     return { name, button, header, body };
   });
@@ -172,6 +175,18 @@ describe("The step page's masthead", () => {
     expect(kicker![1]).toContain("Step 3");
     expect(kicker![1]).toContain("A step someone works");
     expect(html.indexOf("<h2")).toBeLessThan(html.indexOf("<h3"));
+  });
+
+  it("carries the set-first control in the kicker row on any step but the first", () => {
+    // The row nests no `<div>`, so its first closing tag is its own.
+    const kickerRow = (html: string) => /<div class="mastheadTop">([\s\S]*?)<\/div>/.exec(html)![1];
+
+    expect(kickerRow(render({ draft: draftWith(TASK_STEP, "step_elsewhere") }))).toContain("Set as the process&#x27;s first step");
+    expect(kickerRow(render())).not.toContain("Set as the process&#x27;s first step");
+  });
+
+  it("takes the description in a two-row text area", () => {
+    expect(render()).toMatch(/>Description<\/span><textarea[^>]*\srows="2"/);
   });
 
   it("carries the step's label as a writable line, and keeps its key in the Developer view", () => {
@@ -256,6 +271,15 @@ describe("The step page's section headers", () => {
     }
   });
 
+  it("points the open header's chevron down, and each closed one right", () => {
+    for (const { button, header } of sections(render())) {
+      const chevron = /<svg[^>]*>/.exec(header)![0];
+
+      expect(chevron).toContain(button.includes('aria-expanded="true"') ? "lucide-chevron-down" : "lucide-chevron-right");
+      expect(chevron).toContain('aria-hidden="true"');
+    }
+  });
+
   it("stands exactly one section open", () => {
     expect(render().match(/aria-expanded="true"/g)).toHaveLength(1);
   });
@@ -320,7 +344,7 @@ describe("The step page opens on the section that needs the author", () => {
       const step = emptied({ assignment: { strategy: { type: "static", config: { candidates: ["requester"] } } } });
       const { header } = section(render({ step, registry: REGISTRY }), "Who acts");
 
-      expect(header).toContain("Done");
+      expect(header).toContain('title="Done"');
       expect(header).not.toContain("To do");
     });
 
@@ -716,8 +740,8 @@ describe("A step page section's own open issues", () => {
     const sentence = html.indexOf("no text");
 
     expect(sentence).toBeGreaterThan(caption);
-    expect(html.slice(caption, sentence).match(/<input/g)).toHaveLength(1);
-    expect(sentence).toBeLessThan(html.indexOf("<fieldset"));
+    expect(html.slice(caption, sentence).match(/<(input|textarea)\b/g)).toHaveLength(1);
+    expect(sentence).toBeLessThan(html.indexOf("<section", caption));
   });
 
   it("stands a key check in More, where the header counts it and the masthead does not print it", () => {
@@ -883,9 +907,10 @@ describe("The step page's Form section", () => {
   /** The header's size sentence and the body's control. */
   const summary = (html: string) => {
     const form = section(html, "Form");
+    const header = withoutSvg(form.header);
     const sentence = /<span[^>]*>([^<]*)<\/span>/g;
-    sentence.exec(form.header);
-    return [sentence.exec(form.header)![1], /<button type="button" class="btn btn-secondary">([^<]*)<\/button>/.exec(form.body)![1]];
+    sentence.exec(header);
+    return [sentence.exec(header)![1], /<button type="button" class="btn btn-secondary">([^<]*)<\/button>/.exec(form.body)![1]];
   };
 
   it("states four fields, one required, and offers to open the form", () => {

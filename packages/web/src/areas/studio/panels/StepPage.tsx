@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
-import { colors, focus, fonts, space } from "form-ui/tokens.stylex";
+import { colors, focus, fonts, layout, space } from "form-ui/tokens.stylex";
 import type { Step } from "workflow-engine/schema";
 import type { DraftOf } from "../draft/types";
 import { focusAfterWalk, STEP_WALK_NEXT_ID, STEP_WALK_PREVIOUS_ID } from "./stepRailRow.js";
@@ -89,12 +89,12 @@ const styles = stylex.create({
     // and clip its ring.
     scrollPaddingBlock: focus.reach,
   },
-  // The reading/editing column: flush left and capped at 64rem.
+  // The reading/editing column: flush left and capped at the narrow layout cap.
   column: {
     display: "flex",
     flexDirection: "column",
     width: "100%",
-    maxWidth: "64rem",
+    maxWidth: layout.capNarrow,
     minWidth: 0,
   },
   empty: {

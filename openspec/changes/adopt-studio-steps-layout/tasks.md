@@ -13,11 +13,11 @@
 
 ## 2. The step page
 
-- [ ] 2.1 Cap the step page column at `layout.capNarrow` from `form-ui/tokens.stylex`, in place of `"64rem"` (D1). Rewrite the style's comment to match.
-- [ ] 2.2 Repair the section parser in `packages/web/test/studio-stepPage.test.tsx` by design D9. It reads the name span's text with any `<svg>` stripped. Repair the Form section's `summary` helper the same way. Prove once, on a copy of the tree, that a renamed section still fails a parser-based test.
-- [ ] 2.3 Repair the test "stands a description check directly under Description" by design D9. It counts one `<input` or `<textarea` between the caption and the sentence. It bounds the sentence by the first `<section` after the caption.
-- [ ] 2.4 Add three step page tests. The open header's chevron points down, and each closed one points right. The kicker row carries the set-first control on any step but the first. The description is a two-row text area.
-- [ ] 2.5 Move the text area's `resize: "vertical"` in `shared/LocalizedTextInput.tsx` into a `stylex.create` entry. Keep the caller's `style` pass-through.
+- [x] 2.1 Cap the step page column at `layout.capNarrow` from `form-ui/tokens.stylex`, in place of `"64rem"` (D1). Rewrite the style's comment to match.
+- [x] 2.2 Repair the section parser in `packages/web/test/studio-stepPage.test.tsx` by design D9. It reads the name span's text with any `<svg>` stripped. Repair the Form section's `summary` helper the same way. Prove once, on a copy of the tree, that a renamed section still fails a parser-based test.
+- [x] 2.3 Repair the test "stands a description check directly under Description" by design D9. It counts one `<input` or `<textarea` between the caption and the sentence. It bounds the sentence by the first `<section` after the caption.
+- [x] 2.4 Add three step page tests. The open header's chevron points down, and each closed one points right. The kicker row carries the set-first control on any step but the first. The description is a two-row text area.
+- [x] 2.5 Move the text area's `resize: "vertical"` in `shared/LocalizedTextInput.tsx` into a `stylex.create` entry. Keep the caller's `style` pass-through.
 
 ## 3. The Fields card and the plugin envelope
 
