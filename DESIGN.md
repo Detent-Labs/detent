@@ -365,7 +365,8 @@ at 61rem. An operator scans, so admin, reporting and studio screens cap at
 
 Inside a screen, a few blocks cap themselves. A prose note runs to 60ch. A
 dialog and a standalone note cap at 34rem. A single input on the profile page
-caps at 22rem.
+caps at 22rem. The step page column and the Field Card cap at the narrow layout
+cap, 61rem, and stand flush left.
 
 Spacing runs on a 4-point scale: 4, 8, 12, 16, 24 and 32px. A gap that misses
 the scale is a mistake.
@@ -450,7 +451,8 @@ A selection mark is a separate class of rule, drawn in the accent:
 - **Open mark:** a 2px accent rule under an open tab or a pressed option.
 - **Current mark:** a 3px accent rule on the leading edge of the current row.
   A selected path row and a selected form editor card take it too. An open
-  step page section header takes it too.
+  step page section header takes it too. That header also takes the ledger
+  wash. A chevron leads its name: down when open, right when closed.
 
 One shape breaks the rectangle. The register tab cuts its trailing edge with
 `clip-path: polygon(0 0, 100% 0, calc(100% - 0.4rem) 100%, 0 100%)`. It reads
@@ -663,6 +665,16 @@ own.
   badge, then a drag grip, close it. Dragging a row drops it to 45%
   opacity, with a `boxShadow` line marking the drop gap. Alt+ArrowUp and
   Alt+ArrowDown on the grip move the row by keyboard.
+- **Kind mark:** an 18px slate icon after the label of a first-step, call or end
+  row. Its tooltip and hidden words read First step, Calls another process or
+  End. A row carries each mark that applies.
+- **Rail filter:** a 14px search input at the steps rail's top, above five
+  steps. It matches the printed label only. While a query applies, every grip
+  stands disabled.
+- **Steps rail frame:** above 64rem only the rows scroll, between the rail
+  filter and the foot with its add controls. Below 64rem the rail scrolls,
+  capped at 20rem. The foot then follows the last row, and the rail filter
+  sticks to the top.
 - **Entity rail:** a child field indents 24px.
 - **Checks rail:** no box and no visible heading. The tab row names the tab, and
   the `aside` keeps its name for a screen reader. It stays a scroll box with
@@ -707,8 +719,8 @@ own.
 
 ### The Field Card
 
-- One column, capped at 52rem and flush left beside the entity rail. It
-  follows the step page's reading column.
+- One column, capped at the narrow layout cap and flush left beside the entity
+  rail. It follows the step page's reading column.
 - The name line is a level-3 heading. The Name and Description inputs follow
   it, with no section heading between.
 - Each section heading takes the Title style over a 1px hairline. Kind has no

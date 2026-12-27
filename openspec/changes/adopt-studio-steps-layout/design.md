@@ -193,6 +193,9 @@ sticky` at the rail's top, with a fixed block size. The rail's top scroll
 padding equals that block size plus `focus.reach`. A scrolled or focused row
 then never lands under it.
 
+The rail also keeps a bottom scroll padding of
+`focus.reach`, so the lowest row's ring stays whole.
+
 ### D12. A query announces its result (my call, from review)
 
 A polite status region inside the rail reads "{shown} of {total} steps" while
