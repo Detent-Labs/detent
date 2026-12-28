@@ -7,9 +7,9 @@
 A rule row the author has not finished SHALL stay visible and marked
 incomplete. When the row was complete before, the written `rule` SHALL keep its
 last finished form. The author finishes or removes the row to replace that
-form. A row that was never complete SHALL stay out. An action that writes
-nothing new SHALL leave the stored `rule` character for character. An action
-that finishes a row SHALL write the builder's own form.
+form. A row that was never complete SHALL stay out. An action that finishes a
+row SHALL write the builder's own form. Any other action that writes nothing
+new SHALL leave the stored `rule` character for character.
 
 #### Scenario: Another field in one row keeps the rule
 

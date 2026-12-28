@@ -84,7 +84,7 @@ A removal drops the row together with its `last`, so it does not need an extra s
 
 `commitDecision` gets the text the rows wrote before the action. When the rows write the same text as before and the draft holds a source, the answer is `hold`. The stored text then stays character for character. Two missing texts do not count as the same text.
 
-Take an incomplete row beside `data.status == 'failed'`. Without this rule, the builder would write the same condition in its own quotes. The spec allows that rewrite only when a row gets a new value.
+Take an incomplete row beside `data.status == 'failed'`. Without this rule, the builder would write the same condition in its own quotes. The spec allows that rewrite when a row gets a new value or when the author finishes one.
 
 One action writes despite an equal text: the one that finishes a row. The reader `readLeaf` turns some wrong-type literals into the right type, as it does today. Take `data.count == 5.0` after a change from number to whole number. It reads as the finished row "5". Both texts of the comparison then show the corrected literal, and the draft still holds the wrong one. An author who empties the value and gives `5` again expects the repair.
 

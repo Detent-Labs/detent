@@ -266,13 +266,13 @@ complete SHALL stay out. The form ends when the builder re-reads the source.
 
 ### Requirement: An action that writes nothing new leaves the stored text alone
 
-An action may leave every comparison, group and joiner of the written
-expression as it was. The builder SHALL then keep the stored expression
-character for character.
-
 An action that finishes a row SHALL write the builder's own form. That holds
 for the value the row had before too. It repairs a stored literal whose type
 the operand no longer takes.
+
+Any other action may leave every comparison, group and joiner of the written
+expression as it was. The builder SHALL then keep the stored expression
+character for character.
 
 #### Scenario: An unfinished edit leaves hand-written quotes alone
 
