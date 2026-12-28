@@ -38,6 +38,7 @@ All builder paths below stand under `packages/web/src/areas/studio/panels/shared
 - [x] 4.1 Move the HOLD-1 entry word for word from `docs/decisions.md` to the end of `docs/decisions-archive.md`. Put it under a heading that names this change, with a short intro. The intro says that option B replaced the entry's suggestion. Remove the emptied section. Verify with `rg -n "HOLD-1" docs`.
 - [x] 4.2 In `docs/decisions.md`, narrow the entry "A literal of the wrong type" to a literal the builder can convert. Verify that its example `data.d > 5` still reads as the entry says.
 - [x] 4.3 In `docs/decisions.md`, record that `serializeAst` prints a double of 1e21 or more as `1e+21.0`, which does not parse. Verify the output with a short script.
+- [x] 4.4 In `docs/decisions.md`, record the dashed row over `data.count > 1.5` on a whole number, which the publish check accepts. Correct the statement on `data.d > "5"`: the check accepts that text and rejects `data.d > 5`. Verify each statement with `checkAgainstFields`.
 
 ## 5. Verification
 

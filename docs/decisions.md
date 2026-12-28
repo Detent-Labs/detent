@@ -2174,10 +2174,12 @@ four until a builder row does.
   `data.quantity * data.unit_price >= 10000.0` has no row. It reads as a
   hand-written rule, the case FIELDCARD-26 above records.
 - **A literal of the wrong type.** A literal the builder can convert to the
-  operand's type still reads as a finished row. On a date, `data.d > 5` reads
-  "D is after 5". The next authoring action writes `data.d > "5"`, and the
-  publish check rejects it. A literal the builder cannot convert now keeps its
-  text until the author replaces it.
+  operand's type still reads as a finished row. On a date, the publish check
+  rejects a stored `data.d > 5`, and the row reads "D is after 5". The next
+  action that writes turns it into `data.d > "5"`. The check accepts that text,
+  which compares as text, so no date before the year 5000 matches. An action
+  that writes nothing new leaves the stored text alone. A literal the builder
+  cannot convert now keeps its text until the author replaces it.
 
   An older fault touches that kept text. `serializeAst` in `src/cel/check.ts`
   prints a double of 1e21 or more as `1e+21.0`, and `parseAst` rejects that
@@ -2186,6 +2188,15 @@ four until a builder row does.
   (Low): an edit of another row writes a condition that fails the publish check.
 
   Upgrade entry: `serializeAst`.
+
+  On a whole-number field, the publish check accepts an ordering with a decimal,
+  such as `data.count > 1.5`. The builder cannot write it, so the row stands
+  dashed and asks for a value although the condition is valid. The row was
+  dashed before too; the change only keeps the text. Open for the owner: should
+  such an ordering read as a raw row, or keep the controls and the dash?
+
+  Upgrade entry: `readLeaf` in `conditionLogic.ts` and `readRuleRow` in
+  `ruleLogic.ts`.
 
 The critique and the audit of 2026-11-02 left the observations below. Each one
 waits for an owner ruling or for the change it names.

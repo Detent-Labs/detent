@@ -102,12 +102,14 @@ Both sentence functions parse the stored source again today, to find the words t
 
 Two kinds of stored comparison read as an incomplete row today. Each gets its own answer:
 
-| Stored comparison | Valid CEL | Reads as |
+| Stored comparison | Publish check | Reads as |
 |---|---|---|
-| A text or a list against an empty text, `data.note != ""` | yes | a raw row |
-| A literal of the wrong type, `data.count > 1.5` on a whole number | no | the row, with the raw text as its `last` |
+| A text or a list against an empty text, `data.note != ""` | accepts it | a raw row |
+| A literal of the wrong type, `data.count == 1.5` on a whole number | rejects it | the row, with the raw text as its `last` |
 
-A row with a dashed border asks the author to act. That is right for the second kind, because the publish check rejects it. It often follows a kind change, and the author repairs it in place. It is wrong for the first kind, which is a valid condition.
+A row with a dashed border asks the author to act. That is right for the second kind, which often follows a kind change. The author repairs it in place. It is wrong for the first kind, which is a valid condition.
+
+One case of the second kind passes the check: an ordering between a whole number and a decimal, such as `data.count > 1.5`. The builder has no form for it, so the row stays dashed, as it does today. The stored text now stays too. `docs/decisions.md` keeps the question of a better reading.
 
 One rule for both was the alternative. Raw rows for both would take the controls away after a kind change. Comparison rows for both would flag a valid condition as unfinished.
 

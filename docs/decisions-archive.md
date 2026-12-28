@@ -1985,9 +1985,13 @@ the name line stands beside the step-kind picker.
 ## Closed by `keep-unfinished-condition-rows`
 
 This change settled the entry below. It moved word for word from
-`docs/decisions.md`. The entry suggests that a condition should stay as a whole
-while any row is incomplete. The change keeps each row's last finished form
-instead. This is option B in its `design.md`.
+`docs/decisions.md`. The final review of `fix-condition-and-path-builders`
+(2026-10-12) recorded it, and "the change" in the entry means that one.
+
+The entry suggests that a condition should stay as a whole while any row is
+incomplete. `keep-unfinished-condition-rows` keeps each row's last finished
+form instead: an unfinished row keeps the comparison it held when it was last
+complete. This is option B in its `design.md`.
 
 - **HOLD-1: an unfinished row in a condition of several rows writes a weaker
   condition.** Take a stored guard `A && B`, and let the author pick another
