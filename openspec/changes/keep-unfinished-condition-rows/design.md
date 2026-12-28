@@ -104,7 +104,7 @@ Two kinds of stored comparison read as an incomplete row today. Each gets its ow
 
 | Stored comparison | Publish check | Reads as |
 |---|---|---|
-| A text, a list or a file field against an empty text, `data.note != ""` | accepts it | a raw row |
+| An operand that is no number and no yes/no against an empty text, `data.note != ""` | accepts it | a raw row |
 | A literal of the wrong type, `data.count == 1.5` on a whole number | rejects it | the row, with the raw text as its `last` |
 
 A row with a dashed border asks the author to act. That is right for the second kind, which often follows a kind change. The author repairs it in place. It is wrong for the first kind, which is a valid condition.

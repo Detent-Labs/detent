@@ -1,5 +1,33 @@
 # Spec Delta
 
+## MODIFIED Requirements
+
+### Requirement: The rule builder reads as a sentence
+
+Under its rows the rule builder SHALL print the rule as one sentence, in
+the note style. A condition site does the same. The sentence SHALL join by
+"and" the clause of each row's last finished form. A row comparing against another field
+SHALL name that field by its label as the value. With no row and nothing
+stored it SHALL read "No rule yet: every answer passes." No "Writes" readout
+and no CEL SHALL print outside the Developer view.
+
+#### Scenario: A rule reads in words
+
+- **WHEN** an author's rule compares "this answer" as "at least" `1000` on
+  the field "Amount"
+- **THEN** the sentence reads "This answer is at least 1,000."
+
+#### Scenario: A field comparison names the other field
+
+- **WHEN** a row compares "this answer" as "at most" the field "Budget"
+- **THEN** the sentence reads "This answer is at most Budget."
+
+#### Scenario: No rule reads as every answer passing
+
+- **WHEN** a field has no `validation.rule` and the builder has no row
+- **THEN** the sentence reads "No rule yet: every answer passes."
+- **AND** no "Writes" readout prints
+
 ## ADDED Requirements
 
 ### Requirement: An unfinished rule row keeps its last finished form
@@ -65,8 +93,8 @@ SHALL ask for a finished row while rows stand and the author never finished one.
 
 ### Requirement: The rule builder keeps a stored comparison it cannot write
 
-A stored rule may compare a text or a file field against an empty text. The
-rule builder SHALL read that comparison as a raw row with its own text. A stored literal may
+A stored rule may compare a field that is no number and no yes/no against an
+empty text. The rule builder SHALL read that comparison as a raw row with its own text. A stored literal may
 not fit the operand's type, such as a decimal on a whole-number field. The
 builder SHALL read that one as an incomplete row with its controls. The written
 rule SHALL keep either comparison until the author replaces or removes the row.

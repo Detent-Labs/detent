@@ -42,13 +42,18 @@ All builder paths below stand under `packages/web/src/areas/studio/panels/shared
 
 ## 5. Verification
 
-- [ ] 5.1 Run `bun run typecheck`, then `bun run build`, in the devcontainer. Both exit 0.
-- [ ] 5.2 Run the full `bun test` with `DATABASE_URL` set, through `scripts/test-gated.sh`, with `bun run serve` stopped. The gate exits 0.
-- [ ] 5.3 Run `bun run lint` and `bun run test:tz` in the devcontainer. Both exit 0.
-- [ ] 5.4 Run the prose, whitespace and machine-path gates on the host over the push range. Each exits 0.
-- [ ] 5.5 Open the production build in a real browser. Look at a dashed row beside a complete one in both builders, in light and dark, at 1280px and 420px. The held sentence stands under the rows, and no text clips.
-- [ ] 5.6 Run `/impeccable critique` and `/impeccable audit` on the step page's Ways out section and the Fields tab. Fix what this change caused, and record the rest in `docs/decisions.md`. After a fix, run 5.1 to 5.5 and the smoke suite again.
-- [ ] 5.7 Answer the plain-language checklist for the archive intro. Note any question it still fails here.
+- [x] 5.1 Run `bun run typecheck`, then `bun run build`, in the devcontainer. Both exit 0.
+- [x] 5.2 Run the full `bun test` with `DATABASE_URL` set, through `scripts/test-gated.sh`, with `bun run serve` stopped. The gate exits 0.
+- [x] 5.3 Run `bun run lint` and `bun run test:tz` in the devcontainer. Both exit 0.
+- [x] 5.4 Run the prose, whitespace and machine-path gates on the host over the push range. Each exits 0.
+- [x] 5.5 Open the production build in a real browser. Look at a dashed row beside a complete one in both builders, in light and dark, at 1280px and 420px. The held sentence stands under the rows, and no text clips.
+- [x] 5.6 Run `/impeccable critique` and `/impeccable audit` on the step page's Ways out section and the Fields tab. Fix what this change caused, and record the rest in `docs/decisions.md`. After a fix, run 5.1 to 5.5 and the smoke suite again.
+- [x] 5.7 Answer the plain-language checklist for the archive intro. Note any question it still fails here.
+
+Notes from the run on 2026-12-28:
+
+- 5.6: the critique scored 25/40 and the audit 15/20. `docs/decisions.md` holds the findings as UNFINISHED-1 to UNFINISHED-11. UNFINISHED-1 waits for the owner.
+- 5.7: the archive intro fails no question. An agent read it for question 10 and stopped at two points. Both now have an explanation.
 
 ## Workflow follow-up
 
