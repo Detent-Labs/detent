@@ -65,8 +65,8 @@ SHALL ask for a finished row while rows stand and the author never finished one.
 
 ### Requirement: The rule builder keeps a stored comparison it cannot write
 
-A stored rule may compare a text field against an empty text. The rule builder
-SHALL read that comparison as a raw row with its own text. A stored literal may
+A stored rule may compare a text or a file field against an empty text. The
+rule builder SHALL read that comparison as a raw row with its own text. A stored literal may
 not fit the operand's type, such as a decimal on a whole-number field. The
 builder SHALL read that one as an incomplete row with its controls. The written
 rule SHALL keep either comparison until the author replaces or removes the row.

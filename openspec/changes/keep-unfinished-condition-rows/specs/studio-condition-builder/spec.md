@@ -301,8 +301,8 @@ character for character.
 
 ### Requirement: A comparison against an empty text reads as a raw row
 
-A stored condition may compare a text or a list against an empty text. The
-builder writes no empty value. It SHALL read that comparison as a raw row with
+A stored condition may compare a text, a list or a file field against an empty
+text. The builder writes no empty value. It SHALL read that comparison as a raw row with
 its own text. The row then survives an edit beside it.
 
 #### Scenario: A comparison with an empty text survives an edit beside it
