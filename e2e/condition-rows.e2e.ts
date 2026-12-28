@@ -64,6 +64,19 @@ test("an unfinished row keeps its comparison in the guard", async ({ page }) => 
   await expect(page.getByRole("textbox", { name: "Process name" })).toHaveValue(DRAFT_NAME);
   guard = await openGuard(page);
   await expect(cel()).toHaveValue(`data.asset_tag == "A"`);
+  // A read of the stored source ends the held form.
+  await expect(guard.getByText("Asset Tag is “A”.", { exact: true })).toBeVisible();
+  await expect(guard.getByText(/^Until you finish the row/)).toHaveCount(0);
+
+  // So does a text typed over a held row.
+  await rows().first().getByRole("button", { name: "Compare with a field instead" }).click();
+  await expect(guard.getByText("Until you finish the row, the condition stays: Asset Tag is “A”.", { exact: true })).toBeVisible();
+  await cel().fill(`data.serial == "C"`);
+  await expect(rows()).toHaveCount(1);
+  await expect(rows().getByRole("combobox", { name: "field", exact: true })).toHaveValue("data.serial");
+  await expect(rows().getByRole("textbox", { name: "value", exact: true })).toHaveValue("C");
+  await expect(guard.getByText("Serial Number is “C”.", { exact: true })).toBeVisible();
+  await expect(guard.getByText(/^Until you finish the row/)).toHaveCount(0);
 
   // The other flows use this draft, so the guard goes again.
   await cel().fill("");
@@ -110,6 +123,8 @@ test("an unfinished row keeps its comparison in the rule", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "Process name" })).toHaveValue(DRAFT_NAME);
   rule = await openRule(page);
   await expect(cel()).toHaveValue(`data.serial != "A"`);
+  await expect(rule.getByText("This answer is not “A”.", { exact: true })).toBeVisible();
+  await expect(rule.getByText(/^Until you finish the row/)).toHaveCount(0);
 
   // The other flows use this draft, so the rule goes again.
   await cel().fill("");

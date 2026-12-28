@@ -2215,6 +2215,11 @@ waits for an owner ruling or for the change it names.
   deleting it holds `1000`. The draft text already behaved this way. Since
   `keep-unfinished-condition-rows`, an unfinished row also keeps that last value
   beside other rows.
+
+  A raw rule row does the same (`RuleBuilder.tsx`). Emptying
+  its CEL input with Backspace leaves the last fragment in the stored rule. One
+  example is `data.amount > 5.0 && (d)`, under an empty input. The publish check
+  rejects that fragment. Before this change, the emptied row left the rule.
 - **The × remove control wraps alone at 1280px and at 1024px.** It stands on
   a line of its own under the row's other controls.
 - **Row 0 has no gutter.** Its controls sit left of the later rows' controls,
@@ -2660,7 +2665,8 @@ this section.
 - **UNFINISHED-2: the held sentence says that the condition stays while it
   changes.** A finished row beside the held one, or a press on "and", changes
   the condition at once. The sentence also says "the row" when several are
-  unfinished. The delta specs of the change fix this wording. Risk (Low): the
+  unfinished. The delta specs of the change quote this wording, so a new
+  text needs a spec change. Risk (Low): the
   author doubts that the other edit counted.
 
   Upgrade entry: `condition.sentence.held` in
