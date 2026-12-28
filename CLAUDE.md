@@ -190,7 +190,8 @@ package.json      Bun workspace root and the engine's exports map
 
 ## Where the rest lives
 - `.claude/rules/`: `process-contract.md` (definition contract),
-  `authoring-invariants.md` (validation), `ui-glossary.md` (one word per UI part).
+  `authoring-invariants.md` (validation), `ui-glossary.md` (one word per UI part),
+  `plain-language.md` (reader-facing text).
 - `docs/current-state.md`: subsystem paths and owning specs (no exported symbols).
 - `docs/decisions.md`: open questions, unbuilt decisions, open review findings,
   refused simplifications. `docs/decisions-archive.md`: shipped reasoning.
