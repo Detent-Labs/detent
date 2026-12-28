@@ -8,8 +8,8 @@ import { useDraft } from "../../draft/store";
 import { t } from "../../catalog.js";
 import { ExpressionInput } from "./ExpressionInput";
 import { RuleBuilder } from "./RuleBuilder";
-import { commitDecision, type Tally } from "./conditionLogic";
-import { buildRuleOperands, fromRuleCel, isRuleRowComplete, ruleOperandSignature, ruleSentence, toRuleCel, type RuleCondition } from "./ruleLogic";
+import { commitDecision } from "./conditionLogic";
+import { buildRuleOperands, fromRuleCel, ruleOperandSignature, ruleSentence, ruleTally, type RuleCondition } from "./ruleLogic";
 
 const styles = stylex.create({
   conditionInput: {
@@ -103,8 +103,8 @@ export function RuleInput({ field, value, onChange }: Props) {
   const src = value?.src;
 
   // Re-seeded only when what it was read FROM changes — the same rule
-  // `ConditionInput` follows, and for the same reason: a half-filled row
-  // `toRuleCel` deliberately omits must not vanish on the next render.
+  // `ConditionInput` follows, and for the same reason: the text holds no
+  // unfinished state, so a half-filled row would vanish on the next render.
   const signature = ruleOperandSignature(operands);
   const seededFrom = useRef<{ src: string | undefined; signature: string } | null>(null);
   const [condition, setCondition] = useState<RuleCondition | null>(() => fromRuleCel(src, operands));
@@ -122,21 +122,11 @@ export function RuleInput({ field, value, onChange }: Props) {
     if (read === null) setDeveloperOpen(true);
   }
 
-  const tally = (rows: RuleCondition | null): Tally => {
-    if (!rows) return { written: undefined, rows: 0, unfinished: 0 };
-    const byPath = new Map(operands.map((o) => [o.path, o]));
-    return {
-      written: toRuleCel(rows, operands),
-      rows: rows.rows.length,
-      unfinished: rows.rows.filter((r) => !isRuleRowComplete(r, byPath)).length,
-    };
-  };
-
   const commit = (next: RuleCondition) => {
     setCondition(next);
-    const after = tally(next);
+    const after = ruleTally(next, operands);
     const { written } = after;
-    const decision = commitDecision(tally(condition), after, src);
+    const decision = commitDecision(ruleTally(condition, operands), after, src);
     // `seededFrom` stays put on a hold, so the unfinished row survives the render.
     if (decision === "hold") return;
     seededFrom.current = { src: written, signature };

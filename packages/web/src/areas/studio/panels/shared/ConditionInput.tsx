@@ -135,12 +135,12 @@ interface Props {
  * that does not parse draws a notice in place of the rows and the sentence,
  * and opens the Developer view.
  *
- * `onChange` fires on an authoring action that changes what the rows write, on
- * the removal of the last contributing row, on an edit of the CEL text, and on
- * the clear command. Mounting, reading, opening the Developer view and an
- * action that writes nothing new never call it, so a guard the author only
- * looks at stays byte for byte. That rule keeps the database from filling
- * with flattened conditions.
+ * `onChange` fires on an authoring action that changes what the rows write or
+ * that finishes a row, even with an equal text. It also fires on the removal
+ * of the last contributing row, on an edit of the CEL text, and on the clear
+ * command. Mounting, reading, opening the Developer view and any other action
+ * never call it, so a guard the author only looks at stays byte for byte. That
+ * rule keeps the database from filling with flattened conditions.
  */
 export function ConditionInput({
   value,

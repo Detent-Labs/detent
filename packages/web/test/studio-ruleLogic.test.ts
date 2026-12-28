@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { DraftField } from "../src/areas/studio/draft/fields.js";
-import type { CmpOp } from "../src/areas/studio/panels/shared/conditionLogic.js";
+import { commitDecision, keepLast, type CmpOp } from "../src/areas/studio/panels/shared/conditionLogic.js";
 import {
   buildRuleOperands,
   fieldValueOperandsFor,
@@ -9,6 +9,7 @@ import {
   newRuleRow,
   ruleOperandSignature,
   ruleSentence,
+  ruleTally,
   ruleValueOf,
   toRuleCel,
   type RuleCondition,
@@ -182,7 +183,7 @@ describe("ruleValueOf / toRuleCel", () => {
     expect(toRuleCel(condition, ops)).toBe('data.amount > 0.0 && data.note == "x"');
   });
 
-  it("skips an incomplete row, and no usable row yields undefined", () => {
+  it("leaves a never-finished row out, and no standing row yields undefined", () => {
     const half: RuleCondition = { rows: [{ kind: "cmp", operand: "data.amount", op: ">", value: { kind: "literal", value: undefined } }] };
     expect(toRuleCel(half, ops)).toBeUndefined();
     expect(toRuleCel({ rows: [] }, ops)).toBeUndefined();
@@ -218,6 +219,108 @@ describe("a rule round-trips through fromRuleCel and toRuleCel", () => {
     const ops = operandsFor(field("amount", "number"), [field("checked_amount", "number")]);
     const src = "data.amount >= data.checked_amount";
     expect(toRuleCel(fromRuleCel(src, ops)!, ops)).toBe(src);
+  });
+});
+
+/** The row with `value` as its literal, as `RuleBuilder.updateRow` stores it. */
+function give(row: RuleRow, value: string | undefined, operands: RuleOperand[]): RuleRow {
+  if (row.kind !== "cmp") throw new Error("not a comparison row");
+  const byPath = new Map(operands.map((o) => [o.path, o]));
+  return keepLast<RuleRow>(row, { ...row, value: { kind: "literal", value } }, (r) => isRuleRowComplete(r, byPath));
+}
+
+describe("an unfinished rule row keeps its last finished form", () => {
+  const ops = operandsFor(field("amount", "number"), [
+    field("note", "string"),
+    field("count", "number", { format: "integer" }),
+    field("checked_amount", "number"),
+  ]);
+  const byPath = new Map(ops.map((o) => [o.path, o]));
+  const BOTH = "data.amount > 5.0 && data.amount < 100.0";
+
+  /** What the input does with one action, from the rows before to the rows after. */
+  const decide = (before: RuleCondition, after: RuleCondition, stored: string | undefined) =>
+    commitDecision(ruleTally(before, ops), ruleTally(after, ops), stored);
+  const set = (condition: RuleCondition, index: number, value: string | undefined): RuleCondition => ({
+    rows: condition.rows.map((r, i) => (i === index ? give(r, value, ops) : r)),
+  });
+  const remove = (condition: RuleCondition, index: number): RuleCondition => ({ rows: condition.rows.filter((_, i) => i !== index) });
+  const anotherField = (condition: RuleCondition): RuleCondition => {
+    const row = condition.rows[0]!;
+    if (row.kind !== "cmp") throw new Error("not a comparison row");
+    const next: RuleRow = { ...row, value: { kind: "field", path: "" } };
+    return { rows: [keepLast<RuleRow>(row, next, (r) => isRuleRowComplete(r, byPath)), ...condition.rows.slice(1)] };
+  };
+
+  it("keeps the rule when one row picks another field", () => {
+    const read = fromRuleCel(BOTH, ops)!;
+    const next = anotherField(read);
+    expect(isRuleRowComplete(next.rows[0]!, byPath)).toBe(false);
+    expect(toRuleCel(next, ops)).toBe(BOTH);
+    expect(decide(read, next, BOTH)).toBe("hold");
+  });
+
+  it("keeps the unfinished row's comparison when the finished row goes", () => {
+    const before = anotherField(fromRuleCel(BOTH, ops)!);
+    const after = remove(before, 1);
+    expect(decide(before, after, BOTH)).toBe("write");
+    expect(toRuleCel(after, ops)).toBe("data.amount > 5.0");
+  });
+
+  it("clears the rule with its last row", () => {
+    const before = set(fromRuleCel("data.amount > 5.0", ops)!, 0, undefined);
+    expect(decide(before, remove(before, 0), "data.amount > 5.0")).toBe("clear");
+  });
+
+  it("leaves a row never finished out", () => {
+    const read = fromRuleCel("data.amount > 5.0", ops)!;
+    const added: RuleCondition = { rows: [...read.rows, newRuleRow(ops)] };
+    expect(toRuleCel(added, ops)).toBe("data.amount > 5.0");
+    expect(decide(read, added, "data.amount > 5.0")).toBe("hold");
+  });
+
+  it("repairs a literal when the author gives the same value again", () => {
+    const stored = "data.count == 5.0";
+    const read = fromRuleCel(stored, ops)!;
+    const emptied = set(read, 0, undefined);
+    expect(decide(read, emptied, stored)).toBe("hold");
+
+    const again = set(emptied, 0, "5");
+    expect(decide(emptied, again, stored)).toBe("write");
+    expect(toRuleCel(again, ops)).toBe("data.count == 5");
+  });
+
+  it("reads a text compared against an empty text as a raw row", () => {
+    const stored = 'data.note != "" && data.amount > 5.0';
+    const read = fromRuleCel(stored, ops)!;
+    expect(read.rows[0]).toEqual({ kind: "raw", src: 'data.note != ""' });
+    expect(toRuleCel(set(read, 1, "7"), ops)).toBe('(data.note != "") && data.amount > 7.0');
+    const after = remove(read, 0);
+    expect(decide(read, after, stored)).toBe("write");
+    expect(toRuleCel(after, ops)).toBe("data.amount > 5.0");
+  });
+
+  it("keeps a decimal on a whole-number field until the author replaces it", () => {
+    const stored = "data.count > 1.5 && data.amount > 5.0";
+    const read = fromRuleCel(stored, ops)!;
+    expect(read.rows[0]).toEqual({
+      kind: "cmp",
+      operand: "data.count",
+      op: ">",
+      value: { kind: "literal", value: 1.5 },
+      last: { kind: "raw", src: "data.count > 1.5" },
+    });
+    expect(isRuleRowComplete(read.rows[0]!, byPath)).toBe(false);
+    expect(toRuleCel(set(read, 1, "7"), ops)).toBe("(data.count > 1.5) && data.amount > 7.0");
+    expect(toRuleCel(set(read, 0, "2"), ops)).toBe("data.count > 2 && data.amount > 5.0");
+    const after = remove(read, 0);
+    expect(decide(read, after, stored)).toBe("write");
+    expect(toRuleCel(after, ops)).toBe("data.amount > 5.0");
+  });
+
+  it("asks the author to finish a first row", () => {
+    const added: RuleCondition = { rows: [newRuleRow(ops)] };
+    expect(ruleSentence(added, ops, undefined)).toBe("Finish a row to set the condition.");
   });
 });
 
@@ -322,9 +425,20 @@ describe("ruleSentence", () => {
     expect(ruleSentence({ rows: [] }, ops, "  ")).toBe("No rule yet: every answer passes.");
   });
 
-  it("holds the stored rule while the author finishes a row", () => {
+  it("says the rule stays while a row stands on its last finished form", () => {
+    const own = field("amount", "number", { label: { en: "Amount" } });
+    const only = operandsFor(own);
+    const stored = "data.amount > 5.0 && data.amount < 100.0";
+    const read = fromRuleCel(stored, only)!;
+    const c: RuleCondition = { rows: [give(read.rows[0]!, undefined, only), read.rows[1]!] };
+    expect(ruleSentence(c, only, stored)).toBe(
+      "Until you finish the row, the condition stays: this answer is greater than 5 and this answer is less than 100.",
+    );
+  });
+
+  it("asks for a finished row over a never-finished one, whatever is stored", () => {
     const c: RuleCondition = { rows: [cmp(">", { kind: "literal", value: undefined })] };
-    expect(ruleSentence(c, ops, "data.amount > 5.0")).toBe("Until you finish the row, the condition stays: this answer is greater than 5.");
+    expect(ruleSentence(c, ops, "data.amount > 5.0")).toBe("Finish a row to set the condition.");
   });
 
   it("asks for a finished row over an unfinished one with nothing stored", () => {

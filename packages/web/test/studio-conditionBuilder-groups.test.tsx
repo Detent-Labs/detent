@@ -11,6 +11,8 @@ import { describe, expect, it } from "bun:test";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ComparisonRow, ConditionBuilder, GroupRow } from "../src/areas/studio/panels/shared/ConditionBuilder.js";
+import { RuleBuilder } from "../src/areas/studio/panels/shared/RuleBuilder.js";
+import type { RuleCondition, RuleRow } from "../src/areas/studio/panels/shared/ruleLogic.js";
 import {
   newGroup,
   rowCount,
@@ -193,6 +195,16 @@ describe("an emptied value inside a group", () => {
     (values[1]!.props.onChange as (e: unknown) => void)({ target: { value: "" } });
     expect(next?.rows[1]).toEqual({ ...leaf("data.note", "==", undefined), last: note });
     expect(next?.rows[0]).toEqual(leaf("data.amount", ">", 1));
+  });
+});
+
+describe("another field on a rule row", () => {
+  it("keeps the finished row as the emitted row's last form", () => {
+    let next: RuleCondition | undefined;
+    const row: RuleRow = { kind: "cmp", operand: "data.amount", op: ">", value: { kind: "literal", value: 5 } };
+    const tree = RuleBuilder({ condition: { rows: [row] }, operands: ALL, onChange: (c) => (next = c) });
+    (find(tree, buttonReading("another field")).props.onClick as () => void)();
+    expect(next?.rows).toEqual([{ ...row, value: { kind: "field", path: "" }, last: row }]);
   });
 });
 

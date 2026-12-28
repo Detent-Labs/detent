@@ -14,10 +14,6 @@ import {
   type Tally,
 } from "../src/areas/studio/panels/shared/conditionLogic.js";
 
-/**
- * The write rule both condition inputs share. An unfinished row never reaches
- * the draft. Only the removal of a row can remove a stored source.
- */
 const AMOUNT: Operand = { path: "data.amount", label: "Amount", celType: "double", declaredType: "number" };
 const COUNT: Operand = { path: "data.count", label: "Count", celType: "int", declaredType: "number", format: "integer" };
 const STATUS: Operand = { path: "data.status", label: "Status", celType: "string" };
@@ -29,6 +25,10 @@ const side = (written: string | undefined, rows: number, unfinished = 0): Tally 
 const OVER = "data.amount > 1000.0";
 const BOTH = 'data.amount > 1000.0 && data.region == "EU"';
 
+/**
+ * The write rule both condition inputs share. An unfinished row never reaches
+ * the draft. Only the removal of a row can remove a stored source.
+ */
 describe("commitDecision", () => {
   const cases: {
     name: string;
@@ -160,7 +160,9 @@ describe("commitDecision over a group", () => {
   });
 
   it("holds the stored source while a new group has no finished row", () => {
-    expect(commitDecision(tally(none, operands), tally(grouped(undefined), operands), OVER)).toBe("hold");
+    const read = fromCel(OVER, operands)!;
+    const added: Condition = { ...read, rows: [...read.rows, ...grouped(undefined).rows] };
+    expect(commitDecision(tally(read, operands), tally(added, operands), OVER)).toBe("hold");
   });
 });
 

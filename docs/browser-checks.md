@@ -6474,30 +6474,6 @@ Press "Clear on <steps>".
 
 Pass: the row shows every "visible" box ticked. The command no longer shows.
 
-#### An unfinished edit keeps the stored condition (E2-6)
-
-Open a draft of `purchase_requisition` and the Steps tab. Select "Draft
-Requisition" and open its path "Submit for approval". Under "Only if", build
-one row: `Quantity`, `>` and `5`. Then pick `Unit Price` as that row's operand.
-
-Pass: the row turns dashed and shows its incomplete flag.
-
-Pass: the sentence under the rows reads "Until you finish the row, the
-condition stays: Quantity is greater than 5."
-
-Open another tab, then return to the Steps tab and the same path.
-
-Pass: the sentence still reads "Until you finish the row, the condition
-stays: Quantity is greater than 5."
-
-Repeat the edit once on a field with a rule. Open `Quantity` on the Fields tab.
-Open More. Under Validation's `rule`, build one row that compares this answer
-with `5`. Then pick another field as the row's operand.
-
-Pass: the row turns dashed and shows its incomplete flag.
-
-Pass: the readout under the rows still shows the rule from before the edit.
-
 #### An integer and a negative number read back as rows (E2-10)
 
 Open a draft of `it_offboarding`. In any path's "Only if", add a row on the

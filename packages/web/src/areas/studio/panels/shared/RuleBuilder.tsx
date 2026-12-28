@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { colors, fonts, space } from "form-ui/tokens.stylex";
 import { t } from "../../catalog.js";
-import { boolChoiceOf, boolValueOf, inputTypeFor, operatorsFor, type CmpOp } from "./conditionLogic";
+import { boolChoiceOf, boolValueOf, inputTypeFor, keepLast, operatorsFor, type CmpOp } from "./conditionLogic";
 import {
   fieldValueOperandsFor,
   isRuleRowComplete,
@@ -195,7 +195,8 @@ export function RuleBuilder({ condition, operands, onChange }: Props) {
   const byPath = new Map(operands.map((o) => [o.path, o]));
 
   const setRows = (rows: RuleRow[]) => onChange({ rows });
-  const updateRow = (index: number, next: RuleRow) => setRows(condition.rows.map((r, i) => (i === index ? next : r)));
+  const updateRow = (index: number, next: RuleRow) =>
+    setRows(condition.rows.map((r, i) => (i === index ? keepLast<RuleRow>(r, next, (row) => isRuleRowComplete(row, byPath)) : r)));
   const removeRow = (index: number) => setRows(condition.rows.filter((_, i) => i !== index));
   const addRow = () => setRows([...condition.rows, newRuleRow(operands)]);
 
