@@ -2210,7 +2210,11 @@ waits for an owner ruling or for the change it names.
 - **A group added to an empty builder reads back flat.** Its one finished row
   writes bare, so the next read shows a plain row.
 - **Each keystroke commits to the draft.** A value input writes through the
-  autosave on every key.
+  autosave on every key. So an author who deletes `1000` with Backspace writes
+  100, 10 and 1 on the way, and the row then holds `1`. Selecting the text and
+  deleting it holds `1000`. The draft text already behaved this way. Since
+  `keep-unfinished-condition-rows`, an unfinished row also keeps that last value
+  beside other rows.
 - **The × remove control wraps alone at 1280px and at 1024px.** It stands on
   a line of its own under the row's other controls.
 - **Row 0 has no gutter.** Its controls sit left of the later rows' controls,
@@ -2628,6 +2632,108 @@ this section.
 
   Upgrade entry: give the legend author's words, or retire the input with
   CALLS-1. Leave the open process out of the picker's list.
+
+## Open from keep-unfinished-condition-rows (needs its own OpenSpec change)
+
+The design check of `keep-unfinished-condition-rows` (2026-12-28) found the
+gaps below. A held row is an unfinished row whose earlier comparison still
+counts. UNFINISHED-4 to UNFINISHED-7 are older faults of the rule builder, and
+one follow-up change fits them. Short file names stand under
+`packages/web/src/areas/studio/panels/shared/`. The UNFINISHED tag is local to
+this section.
+
+- **UNFINISHED-1: a row's flag can read as "this row does not count", or ask for
+  the wrong thing.** A held row and a row never finished both show "Needs a ...
+  before it is written." (`ConditionBuilder.tsx:290`, `RuleBuilder.tsx:315`).
+  A `1.5` on a whole-number field shows in the input while the flag asks for a
+  value. In the rule builder, a row with an empty field picker asks for a value.
+  The condition builder uses `condition.incompleteField` there.
+
+  The change left the UI strings alone on purpose, as its proposal says. Open
+  for the owner: a second flag for a held row, such as "Needs a value. Until
+  then its earlier comparison counts." Risk (Medium): an author publishes and
+  believes that the held comparison is out.
+
+  Upgrade entry: `LeafItem` in `ConditionBuilder.tsx` and the flag in
+  `RuleBuilder.tsx`.
+
+- **UNFINISHED-2: the held sentence says that the condition stays while it
+  changes.** A finished row beside the held one, or a press on "and", changes
+  the condition at once. The sentence also says "the row" when several are
+  unfinished. The delta specs of the change fix this wording. Risk (Low): the
+  author doubts that the other edit counted.
+
+  Upgrade entry: `condition.sentence.held` in
+  `packages/web/src/i18n/catalogs/studio.ts`.
+
+- **UNFINISHED-3: a built row can read as "a hand-written rule".** A literal of
+  the wrong type keeps its raw text as the last form, and the sentence cannot
+  name it (decision D5 of the change's design). This happens after a field
+  changes from Text to Whole number. Risk (Low): the sentence hides the value,
+  and only the Developer view shows it.
+
+  Upgrade entry: print the stored literal in the clause, from
+  `unwritableRow` in `conditionLogic.ts`.
+
+- **UNFINISHED-4: two texts in a rule row are hard to read.** The word "and"
+  (`RuleBuilder.tsx:40`) and the pressed value switch (`:97`) measure 4.17:1 in
+  light and 4.46:1 in dark. Risk (Medium): both miss WCAG 1.4.3 (AA).
+
+  Upgrade entry: `colors.accentOnMuted` for the switch and slate for "and".
+
+- **UNFINISHED-5: a click on the rule's sentence adds a row or moves the
+  focus.** A `<label>` wraps the whole rule builder
+  (`FieldValidationEditor.tsx:82-85`). With no row, "+ Add row" also takes the
+  sentence into its accessible name. Risk (Medium): unwanted edits, and a
+  wrong name for a screen reader (WCAG 1.3.1 and 4.1.2).
+
+  Upgrade entry: a `<div>` for the `rule` key, as `PathsPanel.tsx` does for the
+  guard.
+
+- **UNFINISHED-6: "Remove row" in the rule drops the focus to the page body.**
+  `removeRow` (`RuleBuilder.tsx:200`) moves no focus. Risk (Medium): a keyboard
+  user starts again from the top (WCAG 2.4.3).
+
+  Upgrade entry: reuse `removeFocusIndex` from `ConditionBuilder.tsx`.
+
+- **UNFINISHED-7: the rule's field picker is named "(select a field)".** The
+  accessible name of the second picker repeats its empty option
+  (`RuleBuilder.tsx:300`). Risk (Low): a screen reader user cannot tell what
+  the picker chooses.
+
+  Upgrade entry: name it with `condition.valueField.label`.
+
+- **UNFINISHED-8: a screen reader hears neither the changed sentence nor the
+  flag.** Neither sentence stands in a live region (`ConditionInput.tsx:263`,
+  `RuleInput.tsx:145`). The rule's row list also has no description
+  (`RuleBuilder.tsx:217`). "The incomplete flag has no `aria-describedby` link"
+  above records the flag for the condition builder. No screen reader ran. Risk
+  (Medium): the user misses that the old comparison counts (WCAG 4.1.3 on a
+  strict reading).
+
+  Upgrade entry: describe the value control with the flag. Put the sentence in a
+  polite live region that waits for a typing pause.
+
+- **UNFINISHED-9: the page reads as finished while a row is unfinished.** The
+  Ways out header keeps its Done mark, the header bar says "Saved" and Checks
+  counts nothing. The mark does not read the rows (`panels/StepPage.tsx:579`
+  draws it). Risk (Low): the author leaves the dashed row behind.
+
+  Upgrade entry: leave out the Done mark while a row is unfinished.
+
+- **UNFINISHED-10: the rule prints `==` and `!=` where the condition builder
+  uses words.** See `RuleBuilder.tsx:267`. "Folding the rule builder onto the
+  condition builder" above covers the fold without naming this. Risk (Low): an
+  author must read operator signs.
+
+  Upgrade entry: that fold, or the condition builder's operator words.
+
+- **UNFINISHED-11: two sizes in the rule builder sit off the type ramp.**
+  `RuleBuilder.tsx:82` sets 0.8rem and `:107` sets 1.1rem. STEP-3 above names
+  only the condition builder's glyph. Risk (Low): type drifts outside the roles
+  `DESIGN.md` names.
+
+  Upgrade entry: use the roles of `DESIGN.md`.
 
 ## Refused simplifications (kept so the next sweep does not re-propose them)
 
