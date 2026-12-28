@@ -9,6 +9,7 @@ All builder paths below stand under `packages/web/src/areas/studio/panels/shared
 - [x] 1.3 Read the same form in the sentence's clauses. Print them behind `condition.sentence.held` while a row stands on `last`. Drop the second parse of the stored source. Rewrite the two `conditionSentence` tests that pass a stored source beside an incomplete row. Verify that the sentence matches the delta spec.
 - [x] 1.4 In `readLeaf`, apply the table of design D5. Test `data.note != ""`, an empty text in a list, `data.count > 1.5` on a whole number and `data.amount > "abc"`. Verify that each comparison survives a new value in the row beside it. Verify that a new value on the wrong-type rows replaces the stored text.
 - [x] 1.5 Test that `guardPhrase` and `readerSentence` name the raw row beside a readable one. Verify with `data.note != "" && data.amount > 5.0`.
+- [ ] 1.6 Test the sentences of a wrong-type row beside a readable one, in all three readers. Test that a sentence with a raw row ahead of a list row opens with a capital letter. Verify against the scenario "A literal of the wrong type does not hide its comparison".
 
 ## 2. The condition builder
 
@@ -35,6 +36,7 @@ All builder paths below stand under `packages/web/src/areas/studio/panels/shared
 
 - [ ] 4.1 Move the HOLD-1 entry word for word from `docs/decisions.md` to the end of `docs/decisions-archive.md`. Put it under a heading that names this change, with a short intro. The intro says that option B replaced the entry's suggestion. Remove the emptied section. Verify with `rg -n "HOLD-1" docs`.
 - [ ] 4.2 In `docs/decisions.md`, narrow the entry "A literal of the wrong type" to a literal the builder can convert. Verify that its example `data.d > 5` still reads as the entry says.
+- [ ] 4.3 In `docs/decisions.md`, record that `serializeAst` prints a double of 1e21 or more as `1e+21.0`, which does not parse. Verify the output with a short script.
 
 ## 5. Verification
 

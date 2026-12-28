@@ -167,6 +167,45 @@ condition's own operator SHALL flatten on either side.
 - **THEN** the written text carries the complete row with no parentheses
   around it
 
+### Requirement: A condition reads as a sentence outside the builder
+
+The studio SHALL read a stored condition as one sentence, for a place that
+lists conditions without a builder. The sentence SHALL join the rows' clauses as the builder's own sentence does, a group's clause included. It SHALL start with a capital letter, unless it opens on a value, and end with a period. A row
+the builder cannot read or write SHALL read as the catalog's phrase for it,
+never as CEL.
+
+Source that does not parse, and source with no row, SHALL read
+"A hand-written rule."
+
+#### Scenario: A guard reads in words
+
+- **WHEN** a guard reads `data.amount > 1000.0`
+- **AND** the field `amount` carries the label "Amount"
+- **THEN** its sentence reads "Amount is greater than 1,000."
+
+#### Scenario: Source that does not parse reads as a hand-written rule
+
+- **WHEN** a guard reads `data.amount >`
+- **THEN** its sentence reads "A hand-written rule."
+- **AND** the sentence has no `data.`
+
+#### Scenario: A field comparison reads in a Read by row
+
+- **WHEN** a guard reads `data.end_date > data.start_date` over the fields
+  "End date" and "Start date"
+- **THEN** the Read by row of either field reads "End date is after Start date."
+
+#### Scenario: A list guard keeps its value's case
+
+- **WHEN** a guard reads `"vip" in data.tags` and the choice `vip` carries the label "vip"
+- **THEN** its sentence reads "vip is one of Tags."
+
+#### Scenario: A literal of the wrong type does not hide its comparison
+
+- **WHEN** a guard reads `data.count > 1.5 && data.amount > 5.0`
+- **AND** the field `count` holds a whole number and `amount` carries the label "Amount"
+- **THEN** its sentence reads "A hand-written rule and Amount is greater than 5."
+
 ## ADDED Requirements
 
 ### Requirement: An unfinished row keeps its last finished form

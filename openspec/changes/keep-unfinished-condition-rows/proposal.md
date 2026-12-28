@@ -34,7 +34,7 @@ None.
 
 ### Modified Capabilities
 
-- `studio-condition-builder`: what an unfinished row contributes to the written expression, and what the sentence says meanwhile. Also which stored comparisons read as a raw row.
+- `studio-condition-builder`: what an unfinished row contributes to the written expression, and what the sentence says meanwhile. Also which stored comparisons read as a raw row. The sentence outside the builder names such a row too.
 - `studio-field-validation-form`: the same rules for a field's `rule` rows.
 - `studio-app`: what an unfinished row leaves alone in "Only ask this when".
 
