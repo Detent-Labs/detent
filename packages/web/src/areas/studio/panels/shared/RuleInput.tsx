@@ -8,8 +8,8 @@ import { useDraft } from "../../draft/store";
 import { t } from "../../catalog.js";
 import { ExpressionInput } from "./ExpressionInput";
 import { RuleBuilder } from "./RuleBuilder";
-import { commitDecision } from "./conditionLogic";
-import { buildRuleOperands, fromRuleCel, ruleOperandSignature, ruleSentence, toRuleCel, type RuleCondition } from "./ruleLogic";
+import { commitDecision, type Tally } from "./conditionLogic";
+import { buildRuleOperands, fromRuleCel, isRuleRowComplete, ruleOperandSignature, ruleSentence, toRuleCel, type RuleCondition } from "./ruleLogic";
 
 const styles = stylex.create({
   conditionInput: {
@@ -122,11 +122,21 @@ export function RuleInput({ field, value, onChange }: Props) {
     if (read === null) setDeveloperOpen(true);
   }
 
+  const tally = (rows: RuleCondition | null): Tally => {
+    if (!rows) return { written: undefined, rows: 0, unfinished: 0 };
+    const byPath = new Map(operands.map((o) => [o.path, o]));
+    return {
+      written: toRuleCel(rows, operands),
+      rows: rows.rows.length,
+      unfinished: rows.rows.filter((r) => !isRuleRowComplete(r, byPath)).length,
+    };
+  };
+
   const commit = (next: RuleCondition) => {
     setCondition(next);
-    const written = toRuleCel(next, operands);
-    const previous = condition ? toRuleCel(condition, operands) : undefined;
-    const decision = commitDecision(written, previous, condition?.rows.length ?? 0, next.rows.length, src);
+    const after = tally(next);
+    const { written } = after;
+    const decision = commitDecision(tally(condition), after, src);
     // `seededFrom` stays put on a hold, so the unfinished row survives the render.
     if (decision === "hold") return;
     seededFrom.current = { src: written, signature };

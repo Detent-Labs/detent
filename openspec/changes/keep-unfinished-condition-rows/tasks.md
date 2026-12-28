@@ -23,7 +23,7 @@ All builder paths below stand under `packages/web/src/areas/studio/panels/shared
 - [x] 2.3 In `ConditionBuilder.tsx`, run `keepLast` in `updateRow` and in the inner-row `onChange` of `GroupRow`. Verify the group's site in `studio-conditionBuilder-groups.test.tsx`: empty one value and read `last` from the emitted row.
 - [x] 2.4 Rewrite the comments that say the writer leaves an incomplete row out. They stand in `conditionLogic.ts`, `ConditionBuilder.tsx` and `ConditionInput.tsx`. Verify with `rg -n "leaves it out|deliberately omits|is skipped rather"` over the three files.
 - [x] 2.5 Run `bun run build`, then `bun run e2e`, in the devcontainer. Verify that the test from 2.1 passes.
-- [ ] 2.6 Give `commitDecision` the two tallies of design D3. Let the action that finishes a row write. Test each table line with the tallies a real caller passes. Test the two new scenarios of the changed requirement from the stored source to the decision.
+- [x] 2.6 Give `commitDecision` the two tallies of design D3. Let the action that finishes a row write. Test each table line with the tallies a real caller passes. Test the two new scenarios of the changed requirement from the stored source to the decision.
 
 ## 3. The rule builder
 

@@ -612,6 +612,27 @@ export function rowCount(condition: Condition): number {
   return condition.rows.reduce((n, r) => n + (r.kind === "group" ? 1 + r.rows.length : 1), 0);
 }
 
+/** One side of an authoring action, as `commitDecision` reads it: the text the
+ * rows write, the row count and the count of unfinished rows. */
+export interface Tally {
+  written: string | undefined;
+  rows: number;
+  unfinished: number;
+}
+
+/** A condition's tally. Source that does not parse has no rows. A group's rows
+ * count as unfinished one by one, never the group itself. */
+export function tally(condition: Condition | null, operands: Operand[]): Tally {
+  if (!condition) return { written: undefined, rows: 0, unfinished: 0 };
+  const byPath = new Map(operands.map((o) => [o.path, o]));
+  const leaves = condition.rows.flatMap((r) => (r.kind === "group" ? r.rows : [r]));
+  return {
+    written: toCel(condition, operands),
+    rows: rowCount(condition),
+    unfinished: leaves.filter((l) => !isComplete(l, byPath)).length,
+  };
+}
+
 /** A fresh comparison row on the first operand, with no value yet. */
 export function newLeaf(operands: Operand[]): Leaf {
   const first = operands[0];
@@ -695,26 +716,27 @@ export function toCel(condition: Condition, operands: Operand[]): string | undef
 }
 
 /**
- * What an authoring action does to the draft. `written` is the text `toCel` or
- * `toRuleCel` produced for the new rows, `stored` the source the draft holds.
+ * What an authoring action does to the draft. `before` and `after` are the
+ * tallies of the rows on each side of the action. Their `written` is the text
+ * `toCel` or `toRuleCel` produces. `stored` is the source the draft holds. An
+ * action finishes a row when the row count stays and the unfinished count
+ * drops.
  *
- * - `write`: a row contributes, so the draft takes the new text.
+ * - `write`: a row contributes, so the draft takes the new text. The text
+ *   differs from the earlier one, or the action finishes a row, or nothing is
+ *   stored. A finished row writes its own form, which repairs a stored literal
+ *   the operand's type does not take.
  * - `clear`: a row was removed, no row contributes and a source is stored. The
  *   author took the condition out.
- * - `hold`: the draft stays as it is. An action that writes the `previous`
- *   text over a stored source lands here, so that source keeps its own
+ * - `hold`: the draft stays as it is. Every other action that writes the
+ *   earlier text over a stored source lands here, so that source keeps its own
  *   characters. So does an unfinished row with nothing to write, and a removal
  *   on an empty site, which keeps the views of a divergent field intact.
  */
-export function commitDecision(
-  written: string | undefined,
-  previous: string | undefined,
-  oldRowCount: number,
-  newRowCount: number,
-  stored: string | undefined,
-): "write" | "clear" | "hold" {
-  if (written !== undefined) return written === previous && stored !== undefined ? "hold" : "write";
-  return newRowCount < oldRowCount && stored !== undefined ? "clear" : "hold";
+export function commitDecision(before: Tally, after: Tally, stored: string | undefined): "write" | "clear" | "hold" {
+  if (after.written === undefined) return after.rows < before.rows && stored !== undefined ? "clear" : "hold";
+  const finishes = after.rows === before.rows && after.unfinished < before.unfinished;
+  return after.written === before.written && !finishes && stored !== undefined ? "hold" : "write";
 }
 
 // --- the condition in words (studio-condition-builder) --------------------

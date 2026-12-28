@@ -13,8 +13,7 @@ import {
   conditionSentence,
   fromCel,
   operandSignature,
-  rowCount,
-  toCel,
+  tally,
   type Condition,
 } from "./conditionLogic";
 
@@ -209,9 +208,9 @@ export function ConditionInput({
 
   const commit = (next: Condition) => {
     setCondition(next);
-    const written = toCel(next, operands);
-    const previous = condition ? toCel(condition, operands) : undefined;
-    const decision = commitDecision(written, previous, condition ? rowCount(condition) : 0, rowCount(next), src);
+    const after = tally(next, operands);
+    const { written } = after;
+    const decision = commitDecision(tally(condition, operands), after, src);
     // `seededFrom` stays put on a hold, so the unfinished row survives the render.
     if (decision === "hold") return;
     seededFrom.current = { src: written, signature };
