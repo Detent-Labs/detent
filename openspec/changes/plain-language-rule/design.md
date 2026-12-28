@@ -68,41 +68,41 @@ person who reviews an article answers the checklist.
 ### D3: Ten questions
 
 The rule file carries these questions. Apply may shorten a question and keeps its
-meaning. A "yes" passes each question, so a note can name a failed one.
+meaning. A "yes" passes each question, so a note can name a failed one. The trial
+of tasks 3.3 and 3.4 settled the wording.
 
 | Principle | Question |
 |---|---|
-| Relevant | 1. Does the text serve one named reader? Pick an audience from `PRODUCT.md`, the contributor, or the integrator who calls the API. |
+| Relevant | 1. Does each section serve one reader you can name? Pick an audience from `PRODUCT.md`, the contributor, or the integrator who calls the API. A runbook's reader is the operator, the person who runs the installation. |
 | Relevant | 2. Does the opening say what that reader can do with the text? |
-| Relevant | 3. Does each paragraph help with that task? A reason the reader needs to act safely stays. Other reasoning goes to `docs/decisions.md`, or to `docs/decisions-archive.md` once the decision has shipped. |
-| Findable | 4. Do the headings alone lead the reader to the answer? |
-| Findable | 5. Does the common case come first? A warning or a precondition stands before the step it guards. Other exceptions follow in their own block. |
-| Understandable | 6. Does the reader know each term? The text explains a new term at its first use. |
-| Understandable | 7. Does an example or a table stand wherever it explains faster than prose? |
-| Understandable | 8. Does the tone respect the reader and blame nobody? German copy uses "Sie". |
-| Usable | 9. Can the reader act on it as written? Each command works, and each named control exists. |
-| Usable | 10. Has somebody apart from the writer tried it? A person counts most. A fresh agent with no other context is the fallback. An agent never runs a command against a live system. |
+| Relevant | 3. Does each paragraph help that reader do the task, stay safe or recover from a failure? Other reasoning goes to `docs/decisions.md`, or to `docs/decisions-archive.md` once the decision has shipped. |
+| Findable | 4. Do the headings alone show where each task or topic sits? |
+| Findable | 5. Does the common case come before its exceptions? Steps keep the order in which the reader does them. A warning or a precondition stands before the step it guards. |
+| Understandable | 6. Does the text explain each term this reader may not know, at its first use? |
+| Understandable | 7. Does an example or a table carry what prose makes hard to follow? |
+| Understandable | 8. Does the tone respect the reader and blame nobody? |
+| Usable | 9. Can the reader act on it as written? Check each command, path and named control against the tree. |
+| Usable | 10. Has somebody apart from the writer followed the text? A person counts most. A fresh agent that reads it with no other context is the fallback. An agent never runs a command against a live system. |
 
-A runbook's reader is the operator. The README, the runbooks and their specs already
-use that word for whoever runs the installation. No second name joins it.
+Question 1 names the operator because `PRODUCT.md` describes that audience by the
+admin area alone. The README, the runbooks and their specs already use the word for
+whoever runs the installation. No second name joins it.
 
-### D4: UI copy answers a subset
+### D4: UI copy answers five questions in its own form
 
-A label has no headings and no paragraphs. UI copy therefore answers questions 1,
-2, 6, 8 and 9. Two of them take another form there:
+A label has no headings and no paragraphs, and many people share one string. UI copy
+therefore answers five questions, each worded for a string:
 
-- Question 2: does the string name the action or the state the reader needs?
-- Question 6: does the string use the glossary's word for its area?
+| Question | Form for a string |
+|---|---|
+| 1 | Does the string fit everyone who sees it? |
+| 2 | Does it name the action or the state the reader needs? |
+| 6 | Does it use the glossary's word? A studio string prints the author's word, never the contract word. |
+| 8 | Does the tone respect the reader? German uses "Sie". Where a catalog ships both languages, both carry the same meaning and read as native text. |
+| 9 | Does each named control exist? Does a failure message say what happened, and the next step where one exists? |
 
-Two points join them:
-
-- A failure message says what happened. It says what to do next where a next step
-  exists.
-- Where a catalog ships both languages, English and German carry the same meaning.
-  Each reads as native text. The studio catalog stays English only.
-
-Length, layout and key rules stay in `design-language.md`. The new file points
-there and copies nothing.
+The studio catalog stays English only. Length, layout and key rules stay in
+`design-language.md`. The new file points there and copies nothing.
 
 ### D5: Live specs, fixed terms and antislop win
 
