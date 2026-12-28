@@ -1,0 +1,127 @@
+# Design
+
+## Context
+
+See `proposal.md` for the reason. This part names the code that decides today.
+
+Both builders hold their rows as local state. The draft holds CEL text alone. On each action `ConditionInput.commit` and `RuleInput.commit` do three things:
+
+1. They store the new rows.
+2. They write the rows with `toCel` or `toRuleCel`, which skip each unfinished row.
+3. They ask `commitDecision` whether to write, clear or hold.
+
+A hold happens only when no row at all is complete. With one complete row left, the text without the others goes to the draft. The draft then saves itself.
+
+A replay over the real functions gave these results on 2026-12-28. The stored guard is `data.amount > 1000.0 && data.region == "EU"`, unless the row names another.
+
+| Action | Written today | Expected |
+|---|---|---|
+| Pick another field for the first row | `data.region == "EU"` | no write |
+| Then remove the second row | nothing, the guard goes away | `data.amount > 1000.0` |
+| Give the amount another value in `data.note != "" && data.amount > 5.0` | the amount alone | both comparisons |
+| Empty one value inside a group | the group without that row | no write |
+
+The rule builder gives the same results.
+
+Two live rules limit the design, and both stay. An unfinished state never reaches the draft. A removal is the only row action that deletes a condition.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- An unfinished row never takes a stored comparison out of the condition.
+- Work on one row counts at once, whatever state the other rows are in.
+- Both builders follow one rule through shared helpers.
+
+**Non-Goals:**
+
+- Fewer writes per keystroke. Backspace takes the value `1000` through `100`, `10` and `1`. The last finished form is then `1`. `docs/decisions.md` records that each keystroke commits. The sentence shows the value that stands.
+- A comparison row for "is empty". Such a comparison reads as a hand-written rule here.
+- Literals of the wrong type that the builder can convert, such as `data.note == 5`. They read as finished rows today and still do.
+- Unfinished rows that survive a reload. They stay local state.
+- A publish check on unfinished rows. The condition that publishes is the one the sentence prints.
+- One component for both builders.
+
+## Decisions
+
+### D1: Each row keeps its last finished form
+
+A row gets an optional `last`, which holds a complete comparison or raw text. A pure helper `keepLast(prev, next, complete)` runs where a row changes:
+
+| Previous row | New row | `last` on the new row |
+|---|---|---|
+| any | complete | none |
+| complete | incomplete | the previous row |
+| incomplete | incomplete | the previous row's `last` |
+
+A second helper returns the form a row stands on. That is the row itself when complete, else its `last`, else none. The writers `toCel` and `toRuleCel` read that form, and so do the sentences. The test `isComplete` stays as it is. The dashed border and the flag therefore still mark the row.
+
+This change had three options:
+
+| Option | For | Against |
+|---|---|---|
+| A: hold the whole condition while any row is incomplete | Little code. The HOLD-1 entry suggests it | The draft does not save work on the other rows. An author who leaves loses it without a word |
+| **B: keep each row's last finished form** | Each complete row counts at once | One more row key and two helpers |
+| C: write as today and stop the publish | Smallest change | The draft already lost the comparison. A reload shows the shorter condition |
+
+Option B is the choice. The author meets the same controls as today, with no new dialog or button. Option A also makes a removal do nothing while another row is incomplete. That contradicts the live rule for removals.
+
+### D2: The helpers live in `conditionLogic.ts` and take the completeness test
+
+The two builders judge completeness with different functions, `isComplete` and `isRuleRowComplete`. The helpers take that function as an argument, so `ruleLogic.ts` imports them without a copy.
+
+Three call sites run `keepLast`:
+
+- `updateRow` in `ConditionBuilder`
+- the inner-row `onChange` in `GroupRow`
+- `updateRow` in `RuleBuilder`
+
+A removal drops the row together with its `last`, so it does not need an extra step.
+
+### D3: The write decision compares old and new text
+
+`commitDecision` gets the text the rows wrote before the action. When the new text equals it and the draft holds a source, the answer is `hold`. The stored text then stays character for character.
+
+Take an incomplete row beside `data.status == 'failed'`. Without this rule, the builder would write the same condition in its own quotes. The spec allows that rewrite only when a row gets a new value.
+
+`clear` stays tied to a removal. It now needs that no row with a finished form remains.
+
+### D4: The sentence reads the standing rows
+
+While any row stands on `last`, the sentence prints the standing clauses behind the existing string `condition.sentence.held`. That string covers one row and several. A row never finished stays silent, as today.
+
+Both sentence functions parse the stored source again today, to find the words to hold. The rows now carry those words, so that branch goes.
+
+### D5: A comparison the builder cannot write reads as a raw row
+
+`fromCel` and `fromRuleCel` return a comparison row only when it is complete. Otherwise the fragment becomes a raw row with its own text. This covers an empty text, a decimal on an integer field and a text on a number field.
+
+The alternative was to keep the comparison row and give it a `last` holding the raw text. That row would open with a dashed border and ask for a value, although the author did nothing wrong. A raw row states the truth: the Developer view holds its text.
+
+The sentences outside the builder gain from this too. Today the Map reads `data.note != "" && data.amount > 5.0` as "Only if Amount is greater than 5" and hides the first half. It then reads "a hand-written rule and Amount is greater than 5".
+
+### D6: The proof is a unit test per rule and one smoke flow
+
+The rules are pure functions, so `bun:test` covers them. No harness here can press a control in `ConditionBuilder`, which holds hooks. A unit test therefore misses a call site that forgets `keepLast`.
+
+The HOLD-1 entry records the fault, at `docs/decisions.md` line 1349 in commit `0d41d07b`. That meets the condition of `development-toolchain` for a smoke flow. The flow replaces the E2-6 checklist entry, whose steps it covers. Two other checklist entries keep the look of the dashed row.
+
+The layout stays, so this change skips the `/impeccable shape` pass. The critique and the audit run in the verification group.
+
+## Risks / Trade-offs
+
+- **The controls and the condition differ for a while.** → The border, the flag and the sentence say so. The row shows the new field while the guard still tests the old one. The single-row case already works this way.
+- **An author may publish with an incomplete row.** → The sentence prints the condition that publishes. Today that condition is shorter, and the screen never names the comparison it lost.
+- **An emptied raw rule row keeps its last text.** → The author removes the row to take it out. Backspace can leave a fragment as that text. The live check names a fragment that does not type-check.
+- **More stored comparisons show as "A hand-written rule".** → Their controls were never able to write them back. The text stays reachable in the Developer view.
+- **A forgotten call site brings the fault back.** → The smoke flow drives both builders over a real page.
+
+## Migration Plan
+
+No stored data changes shape, and `definitionHash` stays the same. A deploy replaces the web build. A rollback restores the old build, and every draft stays readable.
+
+A draft that lost a comparison before this change stays as it is. The studio cannot tell such a guard from an intended one.
+
+## Open Questions
+
+None.
