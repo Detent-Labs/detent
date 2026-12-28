@@ -26,11 +26,12 @@ with its paths.
 ### Requirement: A change answers the checklist for the text it touches
 
 A change that adds or rewrites covered text SHALL answer each question that
-applies, before its review. For a generated article under `docs/articles/`, the
-person who reviews it SHALL answer instead. The change's `tasks.md` SHALL name
-every question the text still fails. A change with no `tasks.md` SHALL name them
-in its commit body. Where question 10 applies, the note SHALL say who tried the
-text: a person, an agent or nobody. No gate enforces this duty.
+applies, before somebody reviews that text. For a generated article under
+`docs/articles/`, the person who reviews it SHALL answer instead. The change's
+`tasks.md` SHALL name every question the text still fails, or say that none
+does. A change with no `tasks.md` SHALL name them in its commit body. Where
+question 10 applies, the note SHALL say who tried the text: a person, an agent
+or nobody. No gate enforces this duty.
 
 #### Scenario: A new runbook section
 
@@ -51,10 +52,10 @@ text: a person, an agent or nobody. No gate enforces this duty.
 
 ### Requirement: Live specs and fixed terms win over the checklist
 
-A requirement under `openspec/specs/` that fixes or limits a text's wording SHALL
-win over every question. A term that `CLAUDE.md` or `.claude/rules/ui-glossary.md`
-fixes SHALL stay where a familiar word exists. A question the text cannot meet for
-one of these reasons SHALL NOT count as failed.
+A requirement under `openspec/specs/` on a text's content or wording SHALL win
+over every question. A term that `CLAUDE.md` or `.claude/rules/ui-glossary.md`
+fixes SHALL stay where a familiar word exists. A question the text cannot meet
+for one of these reasons SHALL NOT count as failed.
 
 #### Scenario: A live requirement keeps a message generic
 
@@ -77,7 +78,8 @@ one of these reasons SHALL NOT count as failed.
 #### Scenario: A studio string names a contract concept
 
 - **WHEN** a studio string names a concept the glossary's vocabulary table lists
-- **THEN** the string prints the author's word and not the contract word
+- **THEN** the string prints the author's word
+- **AND** the contract word stands only in a Developer view
 
 ### Requirement: The checklist claims no conformity to ISO 24495-1
 

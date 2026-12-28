@@ -18,24 +18,24 @@ A small rewrite answers only the questions it could affect. For a generated
 article under `docs/articles/`, its reviewer answers. No gate checks this.
 
 Leave a note in the change's `tasks.md`, or in the commit body if there is none.
-It names every question the text still fails. Where question 10 applies, the note
-says who tried the text: a person, an agent or nobody.
+It names every question the text still fails, or says that none does. Where
+question 10 applies, the note says who tried it: a person, an agent or nobody.
 
 ## What ranks above the checklist
 
-1. A live requirement under `openspec/specs/` that fixes or limits wording.
+1. A live requirement under `openspec/specs/` on a text's content or wording.
 2. A term that `CLAUDE.md` or `.claude/rules/ui-glossary.md` fixes, even where a
    familiar word exists. A document explains it at its first use.
 3. Antislop for Markdown outside `docs/articles/`. No answer excuses a finding.
 
-A "yes" passes each question. One that rank 1 or 2 blocks counts as passed.
+A "yes" passes a question. A question that rank 1 or 2 blocks counts as passed.
 
 ## The questions
 
 ### Relevant
 1. Does each section serve one reader you can name? Pick an audience from
    `PRODUCT.md`, the contributor, or the integrator who calls the API. A
-   runbook's reader is the operator, the person who runs the installation.
+   runbook's usual reader is the operator, the person who runs the installation.
 2. Does the opening say what that reader can do with the text?
 3. Does each paragraph help that reader do the task, stay safe or recover from a
    failure? Other reasoning goes to `docs/decisions.md`
@@ -62,10 +62,10 @@ A "yes" passes each question. One that rank 1 or 2 blocks counts as passed.
 
 UI copy answers five questions only, each in this form:
 
-- Question 1: does the string fit everyone who sees it?
+- Question 1: does the string suit everyone who sees it?
 - Question 2: does it name the action or the state the reader needs?
 - Question 6: does it use the glossary's word? A studio string prints the
-  author's word, never the contract word.
+  author's word. The contract word stands only in a Developer view.
 - Question 8: does the tone respect the reader? German uses "Sie". Where a catalog
   ships both languages, both carry one meaning and read as native text.
 - Question 9: does each named control exist? Does a failure message say what

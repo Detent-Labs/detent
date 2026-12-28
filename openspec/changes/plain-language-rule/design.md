@@ -73,7 +73,7 @@ of tasks 3.3 and 3.4 settled the wording.
 
 | Principle | Question |
 |---|---|
-| Relevant | 1. Does each section serve one reader you can name? Pick an audience from `PRODUCT.md`, the contributor, or the integrator who calls the API. A runbook's reader is the operator, the person who runs the installation. |
+| Relevant | 1. Does each section serve one reader you can name? Pick an audience from `PRODUCT.md`, the contributor, or the integrator who calls the API. A runbook's usual reader is the operator, the person who runs the installation. |
 | Relevant | 2. Does the opening say what that reader can do with the text? |
 | Relevant | 3. Does each paragraph help that reader do the task, stay safe or recover from a failure? Other reasoning goes to `docs/decisions.md`, or to `docs/decisions-archive.md` once the decision has shipped. |
 | Findable | 4. Do the headings alone show where each task or topic sits? |
@@ -95,9 +95,9 @@ therefore answers five questions, each worded for a string:
 
 | Question | Form for a string |
 |---|---|
-| 1 | Does the string fit everyone who sees it? |
+| 1 | Does the string suit everyone who sees it? |
 | 2 | Does it name the action or the state the reader needs? |
-| 6 | Does it use the glossary's word? A studio string prints the author's word, never the contract word. |
+| 6 | Does it use the glossary's word? A studio string prints the author's word. The contract word stands only in a Developer view. |
 | 8 | Does the tone respect the reader? German uses "Sie". Where a catalog ships both languages, both carry the same meaning and read as native text. |
 | 9 | Does each named control exist? Does a failure message say what happened, and the next step where one exists? |
 
