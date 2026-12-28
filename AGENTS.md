@@ -21,6 +21,7 @@ editing or designing in these areas:
 | [`.claude/rules/authoring-invariants.md`](./.claude/rules/authoring-invariants.md) | `src/schema/**`, `src/engine/**`, `src/cel/**`, `packages/web/src/areas/studio/**`, `openspec/**`, `examples/**`, `docs/authoring-guide.md`, `src/validate.ts` |
 | [`.claude/rules/design-language.md`](./.claude/rules/design-language.md) | `packages/web/**`, `packages/form-ui/**`, `DESIGN.md` |
 | [`.claude/rules/ui-glossary.md`](./.claude/rules/ui-glossary.md) | `packages/web/**`, `packages/form-ui/**`, `openspec/**`, `docs/browser-checks.md`, `DESIGN.md` |
+| [`.claude/rules/plain-language.md`](./.claude/rules/plain-language.md) | `/README.md`, `docs/authoring-guide.md`, `docs/runbooks/**`, `docs/articles/**`, `packages/web/src/i18n/catalogs/**`, `packages/form-ui/src/issue-messages.ts`, `packages/form-ui/src/locale.ts` |
 
 ## Skills and Hooks Outside Claude Code
 

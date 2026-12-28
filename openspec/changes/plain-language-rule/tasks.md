@@ -2,16 +2,16 @@
 
 ## 1. The rule file
 
-- [ ] 1.1 Create `.claude/rules/plain-language.md` with the D2 `paths:` list; `git ls-files` finds a file per entry except `docs/articles/**` (drop the leading slash of `/README.md` for this check)
-- [ ] 1.2 Write the ten questions from D3, grouped by principle, with the "yes" rule above them; a count finds ten
-- [ ] 1.3 Add the UI copy subset from D4, with a pointer to "Labels and locales" in `design-language.md`
-- [ ] 1.4 Add the ranking from D5, the note's home from D6 and D7's orientation; `rg` finds `openspec/specs/`, `tasks.md` and "conformity"
-- [ ] 1.5 Run `antislop check` on the file; it exits 0 and the file has at most 80 lines
+- [x] 1.1 Create `.claude/rules/plain-language.md` with the D2 `paths:` list; `git ls-files` finds a file per entry except `docs/articles/**` (drop the leading slash of `/README.md` for this check)
+- [x] 1.2 Write the ten questions from D3, grouped by principle, with the "yes" rule above them; a count finds ten
+- [x] 1.3 Add the UI copy subset from D4, with a pointer to "Labels and locales" in `design-language.md`
+- [x] 1.4 Add the ranking from D5, the note's home from D6 and D7's orientation; `rg` finds `openspec/specs/`, `tasks.md` and "conformity"
+- [x] 1.5 Run `antislop check` on the file; it exits 0 and the file has at most 80 lines
 
 ## 2. The pointers
 
-- [ ] 2.1 Name `plain-language.md` in the `.claude/rules/` entry of `CLAUDE.md`; `antislop check` reports no new finding
-- [ ] 2.2 Add a row with its `paths:` list to the rule table in `AGENTS.md`; `antislop check` reports no new finding
+- [x] 2.1 Name `plain-language.md` in the `.claude/rules/` entry of `CLAUDE.md`; `antislop check` reports no new finding
+- [x] 2.2 Add a row with its `paths:` list to the rule table in `AGENTS.md`; `antislop check` reports no new finding
 
 ## 3. Trial
 
