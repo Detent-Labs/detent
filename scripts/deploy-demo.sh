@@ -72,7 +72,8 @@ esac
 ssh "$target" '/usr/libexec/podman/quadlet -dryrun -user >/dev/null'
 ssh "$target" podman pull docker.io/library/postgres:18 docker.io/library/caddy:2
 
-# The container units bind to the pod, but starting the pod starts none of them.
+# Quadlet's pod unit has a Wants= on each container, so the pod alone would start them.
+# systemctl ignores a failed Wants=. Naming each container makes its failed start abort the deploy.
 ssh "$target" 'systemctl --user daemon-reload && systemctl --user restart detent-demo-pod.service detent-db.service detent-engine.service detent-caddy.service'
 
 if [ "$seed" = yes ]; then
