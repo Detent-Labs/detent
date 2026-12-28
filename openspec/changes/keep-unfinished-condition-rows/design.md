@@ -76,11 +76,13 @@ Three call sites run `keepLast`:
 - the inner-row `onChange` in `GroupRow`
 - `updateRow` in `RuleBuilder`
 
+`keepLast` runs on leaves only. `updateRow` stores a group as it comes, because `GroupRow` already ran the helper on the inner row. A group contributes when one of its leaves has a standing form.
+
 A removal drops the row together with its `last`, so it does not need an extra step.
 
 ### D3: The write decision compares old and new text
 
-`commitDecision` gets the text the rows wrote before the action. When the new text equals it and the draft holds a source, the answer is `hold`. The stored text then stays character for character.
+`commitDecision` gets the text the rows wrote before the action. When the rows write the same text as before and the draft holds a source, the answer is `hold`. The stored text then stays character for character. Two missing texts do not count as the same text.
 
 Take an incomplete row beside `data.status == 'failed'`. Without this rule, the builder would write the same condition in its own quotes. The spec allows that rewrite only when a row gets a new value.
 
@@ -90,19 +92,28 @@ Take an incomplete row beside `data.status == 'failed'`. Without this rule, the 
 
 While any row stands on `last`, the sentence prints the standing clauses behind the existing string `condition.sentence.held`. That string covers one row and several. A row never finished stays silent, as today.
 
-Both sentence functions parse the stored source again today, to find the words to hold. The rows now carry those words, so that branch goes.
+Both sentence functions parse the stored source again today, to find the words to hold. The rows now carry those words, so that branch goes. Both functions keep their three parameters. The stored source still decides whether an empty site says that it always matches.
 
-### D5: A comparison the builder cannot write reads as a raw row
+### D5: A stored comparison the builder cannot write keeps its text
 
-`fromCel` and `fromRuleCel` return a comparison row only when it is complete. Otherwise the fragment becomes a raw row with its own text. This covers an empty text, a decimal on an integer field and a text on a number field.
+Two kinds of stored comparison read as an incomplete row today. Each gets its own answer:
 
-The alternative was to keep the comparison row and give it a `last` holding the raw text. That row would open with a dashed border and ask for a value, although the author did nothing wrong. A raw row states the truth: the Developer view holds its text.
+| Stored comparison | Valid CEL | Reads as |
+|---|---|---|
+| A text or a list against an empty text, `data.note != ""` | yes | a raw row |
+| A literal of the wrong type, `data.count > 1.5` on a whole number | no | the row, with the raw text as its `last` |
+
+A row with a dashed border asks the author to act. That is right for the second kind, because the publish check rejects it. It often follows a kind change, and the author repairs it in place. It is wrong for the first kind, which is a valid condition.
+
+One rule for both was the alternative. Raw rows for both would take the controls away after a kind change. Comparison rows for both would flag a valid condition as unfinished.
 
 The sentences outside the builder gain from this too. Today the Map reads `data.note != "" && data.amount > 5.0` as "Only if Amount is greater than 5" and hides the first half. It then reads "a hand-written rule and Amount is greater than 5".
 
+The builder can convert some literals, such as the one in `data.amount > "5"`. That comparison still reads as a complete row.
+
 ### D6: The proof is a unit test per rule and one smoke flow
 
-The rules are pure functions, so `bun:test` covers them. No harness here can press a control in `ConditionBuilder`, which holds hooks. A unit test therefore misses a call site that forgets `keepLast`.
+The rules are pure functions, so `bun:test` covers them. The call sites in `GroupRow` and `RuleBuilder` get a unit test too, since neither holds a hook. The other three components hold hooks, and no harness here can press a control in them. A unit test therefore misses a fault in their wiring.
 
 The HOLD-1 entry records the fault, at `docs/decisions.md` line 1349 in commit `0d41d07b`. That meets the condition of `development-toolchain` for a smoke flow. The flow replaces the E2-6 checklist entry, whose steps it covers. Two other checklist entries keep the look of the dashed row.
 
@@ -113,7 +124,7 @@ The layout stays, so this change skips the `/impeccable shape` pass. The critiqu
 - **The controls and the condition differ for a while.** → The border, the flag and the sentence say so. The row shows the new field while the guard still tests the old one. The single-row case already works this way.
 - **An author may publish with an incomplete row.** → The sentence prints the condition that publishes. Today that condition is shorter, and the screen never names the comparison it lost.
 - **An emptied raw rule row keeps its last text.** → The author removes the row to take it out. Backspace can leave a fragment as that text. The live check names a fragment that does not type-check.
-- **More stored comparisons show as "A hand-written rule".** → Their controls were never able to write them back. The text stays reachable in the Developer view.
+- **A comparison against an empty text shows as "A hand-written rule".** → The Developer view still holds its text. Today the row asks for a value although the condition is valid. The rule builder shows such a row as a CEL input, as it does for every raw row.
 - **A forgotten call site brings the fault back.** → The smoke flow drives both builders over a real page.
 
 ## Migration Plan

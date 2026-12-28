@@ -39,7 +39,7 @@ nothing new SHALL leave the stored `rule` character for character.
 
 The sentence SHALL read the stored rule while a row stands on its last finished
 form. It SHALL say that the rule stays until the author finishes the row. It
-SHALL ask for a finished row where the author never finished one.
+SHALL ask for a finished row while rows stand and the author never finished one.
 
 #### Scenario: The sentence says the rule stays
 
@@ -56,12 +56,13 @@ SHALL ask for a finished row where the author never finished one.
 - **WHEN** a field has no `rule` and an author adds a row without a value
 - **THEN** the sentence reads "Finish a row to set the condition."
 
-### Requirement: A rule comparison the builder cannot write reads as a raw row
+### Requirement: The rule builder keeps a stored comparison it cannot write
 
-A stored rule may compare a field against a literal the builder cannot write
-back. Examples are an empty text, a decimal on an integer field and a text on a
-number field. The rule builder SHALL read that comparison as a raw row with its
-own text. The row then survives an edit beside it.
+A stored rule may compare a text field against an empty text. The rule builder
+SHALL read that comparison as a raw row with its own text. A stored literal may
+not fit the operand's type, such as a decimal on a whole-number field. The
+builder SHALL read that one as an incomplete row with its controls. The written
+rule SHALL keep either comparison until the author replaces or removes the row.
 
 #### Scenario: A rule against an empty text survives an edit beside it
 
@@ -69,3 +70,11 @@ own text. The row then survives an edit beside it.
 - **THEN** the builder shows a raw row holding `data.note != ""`
 - **AND** an author who gives the amount row the value `7` gets
   `(data.note != "") && data.amount > 7.0`
+
+#### Scenario: A decimal on a whole-number field stays until replaced
+
+- **WHEN** a rule reads `data.count > 1.5 && data.amount > 5.0` and "Count" is a
+  whole number
+- **THEN** the first row keeps its controls and stands marked incomplete
+- **AND** an author who gives the amount row the value `7` gets
+  `(data.count > 1.5) && data.amount > 7.0`

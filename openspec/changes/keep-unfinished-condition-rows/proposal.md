@@ -12,7 +12,7 @@ The author picks another field for the first row and has typed no value yet. The
 
 Removing the second row in that state deletes the whole guard, so the path always matches. The file `docs/decisions.md` records this gap as HOLD-1.
 
-A replay with the real functions found a second cause. A stored `data.note != ""` reads as an unfinished row, because the builder has no text for an empty value. Work on any other row then drops that comparison. The rule builder on a field has both faults.
+A replay with the real functions found a second cause. A stored `data.note != ""` reads as an unfinished row, because the builder cannot write an empty value. Work on any other row then drops that comparison. The rule builder on a field has both faults.
 
 ## What Changes
 
@@ -21,7 +21,8 @@ A replay with the real functions found a second cause. A stored `data.note != ""
 - Removing a row stays the one way to take its comparison out. The condition goes only when no row with a finished form remains.
 - The sentence says when a row stands on its last finished form. It uses the words it already has, "Until you finish the row, the condition stays".
 - An action that writes nothing new leaves the stored text byte for byte. Today an unfinished row can rewrite the author's quotes.
-- A stored comparison the builder cannot write back, such as `data.note != ""`, reads as a hand-written rule. It then survives work on the rows beside it.
+- A stored comparison against an empty text, such as `data.note != ""`, reads as a hand-written rule. It then survives work on the rows beside it.
+- A stored literal of the wrong type keeps its row and asks for a value, as today. A decimal on a whole-number field is one. The stored text now stays until the author types a value.
 
 The UI strings, the layout and the definition contract stay as they are. A draft that already lost a comparison does not get it back.
 
@@ -34,7 +35,8 @@ None.
 ### Modified Capabilities
 
 - `studio-condition-builder`: what an unfinished row contributes to the written expression, and what the sentence says meanwhile. Also which stored comparisons read as a raw row.
-- `studio-field-validation-form`: the same two rules for a field's `rule` rows.
+- `studio-field-validation-form`: the same rules for a field's `rule` rows.
+- `studio-app`: what an unfinished row leaves alone in "Only ask this when".
 
 ## Impact
 

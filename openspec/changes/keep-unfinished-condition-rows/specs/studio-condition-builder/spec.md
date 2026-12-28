@@ -55,9 +55,9 @@ boolean operand as an explicit comparison against `true`.
 <!-- Why: copied byte for byte from the live requirement. -->
 #### Scenario: A single-quoted literal is normalised on edit
 
-- **WHEN** an author edits a guard that reads `data.status == 'failed'`
-- **THEN** the written guard reads `data.status == "failed"`, with the same
-  meaning
+- **WHEN** a guard reads `data.status == 'failed'`
+- **AND** an author adds a finished row that reads "Amount is greater than 5"
+- **THEN** the guard reads `data.status == "failed" && data.amount > 5.0`
 
 <!-- antislop: allow passive-voice -->
 <!-- Why: copied byte for byte from the live requirement. -->
@@ -69,9 +69,9 @@ row visible and marked incomplete, and leave its unfinished state unwritten. A
 group with no complete row counts as incomplete too, and takes the same dashed
 border. The builder SHALL never emit a fragment that fails to parse.
 
-A row contributes when it is complete or has a last finished form. When none contributes, the builder SHALL write nothing. Only a row's removal can remove the stored expression. That holds inside a group too. With no contributing row left it SHALL remove the condition, the same as clearing the text input. A removal at a site whose draft has no condition SHALL leave the draft as it was.
+A row contributes when it is complete or has a last finished form. When none contributes, the builder SHALL write nothing. Only a row's removal can remove the stored expression. That holds inside a group too. With no contributing row left it SHALL do so, the same as clearing the text input. A removal at a site whose draft has no condition SHALL leave the draft as it was.
 
-While a row stands on its last finished form, the sentence SHALL read the stored condition. It SHALL say that this stays until the author finishes the row. It SHALL ask for a finished row where no row contributes.
+While a row stands on its last finished form, the sentence SHALL read the stored condition. It SHALL say that this stays until the author finishes the row. It SHALL ask for a finished row while rows stand and none contributes.
 
 #### Scenario: A half-filled row does not reach the draft
 
@@ -179,6 +179,7 @@ complete SHALL stay out. The form ends when the builder re-reads the source.
 #### Scenario: An unfinished row keeps its comparison beside a finished one
 
 - **WHEN** a guard reads `data.amount > 1000.0 && data.region == "EU"`
+- **AND** `region` offers the options "EU" and "US" under those labels
 - **AND** an author picks the field "Note" for the first row, which leaves the
   row without a value
 - **THEN** the first row stays visible and marked incomplete
@@ -242,21 +243,38 @@ character for character.
 - **AND** an author gives the amount row the value `7`
 - **THEN** the guard reads `data.status == "failed" && data.amount > 7.0`
 
-### Requirement: A comparison the builder cannot write back reads as a raw row
+### Requirement: A comparison against an empty text reads as a raw row
 
-A stored comparison may hold a literal the builder has no text for. Examples are
-an empty text, a decimal on an integer field and a text on a number field. The
-builder SHALL read that comparison as a raw row with its own text. The row then
-survives an edit beside it.
+A stored condition may compare a text or a list against an empty text. The
+builder writes no empty value. It SHALL read that comparison as a raw row with
+its own text. The row then survives an edit beside it.
 
 #### Scenario: A comparison with an empty text survives an edit beside it
 
 - **WHEN** a guard reads `data.note != "" && data.amount > 5.0`
 - **THEN** the builder shows a raw row and a comparison row for the amount
+- **AND** neither row has the incomplete mark
 - **AND** an author who gives the amount row the value `7` gets
   `(data.note != "") && data.amount > 7.0`
 
-#### Scenario: A decimal on an integer field reads as a raw row
+### Requirement: A literal of the wrong type stays until the author replaces it
 
-- **WHEN** a guard reads `data.count > 1.5` on an integer field
-- **THEN** the builder shows one raw row with that text
+A stored comparison may hold a literal that the operand's type does not take.
+Examples are a decimal on a whole-number field and a word on a number field. The
+builder SHALL read it as an incomplete comparison row with its controls. The
+written expression SHALL keep the stored comparison until the author finishes
+or removes the row.
+
+#### Scenario: A field that becomes a whole number keeps its row
+
+- **WHEN** a guard reads `data.count > 1.5 && data.amount > 5.0`
+- **AND** an author makes the field "Count" a whole number
+- **THEN** the first row keeps its controls and stands marked incomplete
+- **AND** an author who gives the amount row the value `7` gets
+  `(data.count > 1.5) && data.amount > 7.0`
+
+#### Scenario: A new value replaces the wrong literal
+
+- **WHEN** that first row stands marked incomplete
+- **AND** an author gives it the value `2`
+- **THEN** the guard reads `data.count > 2 && data.amount > 5.0`
