@@ -8,7 +8,8 @@ A rule row the author has not finished SHALL stay visible and marked
 incomplete. When the row was complete before, the written `rule` SHALL keep its
 last finished form. The author finishes or removes the row to replace that
 form. A row that was never complete SHALL stay out. An action that writes
-nothing new SHALL leave the stored `rule` character for character.
+nothing new SHALL leave the stored `rule` character for character. An action
+that finishes a row SHALL write the builder's own form.
 
 #### Scenario: Another field in one row keeps the rule
 
@@ -34,6 +35,12 @@ nothing new SHALL leave the stored `rule` character for character.
 
 - **WHEN** an author adds a row to a stored rule and enters no value
 - **THEN** the stored rule stays as it was
+
+#### Scenario: The same value again repairs a literal
+
+- **WHEN** a rule reads `data.count == 5.0` and "Count" is a whole number
+- **AND** an author empties the value and gives it `5` again
+- **THEN** the stored rule reads `data.count == 5`
 
 ### Requirement: The rule sentence names a rule that waits on a row
 
@@ -63,6 +70,12 @@ SHALL read that comparison as a raw row with its own text. A stored literal may
 not fit the operand's type, such as a decimal on a whole-number field. The
 builder SHALL read that one as an incomplete row with its controls. The written
 rule SHALL keep either comparison until the author replaces or removes the row.
+
+#### Scenario: Removing such a row takes its comparison out
+
+- **WHEN** a rule reads `data.note != "" && data.amount > 5.0`
+- **AND** an author removes the first row
+- **THEN** the stored rule reads `data.amount > 5.0`
 
 #### Scenario: A rule against an empty text survives an edit beside it
 

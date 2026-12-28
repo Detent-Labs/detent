@@ -86,6 +86,10 @@ A removal drops the row together with its `last`, so it does not need an extra s
 
 Take an incomplete row beside `data.status == 'failed'`. Without this rule, the builder would write the same condition in its own quotes. The spec allows that rewrite only when a row gets a new value.
 
+One action writes despite an equal text: the one that finishes a row. The reader `readLeaf` turns some wrong-type literals into the right type, as it does today. Take `data.count == 5.0` after a change from number to whole number. It reads as the finished row "5". Both texts of the comparison then show the corrected literal, and the draft still holds the wrong one. An author who empties the value and gives `5` again expects the repair.
+
+The new form is `commitDecision(before, after, stored)`, with one tally for each side of the action. A tally holds the written text, the row count and the count of unfinished rows. An action finishes a row when the row count stays and the unfinished count drops. Both inputs build their tallies from their own model.
+
 `clear` stays tied to a removal. It now needs that no row with a finished form remains.
 
 ### D4: The sentence reads the standing rows

@@ -23,11 +23,12 @@ All builder paths below stand under `packages/web/src/areas/studio/panels/shared
 - [x] 2.3 In `ConditionBuilder.tsx`, run `keepLast` in `updateRow` and in the inner-row `onChange` of `GroupRow`. Verify the group's site in `studio-conditionBuilder-groups.test.tsx`: empty one value and read `last` from the emitted row.
 - [x] 2.4 Rewrite the comments that say the writer leaves an incomplete row out. They stand in `conditionLogic.ts`, `ConditionBuilder.tsx` and `ConditionInput.tsx`. Verify with `rg -n "leaves it out|deliberately omits|is skipped rather"` over the three files.
 - [x] 2.5 Run `bun run build`, then `bun run e2e`, in the devcontainer. Verify that the test from 2.1 passes.
+- [ ] 2.6 Give `commitDecision` the two tallies of design D3. Let the action that finishes a row write. Test each table line with the tallies a real caller passes. Test the two new scenarios of the changed requirement from the stored source to the decision.
 
 ## 3. The rule builder
 
 - [ ] 3.1 Add a second test to `e2e/condition-rows.e2e.ts`. It types `data.serial != 'A' && data.serial != "B"` into the CEL input of the rule on "Serial Number". It switches the first row's value to another field, then removes the second row. It asserts the CEL input and the sentence the way 2.1 does. At the end it empties the rule. Verify that this test fails before task 3.3, on a fresh build.
-- [ ] 3.2 In `ruleLogic.ts`, apply 1.1 to 1.4 to `RuleRow`, `readRuleRow`, `toRuleCel` and `ruleSentence`. Import the helpers. Test each scenario of the delta spec in `studio-ruleLogic.test.ts`. Verify by rewriting the test "holds the stored rule while the author finishes a row".
+- [ ] 3.2 In `ruleLogic.ts`, apply 1.1 to 1.4 to `RuleRow`, `readRuleRow`, `toRuleCel` and `ruleSentence`. Import the helpers. Test each scenario of the delta spec in `studio-ruleLogic.test.ts`. Verify by rewriting the test "holds the stored rule while the author finishes a row". Test the removal of `data.note != ""` and of `data.count > 1.5` beside a finished row. Each removal writes.
 - [ ] 3.3 In `RuleBuilder.tsx`, run `keepLast` in `updateRow`. In `studio-conditionBuilder-groups.test.tsx`, call `RuleBuilder` as a function, press "another field" and read `last` from the emitted row. Verify that both tests of the flow pass after a fresh build.
 - [ ] 3.4 Rewrite the comments in `ruleLogic.ts` and `RuleInput.tsx` that say the writer omits the row. Verify with `rg -n "deliberately omits|row is skipped"` over both files.
 - [ ] 3.5 In `docs/browser-checks.md`, remove the second of the two E2-6 entries. The flow now covers its steps. Verify that the entries "Rule-row builder" and "Unfinished group" still name the dashed row.

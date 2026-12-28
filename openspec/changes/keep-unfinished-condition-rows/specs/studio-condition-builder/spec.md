@@ -270,6 +270,10 @@ An action may leave every comparison, group and joiner of the written
 expression as it was. The builder SHALL then keep the stored expression
 character for character.
 
+An action that finishes a row SHALL write the builder's own form. That holds
+for the value the row had before too. It repairs a stored literal whose type
+the operand no longer takes.
+
 #### Scenario: An unfinished edit leaves hand-written quotes alone
 
 - **WHEN** a guard reads `data.status == 'failed' && data.amount > 5.0`
@@ -281,6 +285,19 @@ character for character.
 - **WHEN** a guard reads `data.status == 'failed' && data.amount > 5.0`
 - **AND** an author gives the amount row the value `7`
 - **THEN** the guard reads `data.status == "failed" && data.amount > 7.0`
+
+#### Scenario: The same value again repairs a literal
+
+- **WHEN** a guard reads `data.count == 5.0` and an author makes the field
+  "Count" a whole number
+- **AND** the author empties the value and gives it `5` again
+- **THEN** the guard reads `data.count == 5`
+
+#### Scenario: Removing a row never finished leaves the text alone
+
+- **WHEN** a guard reads `data.status == 'failed'`
+- **AND** an author adds a row and removes it again without a value
+- **THEN** the stored `src` stands character for character
 
 ### Requirement: A comparison against an empty text reads as a raw row
 
