@@ -1479,6 +1479,20 @@ describe("a literal of the wrong type stays until the author replaces it", () =>
     expect(toCel(change(condition, { row: 0 }, give("2")), lastOps)).toBe("data.count > 2 && data.amount > 5.0");
   });
 
+  it("is named beside a readable row, in all three readers", () => {
+    const src = "data.count > 1.5 && data.amount > 5.0";
+    const condition = fromCel(src, lastOps)!;
+    expect(guardPhrase(src, lastOps)).toBe("a hand-written rule and Amount is greater than 5");
+    expect(readerSentence(src, lastOps)).toBe("A hand-written rule and Amount is greater than 5.");
+    expect(conditionSentence(condition, lastOps, src)).toBe(
+      "Until you finish the row, the condition stays: a hand-written rule and Amount is greater than 5.",
+    );
+  });
+
+  it("opens with a capital when the raw row stands ahead of a list row", () => {
+    expect(readerSentence('data.count > 1.5 && "vip" in data.tags', lastOps)).toMatch(/^A hand-written rule and /);
+  });
+
   it("reads alone as a hand-written rule", () => {
     expect(guardPhrase("data.count > 1.5", lastOps)).toBe(t("condition.handWrittenHolds"));
     expect(readerSentence("data.count > 1.5", lastOps)).toBe("A hand-written rule.");

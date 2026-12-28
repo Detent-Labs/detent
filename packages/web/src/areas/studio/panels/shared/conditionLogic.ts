@@ -701,17 +701,19 @@ export function toCel(condition: Condition, operands: Operand[]): string | undef
  * - `write`: a row contributes, so the draft takes the new text.
  * - `clear`: a row was removed, no row contributes and a source is stored. The
  *   author took the condition out.
- * - `hold`: the draft stays as it is. An unfinished row is an edit in progress,
- *   so it never deletes a stored source. Removing a row from an empty site
- *   also lands here, which keeps the views of a divergent field intact.
+ * - `hold`: the draft stays as it is. An action that writes the `previous`
+ *   text over a stored source lands here, so that source keeps its own
+ *   characters. So does an unfinished row with nothing to write, and a removal
+ *   on an empty site, which keeps the views of a divergent field intact.
  */
 export function commitDecision(
   written: string | undefined,
+  previous: string | undefined,
   oldRowCount: number,
   newRowCount: number,
   stored: string | undefined,
 ): "write" | "clear" | "hold" {
-  if (written !== undefined) return "write";
+  if (written !== undefined) return written === previous && stored !== undefined ? "hold" : "write";
   return newRowCount < oldRowCount && stored !== undefined ? "clear" : "hold";
 }
 

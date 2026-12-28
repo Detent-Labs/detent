@@ -9,20 +9,20 @@ All builder paths below stand under `packages/web/src/areas/studio/panels/shared
 - [x] 1.3 Read the same form in the sentence's clauses. Print them behind `condition.sentence.held` while a row stands on `last`. Drop the second parse of the stored source. Rewrite the two `conditionSentence` tests that pass a stored source beside an incomplete row. Verify that the sentence matches the delta spec.
 - [x] 1.4 In `readLeaf`, apply the table of design D5. Test `data.note != ""`, an empty text in a list, `data.count > 1.5` on a whole number and `data.amount > "abc"`. Verify that each comparison survives a new value in the row beside it. Verify that a new value on the wrong-type rows replaces the stored text.
 - [x] 1.5 Test that `guardPhrase` and `readerSentence` name the raw row beside a readable one. Verify with `data.note != "" && data.amount > 5.0`.
-- [ ] 1.6 Test the sentences of a wrong-type row beside a readable one, in all three readers. Test that a sentence with a raw row ahead of a list row opens with a capital letter. Verify against the scenario "A literal of the wrong type does not hide its comparison".
+- [x] 1.6 Test the sentences of a wrong-type row beside a readable one, in all three readers. Test that a sentence with a raw row ahead of a list row opens with a capital letter. Verify against the scenario "A literal of the wrong type does not hide its comparison".
 
 ## 2. The condition builder
 
-- [ ] 2.1 Add `e2e/condition-rows.e2e.ts` with one test over the draft "E2E writes", per the steps below. Name the HOLD-1 entry in the file header. Verify that the test fails before task 2.3. Run `bun run build` before each `bun run e2e`, because the suite serves the last build.
+- [x] 2.1 Add `e2e/condition-rows.e2e.ts` with one test over the draft "E2E writes", per the steps below. Name the HOLD-1 entry in the file header. Verify that the test fails before task 2.3. Run `bun run build` before each `bun run e2e`, because the suite serves the last build.
   1. Type `data.asset_tag == 'A' && data.serial == "B"` into a way out's CEL input. The single quotes prove that a held step rewrites nothing.
   2. Press "Compare with a field instead" on the first row. Assert the held sentence, also after a visit to another tab.
   3. Give the second row a new value, then remove that row.
   4. After each action, assert the value of the CEL input in the site's Developer view. It shows the draft's text at once. After the removal, wait for "Saved just now", reload the page and assert the input again.
   5. Empty the guard at the end.
-- [ ] 2.2 Give `commitDecision` the previously written text, per design D3. Pass it from `ConditionInput.tsx` and `RuleInput.tsx`. Extend the table in `studio-commitDecision.test.ts` with an equal text over a stored source and over none. Verify that a removal still clears, also over a blank stored source.
-- [ ] 2.3 In `ConditionBuilder.tsx`, run `keepLast` in `updateRow` and in the inner-row `onChange` of `GroupRow`. Verify the group's site in `studio-conditionBuilder-groups.test.tsx`: empty one value and read `last` from the emitted row.
-- [ ] 2.4 Rewrite the comments that say the writer leaves an incomplete row out. They stand in `conditionLogic.ts`, `ConditionBuilder.tsx` and `ConditionInput.tsx`. Verify with `rg -n "leaves it out|deliberately omits|is skipped rather"` over the three files.
-- [ ] 2.5 Run `bun run build`, then `bun run e2e`, in the devcontainer. Verify that the test from 2.1 passes.
+- [x] 2.2 Give `commitDecision` the previously written text, per design D3. Pass it from `ConditionInput.tsx` and `RuleInput.tsx`. Extend the table in `studio-commitDecision.test.ts` with an equal text over a stored source and over none. Verify that a removal still clears, also over a blank stored source.
+- [x] 2.3 In `ConditionBuilder.tsx`, run `keepLast` in `updateRow` and in the inner-row `onChange` of `GroupRow`. Verify the group's site in `studio-conditionBuilder-groups.test.tsx`: empty one value and read `last` from the emitted row.
+- [x] 2.4 Rewrite the comments that say the writer leaves an incomplete row out. They stand in `conditionLogic.ts`, `ConditionBuilder.tsx` and `ConditionInput.tsx`. Verify with `rg -n "leaves it out|deliberately omits|is skipped rather"` over the three files.
+- [x] 2.5 Run `bun run build`, then `bun run e2e`, in the devcontainer. Verify that the test from 2.1 passes.
 
 ## 3. The rule builder
 

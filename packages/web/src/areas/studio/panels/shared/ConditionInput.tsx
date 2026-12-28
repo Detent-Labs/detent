@@ -136,11 +136,11 @@ interface Props {
  * that does not parse draws a notice in place of the rows and the sentence,
  * and opens the Developer view.
  *
- * `onChange` fires on an authoring action that settles the condition: a
- * complete row, the removal of a row that takes a stored source with it, an
- * edit of the CEL text, or the clear command. Mounting, reading, opening the
- * Developer view and an unfinished row never write, so a guard the author only
- * looks at stays byte for byte — the rule that keeps the database from filling
+ * `onChange` fires on an authoring action that changes what the rows write, on
+ * the removal of the last contributing row, on an edit of the CEL text, and on
+ * the clear command. Mounting, reading, opening the Developer view and an
+ * action that writes nothing new never call it, so a guard the author only
+ * looks at stays byte for byte. That rule keeps the database from filling
  * with flattened conditions.
  */
 export function ConditionInput({
@@ -170,10 +170,10 @@ export function ConditionInput({
   /**
    * Builder state is local, and re-seeded only when what it was read FROM
    * changes: the source text, or the operand set that decides how the text
-   * reads. Without the first guard a half-filled row — which `toCel`
-   * deliberately omits — would vanish on the first re-render. Without the
-   * second, a guard read before its child process resolved would stay a raw
-   * row for the rest of the session.
+   * reads. Without the first guard a half-filled row, which the text does not
+   * hold, would vanish on the first re-render. Without the second, a guard
+   * read before its child process resolved would stay a raw row for the rest
+   * of the session.
    *
    * A write of the builder's own records itself here too, so it reads as
    * already-seeded rather than as an external change to re-read.
@@ -210,7 +210,8 @@ export function ConditionInput({
   const commit = (next: Condition) => {
     setCondition(next);
     const written = toCel(next, operands);
-    const decision = commitDecision(written, condition ? rowCount(condition) : 0, rowCount(next), src);
+    const previous = condition ? toCel(condition, operands) : undefined;
+    const decision = commitDecision(written, previous, condition ? rowCount(condition) : 0, rowCount(next), src);
     // `seededFrom` stays put on a hold, so the unfinished row survives the render.
     if (decision === "hold") return;
     seededFrom.current = { src: written, signature };

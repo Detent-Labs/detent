@@ -125,7 +125,8 @@ export function RuleInput({ field, value, onChange }: Props) {
   const commit = (next: RuleCondition) => {
     setCondition(next);
     const written = toRuleCel(next, operands);
-    const decision = commitDecision(written, condition?.rows.length ?? 0, next.rows.length, src);
+    const previous = condition ? toRuleCel(condition, operands) : undefined;
+    const decision = commitDecision(written, previous, condition?.rows.length ?? 0, next.rows.length, src);
     // `seededFrom` stays put on a hold, so the unfinished row survives the render.
     if (decision === "hold") return;
     seededFrom.current = { src: written, signature };

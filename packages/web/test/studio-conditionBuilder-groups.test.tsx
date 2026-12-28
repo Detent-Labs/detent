@@ -184,6 +184,18 @@ describe("the group's control", () => {
   });
 });
 
+describe("an emptied value inside a group", () => {
+  it("keeps the finished row as the emitted row's last form", () => {
+    let next: GroupRowModel | undefined;
+    const note = leaf("data.note", "==", "x");
+    const tree = groupRow(group("||", [leaf("data.amount", ">", 1), note]), (g) => (next = g));
+    const values = hosts(tree).filter(byLabel("value"));
+    (values[1]!.props.onChange as (e: unknown) => void)({ target: { value: "" } });
+    expect(next?.rows[1]).toEqual({ ...leaf("data.note", "==", undefined), last: note });
+    expect(next?.rows[0]).toEqual(leaf("data.amount", ">", 1));
+  });
+});
+
 describe("removing inside a group", () => {
   const two = group("||", [leaf("data.amount", ">", 1), leaf("data.note", "==", "x")]);
 

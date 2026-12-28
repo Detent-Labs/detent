@@ -9,6 +9,7 @@ describe("commitDecision", () => {
   const cases: {
     name: string;
     written: string | undefined;
+    previous?: string;
     oldCount: number;
     newCount: number;
     stored: string | undefined;
@@ -73,6 +74,7 @@ describe("commitDecision", () => {
     {
       name: "a complete row writes over a stored source",
       written: "data.amount > 2000.0",
+      previous: "data.amount > 1000.0",
       oldCount: 1,
       newCount: 1,
       stored: "data.amount > 1000.0",
@@ -81,16 +83,44 @@ describe("commitDecision", () => {
     {
       name: "removing a row writes when another complete row remains",
       written: "data.amount > 1000.0",
+      previous: "data.amount > 1000.0 && data.region == \"EU\"",
       oldCount: 2,
       newCount: 1,
       stored: "data.amount > 1000.0 && data.region == \"EU\"",
       expected: "write",
     },
+    {
+      name: "the text the rows wrote before holds over a stored source",
+      written: 'data.status == "failed"',
+      previous: 'data.status == "failed"',
+      oldCount: 2,
+      newCount: 2,
+      stored: "data.status == 'failed'",
+      expected: "hold",
+    },
+    {
+      name: "the text the rows wrote before writes when nothing is stored",
+      written: "data.amount > 1000.0",
+      previous: "data.amount > 1000.0",
+      oldCount: 2,
+      newCount: 2,
+      stored: undefined,
+      expected: "write",
+    },
+    {
+      name: "removing the last row clears a blank stored source, with no text before or after",
+      written: undefined,
+      previous: undefined,
+      oldCount: 1,
+      newCount: 0,
+      stored: "  ",
+      expected: "clear",
+    },
   ];
 
   for (const c of cases) {
     it(c.name, () => {
-      expect(commitDecision(c.written, c.oldCount, c.newCount, c.stored)).toBe(c.expected);
+      expect(commitDecision(c.written, c.previous, c.oldCount, c.newCount, c.stored)).toBe(c.expected);
     });
   }
 });
@@ -106,12 +136,12 @@ describe("commitDecision over a group", () => {
     const after: Condition = { joiner: "&&", rows: [] };
     expect(rowCount(before)).toBe(2);
     expect(rowCount(after)).toBe(0);
-    expect(commitDecision(undefined, rowCount(before), rowCount(after), "data.amount > 1000.0")).toBe("clear");
+    expect(commitDecision(undefined, undefined, rowCount(before), rowCount(after), "data.amount > 1000.0")).toBe("clear");
   });
 
   it("holds the stored source while a new group has no finished row", () => {
     const before: Condition = { joiner: "&&", rows: [] };
     const after: Condition = { joiner: "&&", rows: [{ kind: "group", joiner: "||", rows: [leaf(undefined)] }] };
-    expect(commitDecision(undefined, rowCount(before), rowCount(after), "data.amount > 1000.0")).toBe("hold");
+    expect(commitDecision(undefined, undefined, rowCount(before), rowCount(after), "data.amount > 1000.0")).toBe("hold");
   });
 });
