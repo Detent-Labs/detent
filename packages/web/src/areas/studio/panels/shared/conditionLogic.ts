@@ -419,11 +419,16 @@ function readLeaf(node: CelNode, operands: Operand[], byPath: Map<string, Operan
   if (leaf.kind !== "cmp") return leaf;
   const operand = byPath.get(leaf.operand)!;
   if (!operatorsFor(operand.celType, operand.format).includes(leaf.op)) return rawRow(node);
-  if (isComplete(leaf, byPath)) return leaf;
-  // The builder cannot write this comparison. An empty text is valid CEL, so it
-  // stays raw. A literal of the wrong type keeps its controls for the repair.
-  const emptyText = (operand.celType === "string" || operand.celType === "list<string>") && leaf.value.kind === "literal" && leaf.value.value === "";
-  return emptyText ? rawRow(node) : { ...leaf, last: rawRow(node) };
+  return isComplete(leaf, byPath) ? leaf : unwritableRow(leaf, rawRow(node), operand.celType);
+}
+
+/** A stored comparison the builder cannot write. An empty text is valid CEL
+ * unless the operand is a number or a yes/no, so it reads as `raw`. Any other
+ * literal keeps its controls for the repair, with `raw` as the last form.
+ * Exported for `ruleLogic.ts`'s reuse. */
+export function unwritableRow(row: Extract<Leaf, { kind: "cmp" }>, raw: Leaf, celTypeName: string): Leaf {
+  const emptyText = !["double", "int", "bool"].includes(celTypeName) && row.value.kind === "literal" && row.value.value === "";
+  return emptyText ? raw : { ...row, last: raw };
 }
 
 function readComparison(node: CelNode, operands: Operand[], byPath: Map<string, Operand>): Leaf {

@@ -33,8 +33,10 @@ import {
   operatorsFor,
   standingForm,
   summarizeValue,
+  unwritableRow,
   type CelNode,
   type CmpOp,
+  type Leaf,
   type Operand,
   type RowValue,
   type Tally,
@@ -44,11 +46,8 @@ export type RuleOperand = Operand;
 
 export type RuleValue = RowValue;
 
-/** What a row says, and what `toRuleCel` can write once it is complete. */
-type RuleForm = { kind: "cmp"; operand: string; op: CmpOp; value: RuleValue } | { kind: "raw"; src: string };
-
-/** A row. `last` is the finished form an incomplete row still writes. */
-export type RuleRow = RuleForm & { last?: RuleForm };
+/** The condition builder's row, since a rule has no groups. */
+export type RuleRow = Leaf;
 
 export interface RuleCondition {
   rows: RuleRow[];
@@ -113,10 +112,7 @@ function rawRuleRow(node: CelNode): RuleRow {
 function readRuleRow(node: CelNode, byPath: Map<string, RuleOperand>): RuleRow {
   const row = readRuleComparison(node, byPath);
   if (row.kind !== "cmp" || isRuleRowComplete(row, byPath)) return row;
-  // The builder cannot write this comparison. An empty text is valid CEL, so it
-  // stays raw. A literal of the wrong type keeps its controls for the repair.
-  const emptyText = byPath.get(row.operand)!.celType === "string" && row.value.kind === "literal" && row.value.value === "";
-  return emptyText ? rawRuleRow(node) : { ...row, last: rawRuleRow(node) };
+  return unwritableRow(row, rawRuleRow(node), byPath.get(row.operand)!.celType);
 }
 
 function readRuleComparison(node: CelNode, byPath: Map<string, RuleOperand>): RuleRow {

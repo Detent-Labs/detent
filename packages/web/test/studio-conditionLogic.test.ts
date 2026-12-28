@@ -1462,6 +1462,23 @@ describe("a comparison against an empty text reads as a raw row", () => {
   });
 });
 
+describe("an empty text on an operand of another type", () => {
+  const ops: Operand[] = [
+    { path: "data.doc", label: "Document", celType: "dyn" },
+    { path: "data.amount", label: "Amount", celType: "double", declaredType: "number" },
+  ];
+
+  it("reads as a raw row on a dyn operand", () => {
+    expect(fromCel('data.doc != ""', ops)!.rows).toEqual([{ kind: "raw", src: 'data.doc != ""' }]);
+  });
+
+  it("keeps the comparison row on a number", () => {
+    expect(fromCel('data.amount == ""', ops)!.rows).toEqual([
+      { kind: "cmp", operand: "data.amount", op: "==", value: { kind: "literal", value: "" }, last: { kind: "raw", src: 'data.amount == ""' } },
+    ]);
+  });
+});
+
 describe("a literal of the wrong type stays until the author replaces it", () => {
   for (const wrong of ["data.count > 1.5", 'data.amount > "abc"', 'data.amount > ""']) {
     it(`keeps ${wrong} as an incomplete comparison row`, () => {

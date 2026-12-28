@@ -300,6 +300,17 @@ describe("an unfinished rule row keeps its last finished form", () => {
     expect(toRuleCel(after, ops)).toBe("data.amount > 5.0");
   });
 
+  it("reads an empty text on a file field as a raw row", () => {
+    const fileOps = operandsFor(field("doc", "file"));
+    expect(fromRuleCel('data.doc != ""', fileOps)!.rows).toEqual([{ kind: "raw", src: 'data.doc != ""' }]);
+  });
+
+  it("keeps the comparison row for a number against an empty text", () => {
+    expect(fromRuleCel('data.amount == ""', ops)!.rows).toEqual([
+      { kind: "cmp", operand: "data.amount", op: "==", value: { kind: "literal", value: "" }, last: { kind: "raw", src: 'data.amount == ""' } },
+    ]);
+  });
+
   it("keeps a decimal on a whole-number field until the author replaces it", () => {
     const stored = "data.count > 1.5 && data.amount > 5.0";
     const read = fromRuleCel(stored, ops)!;
