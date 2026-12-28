@@ -4,11 +4,11 @@ All builder paths below stand under `packages/web/src/areas/studio/panels/shared
 
 ## 1. The shared rules
 
-- [ ] 1.1 In `conditionLogic.ts`, add the optional `last` key to `Leaf`. Add the two helpers of design D1. Verify with a test per table line in `studio-conditionLogic.test.ts`.
-- [ ] 1.2 Make `toCel` write the form each row stands on. Test the six comparisons of "An unfinished row keeps its last finished form", the group included. Verify that a row never finished stays out.
-- [ ] 1.3 Read the same form in the sentence's clauses. Print them behind `condition.sentence.held` while a row stands on `last`. Drop the second parse of the stored source. Rewrite the two `conditionSentence` tests that pass a stored source beside an incomplete row. Verify that the sentence matches the delta spec.
-- [ ] 1.4 In `readLeaf`, apply the table of design D5. Test `data.note != ""`, an empty text in a list, `data.count > 1.5` on a whole number and `data.amount > "abc"`. Verify that each comparison survives a new value in the row beside it. Verify that a new value on the wrong-type rows replaces the stored text.
-- [ ] 1.5 Test that `guardPhrase` and `readerSentence` name the raw row beside a readable one. Verify with `data.note != "" && data.amount > 5.0`.
+- [x] 1.1 In `conditionLogic.ts`, add the optional `last` key to `Leaf`. Add the two helpers of design D1. Verify with a test per table line in `studio-conditionLogic.test.ts`.
+- [x] 1.2 Make `toCel` write the form each row stands on. Test the six comparisons of "An unfinished row keeps its last finished form", the group included. Verify that a row never finished stays out.
+- [x] 1.3 Read the same form in the sentence's clauses. Print them behind `condition.sentence.held` while a row stands on `last`. Drop the second parse of the stored source. Rewrite the two `conditionSentence` tests that pass a stored source beside an incomplete row. Verify that the sentence matches the delta spec.
+- [x] 1.4 In `readLeaf`, apply the table of design D5. Test `data.note != ""`, an empty text in a list, `data.count > 1.5` on a whole number and `data.amount > "abc"`. Verify that each comparison survives a new value in the row beside it. Verify that a new value on the wrong-type rows replaces the stored text.
+- [x] 1.5 Test that `guardPhrase` and `readerSentence` name the raw row beside a readable one. Verify with `data.note != "" && data.amount > 5.0`.
 
 ## 2. The condition builder
 

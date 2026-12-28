@@ -66,7 +66,11 @@ export type Literal = string | number | boolean | undefined;
 /** A comparison's right side: a typed literal, or another field's operand. */
 export type RowValue = { kind: "literal"; value: Literal } | { kind: "field"; path: string };
 
-export type Leaf = { kind: "cmp"; operand: string; op: CmpOp; value: RowValue } | { kind: "raw"; src: string };
+/** What a row says, and what `toCel` can write once it is complete. */
+type LeafForm = { kind: "cmp"; operand: string; op: CmpOp; value: RowValue } | { kind: "raw"; src: string };
+
+/** A row. `last` is the finished form an incomplete row still writes. */
+export type Leaf = LeafForm & { last?: LeafForm };
 
 /** A group holds leaves only: the one-level limit lives in the type. */
 export interface GroupRow {
@@ -414,7 +418,12 @@ function readLeaf(node: CelNode, operands: Operand[], byPath: Map<string, Operan
   const leaf = readComparison(node, operands, byPath);
   if (leaf.kind !== "cmp") return leaf;
   const operand = byPath.get(leaf.operand)!;
-  return operatorsFor(operand.celType, operand.format).includes(leaf.op) ? leaf : rawRow(node);
+  if (!operatorsFor(operand.celType, operand.format).includes(leaf.op)) return rawRow(node);
+  if (isComplete(leaf, byPath)) return leaf;
+  // The builder cannot write this comparison. An empty text is valid CEL, so it
+  // stays raw. A literal of the wrong type keeps its controls for the repair.
+  const emptyText = (operand.celType === "string" || operand.celType === "list<string>") && leaf.value.kind === "literal" && leaf.value.value === "";
+  return emptyText ? rawRow(node) : { ...leaf, last: rawRow(node) };
 }
 
 function readComparison(node: CelNode, operands: Operand[], byPath: Map<string, Operand>): Leaf {
@@ -547,8 +556,8 @@ export function boolValueOf(choice: string): boolean | undefined {
   return choice === "" ? undefined : choice === "true";
 }
 
-/** True when a row carries everything `toCel` needs to write it. A group is
- * complete when one of its leaves is. */
+/** True when a row, as it reads now, carries everything `toCel` needs to write
+ * it. A group is complete when one of its leaves is. */
 export function isComplete(row: Row, byPath: Map<string, Operand>): boolean {
   if (row.kind === "group") return row.rows.some((r) => isComplete(r, byPath));
   if (row.kind === "raw") return row.src.trim().length > 0;
@@ -559,6 +568,42 @@ export function isComplete(row: Row, byPath: Map<string, Operand>): boolean {
   const value = row.value.value;
   if (value === undefined || value === "") return false;
   return celLiteral(value, operand.celType) !== undefined;
+}
+
+/** The form a row writes and reads as: itself when complete, else its last
+ * finished form, else none. */
+export function standingForm<R extends { last?: R }>(row: R, complete: (row: R) => boolean): R | undefined {
+  return complete(row) ? row : row.last;
+}
+
+/** `next` in place of `prev`, carrying the last finished form while it is
+ * incomplete. */
+export function keepLast<R extends { last?: R }>(prev: R, next: R, complete: (row: R) => boolean): R {
+  if (complete(next)) return { ...next, last: undefined };
+  const form = standingForm(prev, complete);
+  return { ...next, last: form && { ...form, last: undefined } };
+}
+
+/** The rows that write, each in its standing form. A group of one such leaf
+ * stands as that leaf at the condition's level, and a group of none is left
+ * out. */
+function standingRows(condition: Condition, byPath: Map<string, Operand>): Row[] {
+  const standing = (leaf: Leaf): Leaf[] => {
+    const form = standingForm(leaf, (l) => isComplete(l, byPath));
+    return form ? [form] : [];
+  };
+  return condition.rows.flatMap((row): Row[] => {
+    if (row.kind !== "group") return standing(row);
+    const rows = row.rows.flatMap(standing);
+    return rows.length > 1 ? [{ ...row, rows }] : rows;
+  });
+}
+
+/** True while an incomplete row, at either level, stands on its last form. */
+function standsOnLast(condition: Condition, byPath: Map<string, Operand>): boolean {
+  return condition.rows
+    .flatMap((r) => (r.kind === "group" ? r.rows : [r]))
+    .some((l) => l.last !== undefined && !isComplete(l, byPath));
 }
 
 /** The leaves plus the groups: the count `commitDecision` compares, so a
@@ -628,21 +673,15 @@ function joinLeaves(leaves: Leaf[], joiner: Condition["joiner"], parenthesise: b
 }
 
 /**
- * Write the rows back to CEL. An incomplete row is skipped rather than emitted
- * half-written: the draft saves continuously and `validateProcessBody` runs
- * live, so `data.amount > ` would put a parse error in the IssueList on every
- * keystroke. `undefined` means no row contributes. `commitDecision` decides
- * what the draft does with that.
+ * Write the rows back to CEL, each in its standing form. A row never finished
+ * stays out rather than being emitted half-written: the draft saves continuously
+ * and `validateProcessBody` runs live, so `data.amount > ` would put a parse
+ * error in the IssueList on every keystroke. `undefined` means no row
+ * contributes. `commitDecision` decides what the draft does with that.
  */
 export function toCel(condition: Condition, operands: Operand[]): string | undefined {
   const byPath = new Map(operands.map((o) => [o.path, o]));
-  // A group of one usable leaf writes as that leaf at the condition's level.
-  const parts = condition.rows.flatMap((row): (Leaf | GroupRow)[] => {
-    if (row.kind !== "group") return isComplete(row, byPath) ? [row] : [];
-    const leaves = row.rows.filter((r) => isComplete(r, byPath));
-    if (leaves.length > 1) return [{ ...row, rows: leaves }];
-    return leaves;
-  });
+  const parts = standingRows(condition, byPath);
   if (!parts.length) return undefined;
   const parenthesise = parts.length > 1;
 
@@ -766,13 +805,12 @@ function summarizeLeaf(leaf: Leaf, byPath: Map<string, Operand>): string {
   });
 }
 
-/** A group's clause over its complete leaves: one reads as itself, two as
+/** A standing group's clause, over two or more leaves: two read as
  * "either A or B" or "both A and B", three or more as "any of A, B or C" or
  * "all of A, B and C". */
 function summarizeGroup(group: GroupRow, byPath: Map<string, Operand>): string {
-  const clauses = group.rows.filter((r) => isComplete(r, byPath)).map((r) => summarizeLeaf(r, byPath));
+  const clauses = group.rows.map((r) => summarizeLeaf(r, byPath));
   const or = group.joiner === "||";
-  if (clauses.length < 2) return clauses[0] ?? "";
   if (clauses.length === 2) {
     return fill(t(or ? "condition.clause.either" : "condition.clause.both"), { left: clauses[0]!, right: clauses[1]! });
   }
@@ -782,19 +820,18 @@ function summarizeGroup(group: GroupRow, byPath: Map<string, Operand>): string {
 }
 
 /**
- * The complete rows' clauses, joined by the condition's joiner: the words the
+ * The standing rows' clauses, joined by the condition's joiner: the words the
  * builder's sentence and `guardPhrase` share. Walks the same `Condition`/`Row`
  * model `ConditionBuilder` holds, never the CEL text.
  *
- * Returns `""` for a condition with no complete row (an empty guard, or one
- * still mid-edit); the caller decides what an empty summary means for its
+ * Returns `""` for a condition with no standing row (an empty guard, or rows
+ * never finished); the caller decides what an empty summary means for its
  * placement.
  */
 export function summarizeCondition(condition: Condition, operands: Operand[]): string {
   const byPath = new Map(operands.map((o) => [o.path, o]));
-  const rows = condition.rows.filter((r) => isComplete(r, byPath));
-  // A group of one complete leaf reads as that leaf, so it is no group here.
-  const groups = rows.map((r) => r.kind === "group" && r.rows.filter((l) => isComplete(l, byPath)).length > 1);
+  const rows = standingRows(condition, byPath);
+  const groups = rows.map((r) => r.kind === "group");
   const clauses = rows.map((r) => (r.kind === "group" ? summarizeGroup(r, byPath) : summarizeLeaf(r, byPath)));
   return joinClauses(clauses, condition.joiner, groups);
 }
@@ -818,10 +855,8 @@ export function joinClauses(clauses: readonly string[], joiner: Condition["joine
  * sentence then keeps the value's case. */
 function opensOnValue(condition: Condition, operands: Operand[]): boolean {
   const byPath = new Map(operands.map((o) => [o.path, o]));
-  const first = condition.rows.find((r) => isComplete(r, byPath));
-  const leaves = first?.kind === "group" ? first.rows.filter((l) => isComplete(l, byPath)) : first ? [first] : [];
-  // A group of two or more opens on its group word.
-  const lead = leaves.length === 1 ? leaves[0] : undefined;
+  // A standing group opens on its group word.
+  const lead = standingRows(condition, byPath)[0];
   return lead?.kind === "cmp" && (lead.op === "in" || lead.op === "!in");
 }
 
@@ -840,29 +875,28 @@ export const capitalize = (s: string): string => s.charAt(0).toLocaleUpperCase("
  * the parsed rows; the caller handles source that does not parse. `stored` is
  * the source the draft holds.
  *
- * - A complete row: the clauses, ending in a period.
+ * - Every standing row complete: the clauses, ending in a period.
+ * - A row on its last finished form: the clauses, held until the author
+ *   finishes the row.
  * - No row and nothing stored: the condition always matches.
- * - No complete row over a stored source: the stored condition holds until
- *   the author finishes the row.
- * - No complete row over nothing (or over a stored source with no clause to
- *   read): the author finishes a row first.
+ * - No standing row otherwise: the author finishes a row first.
  */
 export function conditionSentence(condition: Condition, operands: Operand[], stored: string | undefined): string {
   const clauses = summarizeCondition(condition, operands);
-  if (clauses) return sentenceOf(condition, operands, clauses);
-  const hasStored = Boolean(stored?.trim());
-  if (!condition.rows.length && !hasStored) return t("condition.empty");
-  const held = hasStored ? fromCel(stored, operands) : null;
-  const heldClauses = held ? summarizeCondition(held, operands) : "";
-  if (heldClauses) return capitalize(fill(t("condition.sentence.held"), { condition: heldClauses }));
+  if (clauses) {
+    const byPath = new Map(operands.map((o) => [o.path, o]));
+    if (!standsOnLast(condition, byPath)) return sentenceOf(condition, operands, clauses);
+    return fill(t("condition.sentence.held"), { condition: clauses });
+  }
+  if (!condition.rows.length && !stored?.trim()) return t("condition.empty");
   return t("condition.sentence.none");
 }
 
 /**
  * A stored condition as one sentence, for a place that lists conditions
- * without a builder. The complete rows' clauses read as the builder's
+ * without a builder. The standing rows' clauses read as the builder's
  * sentence does, and a raw row reads as the catalog's phrase. Source that
- * does not parse, or holds no complete row, reads as a hand-written rule.
+ * does not parse, or holds no standing row, reads as a hand-written rule.
  */
 export function readerSentence(src: string, operands: Operand[]): string {
   const condition = fromCel(src, operands);
@@ -873,7 +907,7 @@ export function readerSentence(src: string, operands: Operand[]): string {
 
 /**
  * A guard's condition as a phrase, the words the canvas way out's sentence and
- * the form preview's note read. The complete rows' clauses read as the
+ * the form preview's note read. The standing rows' clauses read as the
  * builder's sentence does, with no capital added: a field label keeps the
  * author's case, a context operand reads lowercase. A raw row beside a
  * readable row reads as the catalog's phrase. Source that does not parse, or
