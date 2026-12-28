@@ -1341,20 +1341,6 @@ surface, Apply sits flush against the input. On the repair screen at 1280 by
 800, Apply sits below the fold on open. The repair banner takes focus with no
 visible ring.
 
-## Open from fix-condition-and-path-builders (needs its own OpenSpec change)
-
-The final review of `fix-condition-and-path-builders` (2026-10-12) found one
-gap that the change leaves open. The tag HOLD-1 is local to this section.
-
-- **HOLD-1: an unfinished row in a condition of several rows writes a weaker
-  condition.** Take a stored guard `A && B`, and let the author pick another
-  operand for row A. `toCel` leaves the unfinished row out and writes `B` at
-  once. The saved guard now admits more cases and can reroute an automatic
-  path. The spec text "leave that row out" allows this, so the change kept
-  it. A later change could hold the whole condition while any row is
-  incomplete. Anchors: `commitDecision` and
-  `toCel` in `packages/web/src/areas/studio/panels/shared/conditionLogic.ts`.
-
 ## Open from fix-form-ui-empty-values (needs its own OpenSpec change)
 
 The final review of `fix-form-ui-empty-values` surfaced one gap outside that
@@ -2187,10 +2173,19 @@ four until a builder row does.
 - **Arithmetic rows.** A guard such as
   `data.quantity * data.unit_price >= 10000.0` has no row. It reads as a
   hand-written rule, the case FIELDCARD-26 above records.
-- **A literal of the wrong type.** A literal whose JavaScript type does not fit
-  the operand still reads as a row. On a date, `data.d > 5` reads "D is after
-  5". The next authoring action writes `data.d > "5"`, and the publish check
-  rejects it.
+- **A literal of the wrong type.** A literal the builder can convert to the
+  operand's type still reads as a finished row. On a date, `data.d > 5` reads
+  "D is after 5". The next authoring action writes `data.d > "5"`, and the
+  publish check rejects it. A literal the builder cannot convert now keeps its
+  text until the author replaces it.
+
+  An older fault touches that kept text. `serializeAst` in `src/cel/check.ts`
+  prints a double of 1e21 or more as `1e+21.0`, and `parseAst` rejects that
+  text. It shows in a raw row, such as `data.amount * 2.0 > 1e30`. It also
+  shows in a kept literal, such as `data.count > 1e30` on a whole number. Risk
+  (Low): an edit of another row writes a condition that fails the publish check.
+
+  Upgrade entry: `serializeAst`.
 
 The critique and the audit of 2026-11-02 left the observations below. Each one
 waits for an owner ruling or for the change it names.
