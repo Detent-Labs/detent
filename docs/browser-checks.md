@@ -517,6 +517,29 @@ read this report." A reload keeps the same menus and the same refusal.
 The stale menus stay on purpose. Refreshing the shell's roles is an open entry
 in `docs/decisions.md`.
 
+### Users screen: the Name column (`admin-users-name-column`)
+
+Source: `admin-users-name-column` task 4.5.
+
+Sign in as an operator and open `/admin/users`. Use two accounts: one with a
+stored display name and one without a stored display name.
+
+Pass: the table header prints "Name" before "Email". The named account shows
+its stored name in Name and its address in Email. The unnamed account shows its
+email in both cells. The Name column uses the body sans-serif face, not mono.
+
+Switch the interface language to German. Pass: the header prints "Name" before
+"E-Mail", and both account rows keep the same values.
+
+Press "New user". Pass: the creation row starts with `—` in the Name column and
+shows no name input there.
+
+Cancel creation and press "Password" on any account row. Pass: the password
+editor spans all six columns across the table width.
+
+Resize the window to 420px in light and dark mode. Pass: the Name column stays
+readable, and the sticky password editor stays inside the window.
+
 ### Studio canvas: the columns fill a tall window, and the other areas do not
 
 Source: `studio-canvas-fills-vertically` tasks 2.1, 2.2 and 2.6.

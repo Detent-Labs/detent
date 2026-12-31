@@ -435,30 +435,6 @@ word. `ROADMAP.md` carries stage-by-stage status.
   that requirement back out. Deferred 2026-09-02: the sweep touches four areas
   and every one of their capability specs, and the measured defect sat on the
   publish path.
-- **A Name column on the admin area's Users screen.** A brainstorming session
-  settled the shape on 2026-08-23: a dedicated Name column before Email,
-  display only, with no editor on the screen. The API side is already done.
-  `GET /admin/users` returns the resolved `displayName`
-  (`src/auth/users.ts:440`), and
-  `openspec/specs/admin-user-management/spec.md:18` pins it in the list body.
-  The web client drops the field: the `UserSummary` mirror omits it
-  (`packages/web/src/areas/admin/api/types.ts:113-120`) and `UsersScreen.tsx`
-  renders five columns (`:394`).
-
-  Three files change. The mirror gains `displayName: string`, the screen gains
-  a `<th>`, a per-row `<td>` and an em-dash placeholder on the create row, and
-  the password editor row's `colSpan` grows from 5 to 6
-  (`packages/web/src/areas/admin/screens/UsersScreen.tsx:609`). One catalog
-  key, `users.colName`, lands in the en and de maps of
-  `packages/web/src/i18n/catalogs/admin.ts:119` and `:391`, both reading
-  "Name". The delta belongs to `admin-app`, and `admin-operations-api` stays
-  unchanged, since the API already ships the field. Editing a name stays on
-  the profile page and `PATCH /admin/users/:userId/name`.
-
-  Out of scope: in-place editing on this screen, names in the manager cells,
-  and a name input on the create row. The browser check is `/admin/users` with
-  two accounts, one with a stored name and one whose row falls back to its
-  email. Building it waits on the owner's go-ahead.
 - **The hand-rolled router in `src/http/server.ts` reimplements
   `Bun.serve({ routes })`.** Finding 11 of the ponytail audit, verified at the
   code on 2026-09-10. The `Route` type sits at `src/http/server.ts:242`, `seg`

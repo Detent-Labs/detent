@@ -58,8 +58,8 @@ describe("prefillScope", () => {
 });
 
 const users = [
-  { userId: "user_a", email: "a@example.com", roles: [], disabled: false, mustChangePassword: false, passwordExempt: false, passwordChangedAt: null },
-  { userId: "user_b", email: "b@example.com", roles: [], disabled: false, mustChangePassword: false, passwordExempt: false, passwordChangedAt: null },
+  { userId: "user_a", email: "a@example.com", displayName: "a@example.com", roles: [], disabled: false, mustChangePassword: false, passwordExempt: false, passwordChangedAt: null },
+  { userId: "user_b", email: "b@example.com", displayName: "b@example.com", roles: [], disabled: false, mustChangePassword: false, passwordExempt: false, passwordChangedAt: null },
 ];
 
 describe("resolveMemberTokens", () => {
