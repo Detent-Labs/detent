@@ -45,7 +45,7 @@ const styles = stylex.create({
     color: colors.text,
   },
   stampDormant: {
-    color: { default: "#726e6e", "@media (prefers-color-scheme: dark)": colors.neutral500 },
+    color: colors.dormant,
   },
   stampRefusal: {
     color: colors.surface,

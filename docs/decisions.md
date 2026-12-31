@@ -454,40 +454,12 @@ word. `ROADMAP.md` carries stage-by-stage status.
   masthead's mono treatment inside the row; the key sits in the row's
   Developer view now, and the spec sweep covers that prose too. A spec sweep
   wants its own OpenSpec change. Line numbers checked 2026-12-18.
-- **Five literal `#726e6e` sites want the new `colors.dormant` role.**
-  `changes-tab-entity-change-list` gave the dormant tone a token,
-  `--color-dormant` in `tokens.css` and `colors.dormant` in
-  `tokens.stylex.ts`. Five call sites still write the hex literal instead:
-  `packages/web/src/areas/admin/screens/OutboxScreen.tsx`,
-  `InstanceScreen.tsx` and `InstancesScreen.tsx`, and
-  `packages/web/src/areas/app/screens/InvolvedScreen.tsx` and
-  `StartedScreen.tsx`. None moved in that change; it only added the role.
-  `.impeccable/config.json`'s `design-system-color` ignore for `#726e6e`
-  stays until all five move to the role.
-
-  The dormant stamp also misses AA on a hovered row. Measured 2026-09-13 on
-  the Versions screen's change list, it reads 4.51:1 at rest. On the ledger
-  hover wash, `rgb(234, 233, 233)`, it reads 4.16:1. Every register row that
-  carries a dormant stamp and washes on hover shares that gap. `DESIGN.md`
-  pins `#726e6e`, so retuning the tone is a design change of its own.
-- **The form-ui tab stamp reads two primitives instead of a role.**
-  `packages/form-ui/src/FieldForm.tsx:205-206` sets a tab's issue stamp
-  with `colors.refusal700` and `colors.paper50`. No design change moved it
-  to a role yet. It is separate from the `#726e6e` entry above.
-- **Ten sites set an off-spec weight on the written face.**
-  `.claude/rules/design-language.md` allows only 800 and 400 there. Three
-  sites set 500:
-  `packages/web/src/areas/reporting/screens/BottleneckScreen.tsx:40`,
-  `CycleTimeScreen.tsx:70` and `SlaScreen.tsx:41`. Four table headers set
-  600: `BottleneckScreen.tsx:36`, `CycleTimeScreen.tsx:66`,
-  `SlaScreen.tsx:37` and `ReportTable.tsx:57`.
-
-  Two picker labels set 600: `ProcessPickerScreen.tsx:55` and
-  `ReportsListScreen.tsx:66`. So does
-  `packages/web/src/areas/studio/screens/MigrationPlanScreen.tsx:108`
-  (`surfaceToggleTabSelected`). None moved in a design change yet; a later
-  UI change would fix all ten. The `#726e6e` entry above tracks the same
-  kind of drift.
+- **The dormant stamp misses AA contrast on a hovered row.** Measured
+  2026-09-13 on the Versions screen's change list, `#726e6e` reads 4.51:1 at
+  rest. On the ledger hover wash, `rgb(234, 233, 233)`, it reads 4.16:1. Every
+  register row carrying a dormant stamp and washing on hover shares that gap.
+  `DESIGN.md` pins `#726e6e`, so retuning `--dormant-500` wants a separate
+  design decision.
 - **The studio stays a desktop tool at phone width.** The owner decided
   this on 2026-09-13, as pick G2 of `studio-narrow-widths`. This entry
   replaces FORMS-15.

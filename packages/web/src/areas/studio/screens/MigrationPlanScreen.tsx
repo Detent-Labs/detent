@@ -106,7 +106,7 @@ const styles = stylex.create({
     marginBottom: space.s3,
   },
   surfaceToggleTabSelected: {
-    fontWeight: 600,
+    fontWeight: 800,
     textDecoration: "underline",
   },
   studioWarning: {

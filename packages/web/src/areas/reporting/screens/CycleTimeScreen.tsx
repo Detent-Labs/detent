@@ -63,11 +63,11 @@ const styles = stylex.create({
     borderBottomWidth: 2,
     borderBottomStyle: "solid",
     borderBottomColor: colors.divider,
-    fontWeight: 600,
+    fontWeight: 800,
   },
   thRow: {
     textAlign: "left",
-    fontWeight: 500,
+    fontWeight: 400,
     padding: space.s2,
     borderBottomWidth: 1,
     borderBottomStyle: "solid",

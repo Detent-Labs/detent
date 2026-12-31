@@ -54,7 +54,7 @@ const styles = stylex.create({
     borderBottomWidth: 2,
     borderBottomStyle: "solid",
     borderBottomColor: colors.divider,
-    fontWeight: 600,
+    fontWeight: 800,
   },
   td: {
     padding: space.s2,

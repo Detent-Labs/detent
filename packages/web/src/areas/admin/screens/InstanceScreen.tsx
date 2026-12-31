@@ -100,7 +100,7 @@ const styles = stylex.create({
     color: colors.text,
   },
   badgeDormant: {
-    color: { default: "#726e6e", "@media (prefers-color-scheme: dark)": colors.neutral500 },
+    color: colors.dormant,
   },
   badgeRefusal: {
     color: colors.surface,

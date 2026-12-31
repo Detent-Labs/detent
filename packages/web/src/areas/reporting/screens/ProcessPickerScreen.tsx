@@ -52,7 +52,7 @@ const styles = stylex.create({
     cursor: "pointer",
   },
   pickerLabel: {
-    fontWeight: 600,
+    fontWeight: 800,
     minWidth: 0,
     overflowWrap: "anywhere",
   },
