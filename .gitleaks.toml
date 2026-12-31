@@ -1,0 +1,25 @@
+title = "detent gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic self-signed 127.0.0.1 TLS key used by STARTTLS handshake tests"
+condition = "AND"
+paths = ['''^test/fixtures/smtp-tls/key\.pem$''']
+commits = [
+  "828e5786c2e8be260c028e0499c8e90cfa58aab5",
+  "1bbb9516e562a711959f88cdbba2da6a966bdaa6",
+]
+
+[[allowlists]]
+description = "Synthetic JWT test secret in health endpoint unit test"
+condition = "AND"
+paths = ['''^test/health\.test\.ts$''']
+regexes = ['''health-test-secret-0123456789abcd''']
+
+[[allowlists]]
+description = "Synthetic JWT test secret in auth unit test"
+condition = "AND"
+paths = ['''^test/auth-jwt\.test\.ts$''']
+regexes = ['''test-signing-secret-at-least-32-bytes-long''']

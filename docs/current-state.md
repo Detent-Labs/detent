@@ -297,11 +297,11 @@ owner also builds, previews, shares and exports saved reports.
 
 All tooling runs inside the devcontainer, and a preflight script checks it.
 The pre-push hook runs the gates and a lint-first check. Hosted CI installs with
-a frozen lockfile. Then it runs the same checks plus a dependency audit. The
-suite uses its own database.
+a frozen lockfile. Then it runs the same checks, a dependency audit, CodeQL
+analysis, and secret scanning. The suite uses its own database.
 
 - Paths: `container/`, `.githooks/`, `scripts/gates/`,
-  `scripts/dev-pod.sh`, `scripts/dev-exec.sh`, `scripts/preflight.sh`, `.github/workflows/check.yml`, `bunfig.toml`,
+  `scripts/dev-pod.sh`, `scripts/dev-exec.sh`, `scripts/preflight.sh`, `.github/workflows/check.yml`, `.gitleaks.toml`, `bunfig.toml`,
   `test/preload-db.ts`
 - Specs: `development-toolchain`, `push-gate-checks`,
   `devcontainer-preflight`, `worktree-isolation`

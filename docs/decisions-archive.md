@@ -2062,3 +2062,23 @@ assignment.
 
   Upgrade entry: route those load failures through the reader check, or
   answer them after the authority check. The fix belongs to `runtime-api`.
+
+## Closed by `add-ci-security-scanning`
+
+The OpenSpec change `add-ci-security-scanning` closed the review finding
+below. `.github/workflows/check.yml` now runs a `codeql` job for JavaScript
+and TypeScript (`build-mode: none`). It also runs a `gitleaks` job over full
+git history using the SHA-256 checked MIT `gitleaks` `v8.30.1` binary.
+`.gitleaks.toml` allowlists only four synthetic test fixtures with
+`condition = "AND"`.
+
+The entry moved here word for word from `docs/decisions.md`.
+
+<!-- antislop: allow negation-habit -->
+<!-- Why: the entry moved word for word from docs/decisions.md and stays verbatim. -->
+- **DEP-1: CI runs no SAST and no secret scanning.**
+  `.github/workflows/check.yml` is the only workflow, and it holds no CodeQL
+  or `gitleaks` job. Dependabot covers version drift alone
+  (`.github/dependabot.yml`). Risk: a committed credential or a code-level
+  pattern reaches `main` unflagged. CodeQL is free for a public repository and
+  adds one job.
