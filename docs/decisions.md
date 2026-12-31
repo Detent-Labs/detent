@@ -413,17 +413,6 @@ word. `ROADMAP.md` carries stage-by-stage status.
     and that blob is per-draft. One author's stored state would open for
     every author of the draft. A later "remember my view" requirement needs
     a per-author preference store, which no area has today.
-- **The process list's literal strings.** The process list's table and
-  toolbar read the studio catalog. Its import error and its import result
-  line still print literals. The `ui-string-overrides` catalog rule stays
-  unmet on that screen. No change covers the import error or the result
-  line.
-- **The Versions screen's dead end from the process list.** A process with no
-  draft opens Versions from its name on the process list. The Versions heading
-  never names the process. Its "Back to process" control opens the edit route,
-  which then fails with "No draft exists for this process." The process list
-  change left the Versions screen as it was. The old row's Versions button
-  reached the same screen.
 - **The 21 failure renders outside the studio edit screen.**
   `packages/web/src` rendered 27 failure states with no alert role.
   `studio-publish-gate-and-report` fixed five, all in the edit screen's own

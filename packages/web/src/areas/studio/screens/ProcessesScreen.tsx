@@ -623,7 +623,7 @@ export function ProcessesScreen({ token, actorId, roles, navigate, onUnauthorize
     setPending(undefined);
     if (!file) return;
     const reader = new FileReader();
-    reader.onerror = () => setImportError("The file could not be read.");
+    reader.onerror = () => setImportError(t("processList.importReadFailed"));
     reader.onload = () => {
       const parsed = parsePromotionFile(String(reader.result ?? ""));
       if (parsed.ok) setPending(parsed.preview);
@@ -644,7 +644,11 @@ export function ProcessesScreen({ token, actorId, roles, navigate, onUnauthorize
     setImportError(undefined);
     try {
       const published = await publishProcess(pending.processId, pending.body, token);
-      setImportResult(`Published v${published.version} · ${published.definitionHash.slice(0, 12)}`);
+      setImportResult(
+        t("processList.importPublished")
+          .replace("{version}", () => String(published.version))
+          .replace("{hash}", () => published.definitionHash.slice(0, 12)),
+      );
       setPending(undefined);
       await load();
     } catch (err) {

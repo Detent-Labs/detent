@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
+import { setUiStringOverrides } from "../src/i18n/overrides.js";
 import { collidingProcessId, parsePromotionFile } from "../src/areas/studio/screens/promotionImportLogic.js";
 import { buildPromotionFile, promotionFilename } from "../src/areas/studio/screens/promotionExportLogic.js";
 import type { ProcessRow } from "../src/areas/studio/screens/processListLogic.js";
@@ -19,6 +20,8 @@ function ok(text: string) {
   if (!parsed.ok) throw new Error(`expected a parsed file, got: ${parsed.message}`);
   return parsed.preview;
 }
+
+afterEach(() => setUiStringOverrides({}));
 
 describe("parsePromotionFile", () => {
   it("accepts a file this feature exported", () => {
@@ -70,6 +73,29 @@ describe("parsePromotionFile", () => {
     expect(preview.processId).toBe(file.processId);
     expect(preview.body).toEqual(file.body as object);
     expect(promotionFilename(preview.body, version.version, preview.processId)).toBe("expense_approval-v4.json");
+  });
+
+  it("returns studio catalog overrides when active", () => {
+    setUiStringOverrides({
+      studio: {
+        en: {
+          "processList.importInvalidJson": "Custom invalid JSON.",
+          "processList.importNotObject": "Custom not an object.",
+          "processList.importMissingProcessId": "Custom missing processId.",
+          "processList.importMissingBody": "Custom missing body.",
+        },
+      },
+    });
+    expect(parsePromotionFile("{not json")).toEqual({ ok: false, message: "Custom invalid JSON." });
+    expect(parsePromotionFile("[]")).toEqual({ ok: false, message: "Custom not an object." });
+    expect(parsePromotionFile(JSON.stringify({ body: compiled }))).toEqual({
+      ok: false,
+      message: "Custom missing processId.",
+    });
+    expect(parsePromotionFile(JSON.stringify({ processId: "proc_x" }))).toEqual({
+      ok: false,
+      message: "Custom missing body.",
+    });
   });
 });
 

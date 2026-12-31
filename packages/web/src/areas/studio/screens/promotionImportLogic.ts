@@ -1,3 +1,4 @@
+import { t } from "../catalog.js";
 import { resolveDraftLocalizedText } from "../draft/localized-text.js";
 import type { ProcessRow } from "./processListLogic.js";
 
@@ -35,14 +36,14 @@ export function parsePromotionFile(text: string): PromotionParse {
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { ok: false, message: "The file is not valid JSON." };
+    return { ok: false, message: t("processList.importInvalidJson") };
   }
-  if (!isObject(parsed)) return { ok: false, message: "The file must contain a JSON object." };
+  if (!isObject(parsed)) return { ok: false, message: t("processList.importNotObject") };
   if (typeof parsed.processId !== "string" || parsed.processId === "") {
-    return { ok: false, message: "The file has no processId. Export it from a Versions screen." };
+    return { ok: false, message: t("processList.importMissingProcessId") };
   }
   if (!isObject(parsed.body)) {
-    return { ok: false, message: "The file has no body. Export it from a Versions screen." };
+    return { ok: false, message: t("processList.importMissingBody") };
   }
 
   const body = parsed.body;

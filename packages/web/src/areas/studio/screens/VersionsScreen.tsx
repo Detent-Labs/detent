@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { layout, colors, fonts, space } from "form-ui/tokens.stylex";
-import { listVersions, getVersionBody, getDraft } from "../api/client.js";
+import { listVersions, getVersionBody, getDraft, listProcesses } from "../api/client.js";
 import type { DraftRecord, VersionSummary } from "../api/types.js";
 import type { ProcessBody } from "workflow-engine/schema";
 import { stripCompiledContent } from "workflow-engine/schema/strip-compiled";
-import { canDiff, type VersionSelection } from "./versionDiffLogic.js";
+import { canDiff, describeVersionsHeader, resolveVersionsProcessName, type VersionSelection } from "./versionDiffLogic.js";
 import { buildPromotionFile, promotionFilename } from "./promotionExportLogic.js";
 import type { Route } from "../routing.js";
 import { describeCaughtError } from "../errors.js";
@@ -123,6 +123,8 @@ function downloadJson(filename: string, payload: unknown): void {
 /** process-version-inspection spec: list published versions, diff any two (or a draft against its base_version). */
 export function VersionsScreen({ processId, token, navigate, onUnauthorized }: VersionsScreenProps) {
   const [versions, setVersions] = useState<VersionSummary[]>([]);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [processName, setProcessName] = useState<string | undefined>(undefined);
   const [baseVersion, setBaseVersion] = useState<number | null>(null);
   /**
    * Whether to offer the control leading to the migration screen, from the
@@ -199,10 +201,14 @@ export function VersionsScreen({ processId, token, navigate, onUnauthorized }: V
     let cancelled = false;
     setLoading(true);
     setLoadError(undefined);
-    Promise.all([listVersions(processId, token), getDraft(processId, token)])
-      .then(([vs, draft]) => {
+    setHasDraft(false);
+    setProcessName(undefined);
+    Promise.all([listVersions(processId, token), getDraft(processId, token), listProcesses(token)])
+      .then(([vs, draft, processes]) => {
         if (cancelled) return;
         setVersions(vs);
+        setHasDraft(draft !== undefined);
+        setProcessName(resolveVersionsProcessName(processId, draft, processes));
         setBaseVersion(draft?.baseVersion ?? null);
         setCanPlanMigration(draft?.canPlanMigration ?? false);
         // The draft's changes stand under the table as soon as the screen
@@ -282,12 +288,14 @@ export function VersionsScreen({ processId, token, navigate, onUnauthorized }: V
     }
   };
 
+  const header = describeVersionsHeader({ processId, loading, loadError, hasDraft, processName });
+
   return (
     <main {...stylex.props(styles.studioScreen)}>
-      <button type="button" {...ghost(styles.studioBack)} onClick={() => navigate({ name: "edit", processId })}>
-        ← Back to process
+      <button type="button" {...ghost(styles.studioBack)} onClick={() => navigate(header.backRoute)}>
+        {header.backLabel}
       </button>
-      <h1>Versions</h1>
+      <h1>{header.heading}</h1>
       {loadError && (
         <div {...stylex.props(styles.errorBanner)} role="alert">
           <span {...stylex.props(styles.errorBannerStamp)}>{t("error.failed")}</span>
@@ -298,20 +306,20 @@ export function VersionsScreen({ processId, token, navigate, onUnauthorized }: V
         </div>
       )}
       {loading ? (
-        <p {...stylex.props(styles.studioEmpty)}>Loading…</p>
+        <p {...stylex.props(styles.studioEmpty)}>{t("versionsScreen.loading")}</p>
       ) : versions.length === 0 ? (
-        !loadError && <p {...stylex.props(styles.studioEmpty)}>No published versions yet.</p>
+        !loadError && <p {...stylex.props(styles.studioEmpty)}>{t("versionsScreen.empty")}</p>
       ) : (
         <>
           <table {...stylex.props(styles.studioTable)}>
             <thead>
               <tr>
-                <th {...stylex.props(styles.studioTableHeadCell)}>Version</th>
-                <th {...stylex.props(styles.studioTableHeadCell)}>Hash</th>
-                <th {...stylex.props(styles.studioTableHeadCell)}>Published</th>
-                <th {...stylex.props(styles.studioTableHeadCell)}>A</th>
-                <th {...stylex.props(styles.studioTableHeadCell)}>B</th>
-                <th {...stylex.props(styles.studioTableHeadCell)}>Promote</th>
+                <th {...stylex.props(styles.studioTableHeadCell)}>{t("versionsScreen.colVersion")}</th>
+                <th {...stylex.props(styles.studioTableHeadCell)}>{t("versionsScreen.colHash")}</th>
+                <th {...stylex.props(styles.studioTableHeadCell)}>{t("versionsScreen.colPublished")}</th>
+                <th {...stylex.props(styles.studioTableHeadCell)}>{t("versionsScreen.colSideA")}</th>
+                <th {...stylex.props(styles.studioTableHeadCell)}>{t("versionsScreen.colSideB")}</th>
+                <th {...stylex.props(styles.studioTableHeadCell)}>{t("versionsScreen.colPromote")}</th>
               </tr>
             </thead>
             <tbody>
@@ -324,7 +332,7 @@ export function VersionsScreen({ processId, token, navigate, onUnauthorized }: V
                     <input
                       type="radio"
                       name="diff-a"
-                      aria-label={`diff side A: version ${v.version}`}
+                      aria-label={t("versionsScreen.diffSideA").replace("{version}", () => String(v.version))}
                       checked={selection.a === v.version}
                       onChange={() => setSelection((s) => ({ ...s, a: v.version }))}
                     />
@@ -333,7 +341,7 @@ export function VersionsScreen({ processId, token, navigate, onUnauthorized }: V
                     <input
                       type="radio"
                       name="diff-b"
-                      aria-label={`diff side B: version ${v.version}`}
+                      aria-label={t("versionsScreen.diffSideB").replace("{version}", () => String(v.version))}
                       checked={selection.b === v.version}
                       onChange={() => setSelection((s) => ({ ...s, b: v.version }))}
                     />
@@ -342,11 +350,11 @@ export function VersionsScreen({ processId, token, navigate, onUnauthorized }: V
                     <button
                       type="button"
                       className="btn btn-secondary"
-                      aria-label={`export version ${v.version} for promotion`}
+                      aria-label={t("versionsScreen.exportAria").replace("{version}", () => String(v.version))}
                       disabled={exporting !== null}
                       onClick={() => void exportVersion(v)}
                     >
-                      {exporting === v.version ? "Exporting…" : "Export"}
+                      {exporting === v.version ? t("versionsScreen.exporting") : t("versionsScreen.export")}
                     </button>
                   </td>
                 </tr>
@@ -355,7 +363,7 @@ export function VersionsScreen({ processId, token, navigate, onUnauthorized }: V
           </table>
           <div {...stylex.props(styles.studioControls)}>
             <button type="button" className="btn btn-secondary" disabled={!canDiff(selection)} onClick={() => void diffSelected()}>
-              Diff selected
+              {t("versionsScreen.diffSelected")}
             </button>
             {canPlanMigration && canDiff(selection) && (
               <button
@@ -363,11 +371,15 @@ export function VersionsScreen({ processId, token, navigate, onUnauthorized }: V
                 className="btn btn-secondary"
                 onClick={() => navigate({ name: "migrate", processId, from: String(selection.a), to: String(selection.b) })}
               >
-                Plan migration {selection.a} → {selection.b}
+                {t("versionsScreen.planMigration")
+                  .replace("{from}", () => String(selection.a))
+                  .replace("{to}", () => String(selection.b))}
               </button>
             )}
             <button type="button" className="btn btn-secondary" disabled={baseVersion === null} onClick={() => void diffAgainstBase()}>
-              Diff draft against base {baseVersion !== null ? `(v${baseVersion})` : ""}
+              {baseVersion !== null
+                ? t("versionsScreen.diffAgainstBaseVersion").replace("{version}", () => String(baseVersion))
+                : t("versionsScreen.diffAgainstBase")}
             </button>
           </div>
         </>
@@ -382,7 +394,7 @@ export function VersionsScreen({ processId, token, navigate, onUnauthorized }: V
       {waiting && <p {...stylex.props(styles.studioEmpty)}>{t("versionsScreen.waiting")}</p>}
       {comparison &&
         (comparison.rows.length === 0 ? (
-          <p {...stylex.props(styles.studioEmpty)}>No differences.</p>
+          <p {...stylex.props(styles.studioEmpty)}>{t("versionsScreen.noDifferences")}</p>
         ) : (
           <ChangeList key={comparison.key} rows={comparison.rows} heading={comparison.heading} />
         ))}

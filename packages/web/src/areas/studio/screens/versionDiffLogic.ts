@@ -4,6 +4,10 @@
  * logic is extracted from its components").
  */
 import { canonicalize } from "workflow-engine/schema/canonical-json";
+import type { DraftRecord, ProcessSummary } from "../api/types.js";
+import { t } from "../catalog.js";
+import type { Route } from "../routing.js";
+import { localizedText } from "./processListLogic.js";
 
 export interface VersionSelection {
   a?: number;
@@ -57,4 +61,64 @@ export function diffJson(a: unknown, b: unknown, path = ""): DiffEntry[] {
   }
   if (canonicalize(a) === canonicalize(b)) return [];
   return [{ path: path || "(root)", kind: "changed", from: a, to: b }];
+}
+
+function stringLabelRecord(value: unknown): Record<string, string> | undefined {
+  if (!isPlainObject(value)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (typeof v === "string") out[k] = v;
+  }
+  return out;
+}
+
+/**
+ * Resolves the process display name for the Versions screen from the loaded
+ * draft body first, falling back to the matching published summary from
+ * `listProcesses`. Returns `undefined` when neither holds usable text.
+ */
+export function resolveVersionsProcessName(
+  processId: string,
+  draft: DraftRecord | undefined,
+  processes: readonly ProcessSummary[],
+): string | undefined {
+  const summary = processes.find((p) => p.processId === processId);
+  if (draft && isPlainObject(draft.body)) {
+    const body = draft.body;
+    const baseLocale = typeof body.baseLocale === "string" ? body.baseLocale : (summary?.baseLocale ?? "en");
+    const draftName = localizedText(stringLabelRecord(body.label), baseLocale);
+    if (draftName) return draftName;
+  }
+  if (summary) return localizedText(summary.label, summary.baseLocale);
+  return undefined;
+}
+
+export interface VersionsHeaderState {
+  hasDraft: boolean;
+  backLabel: string;
+  backRoute: Route;
+  heading: string;
+}
+
+/**
+ * Decides the Versions screen's back control and `<h1>` text. Without a
+ * confirmed draft (including while loading), Back returns to the process list
+ * instead of hitting the edit route's missing-draft error.
+ */
+export function describeVersionsHeader(input: {
+  processId: string;
+  loading: boolean;
+  loadError: string | undefined;
+  hasDraft: boolean;
+  processName: string | undefined;
+}): VersionsHeaderState {
+  const backLabel = input.hasDraft ? t("versionsScreen.backToProcess") : t("versionsScreen.backToProcesses");
+  const backRoute: Route = input.hasDraft
+    ? { name: "edit", processId: input.processId }
+    : { name: "processes" };
+  const heading =
+    input.loading || input.loadError !== undefined
+      ? t("versionsScreen.heading")
+      : t("versionsScreen.headingNamed").replace("{name}", () => input.processName || t("processList.untitled"));
+  return { hasDraft: input.hasDraft, backLabel, backRoute, heading };
 }

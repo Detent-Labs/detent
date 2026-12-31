@@ -1,9 +1,16 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { type ProcessBody } from "workflow-engine/schema";
 import { compileProcessBody } from "workflow-engine/schema/compile";
 import { stripCompiledContent } from "workflow-engine/schema/strip-compiled";
-import { canDiff, diffJson } from "../src/areas/studio/screens/versionDiffLogic.js";
+import { setUiStringOverrides } from "../src/i18n/overrides.js";
+import type { DraftRecord, ProcessSummary } from "../src/areas/studio/api/types.js";
+import {
+  canDiff,
+  describeVersionsHeader,
+  diffJson,
+  resolveVersionsProcessName,
+} from "../src/areas/studio/screens/versionDiffLogic.js";
 
 // `VersionsScreen.tsx` builds the selection with a plain spread,
 // `setSelection((s) => ({ ...s, a: v.version }))`. These cases build the same
@@ -120,5 +127,148 @@ describe("a draft diffed against the authored shape of its base", () => {
     const paths = diffJson(stripCompiledContent(compiled), compiled).map((e) => e.path);
     expect(paths).toContain("workflow.steps");
     expect(paths).toContain("contract.outcomes");
+  });
+});
+
+describe("resolveVersionsProcessName and describeVersionsHeader", () => {
+  afterEach(() => setUiStringOverrides({}));
+
+  const summary: ProcessSummary = {
+    processId: "proc_expense",
+    version: 2,
+    definitionHash: "hash_2",
+    key: "expense",
+    label: { en: "Expense Approval", de: "Spesenfreigabe" },
+    baseLocale: "en",
+    publishedAt: "2026-07-20T00:00:00.000Z",
+  };
+
+  const makeDraft = (body: unknown): DraftRecord => ({
+    processId: "proc_expense",
+    body,
+    layout: {},
+    revision: 3,
+    baseVersion: 2,
+    updatedBy: "user_1",
+    updatedAt: "2026-07-21T00:00:00.000Z",
+    canPlanMigration: true,
+    canPublish: true,
+  });
+
+  it("prefers the draft label and routes back to the editor when a draft exists", () => {
+    const draft = makeDraft({ baseLocale: "en", label: { en: "Expense Draft" } });
+    const processName = resolveVersionsProcessName("proc_expense", draft, [summary]);
+    expect(processName).toBe("Expense Draft");
+
+    expect(
+      describeVersionsHeader({
+        processId: "proc_expense",
+        loading: false,
+        loadError: undefined,
+        hasDraft: true,
+        processName,
+      }),
+    ).toEqual({
+      hasDraft: true,
+      backLabel: "← Back to process",
+      backRoute: { name: "edit", processId: "proc_expense" },
+      heading: "Versions — Expense Draft",
+    });
+  });
+
+  it("uses the published label and routes back to processes when no draft exists", () => {
+    const processName = resolveVersionsProcessName("proc_expense", undefined, [summary]);
+    expect(processName).toBe("Expense Approval");
+
+    expect(
+      describeVersionsHeader({
+        processId: "proc_expense",
+        loading: false,
+        loadError: undefined,
+        hasDraft: false,
+        processName,
+      }),
+    ).toEqual({
+      hasDraft: false,
+      backLabel: "← Back to processes",
+      backRoute: { name: "processes" },
+      heading: "Versions — Expense Approval",
+    });
+  });
+
+  it("falls back from an empty draft label to the published summary label", () => {
+    const draft = makeDraft({ baseLocale: "en", label: { en: "" } });
+    expect(resolveVersionsProcessName("proc_expense", draft, [summary])).toBe("Expense Approval");
+  });
+
+  it("uses the draft baseLocale when resolving localized draft labels", () => {
+    const draft = makeDraft({ baseLocale: "de", label: { en: "Expense Draft", de: "Spesen Entwurf" } });
+    expect(resolveVersionsProcessName("proc_expense", draft, [summary])).toBe("Spesen Entwurf");
+  });
+
+  it("falls back to processList.untitled when neither draft nor published summary holds text", () => {
+    const processName = resolveVersionsProcessName("proc_missing", undefined, [summary]);
+    expect(processName).toBeUndefined();
+    expect(
+      describeVersionsHeader({
+        processId: "proc_missing",
+        loading: false,
+        loadError: undefined,
+        hasDraft: false,
+        processName,
+      }).heading,
+    ).toBe("Versions — Untitled process");
+  });
+
+  it("keeps the plain Versions heading while loading or after a load error", () => {
+    const loadingHeader = describeVersionsHeader({
+      processId: "proc_expense",
+      loading: true,
+      loadError: undefined,
+      hasDraft: false,
+      processName: "Expense Approval",
+    });
+    expect(loadingHeader.heading).toBe("Versions");
+    expect(loadingHeader.backLabel).toBe("← Back to processes");
+    expect(loadingHeader.backRoute).toEqual({ name: "processes" });
+
+    const errorHeader = describeVersionsHeader({
+      processId: "proc_expense",
+      loading: false,
+      loadError: "Network failed",
+      hasDraft: false,
+      processName: undefined,
+    });
+    expect(errorHeader.heading).toBe("Versions");
+  });
+
+  it("preserves dollar patterns in process names and honors studio overrides", () => {
+    expect(
+      describeVersionsHeader({
+        processId: "proc_expense",
+        loading: false,
+        loadError: undefined,
+        hasDraft: false,
+        processName: "Budget $& Review",
+      }).heading,
+    ).toBe("Versions — Budget $& Review");
+
+    setUiStringOverrides({
+      studio: {
+        en: {
+          "versionsScreen.backToProcesses": "Return to list",
+          "versionsScreen.headingNamed": "History: {name}",
+        },
+      },
+    });
+    const header = describeVersionsHeader({
+      processId: "proc_expense",
+      loading: false,
+      loadError: undefined,
+      hasDraft: false,
+      processName: "Expense Approval",
+    });
+    expect(header.backLabel).toBe("Return to list");
+    expect(header.heading).toBe("History: Expense Approval");
   });
 });
