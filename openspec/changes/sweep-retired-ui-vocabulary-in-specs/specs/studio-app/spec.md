@@ -7,10 +7,10 @@ Live `studio-app` and `studio-canvas` specs and `docs/browser-checks.md` SHALL u
 #### Scenario: Live studio specs contain no retired UI vocabulary
 
 - **WHEN** the test suite scans `openspec/specs/studio-app/spec.md` and `openspec/specs/studio-canvas/spec.md`
-- **THEN** zero retired UI names (`edit rail`, `panels screen`, `ribbon bar`, `steps register`, `configuration pane`, `definition half`, `canvas/EditRail.tsx`) appear in either file
+- **THEN** zero retired UI names listed in `.claude/rules/ui-glossary.md` appear in either file
 
 #### Scenario: Browser checks and step creation comments use canonical terms
 
 - **WHEN** the test suite scans `docs/browser-checks.md` and `packages/web/src/areas/studio/draft/createStep.ts`
-- **THEN** zero retired UI names appear in `docs/browser-checks.md`
-- **AND** `packages/web/src/areas/studio/draft/createStep.ts` omits the retired `palette` label for canvas add controls
+- **THEN** zero retired UI names listed in `.claude/rules/ui-glossary.md` appear in `docs/browser-checks.md`
+- **AND** `packages/web/src/areas/studio/draft/createStep.ts` omits the retired palette label for canvas add controls
