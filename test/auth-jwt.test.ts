@@ -8,7 +8,17 @@
 import type { SQL } from "bun";
 import { test, expect, describe } from "bun:test";
 import { SignJWT, generateKeyPair, exportJWK } from "jose";
-import { jwtResolver, verifyChangeToken, CHANGE_TOKEN_PURPOSE, tenantKeyOf, tenantsByIssuer, LOCAL_ISSUER, type IssuerConfig } from "../src/auth/jwt.js";
+import {
+  jwtResolver,
+  verifyChangeToken,
+  CHANGE_TOKEN_PURPOSE,
+  bearerTokenOf,
+  hasBearer,
+  tenantKeyOf,
+  tenantsByIssuer,
+  LOCAL_ISSUER,
+  type IssuerConfig,
+} from "../src/auth/jwt.js";
 import { parseAuthIssuers } from "../src/http/server.js";
 import { ActorResolutionError } from "../src/auth/resolve.js";
 
@@ -511,5 +521,56 @@ describe("AUTH_ISSUERS tenant field", () => {
 
   test("a numeric tenant is rejected with an error naming AUTH_ISSUERS", () => {
     expect(() => parseAuthIssuers(JSON.stringify([{ ...entry, tenant: 7 }]))).toThrow(/AUTH_ISSUERS\[0\]/);
+  });
+});
+
+describe("unified Bearer header parsing", () => {
+  /** Plain header reader that preserves trailing whitespace, unlike `Headers.set`. */
+  function rawHeaders(authorization?: string): Headers {
+    return {
+      get: (name: string) => (name.toLowerCase() === "authorization" ? (authorization ?? null) : null),
+    } as unknown as Headers;
+  }
+
+  async function expectRejectMessage(fn: () => Promise<unknown>, message: string): Promise<void> {
+    let caught: unknown;
+    try {
+      await fn();
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(ActorResolutionError);
+    expect((caught as ActorResolutionError).message).toBe(message);
+  }
+
+  test("all four helpers agree on absent and non-Bearer headers", async () => {
+    const resolver = jwtResolver({ localSecret: SECRET });
+    for (const h of [headers(), headers("Basic abc"), headers("bearer tok"), rawHeaders("Bearer")]) {
+      expect(hasBearer(h)).toBe(false);
+      expect(bearerTokenOf(h)).toBeUndefined();
+      expect(tenantKeyOf(h)).toBeUndefined();
+      await expectRejectMessage(() => resolver(h, noDb), "missing or malformed Authorization header");
+    }
+  });
+
+  test("all four helpers agree on empty and whitespace-only Bearer headers", async () => {
+    const resolver = jwtResolver({ localSecret: SECRET });
+    for (const h of [rawHeaders("Bearer "), rawHeaders("Bearer   \t ")]) {
+      expect(hasBearer(h)).toBe(true);
+      expect(bearerTokenOf(h)).toBeUndefined();
+      expect(tenantKeyOf(h)).toBeUndefined();
+      await expectRejectMessage(() => resolver(h, noDb), "missing bearer token");
+    }
+  });
+
+  test("all four helpers agree on trimmed Bearer tokens", async () => {
+    const resolver = jwtResolver({ localSecret: SECRET });
+    const jwt = await claimsToken({ roles: ["employee"], tenant: "globex" }, { exp: "8h" });
+    for (const h of [headers(`Bearer   ${jwt}`), rawHeaders(`Bearer  ${jwt}  `)]) {
+      expect(hasBearer(h)).toBe(true);
+      expect(bearerTokenOf(h)).toBe(jwt);
+      expect(tenantKeyOf(h)).toBe("globex");
+      expect(await resolver(h, noDb)).toEqual({ id: "user_1", roles: ["employee"] });
+    }
   });
 });

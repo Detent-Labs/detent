@@ -158,6 +158,26 @@ export function clearRotations(): void {
   rotations.clear();
 }
 
+/**
+ * Listeners notified whenever an authenticated `request()` answers 403. The
+ * shell subscribes here so role removals clear stale UI without wiring every
+ * area's error path to session state.
+ */
+const forbiddenListeners = new Set<() => void>();
+
+/** Subscribes `listener` to authenticated 403 answers. Returns an unsubscribe callback. */
+export function onForbidden(listener: () => void): () => void {
+  forbiddenListeners.add(listener);
+  return () => {
+    forbiddenListeners.delete(listener);
+  };
+}
+
+/** Drops every 403 listener. Tests only; a page unsubscribes through `onForbidden`'s return value. */
+export function clearForbiddenListeners(): void {
+  forbiddenListeners.clear();
+}
+
 async function send(path: string, token: string | undefined, init: RequestInit | undefined): Promise<Response> {
   try {
     return await fetch(`${API_BASE}${path}`, {
@@ -178,6 +198,9 @@ export async function request(path: string, token: string | undefined, init?: Re
   if (res.status === 401 && token !== undefined && sent !== undefined) {
     const latest = newestToken(token);
     if (latest !== sent) res = await send(path, latest, init);
+  }
+  if (res.status === 403 && token !== undefined) {
+    for (const listener of forbiddenListeners) listener();
   }
   if (!res.ok) throw new AppClientError(await parseErrorBody(res), res.status);
   return res;

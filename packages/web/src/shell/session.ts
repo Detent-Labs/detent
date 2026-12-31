@@ -74,16 +74,37 @@ export function needsHydration(session: Session): boolean {
   return session.displayName === undefined || session.locale === undefined;
 }
 
+/** Whether two role lists hold the same roles, regardless of order. */
+export function sameRoles(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  if (a.every((role, i) => role === b[i])) return true;
+  const left = [...a].sort();
+  const right = [...b].sort();
+  return left.every((role, i) => role === right[i]);
+}
+
 /**
  * A `GET /account/me` response merged into the session. A field the account does
  * not carry leaves the session's own value alone: a federated actor's response
- * carries neither, and an account that never chose a locale carries no `locale`.
+ * carries neither name nor locale, and an account that never chose a locale
+ * carries no `locale`. Returns the original `session` reference unchanged when
+ * none of `roles`, `displayName` or `locale` changed so React skips re-renders.
  */
-export function hydrateSession(session: Session, account: { displayName?: string; locale?: string }): Session {
+export function hydrateSession(
+  session: Session,
+  account: { roles?: string[]; displayName?: string; locale?: string },
+): Session {
+  const rolesChanged = account.roles !== undefined && !sameRoles(session.roles, account.roles);
+  const displayName = account.displayName ?? session.displayName;
+  const locale = asUiLocale(account.locale) ?? session.locale;
+  if (!rolesChanged && displayName === session.displayName && locale === session.locale) {
+    return session;
+  }
   return {
     ...session,
-    displayName: account.displayName ?? session.displayName,
-    locale: asUiLocale(account.locale) ?? session.locale,
+    roles: rolesChanged ? [...account.roles!] : session.roles,
+    displayName,
+    locale,
   };
 }
 
@@ -141,6 +162,18 @@ export function replacedSession(held: Session, next: Session): Session {
 export function withNewestToken(session: Session, newest: (token: string) => string): Session {
   const token = newest(session.token);
   return token === session.token ? session : { ...session, token };
+}
+
+/**
+ * Persists `next` only when storage still holds the session `held` names. A
+ * stale tab that missed another tab's logout or token rotation must not write
+ * its older token back over storage. Returns whether it wrote.
+ */
+export function persistIfHeld(held: Session, next: Session, storage: StorageLike | undefined = browserStorage()): boolean {
+  const stored = loadSession(storage);
+  if (!stored || stored.actorId !== held.actorId || stored.token !== held.token) return false;
+  persistSession(next, storage);
+  return true;
 }
 
 /**

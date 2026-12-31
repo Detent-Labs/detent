@@ -2,8 +2,10 @@ import { describe, expect, it } from "bun:test";
 import {
   loadSession,
   persistSession,
+  persistIfHeld,
   clearSession,
   hydrateSession,
+  sameRoles,
   needsHydration,
   planSessionChange,
   planReplacement,
@@ -114,6 +116,36 @@ describe("session hydration", () => {
 
   it("reports a session carrying both fields as hydrated", () => {
     expect(needsHydration(session)).toBe(false);
+  });
+
+  it("merges changed roles from GET /account/me into a new session copy", () => {
+    const roles = ["system:developer"];
+    const hydrated = hydrateSession(session, { roles, displayName: session.displayName, locale: session.locale });
+    expect(hydrated).not.toBe(session);
+    expect(hydrated.roles).toEqual(["system:developer"]);
+    roles.push("system:admin");
+    expect(hydrated.roles).toEqual(["system:developer"]);
+  });
+
+  it("returns the same session reference when roles, displayName and locale did not change", () => {
+    const multi = { ...session, roles: ["system:admin", "system:developer"] };
+    expect(hydrateSession(multi, { roles: ["system:admin", "system:developer"], displayName: "Ada Lovelace", locale: "de" })).toBe(multi);
+    expect(hydrateSession(multi, { roles: ["system:developer", "system:admin"], displayName: "Ada Lovelace", locale: "de" })).toBe(multi);
+    expect(hydrateSession(fresh, {})).toBe(fresh);
+  });
+});
+
+describe("sameRoles", () => {
+  it("treats equal role lists as the same regardless of order", () => {
+    expect(sameRoles([], [])).toBe(true);
+    expect(sameRoles(["system:admin"], ["system:admin"])).toBe(true);
+    expect(sameRoles(["system:admin", "system:developer"], ["system:developer", "system:admin"])).toBe(true);
+  });
+
+  it("distinguishes added, removed or changed roles", () => {
+    expect(sameRoles(["system:admin"], [])).toBe(false);
+    expect(sameRoles(["system:admin"], ["system:developer"])).toBe(false);
+    expect(sameRoles(["system:admin", "system:admin"], ["system:admin", "system:developer"])).toBe(false);
   });
 });
 
@@ -267,5 +299,34 @@ describe("clearIfHeld", () => {
 
   it("clears nothing when nothing is stored", () => {
     expect(clearIfHeld(session, fakeStorage())).toBe(false);
+  });
+});
+
+describe("persistIfHeld", () => {
+  it("writes next when storage still holds the same actor and token", () => {
+    const storage = fakeStorage();
+    persistSession(session, storage);
+    const next = { ...session, locale: "en" as const, roles: [] };
+    expect(persistIfHeld(session, next, storage)).toBe(true);
+    expect(loadSession(storage)).toEqual(next);
+  });
+
+  it("skips writing when storage holds a newer token for the same actor", () => {
+    const storage = fakeStorage();
+    const rotated = { ...session, token: "tok_new" };
+    persistSession(rotated, storage);
+    expect(persistIfHeld(session, { ...session, locale: "en" }, storage)).toBe(false);
+    expect(loadSession(storage)).toEqual(rotated);
+  });
+
+  it("skips writing when storage holds another actor or was cleared", () => {
+    const storage = fakeStorage();
+    expect(persistIfHeld(session, { ...session, locale: "en" }, storage)).toBe(false);
+    expect(loadSession(storage)).toBeUndefined();
+
+    const foreign = { ...session, actorId: "user_2" };
+    persistSession(foreign, storage);
+    expect(persistIfHeld(session, { ...session, locale: "en" }, storage)).toBe(false);
+    expect(loadSession(storage)).toEqual(foreign);
   });
 });
