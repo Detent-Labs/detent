@@ -42,7 +42,21 @@ const styles = stylex.create({
     flexWrap: "wrap",
     gap: space.s2,
     marginBottom: space.s3,
-    alignItems: "center",
+    alignItems: "flex-end",
+  },
+  field: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s1,
+    minWidth: 0,
+    maxWidth: "100%",
+  },
+  label: {
+    fontFamily: fonts.body,
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: "0.1em",
+    color: colors.textMuted,
   },
   controlsField: {
     backgroundColor: colors.surface,
@@ -50,6 +64,7 @@ const styles = stylex.create({
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: colors.border,
+    maxWidth: "100%",
   },
   empty: {
     color: colors.textMuted,
@@ -174,30 +189,38 @@ export function InstancesScreen({ token, locale, navigate, onUnauthorized }: Ins
           <option value="cancelled">{t(locale, "instances.statusCancelled")}</option>
           <option value="faulted">{t(locale, "instances.statusFaulted")}</option>
         </select>
-        <input
-          {...stylex.props(styles.controlsField)}
-          placeholder={t(locale, "instances.filterProcessId")}
-          value={filter.processId}
-          onChange={(e) => setFilter((f) => ({ ...f, processId: e.target.value }))}
-        />
-        <input
-          {...stylex.props(styles.controlsField)}
-          placeholder={t(locale, "instances.filterStepId")}
-          value={filter.currentStepId}
-          onChange={(e) => setFilter((f) => ({ ...f, currentStepId: e.target.value }))}
-        />
-        <input
-          {...stylex.props(styles.controlsField)}
-          placeholder={t(locale, "instances.filterStartedBy")}
-          value={filter.startedBy}
-          onChange={(e) => setFilter((f) => ({ ...f, startedBy: e.target.value }))}
-        />
-        <input
-          {...stylex.props(styles.controlsField)}
-          placeholder={t(locale, "instances.filterClaimedBy")}
-          value={filter.claimedBy}
-          onChange={(e) => setFilter((f) => ({ ...f, claimedBy: e.target.value }))}
-        />
+        <label {...stylex.props(styles.field)}>
+          <span {...stylex.props(styles.label)}>{t(locale, "instances.filterProcessId")}</span>
+          <input
+            {...stylex.props(styles.controlsField)}
+            value={filter.processId}
+            onChange={(e) => setFilter((f) => ({ ...f, processId: e.target.value }))}
+          />
+        </label>
+        <label {...stylex.props(styles.field)}>
+          <span {...stylex.props(styles.label)}>{t(locale, "instances.filterStepId")}</span>
+          <input
+            {...stylex.props(styles.controlsField)}
+            value={filter.currentStepId}
+            onChange={(e) => setFilter((f) => ({ ...f, currentStepId: e.target.value }))}
+          />
+        </label>
+        <label {...stylex.props(styles.field)}>
+          <span {...stylex.props(styles.label)}>{t(locale, "instances.filterStartedBy")}</span>
+          <input
+            {...stylex.props(styles.controlsField)}
+            value={filter.startedBy}
+            onChange={(e) => setFilter((f) => ({ ...f, startedBy: e.target.value }))}
+          />
+        </label>
+        <label {...stylex.props(styles.field)}>
+          <span {...stylex.props(styles.label)}>{t(locale, "instances.filterClaimedBy")}</span>
+          <input
+            {...stylex.props(styles.controlsField)}
+            value={filter.claimedBy}
+            onChange={(e) => setFilter((f) => ({ ...f, claimedBy: e.target.value }))}
+          />
+        </label>
         {/* Every `value` here is the kind token the route matches; only the label follows the locale. */}
         <select {...stylex.props(styles.controlsField)} value={filter.kind} onChange={(e) => setFilter((f) => ({ ...f, kind: e.target.value }))}>
           <option value="">{t(locale, "instances.allKinds")}</option>
