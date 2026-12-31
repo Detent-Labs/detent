@@ -2321,3 +2321,46 @@ while `fonts.mono` stamps and counts keep `600`. The separate dormant hover-wash
   (`surfaceToggleTabSelected`). None moved in a design change yet; a later
   UI change would fix all ten. The `#726e6e` entry above tracks the same
   kind of drift.
+
+## Closed by `draft-repair-and-json-input-fixes`
+
+This change settled the eight entries below. All eight moved word for word from
+`docs/decisions.md`. `EditScreen.tsx` now calls `followStashRevision` inside
+`onRepaired` so a kept copy follows the repaired revision. `zodContainerPaths.ts`
+now throws on unhandled Zod node types and walks every union member's shared
+container children with deduplication. Empty key segments format as `""`, and
+`DraftShapeIssueList.tsx` checks `issue.segments.length > 0`. `issueRange` clamps
+EOF JSON syntax offsets to the last character, `revealIssueList.ts` clears sticky
+headers and keeps focused Apply reachable on tall lists, and
+`e2e/json-surface-refusal.e2e.ts` checks unclamped mid-draft scroll placement.
+
+- **KEPT-1: a refused save point restore leaves a kept copy's revision behind.**
+  A refused adoption skips `onRestored`, so `followStash` never moves the copy's
+  revision. The repair Apply then bumps the revision again. A later restore of
+  that copy ends in a false "changed elsewhere" conflict. It needs a standing
+  notice and a malformed save point together, so it is rare. Entry point:
+  `onRepaired` in `EditScreen.tsx` can write the copy's revision.
+- **WALK-1: the schema walk stays silent on a zod node type it does not
+  handle.** `packages/web/test/zodContainerPaths.ts` skips such a node, so a new
+  kind in `processBody` gets no row in the comparison. Every kind in use today
+  is handled. A throw on an unknown type closes the gap.
+- **WALK-2: an object union merges one child per shared key.** For a key that
+  several members share as a container, the walk follows the first member only.
+  The one union today, `viewEntry`, has correct rows. A second union with
+  differing children would pass unchecked.
+- **READ-1: an unknown top-level key `""` prints a row with no path.** The
+  list reads an empty path as "no place", so the row has no button. Its
+  sentence then names no setting. Only a hand-typed empty key reaches it.
+- **READ-2: a press on a missing final brace selects nothing.** The parser
+  names the end of the text, so the caret lands there with no character to
+  select. Entry point: `issueRange` in `panels/shared/DraftTextInput.tsx`.
+- **READ-3: the reveal ignores a sticky header over the scroll pane.**
+  `visibleSpan` in `panels/shared/revealIssueList.ts` measures each scrolling
+  ancestor's box. A list head under a sticky header reads as in view.
+- **READ-4: a list taller than the view still leaves Apply below it.** The
+  reveal puts the list head at the top, and Apply then stays under the fold.
+  It needs many issues on a short window.
+- **READ-5: the scroll test cannot see a selection that lands too low.** The
+  key in `e2e/json-surface-refusal.e2e.ts` sits near the end, so the scroll
+  stops at its maximum. A key in the middle of the text, with a check on the
+  scroll offset, closes the gap.

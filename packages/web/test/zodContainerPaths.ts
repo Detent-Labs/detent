@@ -19,6 +19,9 @@ export const RECURSION = " (recursion)";
 
 const WRAPPERS = new Set(["optional", "nullable", "default", "prefault", "readonly", "catch", "nonoptional"]);
 
+/** Scalar Zod leaf types that the walk intentionally skips when not treated as a string leaf. */
+const KNOWN_LEAF_TYPES = new Set(["string", "number", "boolean", "enum", "literal", "null"]);
+
 /** A union of objects: every option unwraps to an object. */
 function isObjectUnion(schema: any): boolean {
   const def = schema._zod.def;
@@ -84,6 +87,13 @@ export function shapeNodes(root: any): ContainerNode[] {
 
 function collect(root: any, merge: boolean): ContainerNode[] {
   const nodes: ContainerNode[] = [];
+  const seen = new Set<string>();
+  const push = (entry: ContainerNode): void => {
+    const id = `${entry.path}\0${entry.kind}`;
+    if (seen.has(id)) return;
+    seen.add(id);
+    nodes.push(entry);
+  };
 
   const walkObject = (shape: Record<string, any>, path: string, ancestry: Set<any>): void => {
     for (const [key, child] of Object.entries<any>(shape)) walk(child, path ? `${path}.${key}` : key, ancestry, false);
@@ -93,32 +103,39 @@ function collect(root: any, merge: boolean): ContainerNode[] {
     const ancestry = new Set(lazyAncestry);
     const resolved = unwrap(schema, ancestry);
     if (resolved.recursion) {
-      nodes.push({ path: path + RECURSION, kind: "object", schema: resolved.schema });
+      push({ path: path + RECURSION, kind: "object", schema: resolved.schema });
       return;
     }
     const node = resolved.schema;
     const type = node._zod.def.type;
     if (merge && (node === localizedText || isStringLeaf(node))) {
-      if (!underNullable(schema)) nodes.push({ path, kind: node === localizedText ? "localized" : "string", schema: node });
+      if (!underNullable(schema)) push({ path, kind: node === localizedText ? "localized" : "string", schema: node });
     } else if (type === "array") {
-      nodes.push({ path, kind: "array", schema: node });
+      push({ path, kind: "array", schema: node });
       walk(node._zod.def.element, path + "[]", ancestry, true);
     } else if (type === "object") {
-      nodes.push({ path, kind: "object", schema: node });
+      push({ path, kind: "object", schema: node });
       walkObject(node._zod.def.shape, path, ancestry);
     } else if (type === "record") {
-      nodes.push({ path, kind: "record", schema: node });
+      push({ path, kind: "record", schema: node });
     } else if ((isElement || merge) && isObjectUnion(node)) {
-      nodes.push({ path, kind: "object", schema: node });
+      push({ path, kind: "object", schema: node });
       if (merge) {
         const members = node._zod.def.options.map((option: any) => unwrap(option).schema._zod.def.shape as Record<string, any>);
         const keys = new Set<string>(members.flatMap((shape: Record<string, any>) => Object.keys(shape)));
         for (const key of keys) {
           const children = members.filter((shape: Record<string, any>) => key in shape).map((shape: Record<string, any>) => shape[key]);
           const kinds = new Set(children.map(classify));
-          if (kinds.size === 1 && !kinds.has(undefined)) walk(children[0], path ? `${path}.${key}` : key, ancestry, false);
+          if (kinds.size === 1 && !kinds.has(undefined)) {
+            const childPath = path ? `${path}.${key}` : key;
+            for (const child of children) walk(child, childPath, ancestry, false);
+          }
         }
       }
+    } else if (type === "union" || KNOWN_LEAF_TYPES.has(type)) {
+      // Mixed union, unmerged union, or known scalar leaf: intentionally produces no container row.
+    } else {
+      throw new Error(`zodContainerPaths: unhandled Zod node type "${type}" at "${path || "<root>"}"`);
     }
   };
 

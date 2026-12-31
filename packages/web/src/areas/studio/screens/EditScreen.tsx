@@ -22,7 +22,7 @@ import { ArrangeDialog, LeaveDraftDialog, RemoveStepsDialog, RestoreOverChangesD
 import { RemoveStepDialog } from "../panels/RemoveStepDialog.js";
 import { stepRemovalReach } from "../draft/stepRemoval.js";
 import { activeControl } from "../panels/shared/dialogFocus.js";
-import { clearStash, readRestorable, stashDraft, tabStorage } from "../draft/draftStash.js";
+import { clearStash, followStashRevision, readRestorable, stashDraft, tabStorage } from "../draft/draftStash.js";
 import { selectionAfterRestore } from "./draftAutosaveLogic.js";
 import { stepEntityIds } from "../draft/panel-rail.js";
 import { getDraft, listProcesses } from "../api/client.js";
@@ -1666,7 +1666,10 @@ export function EditScreen({ processId, formStepId, tab, view, stepId, token, ro
           token={token}
           actorId={actorId}
           onBack={() => navigate({ name: "processes" })}
-          onRepaired={(record) => setState({ kind: "loaded", record })}
+          onRepaired={(record) => {
+            followStashRevision(tabStorage(), actorId, processId, record.revision);
+            setState({ kind: "loaded", record });
+          }}
           onReload={() => load()}
           onDiscarded={() => navigate({ name: "processes" })}
           onUnauthorized={onUnauthorized}

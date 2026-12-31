@@ -24,6 +24,7 @@ interface Placed {
   selected: string;
   top: number;
   scrollTop: number;
+  scrollHeight: number;
   clientHeight: number;
 }
 
@@ -49,6 +50,7 @@ const PLACED = `(el) => {
     selected: el.value.slice(el.selectionStart, el.selectionEnd),
     top,
     scrollTop: el.scrollTop,
+    scrollHeight: el.scrollHeight,
     clientHeight: el.clientHeight,
   };
 }`;
@@ -177,4 +179,57 @@ test("a refused Apply on a long draft stays readable, announces again and select
   await apply.click();
   await expect(issues).toHaveCount(0);
   await expect(input).not.toHaveAttribute("aria-invalid", "true");
+});
+
+/** Long wrapped draft with a malformed `key` in the middle of `fields` (not near the end). */
+function midBrokenText(body: Record<string, unknown>): { text: string; path: string } {
+  const { workflow, ...rest } = body as { workflow: Record<string, unknown>; fields?: unknown[] };
+  const fields = [...(rest.fields ?? [])];
+  const first = fields[0] as { label?: unknown; key?: unknown } | undefined;
+  if (first === undefined) throw new Error("the draft has no field to repeat");
+  const wide = (): Record<string, unknown> => {
+    const copy = structuredClone(first) as Record<string, unknown>;
+    copy.label =
+      typeof first.label === "object" && first.label !== null
+        ? Object.fromEntries(Object.keys(first.label).map((locale) => [locale, LONG_LABEL]))
+        : LONG_LABEL;
+    return copy;
+  };
+  const make = (): string => JSON.stringify({ ...rest, fields, workflow }, null, 2);
+  while (make().split("\n").length <= LONG_LINES * 2) fields.push(wide());
+  const mid = Math.floor(fields.length / 2);
+  (fields[mid] as Record<string, unknown>).key = 7;
+  return { text: make(), path: `fields[${mid}].key` };
+}
+
+test("a path press in the middle of a long draft scrolls without clamping at maxScrollTop", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await openJsonSurface(page);
+
+  const input = page.getByRole("textbox", { name: "Draft body (JSON)" });
+  const original = await input.inputValue();
+  const { text, path } = midBrokenText(JSON.parse(original) as Record<string, unknown>);
+  expect(text.split("\n").length, "the draft text is long").toBeGreaterThan(LONG_LINES * 2);
+  await input.fill(text);
+
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  const issues = page.getByRole("group", { name: ISSUES });
+  await expect(issues.getByRole("alert")).toHaveText("1 issue to fix");
+
+  expect(
+    await input.evaluate((el: Box & { scrollTop: number }) => {
+      el.scrollTop = 0;
+      return el.scrollTop;
+    }),
+  ).toBe(0);
+
+  await issues.getByRole("button", { name: path, exact: true }).click();
+  await expect(input).toBeFocused();
+  const placed = (await page.evaluate(`(${PLACED})(document.querySelector("textarea"))`)) as Placed;
+  const maxScrollTop = placed.scrollHeight - placed.clientHeight;
+  expect(placed.selected).toBe('"key"');
+  expect(placed.scrollTop).toBeGreaterThan(0);
+  expect(placed.scrollTop).toBeLessThan(maxScrollTop);
+  expect(placed.top).toBeGreaterThanOrEqual(placed.scrollTop);
+  expect(placed.top).toBeLessThan(placed.scrollTop + placed.clientHeight);
 });

@@ -62,6 +62,44 @@ export function clearStash(storage: StashStorage, actorId: string, processId: st
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+function parseStash(raw: string): DraftStash | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (
+    !isObject(parsed) ||
+    !isObject(parsed.body) ||
+    !isObject(parsed.layout) ||
+    typeof parsed.revision !== "number" ||
+    !Number.isFinite(parsed.revision)
+  ) {
+    return undefined;
+  }
+  return { body: parsed.body as Draft, layout: parsed.layout, revision: parsed.revision };
+}
+
+/**
+ * Advances a kept copy's stored revision while preserving its body and layout.
+ * Used when the repair screen saves a repaired draft outside `ProcessSurface`,
+ * so a kept copy still waiting for the author does not hit a false conflict.
+ * Does nothing when no valid copy exists or storage throws.
+ */
+export function followStashRevision(storage: StashStorage, actorId: string, processId: string, revision: number): void {
+  let raw: string | null;
+  try {
+    raw = storage?.getItem(stashKey(actorId, processId)) ?? null;
+  } catch {
+    return;
+  }
+  if (raw === null) return;
+  const stash = parseStash(raw);
+  if (stash === undefined) return;
+  stashDraft(storage, actorId, processId, { ...stash, revision });
+}
+
 /**
  * The stash for this actor and process, when it differs from the loaded
  * record. A value that does not parse as a stash, or one whose body and layout
@@ -84,24 +122,12 @@ export function readRestorable(
   }
   if (raw === null) return undefined;
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    parsed = undefined;
-  }
-  if (
-    !isObject(parsed) ||
-    !isObject(parsed.body) ||
-    !isObject(parsed.layout) ||
-    typeof parsed.revision !== "number" ||
-    !Number.isFinite(parsed.revision)
-  ) {
+  const stash = parseStash(raw);
+  if (stash === undefined) {
     clearStash(storage, actorId, processId);
     return undefined;
   }
 
-  const stash: DraftStash = { body: parsed.body as Draft, layout: parsed.layout, revision: parsed.revision };
   if (canonicalize(stash.body) === canonicalize(loaded.body) && canonicalize(stash.layout) === canonicalize(loaded.layout)) {
     clearStash(storage, actorId, processId);
     return undefined;

@@ -97,7 +97,7 @@ export function DraftShapeIssueList({ id, issues, label, stale, refusal, onLocat
       {stale && <p {...stylex.props(styles.stale)}>{t("draftIssue.stale")}</p>}
       <ul {...stylex.props(styles.rows)}>
         {issues.map((issue, i) => {
-          const place = draftIssuePlace(issue) ?? (issue.path === "" ? undefined : issue.path);
+          const place = draftIssuePlace(issue) ?? (issue.segments.length > 0 ? (issue.path || '""') : undefined);
           return (
             <li key={`${issue.path}:${i}`} {...stylex.props(calloutRow.item, styles.row)}>
               {place !== undefined && (

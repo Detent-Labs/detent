@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { clearStash, readRestorable, stashDraft, type DraftStash } from "../src/areas/studio/draft/draftStash.js";
+import { clearStash, followStashRevision, readRestorable, stashDraft, type DraftStash } from "../src/areas/studio/draft/draftStash.js";
 import type { Draft } from "../src/areas/studio/draft/types.js";
 
 /** An in-memory `sessionStorage` stand-in. `keys()` lets a test see what a
@@ -169,5 +169,32 @@ describe("draftStash", () => {
     clearStash(storage, "act_1", "proc_a");
     expect(storage.keys()).toEqual([]);
     expect(readRestorable(storage, "act_1", "proc_a", loaded)).toBeUndefined();
+  });
+
+  it("followStashRevision advances a kept copy's revision while preserving body and layout", () => {
+    const storage = fakeStorage();
+    stashDraft(storage, "act_1", "proc_a", changed);
+    followStashRevision(storage, "act_1", "proc_a", 9);
+    expect(readRestorable(storage, "act_1", "proc_a", loaded)).toEqual({ ...changed, revision: 9 });
+  });
+
+  it("followStashRevision writes nothing when no stash exists or another actor owns it", () => {
+    const storage = fakeStorage();
+    followStashRevision(storage, "act_1", "proc_a", 9);
+    expect(storage.keys()).toEqual([]);
+    stashDraft(storage, "act_2", "proc_a", changed);
+    followStashRevision(storage, "act_1", "proc_a", 9);
+    expect(readRestorable(storage, "act_2", "proc_a", loaded)).toEqual(changed);
+  });
+
+  it("followStashRevision ignores corrupt storage entries and never throws", () => {
+    const storage = fakeStorage();
+    stashDraft(storage, "act_1", "proc_a", changed);
+    const [key] = storage.keys();
+    storage.raw.set(key!, "{corrupt");
+    expect(() => followStashRevision(storage, "act_1", "proc_a", 9)).not.toThrow();
+    expect(storage.raw.get(key!)).toBe("{corrupt");
+    expect(() => followStashRevision(throwing, "act_1", "proc_a", 9)).not.toThrow();
+    expect(() => followStashRevision(undefined, "act_1", "proc_a", 9)).not.toThrow();
   });
 });
