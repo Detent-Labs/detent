@@ -2121,3 +2121,29 @@ The four entries moved here word for word from `docs/decisions.md`.
   the picker chooses.
 
   Upgrade entry: name it with `condition.valueField.label`.
+
+## Closed by `surface-task-attachment-limits`
+
+The OpenSpec change `surface-task-attachment-limits` settled the entry below.
+`describeError` in `packages/web/src/areas/app/errors.ts` now handles
+`"request-shape"` errors for attachment uploads. It maps the per-file refusal
+to `error.attachmentTooLarge` and the per-case ceiling refusal to
+`error.caseAttachmentLimit` in English and German. Any other `"request-shape"`
+message stays on `error.generic`. Both server endpoints keep HTTP `400` with
+`"request-shape"`.
+
+The entry moved here word for word from `docs/decisions.md`.
+
+- **HARDEN-1: the Task screen hides both attachment limits.** A 400
+  `request-shape` answers an upload past `MAX_ATTACHMENT_BYTES` and one past
+  `MAX_INSTANCE_ATTACHMENT_BYTES`. `describeError` in
+  `packages/web/src/areas/app/errors.ts` has no case for it. The participant
+  Task screen (`packages/web/src/areas/app/screens/TaskScreen.tsx`) then prints
+  the generic "Something went wrong". The participant cannot tell a full
+  instance from a failed upload.
+
+  Owner ruling 2026-12-19: this change stays server work. Risk (Low): a
+  participant retries an upload that can never pass.
+
+  Upgrade entry: one UI change for `end-user-app`. It adds a sentence for
+  each limit and the catalog keys in en and de.

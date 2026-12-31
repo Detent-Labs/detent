@@ -42,6 +42,42 @@ describe("describeError", () => {
     expect(described.kind).toBe("explain");
     expect(described.message).toBe("You're not allowed to do that.");
   });
+
+  it("maps the per-file attachment limit refusal to explain in en and de", () => {
+    const error = { type: "request-shape", message: "attachment exceeds the 5242880-byte limit once decoded" } as const;
+    expect(describeError(error, "en")).toEqual({
+      kind: "explain",
+      message: "This file is too large to attach. Choose a smaller file.",
+    });
+    expect(describeError(error, "de")).toEqual({
+      kind: "explain",
+      message: "Diese Datei ist zu groß zum Anhängen. Wählen Sie eine kleinere Datei.",
+    });
+  });
+
+  it("maps the per-instance attachment ceiling refusal to explain in en and de", () => {
+    const error = { type: "request-shape", message: "attachments on instance 'inst_42' would exceed the 52428800-byte instance limit" } as const;
+    expect(describeError(error, "en")).toEqual({
+      kind: "explain",
+      message: "This file exceeds the attachment limit for this case. Try a smaller file.",
+    });
+    expect(describeError(error, "de")).toEqual({
+      kind: "explain",
+      message: "Diese Datei überschreitet das Anhangslimit dieses Vorgangs. Versuchen Sie es mit einer kleineren Datei.",
+    });
+  });
+
+  it("falls back to the localized generic message for any other request-shape message", () => {
+    const error = { type: "request-shape", message: "request body is not valid JSON" } as const;
+    expect(describeError(error, "en")).toEqual({
+      kind: "explain",
+      message: "Something went wrong.",
+    });
+    expect(describeError(error, "de")).toEqual({
+      kind: "explain",
+      message: "Etwas ist schiefgelaufen.",
+    });
+  });
 });
 
 /**
