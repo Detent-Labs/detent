@@ -4,7 +4,7 @@ import { isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DraftShapeIssueList } from "../src/areas/studio/panels/shared/DraftShapeIssueList.js";
 import { openRefusal, refuse, refusalStale } from "../src/areas/studio/panels/refusalState.js";
-import { listNeedsReveal } from "../src/areas/studio/panels/shared/revealIssueList.js";
+import { computeVisibleSpan, listNeedsReveal, revealMode } from "../src/areas/studio/panels/shared/revealIssueList.js";
 import { DraftTextInput, issueRange } from "../src/areas/studio/panels/shared/DraftTextInput.js";
 import type { DraftTextIssue } from "../src/areas/studio/panels/draftJsonLogic.js";
 
@@ -50,10 +50,27 @@ describe("DraftShapeIssueList", () => {
     expect(alert).not.toContain("Found before");
   });
 
-  it("prints a row's path as a button, and no button for an empty path", () => {
+  it("prints a row's path as a button, and no button for an empty segments list", () => {
     const out = html({ issues: [shape, root] });
     expect(out.match(/<button/g)?.length).toBe(1);
     expect(out).toContain("workflow.steps</button>");
+  });
+
+  it("renders a clickable path button for an unknown empty top-level key and locates it", () => {
+    const emptyKeyQuoted: DraftTextIssue = { path: '""', segments: [""], kind: "unknown-field", message: "is not a top-level field of a process body" };
+    const emptyKeyRaw: DraftTextIssue = { path: "", segments: [""], kind: "unknown-field", message: "is not a top-level field of a process body" };
+    for (const issue of [emptyKeyQuoted, emptyKeyRaw]) {
+      const out = html({ issues: [issue] });
+      expect(out.match(/<button/g)?.length).toBe(1);
+      expect(out).toContain("&quot;&quot;</button>");
+      expect(out).toContain("A process has no setting by this name. Check the spelling.");
+      const got: DraftTextIssue[] = [];
+      const found = buttons(DraftShapeIssueList(list({ issues: [issue], onLocate: (i: DraftTextIssue) => got.push(i) })));
+      expect(found.map((b) => b.text)).toEqual(['""']);
+      found[0]!.onClick();
+      expect(got).toEqual([issue]);
+      expect(issueRange('{ "": 1 }', issue)).toEqual({ start: 2, end: 4 });
+    }
   });
 
   it("reads a json row with a position as a line and column button", () => {
@@ -87,6 +104,22 @@ describe("issueRange", () => {
   it("selects a json issue's one character at its offset", () => {
     expect(issueRange("0123456789", json)).toEqual({ start: 9, end: 10 });
     expect(issueRange("x", jsonNoPlace)).toBeUndefined();
+  });
+
+  it("clamps a json issue at or beyond EOF to the last character of non-empty text", () => {
+    const missingBrace = '{"key": "a"';
+    const eofIssue: DraftTextIssue = {
+      path: "",
+      segments: [],
+      kind: "json",
+      message: "m",
+      detail: "Unexpected end of JSON input",
+      position: { offset: missingBrace.length, line: 1, column: missingBrace.length + 1 },
+    };
+    expect(issueRange(missingBrace, eofIssue)).toEqual({ start: missingBrace.length - 1, end: missingBrace.length });
+    expect(missingBrace.slice(missingBrace.length - 1, missingBrace.length)).toBe('"');
+    expect(issueRange("{", eofIssue)).toEqual({ start: 0, end: 1 });
+    expect(issueRange("", { ...eofIssue, position: { offset: 0, line: 1, column: 1 } })).toEqual({ start: 0, end: 0 });
   });
 
   it("selects the key of a shape issue's path", () => {
@@ -208,14 +241,58 @@ describe("listNeedsReveal", () => {
   const view = { top: 0, bottom: 667 };
   it("reveals when the list head stands above the view", () => {
     expect(listNeedsReveal({ top: -10, bottom: 100 }, { top: 300, bottom: 340 }, view)).toBe(true);
+    expect(revealMode({ top: -10, bottom: 100 }, { top: 300, bottom: 340 }, view)).toBe("list-start");
   });
   it("reveals when Apply ends below the view", () => {
     expect(listNeedsReveal({ top: 118, bottom: 260 }, { top: 722, bottom: 759 }, view)).toBe(true);
+    expect(revealMode({ top: 118, bottom: 260 }, { top: 722, bottom: 759 }, view)).toBe("list-start");
   });
   it("does nothing when both stand inside, even flush against the edges", () => {
     expect(listNeedsReveal({ top: 0, bottom: 100 }, { top: 600, bottom: 667 }, view)).toBe(false);
+    expect(revealMode({ top: 0, bottom: 100 }, { top: 600, bottom: 667 }, view)).toBe("none");
   });
   it("compares against a narrowed view too", () => {
     expect(listNeedsReveal({ top: 50, bottom: 100 }, { top: 300, bottom: 340 }, { top: 120, bottom: 600 })).toBe(true);
+  });
+});
+
+describe("computeVisibleSpan", () => {
+  it("advances view.top past scrollPaddingTop and pinned top sticky headers", () => {
+    const view = computeVisibleSpan({ top: 0, bottom: 667 }, [
+      { top: 0, bottom: 667, scrollPaddingTop: 12, stickyHeaders: [{ top: 0, bottom: 48 }, { top: 48, bottom: 84 }] },
+    ]);
+    expect(view).toEqual({ top: 84, bottom: 667 });
+    // A list head tucked under the 84px sticky stack counts as out of view.
+    expect(revealMode({ top: 60, bottom: 140 }, { top: 400, bottom: 440 }, view)).toBe("list-start");
+    expect(revealMode({ top: 84, bottom: 140 }, { top: 400, bottom: 440 }, view)).toBe("none");
+  });
+
+  it("ignores sticky footers and full-height sticky wrappers while honoring scrollPaddingBottom", () => {
+    const view = computeVisibleSpan({ top: 0, bottom: 667 }, [
+      {
+        top: 40,
+        bottom: 640,
+        scrollPaddingTop: 8,
+        scrollPaddingBottom: 16,
+        stickyHeaders: [
+          { top: 580, bottom: 640 },
+          { top: 40, bottom: 640 },
+        ],
+      },
+    ]);
+    expect(view).toEqual({ top: 48, bottom: 624 });
+  });
+});
+
+describe("revealMode for tall issue lists", () => {
+  const view = { top: 0, bottom: 667 };
+
+  it("aligns Apply to view.bottom instead of pushing Apply off-screen when list + input + Apply exceed view", () => {
+    expect(revealMode({ top: 40, bottom: 540 }, { top: 800, bottom: 840 }, view)).toBe("apply-end");
+    expect(revealMode({ top: -300, bottom: 200 }, { top: 460, bottom: 500 }, view)).toBe("apply-end");
+  });
+
+  it("does nothing when a tall list already leaves focused Apply aligned with view.bottom", () => {
+    expect(revealMode({ top: -133, bottom: 367 }, { top: 627, bottom: 667 }, view)).toBe("none");
   });
 });

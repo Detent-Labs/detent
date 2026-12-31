@@ -118,10 +118,14 @@ export function selectInInput(
   input.scrollTop = Math.max(0, contentTop(input, text, range.start, getStyle) - input.clientHeight / 2);
 }
 
-/** The text range a press on `issue` selects: a `json` issue's one character, else the path's place. */
+/** The text range a press on `issue` selects: a `json` issue's one character (clamped to the last character at EOF), else the path's place. */
 export function issueRange(text: string, issue: DraftTextIssue): TextRange | undefined {
   if (issue.kind === "json") {
-    return issue.position === undefined ? undefined : { start: issue.position.offset, end: issue.position.offset + 1 };
+    if (issue.position === undefined) return undefined;
+    if (issue.position.offset >= text.length) {
+      return text.length > 0 ? { start: text.length - 1, end: text.length } : { start: 0, end: 0 };
+    }
+    return { start: issue.position.offset, end: issue.position.offset + 1 };
   }
   return locateInJsonText(text, issue.segments);
 }

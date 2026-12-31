@@ -211,8 +211,17 @@ function scan(source: string): string[] {
   const outer = /export\s+function\s+EditScreen\s*\([^)]*\)\s*\{/.exec(code);
   const outerBody = outer ? braced(code, outer.index + outer[0].length - 1) : undefined;
   if (outerBody === undefined) violations.push("EditScreen function not found");
-  else if (!/\buseFail\s*\(\s*onUnauthorized\s*,/.test(outerBody)) {
-    violations.push("EditScreen load does not use the raw onUnauthorized via useFail");
+  else {
+    if (!/\buseFail\s*\(\s*onUnauthorized\s*,/.test(outerBody)) {
+      violations.push("EditScreen load does not use the raw onUnauthorized via useFail");
+    }
+    const repair = openingTag(outerBody, "DraftRepairScreen");
+    const repaired = repair ? propValue(repair.tag, "onRepaired") ?? "" : "";
+    const followPos = repaired.search(/\bfollowStashRevision\(\s*tabStorage\(\),\s*actorId,\s*processId,\s*record\.revision\s*\)/);
+    const loadPos = repaired.search(/\bsetState\(\s*\{\s*kind:\s*"loaded",\s*record\s*\}\s*\)/);
+    if (followPos < 0 || loadPos < 0 || followPos > loadPos) {
+      violations.push("onRepaired does not advance the kept copy's revision before loading");
+    }
   }
 
   return violations;
@@ -357,6 +366,17 @@ describe("EditScreen.tsx wires the unsaved-draft stash", () => {
   it("an outer EditScreen load that wraps onUnauthorized is flagged", () => {
     const wrapped = mutate(real, /(\bfunction EditScreen[\s\S]*?\buseFail\()onUnauthorized,/, "$1() => onUnauthorized(),");
     expect(scan(wrapped)).toEqual(["EditScreen load does not use the raw onUnauthorized via useFail"]);
+  });
+
+  it("an onRepaired callback that skips advancing the kept copy's revision is flagged", () => {
+    const skipped = mutate(real, /followStashRevision\(tabStorage\(\), actorId, processId, record\.revision\);/, "");
+    expect(scan(skipped)).toEqual(["onRepaired does not advance the kept copy's revision before loading"]);
+    const late = mutate(
+      real,
+      /followStashRevision\(tabStorage\(\), actorId, processId, record\.revision\);\s*setState\(\{ kind: "loaded", record \}\);/,
+      'setState({ kind: "loaded", record });\nfollowStashRevision(tabStorage(), actorId, processId, record.revision);',
+    );
+    expect(scan(late)).toEqual(["onRepaired does not advance the kept copy's revision before loading"]);
   });
 
   // Every pin reads the first match, so a comment only counts when it sits

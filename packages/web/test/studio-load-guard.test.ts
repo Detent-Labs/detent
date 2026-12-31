@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { processBody } from "workflow-engine/schema";
 import { DRAFT_SHAPE, KNOWN_KEYS, checkDraftShape, type Shape } from "workflow-engine/schema/draft-shape";
-import { RECURSION, shapeNodes } from "./zodContainerPaths.js";
+import { RECURSION, containerNodes, shapeNodes } from "./zodContainerPaths.js";
 
 /** `DRAFT_SHAPE` as the `path kind` rows `shapeNodes` yields, with the same marker where the table refers to itself. */
 function flatten(shape: Shape, prefix: string, ancestry: ReadonlySet<Shape>): string[] {
@@ -221,6 +221,15 @@ describe("checkDraftShape", () => {
     expect(issues).toContainEqual({ path: "notAField", segments: ["notAField"], kind: "unknown-field", message: "is not a top-level field of a process body" });
   });
 
+  it("formats an empty unknown top-level key as quotes while keeping the raw empty segment", () => {
+    expect(checkDraftShape({ "": 1 })).toEqual([
+      { path: '""', segments: [""], kind: "unknown-field", message: "is not a top-level field of a process body" },
+    ]);
+    expect(checkDraftShape({ label: { "": 5 } })).toEqual([
+      { path: 'label.""', segments: ["label", ""], kind: "string", message: "must be a string" },
+    ]);
+  });
+
   it("flags a known field with the wrong type", () => {
     expect(checkDraftShape({ key: 42 })).toContainEqual({ path: "key", segments: ["key"], kind: "string", message: "must be a string if present" });
     expect(checkDraftShape({ fields: "oops" })).toContainEqual({ path: "fields", segments: ["fields"], kind: "array", message: "must be an array if present" });
@@ -314,5 +323,41 @@ describe("the schema walk", () => {
   it("reads no string under nullable as a string leaf, since null is a valid value there", () => {
     const schema = z.object({ plain: z.string(), maybe: z.string().nullable(), either: z.string().nullable().optional() });
     expect(shapeNodes(schema).map((node) => `${node.path} ${node.kind}`)).toEqual([" object", "plain string"]);
+  });
+
+  it("throws with the Zod node type and path when it meets an unhandled Zod type", () => {
+    const withTuple = z.object({ pair: z.tuple([z.string(), z.number()]) });
+    expect(() => shapeNodes(withTuple)).toThrow(/tuple.*pair|pair.*tuple/);
+    expect(() => containerNodes(withTuple)).toThrow(/tuple.*pair|pair.*tuple/);
+
+    const withIntersection = z.object({
+      both: z.intersection(z.object({ a: z.string() }), z.object({ b: z.string() })),
+    });
+    expect(() => shapeNodes(withIntersection)).toThrow(/intersection.*both|both.*intersection/);
+  });
+
+  it("walks every object-union member's children for a shared container key and deduplicates rows", () => {
+    const union = z.union([
+      z.object({
+        meta: z.object({ a: z.string(), shared: z.string() }),
+        items: z.array(z.object({ left: z.string() })),
+      }),
+      z.object({
+        meta: z.object({ b: z.string(), shared: z.string() }),
+        items: z.array(z.object({ right: z.string() })),
+      }),
+    ]);
+    const rows = shapeNodes(union).map((node) => `${node.path} ${node.kind}`);
+    expect(rows).toEqual([
+      " object",
+      "meta object",
+      "meta.a string",
+      "meta.shared string",
+      "meta.b string",
+      "items array",
+      "items[] object",
+      "items[].left string",
+      "items[].right string",
+    ]);
   });
 });

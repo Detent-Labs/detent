@@ -1214,22 +1214,9 @@ are local to this section.
 
 The final review and the browser check of `guard-draft-shape-on-every-load`
 left small gaps. The tags are local to this section.
-`readable-draft-shape-refusals` closed REPAIR-1 to REPAIR-3.
+`readable-draft-shape-refusals` closed REPAIR-1 to REPAIR-3, and
+`draft-repair-and-json-input-fixes` closed KEPT-1, WALK-1, and WALK-2.
 
-- **KEPT-1: a refused save point restore leaves a kept copy's revision behind.**
-  A refused adoption skips `onRestored`, so `followStash` never moves the copy's
-  revision. The repair Apply then bumps the revision again. A later restore of
-  that copy ends in a false "changed elsewhere" conflict. It needs a standing
-  notice and a malformed save point together, so it is rare. Entry point:
-  `onRepaired` in `EditScreen.tsx` can write the copy's revision.
-- **WALK-1: the schema walk stays silent on a zod node type it does not
-  handle.** `packages/web/test/zodContainerPaths.ts` skips such a node, so a new
-  kind in `processBody` gets no row in the comparison. Every kind in use today
-  is handled. A throw on an unknown type closes the gap.
-- **WALK-2: an object union merges one child per shared key.** For a key that
-  several members share as a container, the walk follows the first member only.
-  The one union today, `viewEntry`, has correct rows. A second union with
-  differing children would pass unchecked.
 - **REPAIR-4: the banner may announce twice.** It carries `role="alert"` and
   takes focus on mount. Only a screen reader test settles which one to drop.
 - **REPAIR-5: typed repair text leaves without a prompt.** Back to processes,
@@ -1242,33 +1229,6 @@ header overflows at 320 pixels: Templates ends at 346 pixels, and
 `/studio/processes` shows the same. The Tools and Templates header buttons
 carry a literal `undefined` in their class attribute. The field border
 contrast of 1.33:1 stays systemic, under SELECTS-11.
-
-## Open from readable-draft-shape-refusals (small fixes, no spec change)
-
-The final review and the browser check of `readable-draft-shape-refusals`
-left small gaps. The tags are local to this section.
-
-- **READ-1: an unknown top-level key `""` prints a row with no path.** The
-  list reads an empty path as "no place", so the row has no button. Its
-  sentence then names no setting. Only a hand-typed empty key reaches it.
-- **READ-2: a press on a missing final brace selects nothing.** The parser
-  names the end of the text, so the caret lands there with no character to
-  select. Entry point: `issueRange` in `panels/shared/DraftTextInput.tsx`.
-- **READ-3: the reveal ignores a sticky header over the scroll pane.**
-  `visibleSpan` in `panels/shared/revealIssueList.ts` measures each scrolling
-  ancestor's box. A list head under a sticky header reads as in view.
-- **READ-4: a list taller than the view still leaves Apply below it.** The
-  reveal puts the list head at the top, and Apply then stays under the fold.
-  It needs many issues on a short window.
-- **READ-5: the scroll test cannot see a selection that lands too low.** The
-  key in `e2e/json-surface-refusal.e2e.ts` sits near the end, so the scroll
-  stops at its maximum. A key in the middle of the text, with a check on the
-  scroll offset, closes the gap.
-
-The browser check found three faults that predate this change. On the JSON
-surface, Apply sits flush against the input. On the repair screen at 1280 by
-800, Apply sits below the fold on open. The repair banner takes focus with no
-visible ring.
 
 ## Open from fix-form-ui-empty-values (needs its own OpenSpec change)
 

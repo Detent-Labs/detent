@@ -184,9 +184,13 @@ function walkShape(value: Record<string, unknown>, shape: Shape, base: (string |
   }
 }
 
-/** Dotted keys, with `[n]` for an index: `workflow.steps[2].paths`. */
+/** Dotted keys, with `[n]` for an index: `workflow.steps[2].paths`. An empty key segment prints as `""`. */
 function pathOf(segments: (string | number)[]): string {
-  return segments.reduce<string>((path, segment) => (typeof segment === "number" ? `${path}[${segment}]` : path ? `${path}.${segment}` : segment), "");
+  return segments.reduce<string>((path, segment) => {
+    if (typeof segment === "number") return `${path}[${segment}]`;
+    const key = segment === "" ? '""' : segment;
+    return path ? `${path}.${key}` : key;
+  }, "");
 }
 
 export function checkDraftShape(value: unknown): DraftShapeIssue[] {
@@ -199,7 +203,7 @@ export function checkDraftShape(value: unknown): DraftShapeIssue[] {
 
   // A top-level key the definition contract does not declare is an issue.
   for (const key of Object.keys(value)) {
-    if (!KNOWN_KEYS.has(key)) issues.push({ path: key, segments: [key], kind: "unknown-field", message: "is not a top-level field of a process body" });
+    if (!KNOWN_KEYS.has(key)) issues.push({ path: pathOf([key]), segments: [key], kind: "unknown-field", message: "is not a top-level field of a process body" });
   }
 
   walkShape(value, DRAFT_SHAPE, [], issues);

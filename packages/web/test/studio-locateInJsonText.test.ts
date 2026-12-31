@@ -25,6 +25,12 @@ describe("locateInJsonText", () => {
     expect(pick(t, ["label", "en.GB"])).toBe('"en.GB"');
   });
 
+  it("finds an empty top-level key", () => {
+    const t = '{ "": 1 }';
+    expect(locateInJsonText(t, [""])).toEqual({ start: 2, end: 4 });
+    expect(pick(t, [""])).toBe('""');
+  });
+
   it("reads edited text that no longer parses", () => {
     const t = '{"workflow": {"steps": [1, 2,, ], "x": ';
     expect(() => JSON.parse(t)).toThrow();
