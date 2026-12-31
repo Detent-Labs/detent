@@ -2281,3 +2281,43 @@ The four entries moved here word for word from `docs/decisions.md`.
 
   Upgrade entry: let the reason wrap below a width, with the fix for
   FIRSTSTEP-3.
+
+## Closed by `align-design-tokens-and-font-weights`
+
+This change settled all three entries below. Five screens (`StartedScreen.tsx`,
+`InvolvedScreen.tsx`, `OutboxScreen.tsx`, `InstancesScreen.tsx`, and
+`InstanceScreen.tsx`) now read `colors.dormant` and `.impeccable/config.json`
+drops its `#726e6e` ignore entry. `FieldForm.tsx` now reads `colors.refusal`
+and `colors.surface` in `tabIssueStamp`. Ten written-face style declarations
+across reporting screens and `MigrationPlanScreen.tsx` now use `800` or `400`,
+while `fonts.mono` stamps and counts keep `600`. The separate dormant hover-wash
+4.16:1 contrast note stays open in `docs/decisions.md`.
+
+- **Five literal `#726e6e` sites want the new `colors.dormant` role.**
+  `changes-tab-entity-change-list` gave the dormant tone a token,
+  `--color-dormant` in `tokens.css` and `colors.dormant` in
+  `tokens.stylex.ts`. Five call sites still write the hex literal instead:
+  `packages/web/src/areas/admin/screens/OutboxScreen.tsx`,
+  `InstanceScreen.tsx` and `InstancesScreen.tsx`, and
+  `packages/web/src/areas/app/screens/InvolvedScreen.tsx` and
+  `StartedScreen.tsx`. None moved in that change; it only added the role.
+  `.impeccable/config.json`'s `design-system-color` ignore for `#726e6e`
+  stays until all five move to the role.
+- **The form-ui tab stamp reads two primitives instead of a role.**
+  `packages/form-ui/src/FieldForm.tsx:205-206` sets a tab's issue stamp
+  with `colors.refusal700` and `colors.paper50`. No design change moved it
+  to a role yet. It is separate from the `#726e6e` entry above.
+- **Ten sites set an off-spec weight on the written face.**
+  `.claude/rules/design-language.md` allows only 800 and 400 there. Three
+  sites set 500:
+  `packages/web/src/areas/reporting/screens/BottleneckScreen.tsx:40`,
+  `CycleTimeScreen.tsx:70` and `SlaScreen.tsx:41`. Four table headers set
+  600: `BottleneckScreen.tsx:36`, `CycleTimeScreen.tsx:66`,
+  `SlaScreen.tsx:37` and `ReportTable.tsx:57`.
+
+  Two picker labels set 600: `ProcessPickerScreen.tsx:55` and
+  `ReportsListScreen.tsx:66`. So does
+  `packages/web/src/areas/studio/screens/MigrationPlanScreen.tsx:108`
+  (`surfaceToggleTabSelected`). None moved in a design change yet; a later
+  UI change would fix all ten. The `#726e6e` entry above tracks the same
+  kind of drift.

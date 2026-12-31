@@ -13,12 +13,6 @@
         "reason": "Detent has no cards; the left rule IS the depth vocabulary (design-language.md: 'Alignment and rules organize the page, not shadow, color, or radius'). All three sites are text-adjacent rules with reasoned comments, not card accents."
       },
       {
-        "rule": "design-system-color",
-        "value": "#726e6e",
-        "createdAt": "2026-09-04T21:20:03.437Z",
-        "reason": "design.json records it as .ds-stamp-dormant; the detector reads the token palette only. Copied verbatim from app-area InvolvedScreen.tsx's stampDormant."
-      },
-      {
         "rule": "design-system-font-size",
         "value": "0.8rem",
         "files": [
