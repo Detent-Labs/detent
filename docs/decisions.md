@@ -2288,26 +2288,6 @@ that change's scope. The PWPOLICY tag is local to this section.
   plus Save deletes the row, or the status text says the stored policy equals
   the defaults.
 
-## Open from password-change-at-login (needs its own OpenSpec change)
-
-The audit of `password-change-at-login` (2026-12-17) surfaced two gaps outside
-that change's scope. The PWCHANGE tag is local to this section.
-
-- **PWCHANGE-1: three copies of the Bearer parse.** The dispatcher
-  (`hasBearer`, `tenantKeyOf`) and the resolver each parse the `Authorization`
-  header beside `bearerTokenOf` in `src/auth/jwt.ts`. The three agree today.
-  Risk (Low): one drifts and a request picks a tenant from one parse and a
-  token from another.
-
-  Upgrade entry: route all three through `bearerTokenOf`.
-- **PWCHANGE-2: a tab can write the dead token back.** A tab that has not yet
-  seen a rotation can persist its old token to storage, through hydration or a
-  locale change in the gap. Risk (Low): both tabs end their session once at
-  their next request, and the person signs in with the new password. No loop.
-
-  Upgrade entry: have the persist paths in `App.tsx` re-read storage and skip
-  the write when it holds the same actor's newer token.
-
 ## Open from studio-first-steps-stay-calm (needs its own OpenSpec change)
 
 The change's review parked one finding. The FIRSTSTEP tag is local to this
@@ -2385,26 +2365,6 @@ text unmarked everywhere. One gap remains after
   Upgrade entry: `localizedText` and `resolveText` return the locale they used.
   Each site sets `lang` on the label's element. The fix belongs to
   `authored-content-localization`.
-
-## Open from harden-server-before-1-0 (needs its own OpenSpec change)
-
-The change closed three findings. One web UI gap remains after `surface-task-attachment-limits` closed `HARDEN-1`. The HARDEN tag is local to this section.
-
-- **HARDEN-2: the web shell keeps the login-time roles.** The shell reads the
-  roles from the login response. The server now reads them from the account on
-  every request. After a role removal, four sites still offer what the server
-  refuses with 403:
-  - the account menu's area switch (`shell/Chrome.tsx`)
-  - the route guard (`shell/App.tsx`)
-  - the studio area's nav (`areas/studio/root.tsx`)
-  - the process list's controls (`areas/studio/screens/ProcessesScreen.tsx`)
-
-  Owner ruling 2026-12-19: this change leaves the shell alone. The roles
-  editor's caveat tells the operator about the gap. Risk (Low): the server
-  refuses every action, so a stale menu grants nothing.
-
-  Upgrade entry: refresh the roles from the server on each route change or
-  after a 403. The fix belongs to `unified-shell`.
 
 ## Open from adopt-studio-steps-layout (needs its own OpenSpec change)
 

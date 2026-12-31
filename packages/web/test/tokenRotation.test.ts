@@ -1,5 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { AppClientError, changePassword, clearRotations, fetchPasswordRules, isChangeRequired, login, newestToken, parseErrorBody, request, rotateToken } from "../src/api/client.js";
+import {
+  AppClientError,
+  changePassword,
+  clearForbiddenListeners,
+  clearRotations,
+  fetchPasswordRules,
+  isChangeRequired,
+  login,
+  newestToken,
+  onForbidden,
+  parseErrorBody,
+  request,
+  rotateToken,
+} from "../src/api/client.js";
 import { withNewestToken, type Session } from "../src/shell/session.js";
 
 const realFetch = globalThis.fetch;
@@ -16,10 +29,14 @@ function stubFetch(answer: (auth: string | null, call: number) => Response) {
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-beforeEach(() => clearRotations());
+beforeEach(() => {
+  clearRotations();
+  clearForbiddenListeners();
+});
 afterEach(() => {
   globalThis.fetch = realFetch;
   clearRotations();
+  clearForbiddenListeners();
 });
 
 describe("token rotation", () => {
@@ -137,5 +154,34 @@ describe("password routes of the client", () => {
       type: "password-policy",
       issues: [{ rule: "common" }],
     });
+  });
+});
+
+describe("onForbidden", () => {
+  it("notifies listeners on authenticated 403 responses and still throws AppClientError", async () => {
+    stubFetch(() => json(403, { error: { type: "authorization", message: "forbidden" } }));
+    let count = 0;
+    const off = onForbidden(() => {
+      count += 1;
+    });
+    await expect(request("/admin/users", "tok_a")).rejects.toMatchObject({ status: 403 });
+    expect(count).toBe(1);
+    off();
+    await expect(request("/admin/users", "tok_a")).rejects.toMatchObject({ status: 403 });
+    expect(count).toBe(1);
+  });
+
+  it("ignores unauthenticated 403 responses and non-403 statuses", async () => {
+    let count = 0;
+    onForbidden(() => {
+      count += 1;
+    });
+    stubFetch(() => json(403, { error: { type: "authorization", message: "forbidden" } }));
+    await expect(request("/auth/login", undefined)).rejects.toMatchObject({ status: 403 });
+    stubFetch(() => json(401, { error: { type: "actor-resolution", message: "nope" } }));
+    await expect(request("/admin/users", "tok_a")).rejects.toMatchObject({ status: 401 });
+    stubFetch(() => json(200, {}));
+    await request("/admin/users", "tok_a");
+    expect(count).toBe(0);
   });
 });

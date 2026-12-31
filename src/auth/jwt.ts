@@ -27,6 +27,20 @@ export const CHANGE_TOKEN_PURPOSE = "password-change";
 /** The lifetime of a change token, as `jose`'s `maxTokenAge`. */
 const CHANGE_TOKEN_MAX_AGE = "10m";
 
+const BEARER_PREFIX = "Bearer ";
+
+/**
+ * The raw remainder after the exact `Bearer ` prefix on `credential`'s
+ * `Authorization` header, or `undefined` when absent or another spelling. An
+ * empty `"Bearer "` returns `""` so `hasBearer` keeps distinguishing malformed
+ * Bearer headers from requests without one.
+ */
+function rawBearerOf(credential: unknown): string | undefined {
+  const authorization = (credential as Headers | undefined)?.get?.("Authorization");
+  if (!authorization || !authorization.startsWith(BEARER_PREFIX)) return undefined;
+  return authorization.slice(BEARER_PREFIX.length);
+}
+
 /**
  * The tenant a request belongs to, or `undefined` for a single-tenant
  * deployment. Read BEFORE verification, because it decides which database the
@@ -42,9 +56,7 @@ const CHANGE_TOKEN_MAX_AGE = "10m";
  * so that token cannot move itself to another tenant.
  */
 export function tenantKeyOf(credential: unknown, byIssuer?: ReadonlyMap<string, string>): string | undefined {
-  const authorization = (credential as Headers).get?.("Authorization");
-  if (!authorization || !authorization.startsWith(BEARER_PREFIX)) return undefined;
-  const token = authorization.slice(BEARER_PREFIX.length).trim();
+  const token = bearerTokenOf(credential as Headers);
   if (!token) return undefined;
   try {
     const payload = decodeJwt(token) as { iss?: unknown; tenant?: unknown };
@@ -61,9 +73,7 @@ export function tenantKeyOf(credential: unknown, byIssuer?: ReadonlyMap<string, 
  * The tenant dispatcher and the resolver read the header the same way.
  */
 export function bearerTokenOf(headers: Headers): string | undefined {
-  const authorization = headers.get("Authorization");
-  if (!authorization || !authorization.startsWith(BEARER_PREFIX)) return undefined;
-  return authorization.slice(BEARER_PREFIX.length).trim() || undefined;
+  return rawBearerOf(headers)?.trim() || undefined;
 }
 
 /**
@@ -72,8 +82,7 @@ export function bearerTokenOf(headers: Headers): string | undefined {
  * can never stand in for a token whose tenant does not resolve.
  */
 export function hasBearer(credential: unknown): boolean {
-  const authorization = (credential as Headers).get?.("Authorization");
-  return !!authorization && authorization.startsWith(BEARER_PREFIX);
+  return rawBearerOf(credential) !== undefined;
 }
 
 /** `iss` to tenant for every issuer entry that names one. */
@@ -82,7 +91,6 @@ export function tenantsByIssuer(issuers: readonly IssuerConfig[]): Map<string, s
   for (const i of issuers) if (i.tenant !== undefined) map.set(i.iss, i.tenant);
   return map;
 }
-const BEARER_PREFIX = "Bearer ";
 
 /** The local branch signs and verifies with one shared secret: HS256 only. */
 const LOCAL_ALGORITHMS = ["HS256"];
@@ -149,12 +157,10 @@ export function jwtResolver(config: JwtResolverConfig): ActorResolver {
   const jwksSets = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
   return async (credential, db) => {
-    const headers = credential as Headers;
-    const authorization = headers.get("Authorization");
-    if (!authorization || !authorization.startsWith(BEARER_PREFIX)) {
+    if (!hasBearer(credential)) {
       throw new ActorResolutionError("missing or malformed Authorization header");
     }
-    const token = authorization.slice(BEARER_PREFIX.length).trim();
+    const token = bearerTokenOf(credential as Headers);
     if (!token) throw new ActorResolutionError("missing bearer token");
 
     let iss: string | undefined;

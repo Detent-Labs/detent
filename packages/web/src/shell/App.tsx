@@ -1,13 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { matchShell, useLocation, areaHref, LOGIN_PATH, PROFILE_PATH, type NavigateOptions } from "./routing.js";
 import {
   loadSession,
   persistSession,
+  persistIfHeld,
   clearIfHeld,
   browserStorage,
   hydrateSession,
-  needsHydration,
   planSessionChange,
   planReplacement,
   planUnauthorized,
@@ -16,8 +16,9 @@ import {
   type Session,
 } from "./session.js";
 import { AREAS, landingArea, mayEnter, type Area } from "./areas.js";
-import { adoptHydratedLocale, loadLocale, persistLocale, type UiLocale } from "../i18n/locale.js";
-import { fetchAccount, newestToken, patchAccount, rotateToken } from "../api/client.js";
+import { loadLocale, persistLocale, type UiLocale } from "../i18n/locale.js";
+import { fetchAccount, newestToken, onForbidden, patchAccount, rotateToken } from "../api/client.js";
+import { createAccountRefresher } from "./accountRefresh.js";
 import { syncLocaleChange } from "./localeSync.js";
 import { t } from "./catalog.js";
 import { LoginScreen } from "./LoginScreen.js";
@@ -85,8 +86,10 @@ export function App() {
   // newest. The storage handler and `logout` clear it at once, ahead of the
   // render they queue, so a request that answers in that gap finds no session
   // to write or clear.
+  const sessionRef = useRef(session);
   const heldSession = useRef(session);
   useLayoutEffect(() => {
+    sessionRef.current = session;
     heldSession.current = session && withNewestToken(session, newestToken);
   }, [session]);
 
@@ -168,45 +171,52 @@ export function App() {
     setLocale(next);
     const updated = syncLocaleChange(next, { session, storage: browserStorage(), patchAccount });
     if (!updated) return;
+    const held = heldSession.current;
+    if (!held) return;
     setSession(updated);
-    persistSession(withNewestToken(updated, newestToken));
+    persistIfHeld(held, withNewestToken(updated, newestToken));
   };
 
-  // `displayName` and `locale` come from `GET /account/me`, not from the login
-  // response, and fill in after the fact: this runs both after a login and after
-  // `loadSession()` restored a stored session that predates hydration. Neither
-  // login nor the first render waits on it, so a failure costs the two fields and
-  // nothing else. A dead token surfaces as the 401 an area's own call already
-  // routes to `unauthorized`.
-  //
-  // One attempt per token. A federated actor's response carries neither field, so
-  // `needsHydration` stays true afterwards and the guard below is what stops a
-  // resolved call from starting the next one.
-  const hydratedFor = useRef<string | undefined>(undefined);
+  const mounted = useRef(true);
   useEffect(() => {
-    if (!session) {
-      hydratedFor.current = undefined;
-      return;
-    }
-    if (hydratedFor.current === session.token || !needsHydration(session)) return;
-    hydratedFor.current = session.token;
-    let live = true;
-    void fetchAccount(session.token)
-      .then((account) => {
-        if (!live || heldSession.current?.token !== newestToken(session.token)) return;
-        const hydrated = hydrateSession(session, account);
-        setSession(hydrated);
-        persistSession(withNewestToken(hydrated, newestToken));
-        const adopted = adoptHydratedLocale(account.locale, browserStorage());
-        if (adopted) setLocale(adopted);
-      })
-      .catch(() => {
-        // Best-effort. The session is established from the login response alone.
-      });
+    mounted.current = true;
     return () => {
-      live = false;
+      mounted.current = false;
     };
-  }, [session]);
+  }, []);
+
+  // `roles`, `displayName` and `locale` refresh from `GET /account/me` after
+  // login, on reload, on each route change, and when an authenticated request
+  // answers 403. Overlapping triggers for the same token coalesce into one
+  // lookup, and unchanged answers keep the existing `session` reference so
+  // React skips redundant re-renders.
+  const refreshAccount = useMemo(
+    () =>
+      createAccountRefresher({
+        getHeld: () => heldSession.current,
+        getSession: () => sessionRef.current,
+        isMounted: () => mounted.current,
+        newestToken,
+        fetchAccount,
+        setSession,
+        setLocale,
+        storage: browserStorage(),
+      }),
+    [],
+  );
+
+  const actorId = session?.actorId;
+  useEffect(() => {
+    if (!actorId) return;
+    void refreshAccount();
+  }, [actorId, pathname, refreshAccount]);
+
+  useEffect(() => {
+    if (!actorId) return;
+    return onForbidden(() => {
+      void refreshAccount();
+    });
+  }, [actorId, refreshAccount]);
 
   // The root element states the interface language. Every path that changes the
   // locale calls `setLocale`, and a layout effect writes before the first paint.
@@ -253,7 +263,8 @@ export function App() {
           onSaved={(account) => {
             // A save that resolves after another tab ended this session
             // arrives with a closure over the ended one. It writes nothing.
-            if (heldSession.current?.token !== newestToken(session.token)) return;
+            const held = heldSession.current;
+            if (!held || held.token !== newestToken(session.token)) return;
             // The account of record just moved, so the session follows it, and
             // a locale chosen here becomes the active one at once. The form's
             // own PATCH already carried it to the account, so this writes the
@@ -262,7 +273,7 @@ export function App() {
             // this callback closed over.
             const next = hydrateSession(session, account);
             setSession(next);
-            persistSession(withNewestToken(next, newestToken));
+            persistIfHeld(held, withNewestToken(next, newestToken));
             if (next.locale) {
               setLocale(next.locale);
               persistLocale(next.locale, browserStorage());
