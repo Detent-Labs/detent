@@ -15,6 +15,9 @@ export type ErrorOutcome =
   | { kind: "claim-lost"; message: string }
   | { kind: "reload-moved-on"; message: string };
 
+const PER_FILE_ATTACHMENT_LIMIT = /^attachment exceeds the \d+-byte limit once decoded$/;
+const PER_INSTANCE_ATTACHMENT_LIMIT = /^attachments on instance '.+' would exceed the \d+-byte instance limit$/;
+
 export function describeError(error: Exclude<ClientError, { type: "validation" }>, locale: UiLocale): ErrorOutcome {
   switch (error.type) {
     case "already-claimed":
@@ -36,6 +39,14 @@ export function describeError(error: Exclude<ClientError, { type: "validation" }
       // cancel instance 'y'") — not end-user copy, so this is the one case
       // where the friendly string wins over the server's message outright.
       return { kind: "explain", message: t(locale, "error.authorization") };
+    case "request-shape":
+      if (PER_FILE_ATTACHMENT_LIMIT.test(error.message)) {
+        return { kind: "explain", message: t(locale, "error.attachmentTooLarge") };
+      }
+      if (PER_INSTANCE_ATTACHMENT_LIMIT.test(error.message)) {
+        return { kind: "explain", message: t(locale, "error.caseAttachmentLimit") };
+      }
+      return { kind: "explain", message: t(locale, "error.generic") };
     case "network":
       return { kind: "explain", message: t(locale, "error.network") };
     case "not-assigned":

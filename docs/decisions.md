@@ -2414,22 +2414,7 @@ PAGELANG tag is local to this section.
 
 ## Open from harden-server-before-1-0 (needs its own OpenSpec change)
 
-The change closed three findings. It left two gaps in the web UI. The
-HARDEN tag is local to this section.
-
-- **HARDEN-1: the Task screen hides both attachment limits.** A 400
-  `request-shape` answers an upload past `MAX_ATTACHMENT_BYTES` and one past
-  `MAX_INSTANCE_ATTACHMENT_BYTES`. `describeError` in
-  `packages/web/src/areas/app/errors.ts` has no case for it. The participant
-  Task screen (`packages/web/src/areas/app/screens/TaskScreen.tsx`) then prints
-  the generic "Something went wrong". The participant cannot tell a full
-  instance from a failed upload.
-
-  Owner ruling 2026-12-19: this change stays server work. Risk (Low): a
-  participant retries an upload that can never pass.
-
-  Upgrade entry: one UI change for `end-user-app`. It adds a sentence for
-  each limit and the catalog keys in en and de.
+The change closed three findings. One web UI gap remains after `surface-task-attachment-limits` closed `HARDEN-1`. The HARDEN tag is local to this section.
 
 - **HARDEN-2: the web shell keeps the login-time roles.** The shell reads the
   roles from the login response. The server now reads them from the account on
