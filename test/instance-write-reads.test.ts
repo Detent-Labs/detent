@@ -31,7 +31,10 @@ import {
   getInstanceRecord,
   previewReportDraft,
   InstanceNotRunningError,
+  PinMismatch,
 } from "../src/runtime/api.js";
+import { mapError } from "../src/http/errors.js";
+import { handleSubmit } from "../src/http/routes.js";
 import { submitAndLoad } from "./helpers/submit-and-load.js";
 import { toWriteResult, refuseToNonReader, WRITE_REFUSALS, loadInstanceForActor } from "../src/runtime/internal.js";
 import { getInstanceDraft } from "../src/engine/instance-drafts.js";
@@ -975,5 +978,126 @@ describe("an assignment is live only while the instance runs", () => {
     expect((await startedScope(author)).ids).toEqual([]);
     expect(await rejection(getInstanceRecord(id, author, {}, sql))).toBeInstanceOf(AuthorizationError);
     expect(await mineIds(author)).toEqual([]);
+  });
+});
+
+// ============================================================
+// Degraded running instances check authority before loading the body
+// ============================================================
+
+describe("submit checks authority before loading a degraded running instance", () => {
+  type DegradeMode = {
+    name: string;
+    corrupt: (id: InstanceId) => Promise<void>;
+    assertUnderlying: (err: unknown) => void;
+  };
+
+  const DEGRADE_MODES: DegradeMode[] = [
+    {
+      name: "missing published body",
+      corrupt: async (id) => {
+        await sql`UPDATE instances SET body = jsonb_set(body, '{version}', '999'::jsonb) WHERE instance_id = ${id}`;
+      },
+      assertUnderlying: (err) => {
+        expect(err).toBeInstanceOf(NotFoundError);
+      },
+    },
+    {
+      name: "hash mismatch",
+      corrupt: async (id) => {
+        await sql`UPDATE instances SET body = jsonb_set(body, '{definitionHash}', '"corrupt_hash"'::jsonb) WHERE instance_id = ${id}`;
+      },
+      assertUnderlying: (err) => {
+        expect(err).toBeInstanceOf(PinMismatch);
+      },
+    },
+    {
+      name: "unknown step",
+      corrupt: async (id) => {
+        await sql`UPDATE instances SET body = jsonb_set(body, '{currentStepId}', '"step_missing"'::jsonb) WHERE instance_id = ${id}`;
+      },
+      assertUnderlying: (err) => {
+        expect(err).toBeInstanceOf(Error);
+        expect(err).not.toBeInstanceOf(AuthorizationError);
+        expect((err as Error).message).toContain("current step not in body: step_missing");
+      },
+    },
+  ];
+
+  const expectStrangerRefused403 = (err: unknown, id: InstanceId, actor: Actor = stranger) => {
+    expect(err).toBeInstanceOf(AuthorizationError);
+    expect(err).not.toBeInstanceOf(NotFoundError);
+    expect(err).not.toBeInstanceOf(PinMismatch);
+    expect((err as AuthorizationError).message).toBe(`actor '${actor.id}' may not submit instance '${id}'`);
+    const mapped = mapError(err);
+    expect(mapped.status).toBe(403);
+    expect(mapped.status).not.toBe(500);
+  };
+
+  for (const mode of DEGRADE_MODES) {
+    test.skipIf(!DB)(`unassigned running step with ${mode.name}: stranger gets AuthorizationError (403), starter and operator get underlying error`, async () => {
+      const id = await startPlain();
+      await mode.corrupt(id);
+
+      const strangerErr = await rejection(submitPlain(id, stranger));
+      expectStrangerRefused403(strangerErr, id);
+
+      const req = new Request(`http://localhost/instances/${id}/submit`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pathId: "path_ab", data: {} }),
+      });
+      const httpRes = await handleSubmit(id, req, async () => stranger, dataSourceReg, sql);
+      expect(httpRes.status).toBe(403);
+      expect(httpRes.body).toEqual({ error: { type: "authorization", message: `actor '${stranger.id}' may not submit instance '${id}'` } });
+
+      mode.assertUnderlying(await rejection(submitPlain(id, starter)));
+      mode.assertUnderlying(await rejection(submitPlain(id, operator)));
+    });
+
+    test.skipIf(!DB)(`claimed assigned running step with ${mode.name}: stranger gets AuthorizationError (403), claimant gets underlying error`, async () => {
+      const id = await startAssignedBy(starter);
+      await claimStep(id, candidate);
+      await mode.corrupt(id);
+
+      const strangerErr = await rejection(submitAndTransition(id, "path_ab" as PathId, {}, stranger, dataSourceReg));
+      expectStrangerRefused403(strangerErr, id);
+
+      mode.assertUnderlying(await rejection(submitAndTransition(id, "path_ab" as PathId, {}, candidate, dataSourceReg)));
+    });
+
+    test.skipIf(!DB)(`unclaimed assigned running step with ${mode.name}: stranger gets AuthorizationError (403)`, async () => {
+      const id = await startAssignedBy(starter);
+      await mode.corrupt(id);
+
+      const strangerErr = await rejection(submitAndTransition(id, "path_ab" as PathId, {}, stranger, dataSourceReg));
+      expectStrangerRefused403(strangerErr, id);
+    });
+  }
+
+  test.skipIf(!DB)("a corrupted test instance carrying a foreign claimedBy still refuses that non-starter non-admin", async () => {
+    const published = await publishBody(PID, assignedBody(), reg, dataSourceReg);
+    const testInstance = await createInstance(published.definition, {
+      processId: PID,
+      version: published.version,
+      kind: "test",
+      startedBy: starter.id,
+      assignment: { candidates: ["approver", candidate.id] },
+    });
+    const claimedAt = new Date().toISOString();
+    await sql`
+      UPDATE instances
+      SET body = jsonb_set(
+        jsonb_set(body, '{assignment,claimedBy}', to_jsonb(${candidate.id}::text)),
+        '{assignment,claimedAt}', to_jsonb(${claimedAt}::text)
+      )
+      WHERE instance_id = ${testInstance.instanceId}
+    `;
+
+    const submitErr = await rejection(submitAndTransition(testInstance.instanceId, "path_ab" as PathId, {}, candidate, dataSourceReg));
+    expectStrangerRefused403(submitErr, testInstance.instanceId, candidate);
+
+    const draftErr = await rejection(saveInstanceDraft(testInstance.instanceId, {}, candidate, sql));
+    expectStrangerRefused403(draftErr, testInstance.instanceId, candidate);
   });
 });

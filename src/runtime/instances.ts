@@ -300,13 +300,19 @@ function unknownInstanceError(actor: Actor, instanceId: InstanceId): Error {
 
 /**
  * Shared submit-authorization predicate, extracted so `submitAndTransition`
- * and `saveInstanceDraft` cannot drift. On a step with an assignment, only
- * the current claimant may act. On a step without one, the instance starter
- * or an `ADMIN_ROLE` holder may act. Throws `InstanceNotRunningError` first,
- * ahead of either authorization branch. Both callers run it inside
- * `refuseToNonReader`, so only a caller who may read the instance sees it.
+ * and `saveInstanceDraft` cannot drift. A test instance admits only its
+ * starter or an `ADMIN_ROLE` holder, even if a corrupted row carries an
+ * assignment. Otherwise `InstanceNotRunningError` comes first, ahead of
+ * either authorization branch: on a step with an assignment, only the current
+ * claimant may act; on a step without one, the instance starter or an
+ * `ADMIN_ROLE` holder may act. Both callers run it inside
+ * `refuseToNonReader`, so only a caller who may read the instance sees a
+ * typed refusal.
  */
 function requireSubmitAuthority(instance: Instance, actor: Actor, instanceId: InstanceId): void {
+  if (instance.kind === "test" && instance.startedBy !== actor.id && !actor.roles.includes(ADMIN_ROLE)) {
+    throw submitRefusal(actor, instanceId);
+  }
   if (instance.status !== "running") throw new InstanceNotRunningError(instance.instanceId, instance.status);
   if (instance.assignment) {
     if (instance.assignment.claimedBy === undefined) throw new NotClaimedError(instanceId);
@@ -354,14 +360,15 @@ export async function submitAndTransition(
       if (rows.length === 0) throw unknownInstanceError(actor, instanceId);
       const instance = parseInstance(rows[0].body);
 
-      // Exact, not optimistic: checked right after the locked read, before any
-      // further work (body resolution, claim enforcement, validation). A
-      // cancelled/completed/faulted instance answers InstanceNotRunningError
-      // instead of silently discarding the submission and reporting success —
-      // see runtime-api spec "An operation targeting a non-running instance is
-      // rejected at the boundary". The engine-level no-op in
-      // commitManualTransition stays, for internal idempotent re-entry.
-      if (instance.status !== "running") throw new InstanceNotRunningError(instance.instanceId, instance.status);
+      // Exact, not optimistic: checked right after the locked read, before
+      // body resolution, pin check, step lookup, or field validation. That
+      // enforces non-running rejection (runtime-api spec "An operation
+      // targeting a non-running instance is rejected at the boundary") and
+      // refuses an unauthorized caller before any degraded load failure
+      // (NotFoundError, PinMismatch, or unknown step) can surface to a
+      // stranger. The engine-level no-op in commitManualTransition stays, for
+      // internal idempotent re-entry.
+      requireSubmitAuthority(instance, actor, instanceId);
 
       const body = await store.resolveBody(instance.processId, instance.version);
       if (!body) throw new NotFoundError(`no published body for process ${instance.processId} version ${instance.version}`);
@@ -369,8 +376,6 @@ export async function submitAndTransition(
       if (gotHash !== instance.definitionHash) throw new PinMismatch(instance.instanceId, instance.definitionHash, gotHash);
 
       const step = findStep(body, instance.currentStepId as string);
-
-      requireSubmitAuthority(instance, actor, instanceId);
 
       const resolved = await validateSubmissionData(body, step, instance, actor, submitted, registry, tx, { checkRequired: true, allowClear: true });
 

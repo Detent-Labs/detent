@@ -2038,3 +2038,27 @@ original record.
   and a name input on the create row. The browser check is `/admin/users` with
   two accounts, one with a stored name and one whose row falls back to its
   email. Building it waits on the owner's go-ahead.
+
+## Closed by `degraded-instance-submit-auth`
+
+This change settled the entry below. It moved word for word from
+`docs/decisions.md`. `submitAndTransition` now runs `requireSubmitAuthority`
+right after reading the locked row, before body resolution, pin verification,
+or step lookup. `requireSubmitAuthority` also refuses any non-starter without
+`ADMIN_ROLE` on a `kind: "test"` instance, even if a corrupted row carries an
+assignment.
+
+- **DEGRADED-1: submit on a degraded running instance answers a stranger a
+  500.** A running instance whose pinned body cannot load throws before
+  `requireSubmitAuthority` (`src/runtime/instances.ts:366-371`). The throw is
+  `NotFoundError` (no published body), `PinMismatch` or a plain error from an
+  unknown step. None is a write refusal, so the reader check never sees it.
+  A stranger with a valid instance id gets a 500 that names the process id and
+  version.
+
+  The flaw predates the change. It needs a corrupt store and a
+  UUIDv4 id. Risk (Low): a stranger learns that the instance exists, plus its
+  process id and version.
+
+  Upgrade entry: route those load failures through the reader check, or
+  answer them after the authority check. The fix belongs to `runtime-api`.
