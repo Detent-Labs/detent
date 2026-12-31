@@ -2167,3 +2167,29 @@ when no draft exists, and reads all author-facing strings from the catalog.
   which then fails with "No draft exists for this process." The process list
   change left the Versions screen as it was. The old row's Versions button
   reached the same screen.
+
+## Closed by `shell-skip-link-and-admin-filter-labels`
+
+This change settled both entries below. Both moved word for word from
+`docs/decisions.md`. `Chrome.tsx` now renders a localized focus-visible skip
+link before `<header>` reading `"shell.skipToContent"` in English and German
+and moving focus to `<main>` on activation. `InstancesScreen.tsx` now wraps
+all four text filter inputs in visible `<label>` captions above each input
+using their existing admin catalog keys and removes the redundant placeholders.
+
+- **PAGELANG-2: the admin instance filters have a placeholder and no label.**
+  The four text inputs in `areas/admin/screens/InstancesScreen.tsx:177-200`
+  carry only `placeholder`. The browser names each input from it, and the
+  visible hint goes once a value stands. Found by the audit on 2026-12-18.
+  Risk (Medium): a filled filter no longer shows what it filters (WCAG 3.3.2).
+
+  Upgrade entry: a visible `<label>` per input, or an `aria-label` from the
+  same catalog key. The fix belongs to `admin-app`.
+- **PAGELANG-3: no skip link leads past the header.** The shell renders no
+  link to the main region (`shell/Chrome.tsx`). A keyboard user tabs through
+  the register tab, the area nav and the account group on every screen.
+  Found by the audit on 2026-12-18. Risk (Low): eight to ten extra Tab
+  presses per screen in the admin area (WCAG 2.4.1).
+
+  Upgrade entry: a first focusable "Skip to content" link in `Chrome.tsx`
+  that targets each area's `<main>`. The fix belongs to `unified-shell`.

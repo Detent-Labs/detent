@@ -12,6 +12,24 @@ import { colors, fonts, space, shadow } from "form-ui/tokens.stylex";
  * and the identity span contains its inline size: a line breaks on the span's
  * 6rem floor, never on the actor's whole name. */
 const styles = stylex.create({
+  skipLink: {
+    position: "fixed",
+    top: { default: "-9999px", ":focus": space.s2, ":focus-visible": space.s2 },
+    left: { default: "-9999px", ":focus": space.s2, ":focus-visible": space.s2 },
+    width: { default: "auto", ":focus": "auto", ":focus-visible": "auto" },
+    zIndex: 100,
+    paddingBlock: space.s2,
+    paddingInline: space.s3,
+    backgroundColor: colors.surface,
+    color: colors.text,
+    borderWidth: 2,
+    borderStyle: "solid",
+    borderColor: colors.accent,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    fontWeight: 800,
+    textDecoration: "none",
+  },
   header: {
     display: "flex",
     flex: "0 0 auto",
@@ -170,6 +188,27 @@ interface ChromeProps {
 /** Mirrors `--space-1`: the gap `.shell-menu` sat below the trigger by under the old `top: calc(100% + var(--space-1))` rule. */
 const MENU_GAP_PX = 4;
 
+export interface MainFocusTarget {
+  id: string;
+  tabIndex: number;
+  hasAttribute(name: string): boolean;
+  focus(): void;
+}
+
+/**
+ * Moves keyboard focus to the open screen's `<main>` landmark inside `root`.
+ * Sets a fallback `id` and `tabIndex` only when absent so `<main>` stays out
+ * of the sequential Tab order yet accepts programmatic focus.
+ */
+export function focusMainContent(root: { querySelector(selector: "main"): MainFocusTarget | null } | null): boolean {
+  const main = root?.querySelector("main");
+  if (!main) return false;
+  if (!main.id) main.id = "main-content";
+  if (!main.hasAttribute("tabindex")) main.tabIndex = -1;
+  main.focus();
+  return true;
+}
+
 /**
  * The one header. Left: the register tab naming the open area, then that area's
  * own navigation. Right: the account menu, holding the profile entry, language,
@@ -192,6 +231,7 @@ const MENU_GAP_PX = 4;
  */
 export function Chrome({ area, roles, session, locale, onLocaleChange, onLogout, onGoToArea, onGoToProfile, nav, contentLang, children }: ChromeProps) {
   const menuId = useId();
+  const shellRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   // The Popover API wires no ARIA state of its own, so `aria-expanded` stays
@@ -215,7 +255,18 @@ export function Chrome({ area, roles, session, locale, onLocaleChange, onLogout,
   };
 
   return (
-    <div className="shell" lang={contentLang}>
+    <div ref={shellRef} className="shell" lang={contentLang}>
+      <a
+        href="#main-content"
+        lang={contentLang === undefined ? undefined : locale}
+        {...stylex.props(styles.skipLink)}
+        onClick={(e) => {
+          e.preventDefault();
+          focusMainContent(shellRef.current);
+        }}
+      >
+        {t(locale, "shell.skipToContent")}
+      </a>
       <header lang={contentLang === undefined ? undefined : locale} {...stylex.props(styles.header)}>
         <span {...stylex.props(styles.tab)}>{t(locale, `area.${area}`)}</span>
         {nav}

@@ -2357,8 +2357,9 @@ section.
 ## Open from page-language-follows-locale (needs its own OpenSpec change)
 
 The change set `<html lang>` from the interface language. It left authored
-text unmarked everywhere. Its audit found two older gaps beside it. The
-PAGELANG tag is local to this section.
+text unmarked everywhere. One gap remains after
+`shell-skip-link-and-admin-filter-labels` closed `PAGELANG-2` and
+`PAGELANG-3`. The PAGELANG tag is local to this section.
 
 - **PAGELANG-1: authored text has no `lang` of its own.** Every site that
   prints authored text can print a language other than its region's.
@@ -2384,22 +2385,6 @@ PAGELANG tag is local to this section.
   Upgrade entry: `localizedText` and `resolveText` return the locale they used.
   Each site sets `lang` on the label's element. The fix belongs to
   `authored-content-localization`.
-- **PAGELANG-2: the admin instance filters have a placeholder and no label.**
-  The four text inputs in `areas/admin/screens/InstancesScreen.tsx:177-200`
-  carry only `placeholder`. The browser names each input from it, and the
-  visible hint goes once a value stands. Found by the audit on 2026-12-18.
-  Risk (Medium): a filled filter no longer shows what it filters (WCAG 3.3.2).
-
-  Upgrade entry: a visible `<label>` per input, or an `aria-label` from the
-  same catalog key. The fix belongs to `admin-app`.
-- **PAGELANG-3: no skip link leads past the header.** The shell renders no
-  link to the main region (`shell/Chrome.tsx`). A keyboard user tabs through
-  the register tab, the area nav and the account group on every screen.
-  Found by the audit on 2026-12-18. Risk (Low): eight to ten extra Tab
-  presses per screen in the admin area (WCAG 2.4.1).
-
-  Upgrade entry: a first focusable "Skip to content" link in `Chrome.tsx`
-  that targets each area's `<main>`. The fix belongs to `unified-shell`.
 
 ## Open from harden-server-before-1-0 (needs its own OpenSpec change)
 
