@@ -774,19 +774,41 @@ type Update = {
 };
 type Dependabot = { updates: Update[] };
 
-const READ_ONLY = JSON.stringify({ contents: "read" });
+const READ_ONLY_PERMISSIONS = { contents: "read" };
+const CODEQL_PERMISSIONS = {
+  contents: "read",
+  "security-events": "write",
+  actions: "read",
+};
 const BUN_DIRECTORIES = ["/"];
 const REACT_PACKAGES = ["react", "react-dom", "@types/react", "@types/react-dom"];
 
+function hasExactPermissions(perms: unknown, expected: Record<string, string>): boolean {
+  if (typeof perms !== "object" || perms === null || Array.isArray(perms)) return false;
+  const entries = Object.entries(perms as Record<string, unknown>);
+  const expectedEntries = Object.entries(expected);
+  if (entries.length !== expectedEntries.length) return false;
+  return expectedEntries.every(([k, v]) => (perms as Record<string, unknown>)[k] === v);
+}
+
 function workflowProblems(workflow: Workflow, raw: string): string[] {
   const problems: string[] = [];
-  if (JSON.stringify(workflow.permissions) !== READ_ONLY) {
+  if (!hasExactPermissions(workflow.permissions, READ_ONLY_PERMISSIONS)) {
     problems.push("top-level permissions must be exactly contents: read");
   }
 
   let parsedUses = 0;
   for (const [jobName, job] of Object.entries(workflow.jobs ?? {})) {
-    if (job.permissions !== undefined && JSON.stringify(job.permissions) !== READ_ONLY) {
+    if (jobName === "codeql") {
+      if (!hasExactPermissions(job.permissions, CODEQL_PERMISSIONS)) {
+        problems.push(
+          "job codeql must declare exact permissions contents: read, security-events: write, actions: read",
+        );
+      }
+    } else if (
+      job.permissions !== undefined &&
+      !hasExactPermissions(job.permissions, READ_ONLY_PERMISSIONS)
+    ) {
       problems.push(`job ${jobName} sets permissions beyond contents: read`);
     }
     for (const step of job.steps ?? []) {
@@ -819,6 +841,52 @@ function workflowProblems(workflow: Workflow, raw: string): string[] {
       if (at < 0) problems.push(`check: no step named ${later}`);
       else if (gate > at) problems.push(`check: frozen-lockfile must come before ${later}`);
     }
+  }
+
+  const codeqlJob = workflow.jobs?.codeql;
+  if (!codeqlJob) {
+    problems.push("workflow must define a codeql job");
+  } else {
+    const initStep = (codeqlJob.steps ?? []).find((s) =>
+      s.uses?.startsWith("github/codeql-action/init@"),
+    );
+    if (
+      !initStep ||
+      initStep.with?.languages !== "javascript-typescript" ||
+      initStep.with?.["build-mode"] !== "none"
+    ) {
+      problems.push("codeql: must init javascript-typescript with build-mode: none");
+    }
+    const analyzeStep = (codeqlJob.steps ?? []).find((s) =>
+      s.uses?.startsWith("github/codeql-action/analyze@"),
+    );
+    if (!analyzeStep || analyzeStep.with?.category !== "/language:javascript-typescript") {
+      problems.push("codeql: must analyze category /language:javascript-typescript");
+    }
+  }
+
+  const gitleaksJob = workflow.jobs?.gitleaks;
+  if (!gitleaksJob) {
+    problems.push("workflow must define a gitleaks job");
+  } else {
+    const checkout = (gitleaksJob.steps ?? []).find((s) =>
+      s.uses?.startsWith("actions/checkout@"),
+    );
+    if (!checkout || checkout.with?.["fetch-depth"] !== 0) {
+      problems.push("gitleaks: checkout must set fetch-depth: 0");
+    }
+    const scanStep = (gitleaksJob.steps ?? []).find((s) =>
+      /\bgitleaks"?\s+git\b/.test(s.run ?? ""),
+    );
+    if (!scanStep) {
+      problems.push("gitleaks: must run gitleaks git");
+    } else if (!scanStep.run?.includes("sha256sum -c")) {
+      problems.push("gitleaks: must verify archive with sha256sum -c");
+    }
+  }
+
+  if (/\bsecrets\./.test(raw)) {
+    problems.push("workflow must reference no secrets");
   }
 
   const usesLines = raw.split(/\r?\n/).filter((line) => /^\s*(- )?uses:/.test(line));
@@ -1025,6 +1093,51 @@ const WORKFLOW_FIXTURES: [string, (workflow: Workflow) => void, string[]][] = [
     },
     [" uses lines, the parse "],
   ],
+  [
+    "a workflow without a codeql job",
+    (w) => {
+      delete w.jobs?.codeql;
+    },
+    ["workflow must define a codeql job", " uses lines, the parse "],
+  ],
+  [
+    "a codeql job with an extra permission",
+    (w) => {
+      jobOf(w, "codeql").permissions = {
+        contents: "write",
+        "security-events": "write",
+        actions: "read",
+      };
+    },
+    [
+      "job codeql must declare exact permissions contents: read, security-events: write, actions: read",
+    ],
+  ],
+  [
+    "a workflow without a gitleaks job",
+    (w) => {
+      delete w.jobs?.gitleaks;
+    },
+    ["workflow must define a gitleaks job", " uses lines, the parse "],
+  ],
+  [
+    "a gitleaks checkout without full history",
+    (w) => {
+      const checkout = jobOf(w, "gitleaks").steps[0];
+      checkout.with = { "persist-credentials": false };
+    },
+    ["gitleaks: checkout must set fetch-depth: 0"],
+  ],
+  [
+    "a gitleaks step without SHA-256 verification",
+    (w) => {
+      const scan = jobOf(w, "gitleaks").steps.find((s) =>
+        /\bgitleaks"?\s+git\b/.test(s.run ?? ""),
+      );
+      if (scan) scan.run = "gitleaks git --no-banner --redact .";
+    },
+    ["gitleaks: must verify archive with sha256sum -c"],
+  ],
 ];
 
 for (const [name, mutate, expected] of WORKFLOW_FIXTURES) {
@@ -1053,6 +1166,12 @@ for (const [name, mutate] of RAW_FIXTURES) {
     ]);
   });
 }
+
+test("the workflow rules reject a workflow referencing secrets.", async () => {
+  const { workflow, raw } = await readWorkflow();
+  const edited = `${raw}\n# \${{ secrets.GITLEAKS_LICENSE }}\n`;
+  expectProblems(workflowProblems(workflow, edited), ["workflow must reference no secrets"]);
+});
 
 test("the real Dependabot file breaks none of the Dependabot rules", async () => {
   expect(dependabotProblems(await readDependabot())).toEqual([]);
