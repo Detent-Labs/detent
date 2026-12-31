@@ -6,7 +6,7 @@
 
 `Chrome` SHALL render a skip link as the first focusable child inside `.shell`,
 before `<header>`. Its text SHALL read `shell.skipToContent` from the shell
-catalog in English and German. The link SHALL stay visually hidden off-screen at rest. On focus, it SHALL appear at the top-left with AA contrast in light and dark schemes. Activating the link SHALL move focus to the screen's `<main>` landmark.
+catalog in English and German. The link SHALL stay visually hidden off-screen at rest. It SHALL appear at the top-left on focus with AA contrast in light and dark schemes. Activating the link SHALL move focus to the screen's `<main>` landmark.
 
 #### Scenario: First Tab press reveals the skip link in English
 

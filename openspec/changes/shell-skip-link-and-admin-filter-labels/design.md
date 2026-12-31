@@ -27,7 +27,7 @@ Mode: Operate and shell chrome, inside Detent's register language (`DESIGN.md` N
 
 - **Skip link:** fixed off-screen at rest, then shown at top-left (`8px` inset) on `:focus` and `:focus-visible`. It uses `colors.surface` background, `colors.text` ink, and a `2px` solid `colors.accent` border. It sets `zIndex: 100`, square corners, and `14px` weight-800 body text.
 - **Filter fields:** each text filter sits inside a flex-column `<label>` with a `4px` gap (`space.s1`). Its `<span>` caption uses `11px` uppercase body text tracked at `0.1em` in `colors.textMuted`, matching `UiStringsScreen.tsx`.
-- **Controls row:** `alignItems: "flex-end"` aligns the `<select>` controls, the four labeled inputs, and the Refresh button along one bottom edge while wrapping cleanly at 420px.
+- **Controls row:** `alignItems: "flex-end"` aligns the `<select>` controls, the labeled inputs, and the Refresh button along one bottom edge. The row wraps cleanly at 420px.
 
 ## Decisions
 
@@ -45,7 +45,7 @@ When an area sets `contentLang` (such as English Studio under a German interface
 
 ### D4: Verification split
 
-`bun:test` pins catalog strings, skip-link DOM order before `<header>`, `lang` tagging, `focusMainContent` behavior, and all four labeled filter inputs in EN and DE. A real headless Chromium pass verifies Tab visibility, AA contrast in light and dark schemes, Enter focus transfer to `<main>`, and filled filter layout at 1280px and 420px.
+`bun:test` pins catalog strings, skip-link DOM order before `<header>`, `lang` tagging, `focusMainContent` behavior, and all four labeled filter inputs in EN and DE. A real headless Chromium pass checks Tab visibility, AA contrast in light and dark schemes, and Enter focus on `<main>`. It also checks filled filter layout at 1280px and 420px.
 
 ## Risks / Trade-offs
 
