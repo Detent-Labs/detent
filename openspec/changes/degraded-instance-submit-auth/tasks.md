@@ -5,7 +5,7 @@
 
 ## 2. Tests and decision log
 
-- [x] 2.1 Add DB-backed tests in `test/instance-write-reads.test.ts` covering missing published body (`NotFoundError`), hash mismatch (`PinMismatch`), and unknown step (`Error`) on both unassigned and assigned/claimed steps. Assert `AuthorizationError` with exact refusal text and HTTP 403 mapping for a stranger, and the underlying load error for authorized submitters.
+- [x] 2.1 Add DB-backed tests in `test/instance-write-reads.test.ts` for missing body (`NotFoundError`), hash mismatch (`PinMismatch`), and unknown step (`Error`). Cover both unassigned and assigned/claimed steps. Assert `AuthorizationError` with exact refusal text and HTTP 403 mapping for a stranger, and the underlying load error for authorized submitters.
 - [x] 2.2 Add a DB-backed test in `test/instance-write-reads.test.ts` verifying that a corrupted `kind: "test"` instance carrying a foreign `claimedBy` still refuses that non-starter non-admin.
 - [x] 2.3 Remove the `Open from close-write-path-authorization-gaps` / `DEGRADED-1` section from `docs/decisions.md`. Record the closed entry in `docs/decisions-archive.md`.
 
