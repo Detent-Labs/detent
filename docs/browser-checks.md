@@ -526,7 +526,7 @@ stored display name and one without a stored display name.
 
 Pass: the table header prints "Name" before "Email". The named account shows
 its stored name in Name and its address in Email. The unnamed account shows its
-email in both cells. The Name column uses the body sans-serif face, not mono.
+email in both cells. The Name column uses the body sans-serif face instead of mono.
 
 Switch the interface language to German. Pass: the header prints "Name" before
 "E-Mail", and both account rows keep the same values.
