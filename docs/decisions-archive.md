@@ -2147,3 +2147,23 @@ The entry moved here word for word from `docs/decisions.md`.
 
   Upgrade entry: one UI change for `end-user-app`. It adds a sentence for
   each limit and the catalog keys in en and de.
+
+## Closed by `studio-versions-and-import-strings`
+
+This change settled both entries below. Both moved word for word from
+`docs/decisions.md`. The process list now reads its import refusals and import
+result line from the studio catalog. The Versions screen now loads the process
+summary to name the process in its heading, routes Back to `/studio/processes`
+when no draft exists, and reads all author-facing strings from the catalog.
+
+- **The process list's literal strings.** The process list's table and
+  toolbar read the studio catalog. Its import error and its import result
+  line still print literals. The `ui-string-overrides` catalog rule stays
+  unmet on that screen. No change covers the import error or the result
+  line.
+- **The Versions screen's dead end from the process list.** A process with no
+  draft opens Versions from its name on the process list. The Versions heading
+  never names the process. Its "Back to process" control opens the edit route,
+  which then fails with "No draft exists for this process." The process list
+  change left the Versions screen as it was. The old row's Versions button
+  reached the same screen.

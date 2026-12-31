@@ -20,6 +20,7 @@ import { en } from "../src/i18n/catalogs/studio.js";
  */
 
 const PANELS = join(import.meta.dir, "../src/areas/studio/panels");
+const SCREENS = join(import.meta.dir, "../src/areas/studio/screens");
 
 const CAPTION_ATTRIBUTES = new Set(["label", "legend", "placeholder", "title", "aria-label", "addLabel", "removeLabel", "hint", "text"]);
 
@@ -257,6 +258,18 @@ describe("studio panels", () => {
     for (const file of panelFiles()) {
       const path = join(PANELS, file);
       const rel = relative(join(PANELS, ".."), path).replaceAll("\\", "/");
+      for (const f of findLiterals(readFileSync(path, "utf8"), rel)) findings.push(`${f.where} [${f.kind}] ${JSON.stringify(f.text)}`);
+    }
+    expect(findings).toEqual([]);
+  });
+});
+
+describe("studio screens", () => {
+  it("render no literal author-facing text on ProcessesScreen and VersionsScreen", () => {
+    const findings: string[] = [];
+    for (const file of ["ProcessesScreen.tsx", "VersionsScreen.tsx"]) {
+      const path = join(SCREENS, file);
+      const rel = relative(join(SCREENS, ".."), path).replaceAll("\\", "/");
       for (const f of findLiterals(readFileSync(path, "utf8"), rel)) findings.push(`${f.where} [${f.kind}] ${JSON.stringify(f.text)}`);
     }
     expect(findings).toEqual([]);
