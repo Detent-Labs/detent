@@ -2364,3 +2364,60 @@ headers and keeps focused Apply reachable on tall lists, and
   key in `e2e/json-surface-refusal.e2e.ts` sits near the end, so the scroll
   stops at its maximum. A key in the middle of the text, with a check on the
   scroll offset, closes the gap.
+
+## Closed by `sweep-retired-ui-vocabulary-in-specs`
+
+This change swept retired studio UI vocabulary from `openspec/specs/studio-app/spec.md`, `openspec/specs/studio-canvas/spec.md`, `docs/browser-checks.md`, and `packages/web/src/areas/studio/draft/createStep.ts`, updated the stale way-out key prose in `studio-canvas/spec.md` to match the row's Developer view, and added `packages/web/test/studio-retired-vocabulary.test.ts` to keep retired terms out.
+
+The six entries moved here verbatim from `docs/decisions.md`.
+
+- **`studio-canvas` still says "edit rail" in eleven lines.** The
+  `studio-canvas-bar` change of 2026-09-10 declared "edit rail" the older word
+  for the bar's add controls. The sync left the old word in place, since the
+  delta stated no rule change for those requirements. A sweep of the stale
+  word wants its own change, together with the entry below.
+
+  The "palette" half closed with `studio-map-labels`: only an antislop
+  comment at `openspec/specs/studio-canvas/spec.md:184` still holds the word.
+- **Retired UI words still sit in live specs.**
+  `openspec/specs/studio-app/spec.md:1436`, `:1470` and `:1575` still read
+  "panels screen". `openspec/specs/studio-canvas/spec.md:1446-1650` still
+  reads "ribbon", "steps register" and "configuration pane", `:3859` reads
+  "inspector" and `:3907` reads "bench". `studio-canvas/spec.md:3957` names a
+  `canvas/EditRail.tsx` that no longer exists. The same spec still names the
+  step page's "Path to" section at `:1466`, `:3886`, `:3894` and `:3901`.
+  The 2026-08 version of this entry also found the way out's key drawn in the
+  masthead's mono treatment inside the row; the key sits in the row's
+  Developer view now, and the spec sweep covers that prose too. A spec sweep
+  wants its own OpenSpec change. Line numbers checked 2026-12-18.
+- **`createStep.ts` calls the canvas add controls "the palette".** The retired
+  word sits at `packages/web/src/areas/studio/draft/createStep.ts:9`.
+  `.claude/rules/ui-glossary.md` keeps *palette* for the form editor's field
+  list alone.
+- **Browser-check entries name retired UI.** Twelve lines of
+  `docs/browser-checks.md`, from `:152` to `:3144`, still name the
+  configuration pane or the ribbon bar.
+  `.claude/rules/ui-glossary.md` retired both words with the process surface.
+- **Live specs still name the retired tabs.** The sync of `studio-six-tabs`
+  rewrites only the requirements its delta names. The others still say
+  "Canvas tab", "Field matrix tab" or "Paths tab". The line numbers below
+  hold before that sync, and the sync shifts them. A spec sweep wants its own
+  OpenSpec change.
+  - In `openspec/specs/studio-app/spec.md`, five field matrix requirements
+    say "Field matrix tab". They are the bulk toggles at `:2255` and the
+    toolbar at `:2395`. The legend stands at `:2464` and `:2483`, and the
+    empty result at `:4266`. The height stands at `:4338`, `:4353`,
+    `:4358`, `:4365` and `:4371`.
+  - In the same spec, the form editor's load requirement says "Canvas tab"
+    at `:4965`.
+  - In `openspec/specs/studio-canvas/spec.md`, "Canvas tab" stands at
+    `:1115`, `:1146`, `:1154`, `:1161`, `:1172`, `:1179` and `:1190`. It
+    also stands at `:1201`, `:1204`, `:1206`, `:1218`, `:1227`, `:1233` and
+    `:1237`. The last seven sites are `:1276`, `:1357`, `:1436`, `:1623`,
+    `:3055`, `:3066` and `:3160`.
+  - In the same spec, "Paths tab" stands at `:273`, `:1623` and `:3030`.
+- **The live specs still say "definition half".** Untouched `studio-app`
+  requirements, such as the removal dialog's and the move requirement's
+  scenarios, name the retired halves of the field editor. The sync of
+  `studio-field-card` rewrites only the requirements its delta names. A spec
+  sweep wants its own OpenSpec change.

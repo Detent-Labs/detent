@@ -435,25 +435,6 @@ word. `ROADMAP.md` carries stage-by-stage status.
   value directly. The per-request tenant resolve runs inside the dispatch
   path, at `:889-892`. The rewrite needs an OpenSpec change of its own; this
   entry records the finding and leaves its shape open.
-- **`studio-canvas` still says "edit rail" in eleven lines.** The
-  `studio-canvas-bar` change of 2026-09-10 declared "edit rail" the older word
-  for the bar's add controls. The sync left the old word in place, since the
-  delta stated no rule change for those requirements. A sweep of the stale
-  word wants its own change, together with the entry below.
-
-  The "palette" half closed with `studio-map-labels`: only an antislop
-  comment at `openspec/specs/studio-canvas/spec.md:184` still holds the word.
-- **Retired UI words still sit in live specs.**
-  `openspec/specs/studio-app/spec.md:1436`, `:1470` and `:1575` still read
-  "panels screen". `openspec/specs/studio-canvas/spec.md:1446-1650` still
-  reads "ribbon", "steps register" and "configuration pane", `:3859` reads
-  "inspector" and `:3907` reads "bench". `studio-canvas/spec.md:3957` names a
-  `canvas/EditRail.tsx` that no longer exists. The same spec still names the
-  step page's "Path to" section at `:1466`, `:3886`, `:3894` and `:3901`.
-  The 2026-08 version of this entry also found the way out's key drawn in the
-  masthead's mono treatment inside the row; the key sits in the row's
-  Developer view now, and the spec sweep covers that prose too. A spec sweep
-  wants its own OpenSpec change. Line numbers checked 2026-12-18.
 - **The dormant stamp misses AA contrast on a hovered row.** Measured
   2026-09-13 on the Versions screen's change list, `#726e6e` reads 4.51:1 at
   rest. On the ledger hover wash, `rgb(234, 233, 233)`, it reads 4.16:1. Every
@@ -717,10 +698,6 @@ recorded rather than fixed. The RAIL tags are local to this section.
 - **Every `.btn` stands 36 to 37px tall, under the 44px touch target.** Its
   padding sits at `packages/web/src/shell/tokens.css:158`. The studio serves a
   desktop audience, so this one waits on a touch one.
-- **`createStep.ts` calls the canvas add controls "the palette".** The retired
-  word sits at `packages/web/src/areas/studio/draft/createStep.ts:9`.
-  `.claude/rules/ui-glossary.md` keeps *palette* for the form editor's field
-  list alone.
 - **Cancel instance commits on one press, touches Refresh, and drops focus.**
   `doCancel` (`packages/web/src/areas/admin/screens/InstanceScreen.tsx:250`)
   asks nothing, while `doRedact` at `:262` confirms first. Cancel instance also
@@ -759,10 +736,6 @@ recorded rather than fixed. The RAIL tags are local to this section.
   measurement read 56.9s on the seeded `purchase_requisition` v3. Another
   watched eight `GET /drafts/<id>` polls answer 404 over 7.5s. The button
   disables for that whole wait, but nothing signals how much longer it runs.
-- **Browser-check entries name retired UI.** Twelve lines of
-  `docs/browser-checks.md`, from `:152` to `:3144`, still name the
-  configuration pane or the ribbon bar.
-  `.claude/rules/ui-glossary.md` retired both words with the process surface.
 - **STEP-1: at 1280px a condition row's × remove control wraps onto its own
   line.** The overflow half closed: the "Only if" fieldset sets
   `minInlineSize: 0` (`panels/PathsPanel.tsx:162-164`). The history follows.
@@ -1276,25 +1249,6 @@ closed two of them, and START-2 stays. The START tag is local to this section.
 
 ## Open from studio-six-tabs (needs its own OpenSpec change)
 
-- **Live specs still name the retired tabs.** The sync of `studio-six-tabs`
-  rewrites only the requirements its delta names. The others still say
-  "Canvas tab", "Field matrix tab" or "Paths tab". The line numbers below
-  hold before that sync, and the sync shifts them. A spec sweep wants its own
-  OpenSpec change.
-  - In `openspec/specs/studio-app/spec.md`, five field matrix requirements
-    say "Field matrix tab". They are the bulk toggles at `:2255` and the
-    toolbar at `:2395`. The legend stands at `:2464` and `:2483`, and the
-    empty result at `:4266`. The height stands at `:4338`, `:4353`,
-    `:4358`, `:4365` and `:4371`.
-  - In the same spec, the form editor's load requirement says "Canvas tab"
-    at `:4965`.
-  - In `openspec/specs/studio-canvas/spec.md`, "Canvas tab" stands at
-    `:1115`, `:1146`, `:1154`, `:1161`, `:1172`, `:1179` and `:1190`. It
-    also stands at `:1201`, `:1204`, `:1206`, `:1218`, `:1227`, `:1233` and
-    `:1237`. The last seven sites are `:1276`, `:1357`, `:1436`, `:1623`,
-    `:3055`, `:3066` and `:3160`.
-  - In the same spec, "Paths tab" stands at `:273`, `:1623` and `:3030`.
-
 - **The Settings tab's Access view still speaks the engine's words.** The
   `/impeccable critique` of `studio-six-tabs` (2026-10-31) found Access asking
   for `user_xxx or group_xxx`. `studio-field-card` moved the sources and the
@@ -1795,11 +1749,6 @@ come from those two reports.
 
   Upgrade entry: decide in a later change whether those two checks turn the
   heading too.
-- **The live specs still say "definition half".** Untouched `studio-app`
-  requirements, such as the removal dialog's and the move requirement's
-  scenarios, name the retired halves of the field editor. The sync of
-  `studio-field-card` rewrites only the requirements its delta names. A spec
-  sweep wants its own OpenSpec change.
 
 ## Open from studio-checks-by-subject (needs its own OpenSpec change)
 

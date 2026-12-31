@@ -129,7 +129,7 @@ is the precedent (`packages/web/src/areas/studio/canvas/CanvasView.tsx`). Withou
 native down-handler wins the race against React's synthetic dispatch. It
 turns a node drag into a canvas pan.
 
-### The panels screen (`studio-panels-screen`)
+### The process surface (`studio-panels-screen`)
 
 Source: stage 36. It replaced the shared modal's own four points. The routed
 screen makes all four moot: no backdrop, no focus trap, no Close.
@@ -139,7 +139,7 @@ opens, the canvas is gone, and the address bar reads
 `/studio/processes/<id>/edit/fields`.
 
 Read the third column. Pass: it lists every open check, grouped, in full. It
-is not the one-line summary the ribbon bar shows.
+is not the one-line summary the header bar shows.
 
 Open Settings, then What it takes in and gives back. Type a name into its
 outcome input without adding it. Switch to Fields, then back. Pass: the typed text is still there. A remount would
@@ -178,22 +178,22 @@ added:
   every add control's drag-hover state too, the ghost that follows the
   pointer during a drag. Confirm it for each of the three kinds: task,
   subprocess, end.
-- **Steps register** (`studio-step-bench`): the ruled rows, each with its
-  role stamp and its issue count. The current row too. The foot's six
-  process rows (Fields, Data sources, Contract, Field matrix, Changes,
-  Paths), each showing its own count.
-- **Checks rail, collapsed in the ribbon bar** (`studio-step-bench`): the
-  one-line summary. It carries three states: a count, "no count" when
-  clear, the held-back indicator. Expand it in place. The list beneath
-  stands grouped by subject (Steps, Fields, Before publishing). Check the
-  held-back line there too, and the all-clear state.
-- **Configuration pane**: a selected step's masthead, including the "View
-  raw JSON" toggle (expanded and collapsed). Its section register too, with
-  heads open and closed. A selected path's own pane too, including its
-  path-guard "Developer view" toggle (raw CEL, expanded and collapsed).
-  That path-guard toggle is a distinct, out-of-scope control from the
-  step's "View raw JSON" toggle. With nothing selected the pane shows the
-  register's first step (`studio-step-bench`).
+- **Steps rail** (`studio-step-bench`): the ruled rows, each with its
+  role stamp and its issue count. The current row too. The tab row's six
+  tabs (Map, Steps, Fields, Forms, Checks, Settings), each showing its own
+  count.
+- **Checks rail on the Checks tab** (`studio-step-bench`): the one-line
+  summary. It carries three states: a count, "no count" when clear, the
+  held-back indicator. Open the Checks tab. The list stands grouped by
+  subject (Steps, Fields, Before publishing). Check the held-back line
+  there too, and the all-clear state.
+- **Step page**: a selected step's masthead, including the Developer view
+  toggle (expanded and collapsed). Its sections too, with heads open and
+  closed. A selected path's own row too, including its path-guard
+  "Developer view" toggle (raw CEL, expanded and collapsed). That
+  path-guard toggle is a distinct, out-of-scope control from the step's
+  Developer view toggle. With nothing selected the step page shows the
+  steps rail's first step (`studio-step-bench`).
 - **A way out's sentence on the Map**: a readable condition, and a
   hand-written rule that reads "a hand-written rule holds".
 - **Process-identity header bar**: clean, dirty, saving, just-published and other-language states.
@@ -544,14 +544,10 @@ readable, and the sticky password editor stays inside the window.
 
 Source: `studio-canvas-fills-vertically` tasks 2.1, 2.2 and 2.6.
 
-<!-- "canvas edit screen" is the glossary name of the screen. The linter reads
-     its "edit" as a synonym of "change". -->
-<!-- antislop: allow synonym-rotation -->
-
-Seed the database. Open a draft on the canvas edit screen, in a window 1440px
+Seed the database. Open a draft on the process surface, in a window 1440px
 tall or taller.
 
-Pass: the ribbon and the bench together fill the window's height. The bench's
+Pass: the tab row and the body together fill the window's height. The body's
 two columns stand taller than 36rem. No page scrollbar appears.
 
 Resize the window under 700px tall. Pass: the columns hold at 36rem, and the
@@ -1123,7 +1119,7 @@ whole gesture vocabulary. Hold it to build a selection. Release it to work as
 before.
 
 Click one step, then shift-click a second. Pass: both draw with the accent
-outline, and the configuration pane reports a count of 2. Shift-click the second one
+outline, and the canvas bar reports a count of 2. Shift-click the second one
 again. Pass: it drops out, the count is gone, and the first step's own view is
 back.
 
@@ -1153,7 +1149,7 @@ names each one. Press Remove the steps. Pass: those three are gone, the others
 stay, and the canvas bar shows Add step alone. If one of them was the initial
 step, the start marker moved to the first remaining step.
 
-Select two steps and read the ribbon bar. Pass: the collapsed checks summary
+Select two steps and read the tab row. Pass: the Checks tab count
 still sits there, with the same count it showed for one step.
 
 Now pan the canvas with a plain drag. Pass: it pans, as it always did. The
@@ -1410,7 +1406,7 @@ and that way out selected. A point's double-click opens the step alone.
 Open Studio and a draft with four or more steps. Most of this entry is a
 visual judgment against the drawn boxes.
 
-Click one step, then shift-click a second. Pass: the configuration pane offers
+Click one step, then shift-click a second. Pass: the canvas bar offers
 "Group these steps". Activate it. Pass: a hairline box encloses both nodes,
 carrying the name "Group", and the grid dots stay visible through it. Watch
 for the defect: a box that hides a node, which means it drew in front.
@@ -1739,32 +1735,30 @@ reads "Arrange". The studio catalog carries English only, the same
 finding the field matrix's own walk above already made. The toolbar's
 three buttons stay well inside a 1280px viewport either way.
 
-### The canvas ribbon and the bench (`studio-step-bench`)
+### The Map tab, steps rail and step page (`studio-step-bench`)
 
 Source: `studio-step-bench` tasks 5.2 to 5.4.
 
 Seed the database and open a draft on the structure surface.
 
-Pass: the ribbon shows its bar and a fit-scale band, and no palette. The bar
-holds one `<button type="button">` carrying `aria-expanded="false"` and
-`aria-controls="studio-canvas-ribbon-body"`. It also holds the collapsed
-checks summary.
+Pass: the Map tab shows the canvas bar and the full canvas directly. The tab
+row holds the Checks tab with its issue count.
 
-Activate the control. Pass: the full canvas shows, with the palette. Drag a
-Step entry onto the canvas, name the pending step and press Enter. Pass: a new
-step lands at the drop point.
+Drag a Step control from the canvas bar onto the canvas, name the pending
+step and press Enter. Pass: a new step lands at the drop point.
 
-Reload. Pass: the ribbon shows its band again. Expand it, wait until the header
-bar reads "Saved just now", then read the saved `layout` blob. Pass: it carries no key naming the ribbon.
+Reload. Pass: the Map tab shows the full canvas again. Wait until the header
+bar reads "Saved just now", then read the saved `layout` blob. Pass: it carries no key naming a collapsed band.
 
-Choose the checks summary. Pass: its list, grouped by subject, opens in place and pushes
-the bench down. It casts no shadow, and it states the publish verdict.
+Open the Checks tab. Pass: the checks rail, grouped by subject, fills the
+tab body. It casts no shadow, and it states the publish verdict.
 
-Choose a row in the steps register. Pass: the configuration pane opens that
-step, the row carries `aria-current`, and its node reads as selected.
+Open the Steps tab and choose a row in the steps rail. Pass: the step page
+opens that step, the row carries `aria-current`, and its node reads as
+selected.
 
-Resize to 1000px wide. Pass: the steps register collapses to a disclosure
-above the configuration pane, and no column clips.
+Resize to 1000px wide. Pass: the steps rail stacks above the step page, and
+no column clips.
 
 ### The change list in the publish dialog and on Versions (`studio-step-bench`, `changes-tab-entity-change-list`)
 
@@ -1904,12 +1898,12 @@ suite here ever re-renders a component, so none could catch it. A pure-logic
 test covers `is401`, the branch inside the hook; it cannot cover the hook's
 own render stability.
 
-### Studio canvas: drop a rail step onto a path to insert it
+### Studio canvas: drop a canvas-bar step onto a path to insert it
 
 Source: `canvas-edge-affordances` tasks 6.6-6.8.
 
 Open a draft holding at least one path between two steps. Drag a Step from
-the expanded ribbon and hold it over that path before releasing.
+the canvas bar and hold it over that path before releasing.
 
 Pass: the path renders in a heavier, accent-colored stroke while the drag
 holds over it. No other path does. Release. Pass: a dashed pending step stands
@@ -1920,7 +1914,7 @@ Pass: the step "Check" lands at the release point, selected. The source step's
 path now names the new step, with its guard and priority unchanged. The new
 step holds one path naming the old target.
 
-Drag an End from the rail over the same kind of path and release. Name the
+Drag an End from the canvas bar over the same kind of path and release. Name the
 pending step and press Enter. Pass: the end step drops free-standing, at the
 release point. The path it released over
 still names its original target. No drop-target stroke drew during that drag
@@ -1930,11 +1924,11 @@ Then collapse a group holding the source step, so its path renders to the
 group's box. Repeat the first drag over that path, and name the pending step.
 Pass: the drop still inserts the new step. The new step joins no group and stays visible.
 
-A synthetic `click` cannot drive this. The rail's drag reports its moving
+A synthetic `click` cannot drive this. The canvas bar's drag reports its moving
 position through `onPointerMove`. Only a real pointer sequence fires that, a
 tool that dispatches trusted pointer events, e.g. `playwright-cli`.
 
-### Panels screen: Fields and Data sources as list and detail (`panels-list-and-detail`)
+### Process surface: Fields and Data sources as list and detail (`panels-list-and-detail`)
 
 Source: `panels-list-and-detail` tasks 6.5-6.6.
 
@@ -2434,7 +2428,7 @@ circle a few pixels wide. `playwright-cli
 mousewheel 0 -- -N` zoomed the canvas in enough to hit it. Pass the `--`
 explicitly. A bare negative delta parses as a flag instead.
 
-A tall configuration pane can also push the canvas element far down the
+A tall header region can also push the canvas element far down the
 page. That is a pre-existing layout property, unrelated to this change.
 Reading `getBoundingClientRect()` fresh before each interaction, instead of
 reusing an earlier snapshot's ref, handled that on its own.
@@ -3767,11 +3761,11 @@ column count. Pass: the canvas's computed `grid-template-columns`
 switches between `1fr` and two tracks, matching `app.css`'s
 pre-migration `[data-columns="2"]` rule.
 
-Open the panels screen from the steps register. Pass: the index rail, the
-open view and the checks rail render as three columns. Their widths
-match what `app.css` declared before this change. Switch between the
-field catalog, data sources, contract and field matrix views. Pass:
-each view keeps its own edit state across the switch.
+Open the Fields tab on the process surface. Pass: the entity rail and the
+field card render in compiled columns, and the Checks tab renders the checks
+rail. Their widths match what `app.css` declared before this change. Switch
+between the field catalog, data sources, contract and field matrix views.
+Pass: each view keeps its own edit state across the switch.
 
 Open the Versions screen, then the publish dialog's Changes row, in turn.
 Pass: each renders with no console error.
@@ -3980,12 +3974,12 @@ lines is correct; one cut off at its container's edge is not. Pass: the page
 still scrolls only downward at 1440 and at 420.
 
 Measured 2026-09-04: zero elements reported `scrollWidth` past `clientWidth`
-at either width. That count covered every element inside both halves and the
-rail.
+at either width. That count covered every element inside the field card and
+the entity rail.
 
 Read the editor's move control last. Its "Dieses Feld verschieben nach"
 label fits on one line or wraps, the same rule the screen's other controls
-follow. The closed select stays inside its own half, with no horizontal
+follow. The closed select stays inside the field card, with no horizontal
 scroll. The rail has no visible kind word any more. The icon that leads a
 label takes no width of its own. Its name reaches only a tooltip and a
 screen reader.
@@ -4101,7 +4095,7 @@ entry, and focus stays on the move control.
 Choose "Access Excel updated or prepared", the only field inside
 "Permissions". Pass: the rail's two-level cap treats that entry like a
 top-level row, unindented. It draws right after the "Permissions" entry,
-and it opens its own editor, with both halves.
+and it opens its own field card.
 
 Click "Remove field" there. Pass: a dialog opens, with "Steps showing it"
 reading 4 and no other row. Click its own "Remove field" to confirm. Pass:
@@ -4118,7 +4112,7 @@ Narrow the window below 64rem. Pass: the rail stands above the editor, in
 that reading order.
 
 Scroll back to "Forward to this address" in "Data backup and email" and
-choose it again. Pass: the same current mark and two-halves outcome holds.
+choose it again. Pass: the same current mark and field card outcome holds.
 
 Scroll to "Processing (Fabrikam)" so its own entry shows while its last field
 stays hidden. Choose it. Press "+ Add field to this group" again. Pass: the

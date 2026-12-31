@@ -1396,7 +1396,7 @@ issues `resolveLoc` resolves to an entity that section holds. A path's issue
 counts at the paths section, and a timer's at the time-limit section. A check on
 the step's key counts at More. A check on its name or description counts on no
 header, and stands at its own line. The `studio-step-page` capability states the
-section register those counts sit in.
+step-page sections those counts sit in.
 
 A tab SHALL carry one issue count for its own subject. Every count SHALL take the
 same visual tone. The rest of the studio area already takes that tone for issues.
@@ -1428,18 +1428,18 @@ the new version number. The Settings tab's Developer view SHALL hold its
 - **WHEN** live validation reports issues for a draft carrying unsaved work
 - **THEN** the surface prints the issues, and the automatic save succeeds
 
-#### Scenario: A Structure-surface link opens the panels screen
+#### Scenario: A tab press opens a process-wide tab
 
 - **WHEN** the author picks one of the four process-wide tabs
 - **THEN** the surface opens that tab, and the address bar carries that
   tab's own path
 
-#### Scenario: A link opens the panels screen with no step selected
+#### Scenario: A tab press opens a process-wide tab with no step selected
 
 - **WHEN** the author picks one of those tabs before selecting any step
 - **THEN** the surface still opens that tab
 
-#### Scenario: The JSON surface renders no link into the panels screen
+#### Scenario: Leaving the JSON surface opens the chosen tab
 
 - **WHEN** the author opens the JSON surface from the overflow menu
 - **THEN** no tab body stands open, and a press on a tab leaves the JSON surface
@@ -1463,12 +1463,9 @@ the new version number. The Settings tab's Developer view SHALL hold its
 - **THEN** the header bar prints the returned version number
 - **AND** the Settings tab's Developer view prints the `definitionHash`
 
-<!-- The heading repeats the live spec's wording verbatim, so a delta can match it. -->
 <!-- antislop: allow synonym-rotation -->
 
-<!-- Why: the heading repeats the live spec's wording, which a MODIFIED block must match. -->
-
-### Requirement: The panels screen is a routed sub-state of the edit screen
+### Requirement: The process surface tabs ride as sub-states of the edit route
 
 <!-- antislop: allow trailing-negation synonym-rotation -->
 <!-- Why: the paragraph repeats the live spec's wording verbatim; this change edits one sentence of the block. -->
@@ -1543,7 +1540,7 @@ body, and no empty band sits below it.
 - **THEN** the Versions screen opens, where the change list stands now
 - **AND** loading `/processes/:id/edit/paths` opens the Steps tab
 
-#### Scenario: A reload keeps the open view
+#### Scenario: A reload keeps the selected view
 
 - **WHEN** the author reloads the browser on the Settings tab's What it takes
   in and gives back view
@@ -1569,11 +1566,9 @@ body, and no empty band sits below it.
 - **WHEN** the author loads `/processes/:id/edit/nonsense`
 - **THEN** the Map tab opens, and the surface reports no issue
 
-<!-- The heading repeats the live spec's wording verbatim, so a delta can match it. -->
-
 <!-- antislop: allow synonym-rotation -->
 
-### Requirement: The panels screen keeps every change and states so
+### Requirement: The process surface keeps every change and states so
 
 <!-- antislop: allow synonym-rotation -->
 <!-- The area nav's Discard control drops every unsaved change; a panel's Remove control drops one entity. -->
@@ -1742,17 +1737,16 @@ empty-key field did before.
 - **THEN** Where values come from renders that data source's editor, and it
   renders no other
 
-#### Scenario: The rail sub-list follows the open view
+#### Scenario: The entity rail follows the selected view
 
 - **WHEN** the author opens Where values come from on a draft that carries
   both fields and data sources
 - **THEN** that view's rail lists the data sources, and it lists no field
 
-<!-- The heading keeps the live spec's wording, since a MODIFIED block keeps every scenario; the child now opens its own editor. -->
-#### Scenario: A group child selects its group
+#### Scenario: A group child selects its own editor
 
 - **WHEN** the author picks a group field's child in the rail
-- **THEN** the tab renders that child's own editor, with both halves
+- **THEN** the tab renders that child's own field card
 - **AND** the rail marks the child's entry alone, and neither the group's
   entry nor a sibling's entry
 
@@ -2038,9 +2032,7 @@ printed as JSON.
   since it seeded from its base version
 - **THEN** the dialog says the draft has no changes since that version
 
-<!-- The heading repeats the live spec's wording verbatim, so a delta can match it. -->
-
-### Requirement: The field catalog's definition half offers a Technical control
+### Requirement: The field card offers a Technical control
 
 The field card's More SHALL offer a Technical checkbox for the selected
 field. Its label reads "Technical: the process fills this in by itself". A
@@ -2970,10 +2962,10 @@ fact about the field, not about any one cell.
 
 <!-- antislop: allow synonym-rotation -->
 
-### Requirement: Column and row headers offer bulk flag toggles on the panels screen
+### Requirement: Column and row headers offer bulk flag toggles on the field matrix
 
-The Field matrix tab mounts the only field matrix, and this requirement covers
-it. The wrapper adds these badges to the bare grid.
+The Where fields appear view on the Fields tab mounts the only field matrix.
+This requirement covers it. The wrapper adds these badges to the bare grid.
 
 Each column header and each row header SHALL offer `visible`, `required` and
 `readonly` toggle badges. This holds wherever that column or row carries at least
@@ -3115,10 +3107,10 @@ bulk badge.
 
 <!-- antislop: allow synonym-rotation -->
 
-### Requirement: The panels screen's field matrix toolbar filters inert columns and reports coverage
+### Requirement: The field matrix toolbar filters inert columns and reports coverage
 
-The Field matrix tab mounts the only field matrix, and this requirement covers
-it.
+The Where fields appear view on the Fields tab mounts the only field matrix.
+This requirement covers it.
 
 The field matrix SHALL carry a toolbar above the grid. Its toggle "Hide steps
 with no form" hides every step with no `view` from the grid while engaged.
@@ -3180,14 +3172,12 @@ none. The note itself still counts as no entry and occupies no cell.
 - **THEN** the count line reads 54 placements, 22 fields, 11 steps, and
   188 empty cells
 
-<!-- The heading repeats the live spec's wording verbatim, so a delta can match it. -->
-
 <!-- antislop: allow synonym-rotation -->
 
-### Requirement: The panels screen's field matrix toolbar explains its marks with a legend
+### Requirement: The field matrix toolbar explains its marks with a legend
 
-The Field matrix view mounts the only field matrix, and this requirement
-covers it.
+The Where fields appear view on the Fields tab mounts the only field matrix.
+This requirement covers it.
 
 The toolbar SHALL carry a legend. The legend SHALL explain seven marks, in
 the author's words:
@@ -3207,7 +3197,7 @@ use for that flag. The legend defines no separate color of its own.
 
 #### Scenario: The legend is visible without further interaction
 
-- **WHEN** the author opens the Field matrix tab
+- **WHEN** the author opens the Where fields appear view on the Fields tab
 - **THEN** the toolbar's legend is visible, with no click or hover needed to
   reveal it
 
@@ -3888,7 +3878,7 @@ rule rejects a tree it exists to admit.
 - **THEN** the warning stands directly below the header bar
 - **AND** the bar's controls keep its first row
 
-### Requirement: The panels screen and its process-wide views render from compiled styles
+### Requirement: The process surface and its process-wide views render from compiled styles
 
 Four tabs carry a process-wide subject this requirement covers. They are the
 field catalog, the field matrix's toolbar and legend, the data sources panel, and
@@ -3905,7 +3895,7 @@ an exhaustive check. That check covers this closed, three-value type in full. A
 blank cell carries no extra style. That matches today's stylesheet, which
 declares no rule for it either.
 
-#### Scenario: The panels screen keeps its look
+#### Scenario: The process surface keeps its look
 
 - **WHEN** a browser renders the process surface after the migration
 - **THEN** the field catalog keeps its computed layout, spacing, color and
@@ -4476,7 +4466,7 @@ nothing to open.
 - **THEN** selecting that field shows the check at its own card's top
 - **AND** selecting the group shows the group's own checks alone
 
-### Requirement: The effect half states its own empty state
+### Requirement: The Asked on section states its own empty state
 
 The Asked on section SHALL show an empty state for as long as no step view
 references the selected field. It SHALL read "No step asks for this field
@@ -4529,9 +4519,8 @@ field no step asks for yet is an unfinished draft, not a broken one.
 - **WHEN** every step of the draft is an end or a call to another process
 - **THEN** the Asked on section offers no "Put this field on a step" control
 
-### Requirement: The Fields view's definition half states values, a default and a preview
+### Requirement: The field card states values, a default and a preview
 
-<!-- The heading keeps the live spec's wording, since a MODIFIED block keeps every scenario; the halves are now one card. -->
 The card SHALL belong to the selected field alone, at any nesting depth. A
 field nested inside a group SHALL take the same card a top-level field
 takes. A group field's card SHALL have no editor for any of its children.
@@ -4640,14 +4629,13 @@ be the format's sample inside an array. A scalar there would draw a
 multi-select with nothing selected, since the shared form component
 reads a non-array value as an empty selection.
 
-<!-- The heading keeps the live spec's wording, since a MODIFIED block keeps every scenario; the group's halves now draw no child at all. -->
-#### Scenario: A group's children render without halves of their own
+#### Scenario: A group's children do not render inline inside the group card
 
 - **WHEN** the developer selects a `group` field carrying two children
 - **THEN** the card draws no row for either child
 - **AND** the rail still lists both children, indented under the group
 
-#### Scenario: A nested field takes the same two halves
+#### Scenario: A nested field opens in the same field card
 
 - **WHEN** the developer selects a `string` field nested inside a `group`
   field
@@ -4669,7 +4657,7 @@ reads a non-array value as an empty selection.
 - **WHEN** the developer opens the preview disclosure, selects another
   field, and selects the first field again
 - **THEN** the preview disclosure state follows the rule the view
-  states, and no half remounts
+  states, and no card section remounts
 
 #### Scenario: Remove field sits below a rule
 
@@ -4677,7 +4665,7 @@ reads a non-array value as an empty selection.
 - **THEN** Remove field is the card's last control, below a hairline
   that separates it from every other control
 
-#### Scenario: The definition half shows its zones ruled apart
+#### Scenario: The field card shows its sections ruled apart
 
 - **WHEN** the developer opens the Fields view on any field
 - **THEN** the headings Kind, Choices, Asked on, Read by and More show,
@@ -4791,9 +4779,8 @@ reads a non-array value as an empty selection.
   format's own sample rather than that sample as a bare scalar
 - **AND** the `{type: "string"}` twin still previews the scalar
 
-### Requirement: The Fields view's effect half states usage, a condition and requiredness
+### Requirement: The field card's Asked on section states usage, a condition and requiredness
 
-<!-- The heading keeps the live spec's wording, since a MODIFIED block keeps every scenario; the effect half is now the Asked on section and More. -->
 <!-- antislop: allow trailing-negation -->
 <!-- Why: copied byte for byte from the live requirement. -->
 "Column mapping" SHALL show inside More, under Where values come from,
@@ -4860,7 +4847,7 @@ A group field's Asked on section SHALL keep its rows and their commands.
 It SHALL show neither the checkbox nor "Only ask this when", since a group
 has no value.
 
-#### Scenario: A mappable field shows Column mapping in the effect half
+#### Scenario: A mappable field shows Column mapping in More
 
 - **WHEN** the developer opens the Fields view on a field whose data
   source is mappable
@@ -5042,7 +5029,7 @@ to it.
 A move may nest a field below the rail's own two-level indentation cap.
 The rail SHALL then draw that field at the cap. The draft's own field
 tree SHALL keep whatever depth the move produces.
-That split is the rail-rendering rule the panels screen already states.
+That split is the rail-rendering rule the process surface already states.
 
 A move SHALL keep the moved field selected. The view SHALL keep showing
 that field's own card.
@@ -5412,9 +5399,9 @@ other is a filter to clear.
 
 #### Scenario: A process with no field says so
 
-- **WHEN** the author opens the Field matrix tab on a process that declares no
-  field
-- **THEN** the tab states in words that the process declares no field
+- **WHEN** the author opens the Where fields appear view on the Fields tab for
+  a process declaring no field
+- **THEN** the view states in words that the process declares no field
 - **AND** it draws no header-only table
 
 #### Scenario: A filter that hides every column says so
@@ -5484,7 +5471,7 @@ height first, down to the floor.
 
 #### Scenario: A long matrix reaches the bottom edge
 
-- **WHEN** the Field matrix tab opens on a window with room for the floor
+- **WHEN** the Where fields appear view opens on a window with room for the floor
 - **AND** the draft's grid is taller than the height under the toolbar
 - **THEN** the grid's bottom edge is the tab body's bottom edge
 - **AND** no empty band sits below the grid
@@ -5499,26 +5486,25 @@ height first, down to the floor.
 
 #### Scenario: A taller window shows more rows
 
-- **WHEN** the author makes the window taller with the Field matrix tab open
+- **WHEN** the author makes the window taller on the Where fields appear view
 - **THEN** the grid grows with the window and shows more rows
 
 #### Scenario: A short matrix ends under its last row
 
-- **WHEN** the Field matrix tab opens on a grid whose rows need less than the
-  height under the toolbar
+- **WHEN** the Where fields appear view opens on a grid shorter than the height
+  under the toolbar
 - **THEN** the grid's frame ends under its last row
 - **AND** the grid shows no vertical scrollbar
 
 #### Scenario: A matrix shorter than the floor has no empty band
 
-- **WHEN** the Field matrix tab opens on a grid whose rows need less than 24rem
+- **WHEN** the Where fields appear view opens on a grid shorter than 24rem
 - **THEN** the grid's frame ends under its last row
 - **AND** no empty band sits inside the frame
 
 #### Scenario: A short window holds the floor
 
-- **WHEN** the Field matrix tab opens on a window too short for everything
-  above the grid and the floor
+- **WHEN** the Where fields appear view opens on a short window
 - **THEN** a grid whose rows need more than 24rem measures 24rem
 - **AND** the toolbar keeps its own height
 - **AND** the tab body scrolls to reach the rest of the grid
@@ -6094,7 +6080,7 @@ SHALL keep the draft it holds.
 
 #### Scenario: The process surface does not download the form editor
 
-- **WHEN** an author opens a draft's process surface on the Canvas tab
+- **WHEN** an author opens a draft's process surface on the Map tab
 - **THEN** the browser does not request the form editor's chunk
 
 #### Scenario: Opening a form loads the form editor
