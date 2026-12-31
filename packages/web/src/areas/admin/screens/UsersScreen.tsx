@@ -277,6 +277,25 @@ const styles = stylex.create({
   },
 });
 
+/** Column count of the Accounts table: Name, Email, Roles, Manager, Status and actions. */
+export const USERS_COLUMN_COUNT = 6;
+
+/** The Accounts table header: Name before Email, six columns in total. */
+export function UsersTableHead({ locale }: { locale: UiLocale }) {
+  return (
+    <thead>
+      <tr>
+        <th {...stylex.props(styles.th)}>{t(locale, "users.colName")}</th>
+        <th {...stylex.props(styles.th)}>{t(locale, "users.colEmail")}</th>
+        <th {...stylex.props(styles.th)}>{t(locale, "users.colRoles")}</th>
+        <th {...stylex.props(styles.th)}>{t(locale, "users.colManager")}</th>
+        <th {...stylex.props(styles.th)}>{t(locale, "users.colStatus")}</th>
+        <th {...stylex.props(styles.th)} />
+      </tr>
+    </thead>
+  );
+}
+
 /** The session-end caveat of the password editor. It renders on the signed-in operator's own row only. */
 export function OwnRowNote({ user, actorId, locale }: { user: Pick<UserSummary, "userId">; actorId: string | undefined; locale: UiLocale }) {
   if (!isOwnRow(user, actorId)) return null;
@@ -557,18 +576,12 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
 
         {(items.length > 0 || creating) && (
           <table {...stylex.props(styles.table)}>
-            <thead>
-              <tr>
-                <th {...stylex.props(styles.th)}>{t(locale, "users.colEmail")}</th>
-                <th {...stylex.props(styles.th)}>{t(locale, "users.colRoles")}</th>
-                <th {...stylex.props(styles.th)}>{t(locale, "users.colManager")}</th>
-                <th {...stylex.props(styles.th)}>{t(locale, "users.colStatus")}</th>
-                <th {...stylex.props(styles.th)} />
-              </tr>
-            </thead>
+            <UsersTableHead locale={locale} />
             <tbody>
               {creating && (
                 <tr {...stylex.props(styles.tr)}>
+                  {/* `POST /admin/users` takes no display name; the row shows an em dash like Manager and Status. */}
+                  <td {...stylex.props(styles.td)}>—</td>
                   <td {...stylex.props(styles.td)}>
                     <div {...stylex.props(styles.roleEditor)}>
                       {/* autoFocus: the first field of a form the operator just opened by an explicit click. */}
@@ -666,6 +679,7 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
               {items.map((user) => (
                 <Fragment key={user.userId}>
                   <tr {...stylex.props(styles.tr)}>
+                    <td {...stylex.props(styles.td)}>{user.displayName}</td>
                     <td {...stylex.props(styles.td)}>{user.email}</td>
                     <td {...stylex.props(styles.td)}>
                       {editingRoles(user.userId) ? (
@@ -786,7 +800,7 @@ export function UsersScreen({ token, locale, actorId, view, navigate, onUnauthor
                     // no column here, and displacing one would put the editor
                     // under a heading that names something else.
                     <tr>
-                      <td {...stylex.props(styles.editorRowTd)} colSpan={5}>
+                      <td {...stylex.props(styles.editorRowTd)} colSpan={USERS_COLUMN_COUNT}>
                         <div {...stylex.props(styles.roleEditor, styles.editorColumn)}>
                           <OwnRowNote user={user} actorId={actorId} locale={locale} />
                           <fieldset {...stylex.props(styles.group)}>

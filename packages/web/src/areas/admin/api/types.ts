@@ -114,6 +114,8 @@ export interface PendingTimerPage {
 export interface UserSummary {
   userId: string;
   email: string;
+  /** Resolved display name (`COALESCE(display_name, email)`), never empty. */
+  displayName: string;
   roles: string[];
   disabled: boolean;
   /** The `userId` of this account's manager, absent when none is on record. Read by the `org.manager-of-starter` assignment strategy. */

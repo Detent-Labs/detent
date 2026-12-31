@@ -16,6 +16,7 @@ import type { UserSummary } from "../src/areas/admin/api/types.js";
 const user = (over: Partial<UserSummary> = {}): UserSummary => ({
   userId: "user_1",
   email: "a@example.com",
+  displayName: "a@example.com",
   roles: [],
   disabled: false,
   mustChangePassword: false,
