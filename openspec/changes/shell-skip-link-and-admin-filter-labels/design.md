@@ -25,7 +25,7 @@
 
 Mode: Operate and shell chrome, inside Detent's register language (`DESIGN.md` Navigation and Inputs / Fields).
 
-- **Skip link:** fixed off-screen at rest, then shown at top-left (`8px` inset) on `:focus` and `:focus-visible`. Uses `colors.surface` background, `colors.text` ink, a `2px` solid `colors.accent` border, `zIndex: 100`, square corners, and `14px` weight-800 body text.
+- **Skip link:** fixed off-screen at rest, then shown at top-left (`8px` inset) on `:focus` and `:focus-visible`. It uses `colors.surface` background, `colors.text` ink, and a `2px` solid `colors.accent` border. It sets `zIndex: 100`, square corners, and `14px` weight-800 body text.
 - **Filter fields:** each text filter sits inside a flex-column `<label>` with a `4px` gap (`space.s1`). Its `<span>` caption uses `11px` uppercase body text tracked at `0.1em` in `colors.textMuted`, matching `UiStringsScreen.tsx`.
 - **Controls row:** `alignItems: "flex-end"` aligns the `<select>` controls, the four labeled inputs, and the Refresh button along one bottom edge while wrapping cleanly at 420px.
 
@@ -37,7 +37,7 @@ Mode: Operate and shell chrome, inside Detent's register language (`DESIGN.md` N
 
 ### D2: Keep the skip link in the interface language when `contentLang` differs
 
-When an area sets `contentLang` (such as English Studio under a German interface), `.shell` carries `lang={contentLang}` while `<header>` carries `lang={locale}`. Setting `lang={contentLang === undefined ? undefined : locale}` on the skip link keeps its German text voiced in German without adding `lang` when `contentLang` is unset.
+When an area sets `contentLang` (such as English Studio under a German interface), `.shell` carries `lang={contentLang}` while `<header>` carries `lang={locale}`. Setting `lang={contentLang === undefined ? undefined : locale}` on the skip link keeps German text voiced in German. When `contentLang` is unset, the skip link omits `lang`.
 
 ### D3: Reuse existing admin catalog keys for the four filter labels
 
