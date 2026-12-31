@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DraftContext, type DraftContextValue } from "../src/areas/studio/draft/store.js";
@@ -655,34 +656,51 @@ describe("The Publish control's permission gate", () => {
     expect(reasonOf(READY)).toBe("");
   });
 
-  // The reason is the action cluster's own leading item, which is what holds
-  // every control still: the cluster's `marginLeft: auto` pins its trailing
-  // edge, so it grows leftward instead of moving Publish. A line placed
-  // BESIDE the cluster takes that margin with it, and the whole cluster then
-  // strands at the row's leading edge wherever the row wraps.
-  //
-  // What a static render sees is the nesting depth between the reason and
-  // Test. One `<div>` opens between them, the `draftActions` wrapper that
-  // holds Test and Publish. A reason placed ahead of the cluster would put
-  // the cluster's own wrapper there too, and the count would read two.
-  it("renders the reason as the action cluster's leading item, ahead of Test", () => {
+  // The reason stands on its own sub-row directly inside `<header>`, after
+  // `firstRow` (and thus after the buttons and the `⋮` menu trigger) and above
+  // the header bar's 2px bottom border. Sitting outside `firstRow` keeps
+  // `Publish` at a fixed coordinate across every viewport width when the reason
+  // appears or clears, while letting long text wrap without horizontal scroll.
+  it("renders the reason on its own sub-row inside the header bar, separate from the buttons row", () => {
     const html = renderHeader({ actions: { publishGate: DENIED } });
-    const reasonAt = html.indexOf('id="studio-publish-reason"');
-    const testAt = html.indexOf(">Test<");
+    const bar = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    const menuAt = bar.indexOf("studio-header-bar-menu-trigger");
+    const reasonAt = bar.indexOf('id="studio-publish-reason"');
 
-    expect(reasonAt).toBeGreaterThan(-1);
-    expect(testAt).toBeGreaterThan(reasonAt);
-    expect(html.slice(reasonAt, testAt).match(/<div/g) ?? []).toHaveLength(1);
+    expect(menuAt).toBeGreaterThan(-1);
+    expect(reasonAt).toBeGreaterThan(menuAt);
+    expect(bar.slice(menuAt, reasonAt)).toContain("</div></div></div>");
   });
 
-  it("keeps the blocked reason in that same place", () => {
+  it("keeps the blocked reason on that same sub-row after the buttons", () => {
     const html = renderHeader({ actions: { publishGate: ONE_BLOCK } });
-    const reasonAt = html.indexOf('id="studio-publish-reason"');
-    const testAt = html.indexOf(">Test<");
+    const bar = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    const menuAt = bar.indexOf("studio-header-bar-menu-trigger");
+    const reasonAt = bar.indexOf('id="studio-publish-reason"');
 
-    expect(html).toContain("1 check blocks publishing");
-    expect(testAt).toBeGreaterThan(reasonAt);
-    expect(html.slice(reasonAt, testAt).match(/<div/g) ?? []).toHaveLength(1);
+    expect(bar).toContain("1 check blocks publishing");
+    expect(reasonAt).toBeGreaterThan(menuAt);
+    expect(bar.slice(menuAt, reasonAt)).toContain("</div></div></div>");
+  });
+
+  it("lets publishReason wrap cleanly and keeps trailingCluster right-aligned without the reason", () => {
+    const source = readFileSync(
+      new URL("../src/areas/studio/panels/ProcessHeaderBar.tsx", import.meta.url),
+      "utf8",
+    );
+    const reasonStyle = source.slice(source.indexOf("publishReason: {"), source.indexOf("publishBlockedReason: {"));
+    const clusterStyle = source.slice(source.indexOf("trailingCluster: {"), source.indexOf("draftActions: {"));
+
+    expect(reasonStyle).toContain('whiteSpace: "normal"');
+    expect(reasonStyle).not.toContain('whiteSpace: "nowrap"');
+    expect(reasonStyle).toContain('overflowWrap: "anywhere"');
+    expect(reasonStyle).toContain('maxWidth: "100%"');
+    expect(reasonStyle).toContain("minWidth: 0");
+    expect(reasonStyle).toContain('justifySelf: "end"');
+    expect(reasonStyle).toContain('textAlign: "right"');
+    expect(reasonStyle).toContain('"@media (max-width: 30rem)": "1 / -1"');
+    expect(clusterStyle).toContain('marginLeft: "auto"');
+    expect(clusterStyle).toContain('justifyContent: "flex-end"');
   });
 });
 

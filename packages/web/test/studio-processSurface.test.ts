@@ -83,16 +83,15 @@ describe("what the surface no longer carries", () => {
     const code = stripComments(read("src/areas/studio/panels/ProcessHeaderBar.tsx"));
     // Publish stands in the header row itself, so the "clear of"
     // assertion reads the menu's own slice. A whole-file search would find them.
-    // The slice ends where the confirmation dialogs begin, not at </header>:
-    // PublishConfirmDialog's own `busy={actions.publishing}`
-    // prop sits between the menu and </header>, and "actions.publishing"
-    // contains "actions.publish" as a substring.
+    // The slice ends before `<PublishReasonLine`, which sits after the menu's
+    // closing tags and carries `gate={actions.publishGate}` (whose substring
+    // matches `actions.publish`).
     const menuAt = code.indexOf("styles.headerBarMenu)} ref={menuRef}");
-    const dialogsAt = code.indexOf('actions.pendingDialog === "publish"', menuAt);
-    const menu = code.slice(menuAt, dialogsAt);
+    const reasonAt = code.indexOf("<PublishReasonLine", menuAt);
+    const menu = code.slice(menuAt, reasonAt);
 
     expect(menuAt).toBeGreaterThan(-1);
-    expect(dialogsAt).toBeGreaterThan(-1);
+    expect(reasonAt).toBeGreaterThan(-1);
     expect(code).not.toContain("actions.save(");
     expect(menu).not.toContain("actions.publish");
     expect(menu).toContain("runMenuAction(actions.discard)");

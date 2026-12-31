@@ -45,6 +45,18 @@ describe("nextStepKey", () => {
     // text itself did not change, so the lock check sees no change to derive.
     expect(nextStepKey("manager_review", priorLabel, newLabel, "en", new Set())).toBe("manager_review");
   });
+
+  it("returns empty for a non-Latin base-locale label even when a sibling already holds empty", () => {
+    const nonLatin = mergeLocalizedTextEntry(undefined, "en", "审批");
+
+    expect(nextStepKey("", undefined, nonLatin, "en", new Set([""]))).toBe("");
+    expect(nextStepKey("", undefined, nonLatin, "en", new Set(["", "_2"]))).toBe("");
+
+    const priorLabel = mergeLocalizedTextEntry(undefined, "en", "Review");
+    const renamed = mergeLocalizedTextEntry(priorLabel, "en", "审批");
+    expect(nextStepKey("review", priorLabel, renamed, "en", new Set([""]))).toBe("");
+    expect(nextStepKey("custom_key", priorLabel, renamed, "en", new Set([""]))).toBeUndefined();
+  });
 });
 
 describe("nextCollaborationOverride", () => {

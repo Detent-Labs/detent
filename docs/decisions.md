@@ -2288,52 +2288,6 @@ that change's scope. The PWPOLICY tag is local to this section.
   plus Save deletes the row, or the status text says the stored policy equals
   the defaults.
 
-## Open from studio-first-steps-stay-calm (needs its own OpenSpec change)
-
-The change's review parked one finding. The FIRSTSTEP tag is local to this
-section.
-
-- **FIRSTSTEP-1: a name with no Latin letter mints the key `_2`.** A base-locale
-  name such as "审批" derives the empty key. Beside a sibling keyed `""` the
-  dedupe then answers `_2`, and `_3` beside both. With no such sibling the key
-  stays `""`. Measured 2026-12-18 through `newNamedStep`. Both routes that write
-  a step's label meet it: a pending step's name and the step page's name line.
-  Risk (Low): `Step.key` is format-free and nothing reads it, so the junk key
-  only reads oddly in a Developer view.
-
-  Upgrade entry: have `draft/deriveKey.ts::nextStepKey` return `""` without a
-  dedupe when the derived key is empty, as `newNamedStep` already does for
-  another content locale.
-- **FIRSTSTEP-2: browser Back can drop a typed step name.** A change of the open
-  tab clears a waiting pending step (`screens/EditScreen.tsx`). A press on a tab
-  blurs the input first, so its name commits. Browser Back or Forward presses
-  nothing. Where the browser fires no blur on a removed input, the typed name
-  goes with no notice. Found by review on 2026-12-18. Risk (Low): the author
-  types the name again.
-
-  Upgrade entry: commit a typed, unsettled name in the unmount cleanup of
-  `panels/shared/usePendingInput.ts`, by the blur rule of design decision D3.
-- **FIRSTSTEP-3: Publish moves where its reason wraps the row.** The reason
-  beside Publish keeps one line. At some widths it pushes the trailing cluster
-  onto a second row, so Publish moves when the reason appears or clears.
-  Measured 2026-12-18: Publish's top goes from 71 to 114 between 760 and 900px
-  wide, and moves by 25 to 47px at 320 to 430px. From 480 to 700px and from
-  1024px up it holds still. The move predates this change. Risk (Low): a
-  pointer aimed at Publish can miss it as a check opens or clears.
-
-  Upgrade entry: place the reason after the buttons below a width, or on its
-  own line under the cluster (`panels/ProcessHeaderBar.tsx`, `publishReason`).
-- **FIRSTSTEP-4: the permission reason scrolls the page sideways at 375px.**
-  The reason "Needs the publish permission for this process" keeps one line
-  (`whiteSpace: "nowrap"` in `publishReason`). At 375px it reaches 444px, and
-  Test, Publish and the `⋮` trigger pass the viewport edge. Measured
-  2026-12-18 for a developer without the publish permission. The style
-  predates this change. Risk (Medium): on a phone the `⋮` menu sits off
-  screen.
-
-  Upgrade entry: let the reason wrap below a width, with the fix for
-  FIRSTSTEP-3.
-
 ## Open from page-language-follows-locale (needs its own OpenSpec change)
 
 The change set `<html lang>` from the interface language. It left authored

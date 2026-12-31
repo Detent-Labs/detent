@@ -83,5 +83,6 @@ export function nextStepKey(
   if (!shouldAutoDeriveKey(currentKey, priorDerived)) return undefined;
 
   const newDerived = deriveKey(resolveDraftLocalizedText(newLabel, baseLocale, baseLocale) ?? "");
+  if (newDerived === "") return "";
   return dedupeKey(newDerived, siblingKeys);
 }
