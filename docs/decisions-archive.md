@@ -2082,3 +2082,42 @@ The entry moved here word for word from `docs/decisions.md`.
   (`.github/dependabot.yml`). Risk: a committed credential or a code-level
   pattern reaches `main` unflagged. CodeQL is free for a public repository and
   adds one job.
+
+## Closed by `rule-builder-accessibility`
+
+The OpenSpec change `rule-builder-accessibility` settled the four rule builder
+entries below. It moved `conditionJoiner` to `colors.textMuted` and
+`segmentedOptionPressed` to `colors.accentOnMuted`. It replaced the `<label>`
+around `RuleInput` with a `<div>` and `<span>` caption. It unified `RuleBuilder`
+under one root container and reused `removeFocusIndex` for row removal. It also
+named the value-field picker with `condition.valueField.label`.
+
+The four entries moved here word for word from `docs/decisions.md`.
+
+- **UNFINISHED-4: two texts in a rule row are hard to read.** The word "and"
+  (`RuleBuilder.tsx:40`) and the pressed value switch (`:97`) measure 4.17:1 in
+  light and 4.46:1 in dark. Risk (Medium): both miss WCAG 1.4.3 (AA).
+
+  Upgrade entry: `colors.accentOnMuted` for the switch and slate for "and".
+
+- **UNFINISHED-5: a click on the rule's sentence adds a row or moves the
+  focus.** A `<label>` wraps the whole rule builder
+  (`FieldValidationEditor.tsx:82-85`). With no row, "+ Add row" also takes the
+  sentence into its accessible name. Risk (Medium): unwanted edits, and a
+  wrong name for a screen reader (WCAG 1.3.1 and 4.1.2).
+
+  Upgrade entry: a `<div>` for the `rule` key, as `PathsPanel.tsx` does for the
+  guard.
+
+- **UNFINISHED-6: "Remove row" in the rule drops the focus to the page body.**
+  `removeRow` (`RuleBuilder.tsx:200`) moves no focus. Risk (Medium): a keyboard
+  user starts again from the top (WCAG 2.4.3).
+
+  Upgrade entry: reuse `removeFocusIndex` from `ConditionBuilder.tsx`.
+
+- **UNFINISHED-7: the rule's field picker is named "(select a field)".** The
+  accessible name of the second picker repeats its empty option
+  (`RuleBuilder.tsx:300`). Risk (Low): a screen reader user cannot tell what
+  the picker chooses.
+
+  Upgrade entry: name it with `condition.valueField.label`.

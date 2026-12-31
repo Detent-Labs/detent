@@ -79,24 +79,29 @@ export function FieldValidationEditor({ field, validation, onChange }: Props) {
         const notEvaluated = !offered.includes(key);
         return (
           <div {...stylex.props(styles.fieldValidationRow)} key={key}>
-            <label>
-              {key}
-              {key === "rule" ? (
+            {key === "rule" ? (
+              <div>
+                <span>{key}</span>
                 <RuleInput field={field} value={validation?.rule} onChange={(next) => patch("rule", next)} />
-              ) : key === "pattern" ? (
-                <input
-                  type="text"
-                  value={validation?.pattern ?? ""}
-                  onChange={(e) => patch("pattern", e.target.value === "" ? undefined : e.target.value)}
-                />
-              ) : (
-                <input
-                  type="number"
-                  value={validation?.[key] ?? ""}
-                  onChange={(e) => patch(key, e.target.value === "" ? undefined : Number(e.target.value))}
-                />
-              )}
-            </label>
+              </div>
+            ) : (
+              <label>
+                {key}
+                {key === "pattern" ? (
+                  <input
+                    type="text"
+                    value={validation?.pattern ?? ""}
+                    onChange={(e) => patch("pattern", e.target.value === "" ? undefined : e.target.value)}
+                  />
+                ) : (
+                  <input
+                    type="number"
+                    value={validation?.[key] ?? ""}
+                    onChange={(e) => patch(key, e.target.value === "" ? undefined : Number(e.target.value))}
+                  />
+                )}
+              </label>
+            )}
             {notEvaluated && <p {...stylex.props(styles.studioNote)}>{t("fieldValidation.notEvaluated")}</p>}
           </div>
         );

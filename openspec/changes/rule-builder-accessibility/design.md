@@ -31,7 +31,7 @@ No schema, backend, or definition contract change belongs here.
 
 Mode: Author, inside Detent's Field catalog validation section (`DESIGN.md` Inputs / Fields and Color).
 
-- The `"and"` joiner reads `colors.textMuted` on `colors.surfaceMuted` (5.26:1 light, 4.92:1 dark). It marks a fixed word in the gutter, matching `ConditionBuilder`'s `conditionJoinerWord`.
+- The `"and"` joiner reads `colors.textMuted` on `colors.surfaceMuted` (5.38:1 light, 4.87:1 dark). It marks a fixed word in the gutter, matching `ConditionBuilder`'s `conditionJoinerWord`.
 - The pressed value-kind button reads `colors.accentOnMuted` for text, border, and its 2px bottom inset mark (5.91:1 light, 6.71:1 dark).
 - The `rule` validation row uses a `<div>` with a `<span>` caption above `<RuleInput>`, matching `PathsPanel`'s guard container.
 - Focus styling keeps the global 2px accent ring with 2px offset.

@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { colors, fonts, space } from "form-ui/tokens.stylex";
 import { t } from "../../catalog.js";
+import { removeFocusIndex } from "./ConditionBuilder";
 import { boolChoiceOf, boolValueOf, incompleteFlag, inputTypeFor, keepLast, operatorsFor, type CmpOp } from "./conditionLogic";
 import {
   fieldValueOperandsFor,
@@ -37,7 +39,7 @@ const styles = stylex.create({
   },
   conditionJoiner: {
     backgroundColor: "transparent",
-    color: colors.accent,
+    color: colors.textMuted,
     fontFamily: fonts.mono,
     fontWeight: 600,
     paddingBlock: 0,
@@ -93,9 +95,9 @@ const styles = stylex.create({
   // The stamp, read off `aria-pressed` — a JS-computed choice, not a
   // reproduced attribute selector.
   segmentedOptionPressed: {
-    borderColor: colors.accent,
-    color: colors.accent,
-    boxShadow: `inset 0 -2px 0 ${colors.accent}`,
+    borderColor: colors.accentOnMuted,
+    color: colors.accentOnMuted,
+    boxShadow: `inset 0 -2px 0 ${colors.accentOnMuted}`,
   },
   conditionFlag: {
     color: colors.refusal,
@@ -183,6 +185,136 @@ function LiteralEditor({
   );
 }
 
+/** Hook-free row list for `RuleBuilder`: owns per-row editing (`keepLast`) while
+ * `RuleBuilder` owns the root ref and focus-after-remove effect. */
+export function RuleRows({
+  condition,
+  operands,
+  onChange,
+  onRemove,
+}: Props & { onRemove: (index: number) => void }) {
+  const byPath = new Map(operands.map((o) => [o.path, o]));
+  const setRows = (rows: RuleRow[]) => onChange({ rows });
+  const updateRow = (index: number, next: RuleRow) =>
+    setRows(condition.rows.map((r, i) => (i === index ? keepLast<RuleRow>(r, next, (row) => isRuleRowComplete(row, byPath)) : r)));
+
+  return (
+    <ol {...stylex.props(styles.conditionRows)}>
+      {condition.rows.map((row, index) => {
+        const operand = row.kind === "cmp" ? byPath.get(row.operand) : undefined;
+        const complete = isRuleRowComplete(row, byPath);
+        return (
+          <li key={index} {...stylex.props(styles.conditionRow, !complete && styles.conditionRowIncomplete)}>
+            {index > 0 && <span {...stylex.props(styles.conditionJoiner)}>{t("ruleBuilder.and")}</span>}
+
+            {row.kind === "raw" ? (
+              <input
+                type="text"
+                className={`cel-input ${stylex.props(styles.conditionRaw).className}`}
+                aria-label={t("condition.rawRow")}
+                value={row.src}
+                spellCheck={false}
+                autoComplete="off"
+                onChange={(e) => updateRow(index, { kind: "raw", src: e.target.value })}
+              />
+            ) : (
+              <>
+                <select
+                  {...stylex.props(styles.conditionControl)}
+                  aria-label={t("condition.operandLabel")}
+                  value={row.operand}
+                  onChange={(e) => {
+                    const next = byPath.get(e.target.value);
+                    updateRow(index, {
+                      kind: "cmp",
+                      operand: e.target.value,
+                      op: operatorsFor(next?.celType ?? "string")[0]!,
+                      value: { kind: "literal", value: undefined },
+                    });
+                  }}
+                >
+                  <option value="">{t("condition.selectOperand")}</option>
+                  {operands.map((o) => (
+                    <option key={o.path} value={o.path}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  {...stylex.props(styles.conditionControl)}
+                  aria-label={t("condition.operatorLabel")}
+                  value={row.op}
+                  onChange={(e) => updateRow(index, { ...row, op: e.target.value as CmpOp })}
+                >
+                  {operatorsFor(operand?.celType ?? "string").map((op) => (
+                    <option key={op} value={op}>
+                      {op}
+                    </option>
+                  ))}
+                </select>
+
+                <span {...stylex.props(styles.ruleValueKind)} role="group" aria-label={t("ruleBuilder.valueKindLabel")}>
+                  <button
+                    type="button"
+                    {...stylex.props(styles.segmentedOption, row.value.kind === "literal" && styles.segmentedOptionPressed)}
+                    aria-pressed={row.value.kind === "literal"}
+                    onClick={() => updateRow(index, { ...row, value: { kind: "literal", value: undefined } })}
+                  >
+                    {t("ruleBuilder.valueKindLiteral")}
+                  </button>
+                  <button
+                    type="button"
+                    {...stylex.props(
+                      styles.segmentedOption,
+                      styles.segmentedOptionSecond,
+                      row.value.kind === "field" && styles.segmentedOptionPressed,
+                    )}
+                    aria-pressed={row.value.kind === "field"}
+                    onClick={() => updateRow(index, { ...row, value: { kind: "field", path: "" } })}
+                  >
+                    {t("ruleBuilder.valueKindField")}
+                  </button>
+                </span>
+
+                {row.value.kind === "literal" ? (
+                  <LiteralEditor row={row} operand={operand} onChange={(value) => updateRow(index, { ...row, value: { kind: "literal", value } })} />
+                ) : (
+                  <select
+                    {...stylex.props(styles.conditionControl)}
+                    aria-label={t("condition.valueField.label")}
+                    value={row.value.path}
+                    onChange={(e) => updateRow(index, { ...row, value: { kind: "field", path: e.target.value } })}
+                  >
+                    <option value="">{t("ruleBuilder.selectValueField")}</option>
+                    {fieldValueOperandsFor(row.operand, operands).map((o) => (
+                      <option key={o.path} value={o.path}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </>
+            )}
+
+            {!complete && <span {...stylex.props(styles.conditionFlag)}>{incompleteFlag(row)}</span>}
+
+            <button
+              type="button"
+              {...stylex.props(styles.conditionRemove)}
+              aria-label={t("condition.removeRow")}
+              data-condition-remove=""
+              onClick={() => onRemove(index)}
+            >
+              ×
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /**
  * A field's `validation.rule` as a flat list of rows, joined by "and" only —
  * `ConditionBuilder`'s row shape and CEL-readout convention, over a
@@ -192,135 +324,31 @@ function LiteralEditor({
  * concept of "this field's own answer").
  */
 export function RuleBuilder({ condition, operands, onChange }: Props) {
-  const byPath = new Map(operands.map((o) => [o.path, o]));
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [focusAfterRemove, setFocusAfterRemove] = useState<number | null>(null);
 
   const setRows = (rows: RuleRow[]) => onChange({ rows });
-  const updateRow = (index: number, next: RuleRow) =>
-    setRows(condition.rows.map((r, i) => (i === index ? keepLast<RuleRow>(r, next, (row) => isRuleRowComplete(row, byPath)) : r)));
-  const removeRow = (index: number) => setRows(condition.rows.filter((_, i) => i !== index));
+  const removeRow = (index: number) => {
+    setFocusAfterRemove(index);
+    setRows(condition.rows.filter((_, i) => i !== index));
+  };
   const addRow = () => setRows([...condition.rows, newRuleRow(operands)]);
 
-  // No row: the add control alone. `RuleInput`'s sentence under the builder
-  // already says that every answer passes.
-  if (!condition.rows.length) {
-    return (
-      <div className="rule-builder">
-        <button type="button" className="btn btn-ghost condition-add" onClick={addRow} disabled={!operands.length}>
-          {t("condition.addRow")}
-        </button>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (focusAfterRemove === null) return;
+    setFocusAfterRemove(null);
+    const root = rootRef.current;
+    if (!root) return;
+    const removes = root.querySelectorAll<HTMLElement>("button[data-condition-remove]");
+    const at = removeFocusIndex(focusAfterRemove, removes.length);
+    (at === null ? root.querySelector<HTMLElement>("button.condition-add") : removes.item(at))?.focus();
+  }, [focusAfterRemove]);
 
   return (
-    <div className="rule-builder">
-      <ol {...stylex.props(styles.conditionRows)}>
-        {condition.rows.map((row, index) => {
-          const operand = row.kind === "cmp" ? byPath.get(row.operand) : undefined;
-          const complete = isRuleRowComplete(row, byPath);
-          return (
-            <li key={index} {...stylex.props(styles.conditionRow, !complete && styles.conditionRowIncomplete)}>
-              {index > 0 && <span {...stylex.props(styles.conditionJoiner)}>{t("ruleBuilder.and")}</span>}
-
-              {row.kind === "raw" ? (
-                <input
-                  type="text"
-                  className={`cel-input ${stylex.props(styles.conditionRaw).className}`}
-                  aria-label={t("condition.rawRow")}
-                  value={row.src}
-                  spellCheck={false}
-                  autoComplete="off"
-                  onChange={(e) => updateRow(index, { kind: "raw", src: e.target.value })}
-                />
-              ) : (
-                <>
-                  <select
-                    {...stylex.props(styles.conditionControl)}
-                    aria-label={t("condition.operandLabel")}
-                    value={row.operand}
-                    onChange={(e) => {
-                      const next = byPath.get(e.target.value);
-                      updateRow(index, {
-                        kind: "cmp",
-                        operand: e.target.value,
-                        op: operatorsFor(next?.celType ?? "string")[0]!,
-                        value: { kind: "literal", value: undefined },
-                      });
-                    }}
-                  >
-                    <option value="">{t("condition.selectOperand")}</option>
-                    {operands.map((o) => (
-                      <option key={o.path} value={o.path}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    {...stylex.props(styles.conditionControl)}
-                    aria-label={t("condition.operatorLabel")}
-                    value={row.op}
-                    onChange={(e) => updateRow(index, { ...row, op: e.target.value as CmpOp })}
-                  >
-                    {operatorsFor(operand?.celType ?? "string").map((op) => (
-                      <option key={op} value={op}>
-                        {op}
-                      </option>
-                    ))}
-                  </select>
-
-                  <span {...stylex.props(styles.ruleValueKind)} role="group" aria-label={t("ruleBuilder.valueKindLabel")}>
-                    <button
-                      type="button"
-                      {...stylex.props(styles.segmentedOption, row.value.kind === "literal" && styles.segmentedOptionPressed)}
-                      aria-pressed={row.value.kind === "literal"}
-                      onClick={() => updateRow(index, { ...row, value: { kind: "literal", value: undefined } })}
-                    >
-                      {t("ruleBuilder.valueKindLiteral")}
-                    </button>
-                    <button
-                      type="button"
-                      {...stylex.props(
-                        styles.segmentedOption,
-                        styles.segmentedOptionSecond,
-                        row.value.kind === "field" && styles.segmentedOptionPressed,
-                      )}
-                      aria-pressed={row.value.kind === "field"}
-                      onClick={() => updateRow(index, { ...row, value: { kind: "field", path: "" } })}
-                    >
-                      {t("ruleBuilder.valueKindField")}
-                    </button>
-                  </span>
-
-                  {row.value.kind === "literal" ? (
-                    <LiteralEditor row={row} operand={operand} onChange={(value) => updateRow(index, { ...row, value: { kind: "literal", value } })} />
-                  ) : (
-                    <select
-                      {...stylex.props(styles.conditionControl)}
-                      aria-label={t("ruleBuilder.selectValueField")}
-                      value={row.value.path}
-                      onChange={(e) => updateRow(index, { ...row, value: { kind: "field", path: e.target.value } })}
-                    >
-                      <option value="">{t("ruleBuilder.selectValueField")}</option>
-                      {fieldValueOperandsFor(row.operand, operands).map((o) => (
-                        <option key={o.path} value={o.path}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </>
-              )}
-
-              {!complete && <span {...stylex.props(styles.conditionFlag)}>{incompleteFlag(row)}</span>}
-
-              <button type="button" {...stylex.props(styles.conditionRemove)} aria-label={t("condition.removeRow")} onClick={() => removeRow(index)}>
-                ×
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+    <div ref={rootRef} className="rule-builder">
+      {condition.rows.length > 0 && (
+        <RuleRows condition={condition} operands={operands} onChange={onChange} onRemove={removeRow} />
+      )}
 
       <button type="button" className="btn btn-ghost condition-add" onClick={addRow} disabled={!operands.length}>
         {t("condition.addRow")}
