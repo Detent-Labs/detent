@@ -8,6 +8,7 @@ import {
   fromCel,
   guardPhrase,
   isComplete,
+  keepLast,
   newGroup,
   newLeaf,
   operandSignature,
@@ -16,12 +17,15 @@ import {
   retargetRow,
   operatorsFor,
   rowCount,
+  standingForm,
   summarizeCondition,
   toCel,
+  withoutRow,
   type CmpOp,
   type Condition,
   type Leaf,
   type Operand,
+  type RowAt,
   type RowValue,
 } from "../src/areas/studio/panels/shared/conditionLogic.js";
 import type { DraftField } from "../src/areas/studio/draft/fields.js";
@@ -705,8 +709,19 @@ describe("conditionSentence", () => {
     expect(conditionSentence({ joiner: "&&", rows: [] }, operands, "  ")).toBe("No condition yet: this always matches.");
   });
 
-  it("holds the stored condition while no row is finished", () => {
-    const unfinished: Condition = { joiner: "&&", rows: [{ kind: "cmp", operand: "data.city", op: "==", value: lit(undefined) }] };
+  it("holds the last finished form while a row stands on it", () => {
+    const unfinished: Condition = {
+      joiner: "&&",
+      rows: [
+        {
+          kind: "cmp",
+          operand: "data.city",
+          op: "==",
+          value: lit(undefined),
+          last: { kind: "cmp", operand: "data.amount", op: ">", value: lit(1000) },
+        },
+      ],
+    };
     expect(conditionSentence(unfinished, operands, "data.amount > 1000.0")).toBe(
       "Until you finish the row, the condition stays: Amount is greater than 1,000.",
     );
@@ -717,9 +732,9 @@ describe("conditionSentence", () => {
     expect(conditionSentence(unfinished, operands, undefined)).toBe("Finish a row to set the condition.");
   });
 
-  it("asks for a finished row when the stored source does not parse", () => {
+  it("reads no words from the stored source for a row never finished", () => {
     const unfinished: Condition = { joiner: "&&", rows: [{ kind: "cmp", operand: "data.amount", op: ">", value: lit(undefined) }] };
-    expect(conditionSentence(unfinished, operands, "data.amount >")).toBe("Finish a row to set the condition.");
+    expect(conditionSentence(unfinished, operands, "data.amount > 1000.0")).toBe("Finish a row to set the condition.");
   });
 });
 
@@ -1271,5 +1286,232 @@ describe("an operand switch keeps what still fits", () => {
     const next = retargetRow(row("data.amount", ">", { kind: "field", path: "data.budget" }), "data.budget", operands);
     expect(next).toEqual(row("data.budget", ">", empty));
     expect(toCel({ joiner: "&&", rows: [next] }, operands)).toBeUndefined();
+  });
+});
+
+// --- studio-condition-builder: the last finished form -----------------------
+
+const LAST_FIELDS = [
+  labeled("amount", "Amount", "number"),
+  labeled("region", "Region", "string", {
+    options: [
+      { value: "EU", label: { en: "EU" } },
+      { value: "US", label: { en: "US" } },
+    ],
+  }),
+  labeled("note", "Note", "string"),
+  labeled("status", "Status", "string"),
+  labeled("count", "Count", "number", { format: "integer" }),
+  labeled("tags", "Tags", "list"),
+  DEPARTMENT,
+];
+const lastOps = catalog(LAST_FIELDS);
+const lastByPath = new Map(lastOps.map((o) => [o.path, o]));
+const complete = (leaf: Leaf) => isComplete(leaf, lastByPath);
+
+type Comparison = Extract<Leaf, { kind: "cmp" }>;
+
+const leafAt = (condition: Condition, at: RowAt): Comparison => {
+  const row = condition.rows[at.row]!;
+  return (at.inner === undefined || row.kind !== "group" ? row : row.rows[at.inner]) as Comparison;
+};
+
+/** The condition after the builder changes the leaf at `at`. */
+function change(condition: Condition, at: RowAt, next: (row: Comparison) => Leaf): Condition {
+  const prev = leafAt(condition, at);
+  const kept = keepLast<Leaf>(prev, next(prev), complete);
+  return {
+    ...condition,
+    rows: condition.rows.map((r, i) => {
+      if (i !== at.row) return r;
+      if (at.inner === undefined || r.kind !== "group") return kept;
+      return { ...r, rows: r.rows.map((l, j) => (j === at.inner ? kept : l)) };
+    }),
+  };
+}
+
+const retarget = (path: string) => (row: Comparison) => retargetRow(row, path, lastOps);
+const give = (value: string | undefined) => (row: Comparison): Leaf => ({ ...row, value: lit(value) });
+
+describe("keepLast and standingForm", () => {
+  const done = cmpRow("data.amount", ">", lit(1000));
+  const empty = cmpRow("data.note", "==", lit(undefined));
+
+  it("gives a complete row no last form", () => {
+    for (const prev of [done, { ...empty, last: done }]) {
+      expect(keepLast<Leaf>(prev, cmpRow("data.amount", ">", lit(5)), complete).last).toBeUndefined();
+    }
+    expect(keepLast<Leaf>(done, { ...done, last: done }, complete).last).toBeUndefined();
+  });
+
+  it("keeps the previous row when a complete row turns incomplete", () => {
+    expect(keepLast<Leaf>(done, empty, complete)).toEqual({ ...empty, last: done });
+  });
+
+  it("hands the previous last form on between two incomplete rows", () => {
+    const prev: Leaf = { ...empty, last: done };
+    const next = keepLast<Leaf>(prev, cmpRow("data.region", "==", lit(undefined)), complete);
+    expect(next.last).toEqual(done);
+  });
+
+  it("keeps a row never finished without a last form", () => {
+    expect(keepLast<Leaf>(empty, empty, complete).last).toBeUndefined();
+  });
+
+  it("stores a last form one level deep", () => {
+    const prev: Leaf = { ...done, last: cmpRow("data.amount", ">", lit(1)) };
+    const form: Leaf = keepLast<Leaf>(prev, empty, complete).last!;
+    expect(form).toEqual(done);
+    expect(form.last).toBeUndefined();
+  });
+
+  it("stands a row on itself, on its last form, or on nothing", () => {
+    expect(standingForm<Leaf>(done, complete)).toEqual(done);
+    expect(standingForm<Leaf>({ ...empty, last: done }, complete)).toEqual(done);
+    expect(standingForm<Leaf>(empty, complete)).toBeUndefined();
+  });
+});
+
+describe("an unfinished row keeps its last finished form", () => {
+  const stored = 'data.amount > 1000.0 && data.region == "EU"';
+  const read = () => fromCel(stored, lastOps)!;
+  const unfinished = () => change(read(), { row: 0 }, retarget("data.note"));
+
+  it("keeps its comparison beside a finished one, and says so", () => {
+    const condition = unfinished();
+    expect(complete(leafAt(condition, { row: 0 }))).toBe(false);
+    expect(toCel(condition, lastOps)).toBe(stored);
+    expect(conditionSentence(condition, lastOps, stored)).toBe(
+      "Until you finish the row, the condition stays: Amount is greater than 1,000 and Region is EU.",
+    );
+  });
+
+  it("counts a new value in another row at once", () => {
+    const condition = change(unfinished(), { row: 1 }, give("US"));
+    expect(toCel(condition, lastOps)).toBe('data.amount > 1000.0 && data.region == "US"');
+  });
+
+  it("keeps its comparison when the finished row goes", () => {
+    expect(toCel(withoutRow(unfinished(), { row: 1 }), lastOps)).toBe("data.amount > 1000.0");
+  });
+
+  it("takes its comparison out when it goes itself", () => {
+    expect(toCel(withoutRow(unfinished(), { row: 0 }), lastOps)).toBe('data.region == "EU"');
+  });
+
+  it("replaces its last finished form once finished", () => {
+    const condition = change(unfinished(), { row: 0 }, give("x"));
+    expect(toCel(condition, lastOps)).toBe('data.note == "x" && data.region == "EU"');
+    expect(conditionSentence(condition, lastOps, stored)).toBe("Note is “x” and Region is EU.");
+  });
+
+  it("keeps its comparison inside a group, parentheses included", () => {
+    const condition = change(fromCel(GROUPED, lastOps)!, { row: 1, inner: 1 }, give(undefined));
+    expect(toCel(condition, lastOps)).toBe(GROUPED);
+    expect(conditionSentence(condition, lastOps, GROUPED)).toBe(
+      "Until you finish the row, the condition stays: Amount is greater than 1,000 and either Department is Sales or Department is Marketing.",
+    );
+  });
+
+  it("holds a group whose every row stands on its last form", () => {
+    let condition = change(fromCel(GROUPED, lastOps)!, { row: 1, inner: 0 }, give(undefined));
+    condition = change(condition, { row: 1, inner: 1 }, give(undefined));
+    expect(isComplete(condition.rows[1]!, lastByPath)).toBe(false);
+    expect(toCel(condition, lastOps)).toBe(GROUPED);
+  });
+
+  it("leaves a row never finished out, at the top level and in a group", () => {
+    const amount = "data.amount > 1000.0";
+    for (const added of [newLeaf(lastOps), newGroup("&&", lastOps)]) {
+      const condition: Condition = { joiner: "&&", rows: [...fromCel(amount, lastOps)!.rows, added] };
+      expect(toCel(condition, lastOps)).toBe(amount);
+      expect(conditionSentence(condition, lastOps, amount)).toBe("Amount is greater than 1,000.");
+    }
+  });
+
+  it("removes the condition with the only row of a group", () => {
+    const condition = fromCel("data.amount > 1000.0", lastOps)!;
+    const grouped: Condition = { joiner: "&&", rows: [{ kind: "group", joiner: "||", rows: [leafAt(condition, { row: 0 })] }] };
+    expect(toCel(withoutRow(grouped, { row: 0, inner: 0 }), lastOps)).toBeUndefined();
+  });
+
+  it("writes the builder's own form once a row gets a new value", () => {
+    const condition = change(fromCel("data.status == 'failed' && data.amount > 5.0", lastOps)!, { row: 1 }, give("7"));
+    expect(toCel(condition, lastOps)).toBe('data.status == "failed" && data.amount > 7.0');
+  });
+});
+
+describe("a comparison against an empty text reads as a raw row", () => {
+  it("survives a new value in the row beside it", () => {
+    const condition = fromCel('data.note != "" && data.amount > 5.0', lastOps)!;
+    expect(condition.rows[0]).toEqual({ kind: "raw", src: 'data.note != ""' });
+    expect(condition.rows.every((r) => isComplete(r, lastByPath))).toBe(true);
+    expect(toCel(change(condition, { row: 1 }, give("7")), lastOps)).toBe('(data.note != "") && data.amount > 7.0');
+  });
+
+  it("reads an empty text in a list as a raw row, negated too", () => {
+    for (const src of ['"" in data.tags', '!("" in data.tags)']) {
+      expect(fromCel(src, lastOps)!.rows).toEqual([{ kind: "raw", src }]);
+    }
+  });
+
+  it("is named beside a readable row outside the builder", () => {
+    const src = 'data.note != "" && data.amount > 5.0';
+    expect(guardPhrase(src, lastOps)).toBe("a hand-written rule and Amount is greater than 5");
+    expect(readerSentence(src, lastOps)).toBe("A hand-written rule and Amount is greater than 5.");
+  });
+});
+
+describe("an empty text on an operand of another type", () => {
+  const ops: Operand[] = [
+    { path: "data.doc", label: "Document", celType: "dyn" },
+    { path: "data.amount", label: "Amount", celType: "double", declaredType: "number" },
+  ];
+
+  it("reads as a raw row on a dyn operand", () => {
+    expect(fromCel('data.doc != ""', ops)!.rows).toEqual([{ kind: "raw", src: 'data.doc != ""' }]);
+  });
+
+  it("keeps the comparison row on a number", () => {
+    expect(fromCel('data.amount == ""', ops)!.rows).toEqual([
+      { kind: "cmp", operand: "data.amount", op: "==", value: { kind: "literal", value: "" }, last: { kind: "raw", src: 'data.amount == ""' } },
+    ]);
+  });
+});
+
+describe("a literal of the wrong type stays until the author replaces it", () => {
+  for (const wrong of ["data.count > 1.5", 'data.amount > "abc"', 'data.amount > ""']) {
+    it(`keeps ${wrong} as an incomplete comparison row`, () => {
+      const condition = fromCel(`${wrong} && data.amount > 5.0`, lastOps)!;
+      const first = leafAt(condition, { row: 0 });
+      expect(first.kind).toBe("cmp");
+      expect(complete(first)).toBe(false);
+      expect(first.last).toEqual({ kind: "raw", src: wrong });
+      expect(toCel(change(condition, { row: 1 }, give("7")), lastOps)).toBe(`(${wrong}) && data.amount > 7.0`);
+    });
+  }
+
+  it("takes a new value in place of the wrong literal", () => {
+    const condition = fromCel("data.count > 1.5 && data.amount > 5.0", lastOps)!;
+    expect(toCel(change(condition, { row: 0 }, give("2")), lastOps)).toBe("data.count > 2 && data.amount > 5.0");
+  });
+
+  it("is named beside a readable row, in all three readers", () => {
+    const src = "data.count > 1.5 && data.amount > 5.0";
+    const condition = fromCel(src, lastOps)!;
+    expect(guardPhrase(src, lastOps)).toBe("a hand-written rule and Amount is greater than 5");
+    expect(readerSentence(src, lastOps)).toBe("A hand-written rule and Amount is greater than 5.");
+    expect(conditionSentence(condition, lastOps, src)).toBe(
+      "Until you finish the row, the condition stays: a hand-written rule and Amount is greater than 5.",
+    );
+  });
+
+  it("opens with a capital when the raw row stands ahead of a list row", () => {
+    expect(readerSentence('data.count > 1.5 && "vip" in data.tags', lastOps)).toMatch(/^A hand-written rule and /);
+  });
+
+  it("reads alone as a hand-written rule", () => {
+    expect(guardPhrase("data.count > 1.5", lastOps)).toBe(t("condition.handWrittenHolds"));
+    expect(readerSentence("data.count > 1.5", lastOps)).toBe("A hand-written rule.");
   });
 });

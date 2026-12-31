@@ -4828,9 +4828,9 @@ referencing view. The Asked on rows above it SHALL name every step the write
 reaches, before it happens. Where a referencing view holds a literal, the
 notice SHALL name that step.
 
-An unfinished row SHALL write nothing. Each referencing view's `visible`
-key SHALL stand as it did until the row is complete. That holds when the
-views disagree.
+An unfinished row SHALL write nothing of its own. A row never finished SHALL
+leave each view's `visible` key as it stood. That holds when the views
+disagree.
 
 The row SHALL carry a "Clear on <steps>" command in the builder's footer,
 beside the Developer view. It SHALL show only while some referencing view

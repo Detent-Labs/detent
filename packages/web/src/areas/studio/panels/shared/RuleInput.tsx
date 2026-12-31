@@ -9,7 +9,7 @@ import { t } from "../../catalog.js";
 import { ExpressionInput } from "./ExpressionInput";
 import { RuleBuilder } from "./RuleBuilder";
 import { commitDecision } from "./conditionLogic";
-import { buildRuleOperands, fromRuleCel, ruleOperandSignature, ruleSentence, toRuleCel, type RuleCondition } from "./ruleLogic";
+import { buildRuleOperands, fromRuleCel, ruleOperandSignature, ruleSentence, ruleTally, type RuleCondition } from "./ruleLogic";
 
 const styles = stylex.create({
   conditionInput: {
@@ -103,8 +103,8 @@ export function RuleInput({ field, value, onChange }: Props) {
   const src = value?.src;
 
   // Re-seeded only when what it was read FROM changes — the same rule
-  // `ConditionInput` follows, and for the same reason: a half-filled row
-  // `toRuleCel` deliberately omits must not vanish on the next render.
+  // `ConditionInput` follows, and for the same reason: the text holds no
+  // unfinished state, so a half-filled row would vanish on the next render.
   const signature = ruleOperandSignature(operands);
   const seededFrom = useRef<{ src: string | undefined; signature: string } | null>(null);
   const [condition, setCondition] = useState<RuleCondition | null>(() => fromRuleCel(src, operands));
@@ -124,8 +124,9 @@ export function RuleInput({ field, value, onChange }: Props) {
 
   const commit = (next: RuleCondition) => {
     setCondition(next);
-    const written = toRuleCel(next, operands);
-    const decision = commitDecision(written, condition?.rows.length ?? 0, next.rows.length, src);
+    const after = ruleTally(next, operands);
+    const { written } = after;
+    const decision = commitDecision(ruleTally(condition, operands), after, src);
     // `seededFrom` stays put on a hold, so the unfinished row survives the render.
     if (decision === "hold") return;
     seededFrom.current = { src: written, signature };

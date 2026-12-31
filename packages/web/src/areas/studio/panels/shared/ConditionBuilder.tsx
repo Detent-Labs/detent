@@ -7,8 +7,10 @@ import {
   boolChoiceOf,
   boolValueOf,
   fieldValueCandidates,
+  incompleteFlag,
   inputTypeFor,
   isComplete,
+  keepLast,
   newLeaf,
   operatorsFor,
   operatorWord,
@@ -282,16 +284,15 @@ interface LeafProps {
 }
 
 /** One leaf's `<li>`: the gutter, the leaf's own controls, its incomplete flag
- * and its remove control. The flag asks for a field over a field value and
- * for a value otherwise. */
+ * and its remove control. `incompleteFlag` chooses the wording for field vs
+ * value and held vs never-finished rows. */
 function LeafItem({ leaf, byPath, gutter, xstyle, onRemove, children }: Pick<LeafProps, "byPath" | "gutter" | "xstyle" | "onRemove"> & { leaf: Leaf; children: ReactNode }) {
   const complete = isComplete(leaf, byPath);
-  const flag = leaf.kind === "cmp" && leaf.value.kind === "field" ? t("condition.incompleteField") : t("condition.incomplete");
   return (
     <li {...stylex.props(styles.conditionRow, xstyle, !complete && styles.conditionRowIncomplete)}>
       {gutter}
       {children}
-      {!complete && <span {...stylex.props(styles.conditionFlag)}>{flag}</span>}
+      {!complete && <span {...stylex.props(styles.conditionFlag)}>{incompleteFlag(leaf)}</span>}
       <RemoveControl label={t("condition.removeRow")} onRemove={onRemove} />
     </li>
   );
@@ -435,7 +436,9 @@ export function GroupRow({
             byPath={byPath}
             gutter={inner > 0 ? <JoinerWord joiner={row.joiner} /> : undefined}
             xstyle={styles.innerRow}
-            onChange={(next) => onChange({ ...row, rows: row.rows.map((r, i) => (i === inner ? next : r)) })}
+            onChange={(next) =>
+              onChange({ ...row, rows: row.rows.map((r, i) => (i === inner ? keepLast<Leaf>(r, next, (l) => isComplete(l, byPath)) : r)) })
+            }
             onRemove={() => onRemove(inner)}
           />
         ))}
@@ -475,15 +478,24 @@ export function removeControlIndex(rows: Row[], at: RowAt): number {
  * group joined by the other operator. The joiner sits in the gutter between
  * rows rather than as a per-row control: one level carries exactly one.
  *
- * A row the author has not finished stays visible and marked. It is builder
- * state, not body state — `toCel` leaves it out, so a half-written
+ * A row the author has not finished stays visible and marked. The unfinished
+ * state is builder state, not body state: `toCel` writes the row's last
+ * finished form, and nothing for a row never finished. A half-written
  * `data.amount > ` never reaches the draft and never lands in the IssueList.
  */
 export function ConditionBuilder({ condition, operands, onChange, describedBy }: Props) {
   const byPath = new Map(operands.map((o) => [o.path, o]));
 
   const setRows = (rows: Row[]) => onChange({ ...condition, rows });
-  const updateRow = (index: number, next: Row) => setRows(condition.rows.map((r, i) => (i === index ? next : r)));
+  // A group comes back with its inner rows already kept, so only a leaf keeps here.
+  const updateRow = (index: number, next: Row) =>
+    setRows(
+      condition.rows.map((r, i) => {
+        if (i !== index) return r;
+        if (r.kind === "group" || next.kind === "group") return next;
+        return keepLast<Leaf>(r, next, (l) => isComplete(l, byPath));
+      }),
+    );
   // A removal unmounts the pressed control, which would drop focus to <body>;
   // the effect below runs once the next render has drawn the control to land on.
   const rootRef = useRef<HTMLDivElement>(null);

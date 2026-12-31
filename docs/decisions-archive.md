@@ -1981,3 +1981,23 @@ the name line stands beside the step-kind picker.
   (Low): the sections start a third of the way down the window.
   `studio-checks-by-subject` leaves it: the masthead's height and the
   first-step control's place need their own look.
+
+## Closed by `keep-unfinished-condition-rows`
+
+This change settled the entry below. It moved word for word from
+`docs/decisions.md`. The final review of `fix-condition-and-path-builders`
+(2026-10-12) recorded it, and "the change" in the entry means that one.
+
+The entry suggests that a condition should stay as a whole while any row is
+incomplete. `keep-unfinished-condition-rows` keeps each row's last finished
+form instead: an unfinished row keeps the comparison it held when it was last
+complete. This is option B in its `design.md`.
+
+- **HOLD-1: an unfinished row in a condition of several rows writes a weaker
+  condition.** Take a stored guard `A && B`, and let the author pick another
+  operand for row A. `toCel` leaves the unfinished row out and writes `B` at
+  once. The saved guard now admits more cases and can reroute an automatic
+  path. The spec text "leave that row out" allows this, so the change kept
+  it. A later change could hold the whole condition while any row is
+  incomplete. Anchors: `commitDecision` and
+  `toCel` in `packages/web/src/areas/studio/panels/shared/conditionLogic.ts`.

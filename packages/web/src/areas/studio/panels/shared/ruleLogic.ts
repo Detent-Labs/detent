@@ -9,6 +9,9 @@
  * Rows join by "and" only — no "or" toggle, per the mockup. A row compares
  * "this answer" (the field's own key, `data.<key>`) or another catalog
  * field, against a literal or another catalog field.
+ *
+ * An unfinished row keeps its last finished form in `last`, which the writer
+ * and the sentence read (`conditionLogic.keepLast`).
  */
 
 import { parseAst, serializeAst } from "workflow-engine/cel/check";
@@ -28,18 +31,23 @@ import {
   memberPath,
   OP_NAMES,
   operatorsFor,
+  standingForm,
   summarizeValue,
+  unwritableRow,
   type CelNode,
   type CmpOp,
+  type Leaf,
   type Operand,
   type RowValue,
+  type Tally,
 } from "./conditionLogic";
 
 export type RuleOperand = Operand;
 
 export type RuleValue = RowValue;
 
-export type RuleRow = { kind: "cmp"; operand: string; op: CmpOp; value: RuleValue } | { kind: "raw"; src: string };
+/** The condition builder's row, since a rule has no groups. */
+export type RuleRow = Leaf;
 
 export interface RuleCondition {
   rows: RuleRow[];
@@ -102,6 +110,12 @@ function rawRuleRow(node: CelNode): RuleRow {
 }
 
 function readRuleRow(node: CelNode, byPath: Map<string, RuleOperand>): RuleRow {
+  const row = readRuleComparison(node, byPath);
+  if (row.kind !== "cmp" || isRuleRowComplete(row, byPath)) return row;
+  return unwritableRow(row, rawRuleRow(node), byPath.get(row.operand)!.celType);
+}
+
+function readRuleComparison(node: CelNode, byPath: Map<string, RuleOperand>): RuleRow {
   // A bare boolean operand reads as an explicit `== true`, the same
   // normalisation `conditionLogic.readRow` applies.
   const bare = memberPath(node);
@@ -154,7 +168,8 @@ export function ruleValueOf(value: RuleValue, celTypeName: string): string | und
   return celLiteral(value.value, celTypeName);
 }
 
-/** True when a row carries everything `toRuleCel` needs to write it. */
+/** True when a row, as it reads now, carries everything `toRuleCel` needs to
+ * write it. */
 export function isRuleRowComplete(row: RuleRow, byPath: Map<string, RuleOperand>): boolean {
   if (row.kind === "raw") return row.src.trim().length > 0;
   const operand = byPath.get(row.operand);
@@ -162,22 +177,39 @@ export function isRuleRowComplete(row: RuleRow, byPath: Map<string, RuleOperand>
   return ruleValueOf(row.value, operand.celType) !== undefined;
 }
 
-/** Write the rows back to `rule`'s CEL, joined by `&&` only. An incomplete
- * row is skipped, the same "never emit half-written CEL" rule
- * `conditionLogic.toCel` applies. */
+/** The rows that write, each in its standing form. A row never finished stays
+ * out. */
+function standingRuleRows(condition: RuleCondition, byPath: Map<string, RuleOperand>): RuleRow[] {
+  return condition.rows.flatMap((row) => standingForm(row, (r) => isRuleRowComplete(r, byPath)) ?? []);
+}
+
+/** Write the rows back to `rule`'s CEL, each in its standing form, joined by
+ * `&&` only. A row never finished stays out, the same "never emit half-written
+ * CEL" rule `conditionLogic.toCel` applies. */
 export function toRuleCel(condition: RuleCondition, operands: RuleOperand[]): string | undefined {
   const byPath = new Map(operands.map((o) => [o.path, o]));
-  const usable = condition.rows.filter((r) => isRuleRowComplete(r, byPath));
+  const usable = standingRuleRows(condition, byPath);
   const parenthesise = usable.length > 1;
 
-  const parts = usable.flatMap((row) => {
-    if (row.kind === "raw") return [parenthesise ? `(${row.src})` : row.src];
+  const parts = usable.map((row) => {
+    if (row.kind === "raw") return parenthesise ? `(${row.src})` : row.src;
     const operand = byPath.get(row.operand)!;
-    const rhs = ruleValueOf(row.value, operand.celType)!;
-    return [`${operand.path} ${row.op} ${rhs}`];
+    return `${operand.path} ${row.op} ${ruleValueOf(row.value, operand.celType)!}`;
   });
 
   return parts.length ? parts.join(" && ") : undefined;
+}
+
+/** A rule's tally for `commitDecision`. Source that does not parse has no
+ * rows. */
+export function ruleTally(condition: RuleCondition | null, operands: RuleOperand[]): Tally {
+  if (!condition) return { written: undefined, rows: 0, unfinished: 0 };
+  const byPath = new Map(operands.map((o) => [o.path, o]));
+  return {
+    written: toRuleCel(condition, operands),
+    rows: condition.rows.length,
+    unfinished: condition.rows.filter((r) => !isRuleRowComplete(r, byPath)).length,
+  };
 }
 
 /** A fresh row: "this answer" (or the first operand, if none) and that
@@ -196,7 +228,7 @@ export function ruleOperandSignature(operands: RuleOperand[]): string {
 
 // --- the rule in words (studio-field-validation-form) ----------------------
 
-/** One complete row's clause. A field value prints the other field's label. A
+/** One standing row's clause. A field value prints the other field's label. A
  * raw row reads as the catalog's phrase, never its CEL text. */
 function ruleClause(row: RuleRow, byPath: Map<string, RuleOperand>): string {
   if (row.kind === "raw") return t("condition.clause.raw");
@@ -208,11 +240,10 @@ function ruleClause(row: RuleRow, byPath: Map<string, RuleOperand>): string {
   return fill(t(`condition.clause.${OP_NAMES[row.op]}`), { field: operand?.clauseLabel ?? operand?.label ?? row.operand, value });
 }
 
-/** The complete rows' clauses joined by "and", `""` for none. */
-function summarizeRule(condition: RuleCondition, operands: RuleOperand[]): string {
-  const byPath = new Map(operands.map((o) => [o.path, o]));
+/** The standing rows' clauses joined by "and", `""` for none. */
+function summarizeRule(condition: RuleCondition, byPath: Map<string, RuleOperand>): string {
   return joinClauses(
-    condition.rows.filter((r) => isRuleRowComplete(r, byPath)).map((r) => ruleClause(r, byPath)),
+    standingRuleRows(condition, byPath).map((r) => ruleClause(r, byPath)),
     "&&",
   );
 }
@@ -222,20 +253,21 @@ function summarizeRule(condition: RuleCondition, operands: RuleOperand[]): strin
  * twin over a `RuleCondition`, in the same four states. `stored` is the source
  * the draft holds.
  *
- * - A complete row: the clauses, joined by "and", ending in a period.
+ * - Every standing row complete: the clauses, joined by "and", ending in a
+ *   period.
+ * - A row on its last finished form: the clauses, held until the author
+ *   finishes the row.
  * - No row and nothing stored: every answer passes (`ruleBuilder.empty`).
- * - No complete row over a stored source: the stored rule holds until the
- *   author finishes the row.
- * - No complete row over nothing, or over a stored source with no clause to
- *   read: the author finishes a row first.
+ * - No standing row otherwise: the author finishes a row first.
  */
 export function ruleSentence(condition: RuleCondition, operands: RuleOperand[], stored: string | undefined): string {
-  const clauses = summarizeRule(condition, operands);
-  if (clauses) return capitalize(fill(t("condition.sentence"), { condition: clauses }));
-  const hasStored = Boolean(stored?.trim());
-  if (!condition.rows.length && !hasStored) return t("ruleBuilder.empty");
-  const held = hasStored ? fromRuleCel(stored, operands) : null;
-  const heldClauses = held ? summarizeRule(held, operands) : "";
-  if (heldClauses) return capitalize(fill(t("condition.sentence.held"), { condition: heldClauses }));
+  const byPath = new Map(operands.map((o) => [o.path, o]));
+  const clauses = summarizeRule(condition, byPath);
+  if (clauses) {
+    const held = condition.rows.some((r) => r.last !== undefined && !isRuleRowComplete(r, byPath));
+    if (held) return fill(t("condition.sentence.held"), { condition: clauses });
+    return capitalize(fill(t("condition.sentence"), { condition: clauses }));
+  }
+  if (!condition.rows.length && !stored?.trim()) return t("ruleBuilder.empty");
   return t("condition.sentence.none");
 }
