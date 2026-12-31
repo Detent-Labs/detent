@@ -6,8 +6,8 @@ import { nextStepKey } from "./deriveKey.js";
 
 export type DraftStep = DraftOf<Step>;
 
-/** The three kinds the canvas palette and the steps rail's three add
- * controls both create through this one function. `end` sets
+/** The three kinds the canvas bar's add controls and the steps rail's three
+ * add controls both create through this one function. `end` sets
  * `terminal` on an otherwise ordinary `task` step: `Step.type` stays
  * `task`/`subprocess` regardless of `terminal` (`src/schema/definition.ts`
  * comment: "terminal is a property, not a type"). */

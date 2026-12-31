@@ -20,7 +20,6 @@ position and connect, not a new capability surface.
 ### Requirement: Step nodes are repositioned by dragging, and position persists as draft layout
 
 <!-- antislop: allow synonym-rotation -->
-<!-- "edit" in this file's later "canvas edit screen" term names a distinct UI surface, not a synonym choice against "update"/"change" below. -->
 The canvas SHALL render each step of the loaded draft as a node positioned by
 the draft's `layout` (`{ [stepId]: { x, y } }`, per `process-drafts`) and
 SHALL let the user drag a node to a new position. A drag SHALL update
@@ -181,10 +180,9 @@ action already call. A rejected candidate draws no pending step.
 
 ### Requirement: A step dropped on a path lands inside that path
 
-<!-- Why: "edit rail" is the glossary's one word for the creation palette. -->
 <!-- antislop: allow synonym-rotation -->
 
-A release of an edit-rail drag over a rendered path SHALL draw a pending step
+A release of a canvas-bar drag over a rendered path SHALL draw a pending step
 there. The
 committed name SHALL put the new step inside the path, between its source step
 and its target. The canvas SHALL apply three draft mutations for it, in one commit.
@@ -221,7 +219,7 @@ target draws no edge, so it SHALL never take an insert.
 
 #### Scenario: A task step dropped on a path splits it
 
-- **WHEN** the developer drags a Step from the edit rail
+- **WHEN** the developer drags a Step from the canvas bar
 - **AND** releases it over the path from "Submit" to "Approve"
 - **AND** names the pending step "Check" and presses Enter
 - **THEN** the draft holds the step "Check" at the release point
@@ -243,7 +241,7 @@ target draws no edge, so it SHALL never take an insert.
 
 #### Scenario: An end step drops free-standing over a path
 
-- **WHEN** the developer releases an End from the edit rail over a path
+- **WHEN** the developer releases an End from the canvas bar over a path
 - **AND** names the pending step and presses Enter
 - **THEN** the draft holds a new terminal step at that point
 - **AND** the path names the target it named before
@@ -302,7 +300,7 @@ string SHALL NOT stand in its place.
 - **THEN** the "add path" action stays disabled
 - **AND** the panel creates no path
 
-#### Scenario: A path added through the Paths tab gets the same derived default
+#### Scenario: A path added through the Ways out section gets the same derived default
 
 - **WHEN** the developer chooses a target step in `PathsPanel`'s target
   selector, then uses the "add path" action
@@ -364,9 +362,9 @@ string SHALL NOT stand in its place.
   placeholder
 - **AND** the label does not contain `review`
 
-### Requirement: A path draws as the drop target under an edit-rail drag
+### Requirement: A path draws as the drop target under a canvas-bar drag
 
-While an edit-rail drag runs, the path under the pointer SHALL render in a
+While a canvas-bar drag runs, the path under the pointer SHALL render in a
 drop-target state. That state is the affordance the gesture has. The canvas
 SHALL add no permanent control to an edge for it.
 
@@ -387,7 +385,7 @@ waypoint handle there.
 
 <!-- antislop: allow synonym-rotation -->
 <!-- Why: the line repeats the live spec's wording verbatim; this change edits another sentence of the block. -->
-- **WHEN** the developer holds a Step from the edit rail over a path
+- **WHEN** the developer holds a Step from the canvas bar over a path
 - **THEN** that path renders in the drop-target state
 - **AND** every other path renders unchanged
 
@@ -398,7 +396,7 @@ waypoint handle there.
 
 #### Scenario: An end step marks nothing
 
-- **WHEN** the developer holds an End from the edit rail over a path
+- **WHEN** the developer holds an End from the canvas bar over a path
 - **THEN** no path renders in the drop-target state
 
 ### Requirement: A connection that would break the all-manual-or-all-automatic rule is rejected inline
@@ -862,7 +860,7 @@ route. The step page's own remove control removes each step the canvas bar's
 delete control removes.
 
 The insert gesture holds to this rule by composition. It performs no mutation
-the panels lack. The rail's own existing step-creation drag creates the step.
+the panels lack. The canvas bar's own step-creation drag creates the step.
 Then `PathsPanel` retargets the source step's existing path to the new step.
 It also adds a new path on it, naming the old target. Both are
 already-existing panel actions.
@@ -885,9 +883,8 @@ panel route as its keyboard equivalent.
 
 #### Scenario: The panels reach an inserted step's end state
 
-<!-- Why: this scenario repeats the base spec's own wording; the rail carries that name on the screen. -->
 <!-- antislop: allow synonym-rotation -->
-- **WHEN** the developer drags a Step from the edit rail onto empty canvas
+- **WHEN** the developer drags a Step from the canvas bar onto empty canvas
 - **AND** retargets the source step's path to it in `PathsPanel`
 - **AND** adds a path on the new step naming the old target
 - **THEN** the draft matches what one drop on that path produces
@@ -1443,15 +1440,15 @@ a profile rather than added speculatively.
 <!-- The heading repeats the live spec's wording verbatim, so a delta can match it. -->
 <!-- antislop: allow synonym-rotation -->
 
-### Requirement: The structure surface lays out a canvas ribbon, a steps register and the configuration pane
+### Requirement: The structure surface lays out the Map tab, steps rail and step page
 
-The Canvas tab SHALL carry the canvas bar and the canvas, in that order. The
+The Map tab SHALL carry the canvas bar and the canvas, in that order. The
 canvas SHALL fill the body the bar leaves. No other bar and no band SHALL
 stand over it. No expand control SHALL stand, and no control SHALL change the
 canvas height.
 
-The steps register and the configuration pane SHALL NOT stand. The steps rail
-and the step page hold that work, per `studio-step-page`.
+No step list and no step editor SHALL stand beside the canvas. The steps rail
+and the step page hold that work on the Steps tab, per `studio-step-page`.
 
 Every canvas gesture the other requirements of this capability state SHALL
 stay live. Those gestures cover the drag, the connect and the drop on a path.
@@ -1463,7 +1460,7 @@ The canvas and the step page SHALL share one selected step. Pressing a node
 SHALL make that step the one the step page holds. Pressing a rail row SHALL
 mark that step's node on the canvas. Pressing a path edge SHALL resolve to
 that path's source step. The step page then holds that source step, with its
-Path to section in view.
+Ways out section in view.
 
 The canvas bar SHALL keep the delete control for a selection of one step or
 more. It SHALL keep the selection count for a selection of more than one step.
@@ -1472,26 +1469,24 @@ This capability's own selection requirement states both rules.
 The canvas SHALL fill the height the tab body leaves under the bar, above a
 floor of 36rem. Past that floor the page scrolls.
 
-<!-- The scenario names below repeat the live spec's wording verbatim, so a delta can match them. -->
 <!-- antislop: allow synonym-rotation -->
 #### Scenario: The three regions appear
 
-- **WHEN** an author opens the Canvas tab
+- **WHEN** an author opens the Map tab
 - **THEN** the canvas bar stands under the tab row
 - **AND** the canvas fills the body under it
-- **AND** no ribbon, no steps register and no configuration pane stand beside
-  it
+- **AND** no collapsible band, no step list and no step editor stand beside it
 
-#### Scenario: The ribbon starts collapsed
+#### Scenario: The canvas opens at full height
 
-- **WHEN** an author opens the Canvas tab
+- **WHEN** an author opens the Map tab
 - **THEN** the canvas stands at its full height under the bar, carrying no
   band
 
-#### Scenario: The control expands and collapses the ribbon
+#### Scenario: No control expands or collapses the canvas height
 
 - **WHEN** an author looks for a control that changes the canvas height
-- **THEN** the Canvas tab carries none
+- **THEN** the Map tab carries none
 
 #### Scenario: The bar holds its height across a selection
 
@@ -1500,55 +1495,53 @@ floor of 36rem. Past that floor the page scrolls.
 - **THEN** the bar's height never changes
 - **AND** the canvas never reflows
 
-#### Scenario: A canvas selection opens the pane
+#### Scenario: A canvas selection updates the step page
 
-- **WHEN** an author presses a step node on the Canvas tab
+- **WHEN** an author presses a step node on the Map tab
 - **THEN** the step page holds that step
 - **AND** the node reads as selected
 
-#### Scenario: A register selection marks the node
+#### Scenario: A steps rail selection marks the node
 
 - **WHEN** an author presses a row of the steps rail
-- **THEN** that step's node reads as selected on the Canvas tab
+- **THEN** that step's node reads as selected on the Map tab
 
-<!-- The scenario name repeats the live spec's wording verbatim, so a delta can match it. -->
 <!-- antislop: allow synonym-rotation -->
 #### Scenario: Several steps show the count
 
 - **WHEN** an author selects more than one step on the canvas
 - **THEN** the canvas bar carries the selection count and its delete control
 
-#### Scenario: A reload returns the ribbon to collapsed
+#### Scenario: A reload keeps the canvas at full height
 
-- **WHEN** an author reloads the Canvas tab
+- **WHEN** an author reloads the Map tab
 - **THEN** the canvas fills the body under the bar, as it did before the
   reload
 
-#### Scenario: Saving a draft writes no ribbon state
+#### Scenario: Saving a draft writes no collapsed-height state
 
 - **WHEN** an author saves the draft
-- **THEN** the saved `layout` blob has no key naming a ribbon
+- **THEN** the saved `layout` blob has no key naming a collapsed band
 
 #### Scenario: A short window holds the floor
 
-- **WHEN** an author opens the Canvas tab in a window shorter than the floor
+- **WHEN** an author opens the Map tab in a window shorter than the floor
 - **THEN** the canvas keeps 36rem and the page scrolls
 
-### Requirement: The Canvas tab stands without a steps register
+### Requirement: The Map tab stands without a step list beside the canvas
 
-The steps register SHALL NOT stand. The Canvas tab carries the canvas alone,
-and no register of rows beside it.
+No step list SHALL stand beside the canvas. The Map tab carries the canvas
+alone, and no register of rows beside it.
 
 The steps rail carries every step of the draft, in the draft's own order. That
 rail and its rows belong to `studio-step-page`.
 
-The process links SHALL NOT stand either. Those were Fields, Data sources,
-Contract, Field matrix, Changes and Paths. The tab row carries each one now,
-per `studio-process-tabs`.
+No separate process-link list SHALL stand beside the canvas either. Those
+subjects live on the tab row now, per `studio-process-tabs`.
 
 #### Scenario: Every step takes a row
 
-- **WHEN** a draft holds seven steps and an author opens the Canvas tab
+- **WHEN** a draft holds seven steps and an author opens the Map tab
 - **THEN** the canvas draws seven nodes
 - **AND** no register of rows stands beside them
 
@@ -1557,30 +1550,29 @@ per `studio-process-tabs`.
 - **WHEN** an author reads the draft's steps in the order `workflow.steps`
   holds them
 - **THEN** the steps rail carries that order, per `studio-step-page`
-- **AND** the Canvas tab has no such list
+- **AND** the Map tab has no such list
 
 #### Scenario: An issue count prints on its row
 
 - **WHEN** one step carries two open issues and another carries none
 - **THEN** the first step's rail row carries a count of two
-- **AND** the Canvas tab has no row and no row count
+- **AND** the Map tab has no row and no row count
 
 #### Scenario: A row is a real control
 
-- **WHEN** a keyboard author tabs through the Canvas tab
-- **THEN** no register row takes focus, because no register stands
+- **WHEN** a keyboard author tabs through the Map tab
+- **THEN** no register row takes focus, because no step list stands there
 - **AND** the canvas keeps the one tab stop its keyboard requirement states
-
-<!-- The heading repeats the live spec's wording verbatim, so a delta can match it. -->
 
 <!-- antislop: allow synonym-rotation -->
 
-### Requirement: The configuration pane's masthead names the step
+### Requirement: The step page's masthead names the step
 
 <!-- Why: a remove control acts on one step; the canvas's delete control acts on a whole selection. -->
 <!-- antislop: allow synonym-rotation -->
-The masthead SHALL NOT stand. The step page carries the step's name line, its
-first-step mark and its remove control. Those belong to `studio-step-page`.
+No masthead SHALL stand on the Map tab. The step page carries the step's name
+line, its first-step mark and its remove control. Those belong to
+`studio-step-page`.
 
 The step's key field SHALL stand in the step page's Developer view. The
 key-derivation requirement below governs it.
@@ -1599,14 +1591,13 @@ step's own issues and those of its paths, timers and actions.
 The outcome field SHALL stand in the step page's "How the case ends" section.
 An end step declares its outcome on departure.
 
-<!-- The scenario names below repeat the live spec's wording verbatim, so a delta can match them. -->
 <!-- antislop: allow synonym-rotation -->
 #### Scenario: The masthead shows the step's identity
 
 - **WHEN** an author opens a step on the step page
 - **THEN** the page carries the step's kind, its label, its key and its
   description
-- **AND** the Canvas tab has no masthead
+- **AND** the Map tab has no masthead
 
 #### Scenario: The label edits inline
 
@@ -1647,7 +1638,7 @@ An end step declares its outcome on departure.
 
 <!-- antislop: allow synonym-rotation -->
 
-### Requirement: The configuration pane's sections follow the performed-by control
+### Requirement: The step page's sections follow the performed-by control
 
 The step page's sections SHALL follow the performed-by control. A section
 stands only where the step's kind declares it. `studio-step-page` states which
@@ -1687,7 +1678,7 @@ existing rule: `terminal === true || assignment !== undefined`.
 
 ### Requirement: A canvas bar offers Step, Subprocess, and End as an always-available way to add a step
 
-The Canvas tab SHALL carry a canvas bar at all times. The bar stands between
+The Map tab SHALL carry a canvas bar at all times. The bar stands between
 the tab row and the canvas. It runs the tab body's full width.
 
 While the bar's controls fit the window, its height SHALL stay fixed whatever
@@ -1705,11 +1696,6 @@ kinds alone: a call to another process, and an end.
 Each add control SHALL be a drag source. Dragging one onto the canvas SHALL
 draw a pending step of that kind at the drop point. Its committed name SHALL
 add the step through the method the steps rail's own add controls call.
-
-<!-- Why: "edit rail" is the live spec's own fixed term for these controls. -->
-<!-- antislop: allow synonym-rotation -->
-The spec's older word for these three controls is the edit rail. Every
-requirement naming an edit-rail drag names a drag from these controls.
 
 Activating an add control without a drag SHALL draw a pending step of that
 kind. It SHALL stand at the centre of the visible canvas, on the lattice, clear
@@ -1768,7 +1754,7 @@ foot carries the same three controls, per `studio-step-page`.
 
 #### Scenario: An empty draft adds its first step from the bar
 
-- **WHEN** a draft has no step and an author opens the Canvas tab
+- **WHEN** a draft has no step and an author opens the Map tab
 - **THEN** the bar stands, and dragging its step control draws a pending
   step of type `task`
 - **AND** the steps rail's foot carries the same three add controls
@@ -2355,7 +2341,7 @@ that lattice on every write it makes.
 Four sites write a position, and all four SHALL round:
 
 - The release of a node drag.
-- The drop of a step from the edit rail.
+- The drop of a step from the canvas bar.
 - The in-flight drag preview, so the node the author sees under the pointer is
   the node they get on release.
 - Activating Arrange, for every step it repositions at once.
@@ -2379,7 +2365,7 @@ Position stays in the opaque `layout` blob. No schema and no hash moves.
   release
 
 #### Scenario: A dropped step lands on the lattice
-- **WHEN** an author drops a step from the edit rail
+- **WHEN** an author drops a step from the canvas bar
 - **THEN** the stored position sits on the lattice
 
 #### Scenario: A click still selects
@@ -2443,9 +2429,6 @@ it.
   width and the node height
 - **THEN** each division leaves no remainder
 
-<!-- Why: "edit rail" is `canvas/EditRail.tsx`'s fixed name
-     (`.claude/rules/ui-glossary.md`). The rule reads it as a synonym for
-     the "change" this document uses in the OpenSpec sense elsewhere. -->
 <!-- antislop: allow synonym-rotation -->
 
 ### Requirement: An Arrange control repositions every step from the workflow graph
@@ -3856,17 +3839,17 @@ requirement's scope.
 - **WHEN** a browser renders the process-identity header bar
 - **THEN** its layout, spacing, color and border come from compiled styles
 
-### Requirement: The inspector's Paths and Timers tabs render from compiled styles
+### Requirement: The step page's Ways out and Time limit sections render from compiled styles
 
-`panels/PathsPanel.tsx`, the body of the step page's Path to section, SHALL
+`panels/PathsPanel.tsx`, the body of the step page's Ways out section, SHALL
 render from compiled component styles.
 
-The path row's `label` and `key` fields SHALL render in that order, `label`
-first. Each SHALL take the Step masthead's stacked field pattern
-(`StepPage.tsx`'s `fieldLabel`/`fieldLabelText`). The field's label sits
-above its control, both flush left, 4px apart. The `key` field's control
-SHALL also take the masthead's mono treatment (`monoInput`), the same
-treatment `StepPage.tsx` gives a step's own `key`.
+The path row's `label` field SHALL take the Step masthead's stacked field
+pattern (`StepPage.tsx`'s `fieldLabel`/`fieldLabelText`). The field's label
+sits above its control, both flush left, 4px apart. The path row's `key`
+field SHALL sit inside the row's Developer view disclosure. It takes the
+stacked pattern and the mono treatment (`monoInput`), the same treatment
+`StepPage.tsx` gives a step's own `key`.
 
 The path row's `to` (target step) field SHALL render as a studio select.
 So SHALL the "add path" target selector below the list. A studio select is
@@ -3881,32 +3864,32 @@ mono treatment.
 class this migration covers. It already satisfies this requirement,
 unchanged.
 
-#### Scenario: The Paths tab keeps its look
+#### Scenario: The Ways out section keeps its look
 
-- **WHEN** a browser opens the step page's Path to section
+- **WHEN** a browser opens the step page's Ways out section
 - **THEN** its computed layout, spacing, color and border equal the values
   this requirement now declares
 - **AND** that supersedes the pixel-for-pixel match to the deleted
   stylesheet an earlier migration once asserted here
 
-#### Scenario: The path row shows label before key, both stacked
+#### Scenario: The path row shows label stacked and key in Developer view
 
-- **WHEN** a browser opens the step page's Path to section
-- **THEN** the path row's `label` field renders above its own control,
-  before the `key` field
-- **AND** the `key` field renders above its own control, in the mono face
+- **WHEN** a browser opens the step page's Ways out section
+- **THEN** the path row's `label` field renders above its own control
+- **AND** opening the row's Developer view renders the `key` field above its
+  own control, in the mono face
 
 #### Scenario: The target step select carries a styled disclosure arrow
 
-- **WHEN** a browser opens the step page's Path to section
+- **WHEN** a browser opens the step page's Ways out section
 - **THEN** the `to` field's `<select>` shows a slate `ChevronDown` glyph in
   place of the browser's own dropdown arrow
 - **AND** the "add path" target selector below the path list shows the same
   glyph
 
-### Requirement: The bench renders from compiled styles
+### Requirement: The steps rail, step page and Map tab render from compiled styles
 
-The steps rail, the step page and the Canvas tab's own chrome SHALL render
+The steps rail, the step page and the Map tab's own chrome SHALL render
 from compiled component styles, reading `form-ui/tokens.stylex`. No literal
 class name stands in any of the three beyond the `.btn` family and the three
 exceptions `web-styling` pins.
@@ -3915,9 +3898,9 @@ Every string a person reads in the three SHALL come from the studio catalog.
 That includes the no-assignment warning, the section names, and the end
 step's one-line explanation.
 
-#### Scenario: The bench carries no stray literal class
+#### Scenario: The steps rail, step page and Map tab carry no stray literal class
 
-- **WHEN** a browser renders the steps rail, the step page and the Canvas tab
+- **WHEN** a browser renders the steps rail, the step page and the Map tab
 - **THEN** no element inside the three carries a literal class beyond the
   `.btn` family, `canvas-node`, `panzoom-exclude` and `studio-dialog`
 
@@ -3926,14 +3909,12 @@ step's one-line explanation.
 - **WHEN** an author opens a step someone works that carries no assignment
 - **THEN** the warning's text resolves through the studio catalog's `t`
 
-<!-- The heading repeats the live spec's wording verbatim, so a delta can match it. -->
-
 <!-- antislop: allow synonym-rotation -->
 
 ### Requirement: The edit screen's own layout renders from compiled styles
 
-`screens/` collapses its edit screen and its panels screen into one process
-surface component. That component's own layout SHALL compile from typed
+`screens/EditScreen.tsx` renders one process surface component for all six
+tabs. That component's own layout SHALL compile from typed
 StyleX style objects. The layout covers the header bar, the tab row and the
 tab body. The header bar's own requirement states its layout.
 
@@ -3954,7 +3935,7 @@ tab body. The header bar's own requirement states its layout.
 
 ### Requirement: The canvas renders from compiled styles
 
-`canvas/CanvasView.tsx` and `canvas/EditRail.tsx` SHALL render from compiled
+`canvas/CanvasView.tsx` and `canvas/CanvasBar.tsx` SHALL render from compiled
 component styles, reading `form-ui/tokens.stylex`. The rendered result
 SHALL match the previous stylesheet declaration for declaration. This
 covers every pointer-driven state (drag, selection, insert-target,
@@ -3968,7 +3949,7 @@ directly, outside the compiled-style system.
 
 #### Scenario: The canvas keeps its look and its keyboard model
 
-- **WHEN** a browser renders the canvas edit screen
+- **WHEN** a browser renders the Map tab
 - **AND** a developer walks its nodes and edges with the keyboard, in
   Chromium and in Firefox
 - **THEN** the canvas's computed layout, spacing, color and border equal
@@ -4012,7 +3993,7 @@ command SHALL then tell the author the load failed.
 
 #### Scenario: Opening the canvas does not load the layout library
 
-- **WHEN** an author opens a draft's Canvas tab
+- **WHEN** an author opens a draft's Map tab
 - **THEN** the browser does not request the layout library's chunk
 
 #### Scenario: Arrange loads the library and then arranges
