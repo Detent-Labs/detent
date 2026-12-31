@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
 import { pendingInputAction, pendingLabelKey, pendingName, settleOnBlur } from "../src/areas/studio/draft/pendingStep.js";
+import { settlePendingOnUnmount } from "../src/areas/studio/panels/shared/usePendingInput.js";
 
 describe("pendingName", () => {
   it("trims the typed name", () => {
@@ -80,5 +82,63 @@ describe("pendingInputAction", () => {
     expect(pendingInputAction(key("Enter"), "Review", true)).toEqual({ do: "none" });
     expect(pendingInputAction(key("Escape"), "Review", true)).toEqual({ do: "none" });
     expect(pendingInputAction(blur(true), "Review", true)).toEqual({ do: "none" });
+  });
+});
+
+describe("usePendingInput unmount commit (FIRSTSTEP-2)", () => {
+  it("commits non-empty typed text on unmount and marks settled", () => {
+    const settled = { current: false };
+    const commits: Array<[string, "enter" | "blur"]> = [];
+
+    settlePendingOnUnmount("  Review  ", settled, (name, by) => commits.push([name, by]));
+    expect(commits).toEqual([["Review", "blur"]]);
+    expect(settled.current).toBe(true);
+
+    // A second call after settling does nothing.
+    settlePendingOnUnmount("  Review  ", settled, (name, by) => commits.push([name, by]));
+    expect(commits).toEqual([["Review", "blur"]]);
+  });
+
+  it("does nothing on unmount when text is empty or whitespace", () => {
+    for (const blank of ["", "   "]) {
+      const settled = { current: false };
+      const commits: Array<[string, "enter" | "blur"]> = [];
+
+      settlePendingOnUnmount(blank, settled, (name, by) => commits.push([name, by]));
+      expect(commits).toEqual([]);
+      expect(settled.current).toBe(false);
+    }
+  });
+
+  it("does nothing on unmount when already settled by Enter, Esc, or blur", () => {
+    for (const event of [
+      { type: "key", key: "Enter" } as const,
+      { type: "key", key: "Escape" } as const,
+      { type: "blur", windowFocused: true } as const,
+    ]) {
+      const settled = { current: false };
+      const prior = pendingInputAction(event, "Review", settled.current);
+      expect(prior.do).not.toBe("none");
+      settled.current = true;
+
+      const commits: Array<[string, "enter" | "blur"]> = [];
+      settlePendingOnUnmount("Review", settled, (name, by) => commits.push([name, by]));
+      expect(commits).toEqual([]);
+    }
+  });
+
+  it("tracks textRef and onCommitRef and invokes unmount cleanup in usePendingInput", () => {
+    const source = readFileSync(
+      new URL("../src/areas/studio/panels/shared/usePendingInput.ts", import.meta.url),
+      "utf8",
+    );
+
+    expect(source).toContain("const textRef = useRef(text);");
+    expect(source).toContain("textRef.current = text;");
+    expect(source).toContain("const onCommitRef = useRef(onCommit);");
+    expect(source).toContain("onCommitRef.current = onCommit;");
+    expect(source).toMatch(
+      /useEffect\(\s*\(\)\s*=>\s*\(\)\s*=>\s*\{\s*settlePendingOnUnmount\(textRef\.current,\s*settled,\s*onCommitRef\.current\);\s*\},\s*\[\],?\s*\)/,
+    );
   });
 });

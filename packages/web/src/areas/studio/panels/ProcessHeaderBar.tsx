@@ -200,33 +200,32 @@ const styles = stylex.create({
     gap: space.s2,
     flex: "0 1 auto",
     marginLeft: "auto",
+    minWidth: 0,
+    maxWidth: "100%",
   },
   // The cluster's one baseline item, so the cluster takes the buttons'
-  // baseline in every state. With none, the cluster takes its first item's,
-  // and the Publish reason, when it stands, would shift Publish on the row.
+  // baseline in every state.
   draftActions: {
     display: "flex",
     alignItems: "center",
     alignSelf: "baseline",
     gap: space.s2,
   },
-  // In flow, as the cluster's own leading item. The cluster is right-aligned
-  // behind `marginLeft: auto`, so its right edge is pinned and it grows to
-  // the LEFT: Publish holds its position with the line present and absent.
-  // The 167px shift a line in flow once measured came from placing it beside
-  // the cluster instead, where it ate the free space the auto-margin was
-  // spending.
-  //
-  // Inside the cluster it also wraps with the cluster. A line ahead of the
-  // cluster takes the auto-margin with it, and the cluster then strands at
-  // the row's LEFT edge on every width where the row wraps — measured at
-  // 1200, 1150, 1100, 1024, 960, 600, 500, 430 and 375.
-  //
-  // The out-of-flow placement that stood here read as a caption of the tab
-  // row: pinned beneath the button, it crossed the header's own 2px bottom
-  // border at mid-cap height and struck the sentence through.
+  // Own sub-row inside `<header>` below `firstRow` and above the 2px bottom
+  // border. Sitting outside `firstRow` decouples its width from `firstRow`'s
+  // wrapping math, so `Publish` never moves vertically or horizontally when
+  // the reason appears or clears across narrow, mid-range and wide viewports.
+  // Below 30rem it spans the full header width like `sentences`, wrapping
+  // cleanly so long reasons never scroll a 375px page sideways.
   publishReason: {
-    whiteSpace: "nowrap",
+    gridColumn: { default: 2, "@media (max-width: 30rem)": "1 / -1" },
+    justifySelf: "end",
+    textAlign: "right",
+    marginTop: space.s2,
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+    maxWidth: "100%",
+    minWidth: 0,
     fontFamily: fonts.body,
     fontSize: 11,
     textTransform: "uppercase",
@@ -391,10 +390,10 @@ export function PublishNavControl({
 }
 
 /**
- * The reason the Publish control carries, or nothing. It renders as the
- * action cluster's leading item, on the header row itself. The cluster's own
- * `marginLeft: auto` pins its trailing edge, so the cluster grows leftward
- * and no control moves (see `publishReason` above).
+ * The reason the Publish control carries, or nothing. It renders as its own
+ * trailing-aligned sub-row inside `<header>`, below the buttons row and above
+ * the header bar's 2px bottom border, so toggling it never shifts `Publish`
+ * and long text wraps inside narrow viewports (see `publishReason` above).
  *
  * The blocked reasons take the refusal tone. They name an issue the draft
  * carries, the same fact the Checks count colors. The permission and no-step
@@ -908,12 +907,6 @@ export function ProcessHeaderBar({
             viewport wraps them as a unit instead of stranding the menu alone at
             the row's left edge. */}
         <div {...stylex.props(styles.trailingCluster)}>
-          {/* The cluster's leading item, centred on the cluster's line beside
-              the controls it explains. It wraps with them and leaves the row's
-              2px bottom border whole. The buttons, not the reason, set the
-              cluster's baseline (`draftActions`). */}
-          <PublishReasonLine gate={actions.publishGate} />
-
           <div {...stylex.props(styles.draftActions)}>
             <button type="button" className="btn btn-secondary" onClick={onPlayer}>
               {t("headerBar.test")}
@@ -1007,6 +1000,11 @@ export function ProcessHeaderBar({
           </div>
         </div>
       </div>
+
+      {/* The Publish control's reason, on its own trailing-aligned sub-row
+          above the header bar's 2px bottom border so toggling it never shifts
+          Publish and narrow viewports wrap without horizontal overflow. */}
+      <PublishReasonLine gate={actions.publishGate} />
 
       {/* The process's own check sentences, the bar's last row. The name gap
           prints as its own list so the name input can name it. */}

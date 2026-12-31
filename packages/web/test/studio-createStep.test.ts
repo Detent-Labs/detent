@@ -57,6 +57,7 @@ describe("newNamedStep", () => {
 
   it("stays empty beside a sibling keyed empty, never minting _2", () => {
     expect(newNamedStep("task", "Prüfen", "de", "en", new Set([""])).key).toBe("");
+    expect(newNamedStep("task", "审批", "en", "en", new Set([""])).key).toBe("");
   });
 });
 
