@@ -210,12 +210,14 @@ Source that does not parse, and source with no row, SHALL read
 
 ### Requirement: An unfinished row keeps its last finished form
 
-An incomplete row that was complete before SHALL keep its last finished form in
-the written expression, at the top level and inside a group. The author finishes
-or removes the row to replace that form. A row never complete SHALL stay out.
-The form ends when the builder re-reads the source. A held row's flag SHALL
-say its earlier comparison still counts, asking for a field over a field picker
-or empty operand. A row never finished SHALL keep its unheld flag.
+An incomplete row that was complete before SHALL keep its last finished form.
+That holds at the top level and inside a group. The author finishes or removes
+the row to replace that form. A row never complete SHALL stay out. The form
+ends when the builder re-reads the source.
+
+A held row's flag SHALL say its earlier comparison still counts. An empty field
+picker or operand asks for a field. A row never finished SHALL keep its unheld
+flag.
 
 #### Scenario: An unfinished row keeps its comparison beside a finished one
 
@@ -271,12 +273,14 @@ or empty operand. A row never finished SHALL keep its unheld flag.
 - **WHEN** a guard reads `data.amount > 1000.0 && data.region == "EU"`
 - **AND** an author switches the first row to compare with a field, then back
   to a value
-- **THEN** the flag reads "Needs a field. Until then its earlier comparison
-  counts." over the field picker and "Needs a value. Until then its earlier
-  comparison counts." over the empty value
-- **AND** a newly added row with no value reads "Needs a value before it is
-  written.", or "Needs a field before it is written." over an empty field
-  picker or operand
+- **THEN** the field picker reads "Needs a field. Until then its earlier comparison counts."
+- **AND** the empty value reads "Needs a value. Until then its earlier comparison counts."
+<!-- antislop: allow passive-voice -->
+<!-- Why: quotes the existing UI flag string verbatim. -->
+- **AND** a new empty row reads "Needs a value before it is written."
+<!-- antislop: allow passive-voice -->
+<!-- Why: quotes the existing UI flag string verbatim. -->
+- **AND** an empty field picker or operand reads "Needs a field before it is written."
 
 ### Requirement: An action that writes nothing new leaves the stored text alone
 

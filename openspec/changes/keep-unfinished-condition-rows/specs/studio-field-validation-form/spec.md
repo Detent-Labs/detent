@@ -36,9 +36,11 @@ A rule row the author has not finished SHALL stay visible and marked
 incomplete. A row complete before SHALL keep its last finished form until
 finished or removed. A row never complete SHALL stay out. Finishing a row
 SHALL write the builder's own form; other actions writing nothing new SHALL
-leave `rule` unchanged. A held row's flag SHALL say its earlier comparison
-still counts, asking for a field over a field picker or empty operand. A row
-never finished SHALL keep its unheld flag.
+leave `rule` unchanged.
+
+A held row's flag SHALL say its earlier comparison still counts. An empty field
+picker or operand asks for a field. A row never finished SHALL keep its unheld
+flag.
 
 #### Scenario: Another field in one row keeps the rule
 
@@ -75,12 +77,14 @@ never finished SHALL keep its unheld flag.
 
 - **WHEN** a rule reads `data.amount > 5.0 && data.amount < 100.0`
 - **AND** an author clicks "another field" on the first row, then "a value"
-- **THEN** the flag reads "Needs a field. Until then its earlier comparison
-  counts." over the field picker and "Needs a value. Until then its earlier
-  comparison counts." over the empty value
-- **AND** a newly added row with no value reads "Needs a value before it is
-  written.", or "Needs a field before it is written." over an empty field
-  picker or operand
+- **THEN** the field picker reads "Needs a field. Until then its earlier comparison counts."
+- **AND** the empty value reads "Needs a value. Until then its earlier comparison counts."
+<!-- antislop: allow passive-voice -->
+<!-- Why: quotes the existing UI flag string verbatim. -->
+- **AND** a new empty row reads "Needs a value before it is written."
+<!-- antislop: allow passive-voice -->
+<!-- Why: quotes the existing UI flag string verbatim. -->
+- **AND** an empty field picker or operand reads "Needs a field before it is written."
 
 ### Requirement: The rule sentence names a rule that waits on a row
 

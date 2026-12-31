@@ -54,7 +54,9 @@ A row gets an optional `last`, which holds a complete comparison or raw text. A 
 | complete | incomplete | the previous row |
 | incomplete | incomplete | the previous row's `last` |
 
-A second helper returns the form a row stands on. That is the row itself when complete, else its `last`, else none. The writers `toCel` and `toRuleCel` read that form, and so do the sentences. The test `isComplete` stays as it is. The dashed border and the flag therefore still mark the row. A third helper, `incompleteFlag` in `conditionLogic.ts`, chooses the row's flag for both builders: a held row prints `condition.incompleteHeld` or `condition.incompleteFieldHeld`, and a row never finished keeps `condition.incomplete` or `condition.incompleteField`. An empty operand or field picker asks for a field in both builders.
+A second helper returns the form a row stands on. That is the row itself when complete, else its `last`, else none. The writers `toCel` and `toRuleCel` read that form, and so do the sentences. The test `isComplete` stays as it is. The dashed border and the flag therefore still mark the row.
+
+A third helper, `incompleteFlag` in `conditionLogic.ts`, picks the row's flag for both builders. A held row prints `condition.incompleteHeld` or `condition.incompleteFieldHeld`. A row never finished keeps `condition.incomplete` or `condition.incompleteField`. An empty operand or field picker asks for a field in both builders.
 
 This change had three options:
 
