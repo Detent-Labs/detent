@@ -20,11 +20,12 @@ A replay with the real functions found a second cause. A stored `data.note != ""
 - A row the author has never finished stays out of the written text, as today.
 - Removing a row stays the one way to take its comparison out. The condition goes only when no row with a finished form remains.
 - The sentence says when a row stands on its last finished form. It uses the words it already has, "Until you finish the row, the condition stays".
+- An unfinished row that holds an earlier comparison says so in its flag ("Needs a value. Until then its earlier comparison counts.", or "Needs a field. Until then its earlier comparison counts." over a field picker or empty operand), in both builders.
 - An action that writes nothing new leaves the stored text byte for byte. Today an unfinished row can rewrite the author's quotes.
 - A stored comparison against an empty text, such as `data.note != ""`, reads as a hand-written rule. It then survives work on the rows beside it.
 - A stored literal of the wrong type keeps its row and asks for a value, as today. A decimal on a whole-number field is one. The stored text now stays until the author types a value.
 
-The UI strings, the layout and the definition contract stay as they are. A draft that already lost a comparison does not get it back.
+The layout and the definition contract stay as they are. A draft that already lost a comparison does not get it back.
 
 ## Capabilities
 
@@ -41,6 +42,7 @@ None.
 ## Impact
 
 - `packages/web/src/areas/studio/panels/shared/`: `conditionLogic.ts`, `ruleLogic.ts`, `ConditionBuilder.tsx`, `ConditionInput.tsx`, `RuleBuilder.tsx` and `RuleInput.tsx`.
+- `packages/web/src/i18n/catalogs/studio.ts`: the two held-row flag strings.
 - `packages/web/test/`: `studio-commitDecision.test.ts`, `studio-conditionLogic.test.ts`, `studio-ruleLogic.test.ts` and `studio-conditionBuilder-groups.test.tsx`.
 - `e2e/condition-rows.e2e.ts`: a new smoke flow over a real page.
 - `docs/browser-checks.md`: the flow replaces the entry "An unfinished edit keeps the stored condition (E2-6)".

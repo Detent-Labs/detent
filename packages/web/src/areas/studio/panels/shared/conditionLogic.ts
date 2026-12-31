@@ -589,6 +589,17 @@ export function keepLast<R extends { last?: R }>(prev: R, next: R, complete: (ro
   return { ...next, last: form && { ...form, last: undefined } };
 }
 
+/** The flag an incomplete leaf prints beside its controls. A held row still
+ * writes its `last` form, so its flag says that the earlier comparison still
+ * counts. */
+export function incompleteFlag(leaf: Leaf): string {
+  const needsField = leaf.kind === "cmp" && (leaf.value.kind === "field" || leaf.operand === "");
+  if (leaf.last !== undefined) {
+    return t(needsField ? "condition.incompleteFieldHeld" : "condition.incompleteHeld");
+  }
+  return t(needsField ? "condition.incompleteField" : "condition.incomplete");
+}
+
 /** The rows that write, each in its standing form. A group of one such leaf
  * stands as that leaf at the condition's level, and a group of none is left
  * out. */

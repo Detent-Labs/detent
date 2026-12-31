@@ -514,6 +514,8 @@ export const en = {
   "condition.rawRow": "Written by hand. Edit it as CEL.",
   "condition.incomplete": "Needs a value before it is written.",
   "condition.incompleteField": "Needs a field before it is written.",
+  "condition.incompleteHeld": "Needs a value. Until then its earlier comparison counts.",
+  "condition.incompleteFieldHeld": "Needs a field. Until then its earlier comparison counts.",
   "condition.groupRow.add": "+ Add group",
   "condition.groupRow.addRow": "+ Add row to this group",
   "condition.groupRow.remove": "Remove group",

@@ -2647,20 +2647,16 @@ one follow-up change fits them. Short file names stand under
 `packages/web/src/areas/studio/panels/shared/`. The UNFINISHED tag is local to
 this section.
 
-- **UNFINISHED-1: a row's flag can read as "this row does not count", or ask for
-  the wrong thing.** A held row and a row never finished both show "Needs a ...
-  before it is written." (`ConditionBuilder.tsx:290`, `RuleBuilder.tsx:315`).
-  A `1.5` on a whole-number field shows in the input while the flag asks for a
-  value. In the rule builder, a row with an empty field picker asks for a value.
-  The condition builder uses `condition.incompleteField` there.
+- **UNFINISHED-1: a wrong-type literal asks for a value while one shows.**
+  `keep-unfinished-condition-rows` added the held-row flags
+  `condition.incompleteHeld` and `condition.incompleteFieldHeld`, and wired
+  `RuleBuilder.tsx` to `incompleteFlag` so an empty field picker or operand asks
+  for a field there too. One detail remains: `1.5` on a whole-number field stays
+  in the input while its flag asks for a value instead of naming the needed
+  type. Risk (Low): the author sees a value in the box and must infer that a
+  whole number fixes it.
 
-  The change left the UI strings alone on purpose, as its proposal says. Open
-  for the owner: a second flag for a held row, such as "Needs a value. Until
-  then its earlier comparison counts." Risk (Medium): an author publishes and
-  believes that the held comparison is out.
-
-  Upgrade entry: `LeafItem` in `ConditionBuilder.tsx` and the flag in
-  `RuleBuilder.tsx`.
+  Upgrade entry: `incompleteFlag` in `conditionLogic.ts`.
 
 - **UNFINISHED-2: the held sentence says that the condition stays while it
   changes.** A finished row beside the held one, or a press on "and", changes

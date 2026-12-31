@@ -16,6 +16,8 @@ const DRAFT_NAME = "E2E writes";
 // held step that rewrites the text shows.
 const HAND_WRITTEN = `data.asset_tag == 'A' && data.serial == "B"`;
 const HELD = "Until you finish the row, the condition stays: Asset Tag is “A” and Serial Number is “B”.";
+const HELD_FIELD_FLAG = "Needs a field. Until then its earlier comparison counts.";
+const HELD_VALUE_FLAG = "Needs a value. Until then its earlier comparison counts.";
 
 /** Opens the Ways out section of the first step and returns its "Only if" group. */
 async function openGuard(page: Page): Promise<Locator> {
@@ -46,10 +48,17 @@ test("an unfinished row keeps its comparison in the guard", async ({ page }) => 
   await expect(rows()).toHaveCount(2);
 
   await rows().first().getByRole("button", { name: "Compare with a field instead" }).click();
+  await expect(rows().first().getByText(HELD_FIELD_FLAG, { exact: true })).toBeVisible();
   await expect(guard.getByText(HELD, { exact: true })).toBeVisible();
   await expect(cel()).toHaveValue(HAND_WRITTEN);
   await page.getByRole("tab", { name: /^Fields/ }).click();
   await page.getByRole("tab", { name: "Steps" }).click();
+  await expect(rows().first().getByText(HELD_FIELD_FLAG, { exact: true })).toBeVisible();
+  await expect(guard.getByText(HELD, { exact: true })).toBeVisible();
+  await expect(cel()).toHaveValue(HAND_WRITTEN);
+
+  await rows().first().getByRole("button", { name: "Type a value instead" }).click();
+  await expect(rows().first().getByText(HELD_VALUE_FLAG, { exact: true })).toBeVisible();
   await expect(guard.getByText(HELD, { exact: true })).toBeVisible();
   await expect(cel()).toHaveValue(HAND_WRITTEN);
 
@@ -107,10 +116,17 @@ test("an unfinished row keeps its comparison in the rule", async ({ page }) => {
   await expect(rows()).toHaveCount(2);
 
   await rows().first().getByRole("button", { name: "another field", exact: true }).click();
+  await expect(rows().first().getByText(HELD_FIELD_FLAG, { exact: true })).toBeVisible();
   await expect(rule.getByText(HELD_RULE, { exact: true })).toBeVisible();
   await expect(cel()).toHaveValue(HAND_RULE);
   await page.getByRole("tab", { name: "Steps" }).click();
   await page.getByRole("tab", { name: /^Fields/ }).click();
+  await expect(rows().first().getByText(HELD_FIELD_FLAG, { exact: true })).toBeVisible();
+  await expect(rule.getByText(HELD_RULE, { exact: true })).toBeVisible();
+  await expect(cel()).toHaveValue(HAND_RULE);
+
+  await rows().first().getByRole("button", { name: "a value", exact: true }).click();
+  await expect(rows().first().getByText(HELD_VALUE_FLAG, { exact: true })).toBeVisible();
   await expect(rule.getByText(HELD_RULE, { exact: true })).toBeVisible();
   await expect(cel()).toHaveValue(HAND_RULE);
 

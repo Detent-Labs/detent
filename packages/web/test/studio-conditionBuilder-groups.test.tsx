@@ -319,6 +319,52 @@ describe("the value swap command", () => {
   });
 });
 
+describe("the incomplete flag for held and unheld rows", () => {
+  const heldValue = "Needs a value. Until then its earlier comparison counts.";
+  const heldField = "Needs a field. Until then its earlier comparison counts.";
+  const unheldValue = "Needs a value before it is written.";
+  const unheldField = "Needs a field before it is written.";
+  const saved: Leaf = leaf("data.amount", ">", 5);
+  const renderRule = (row: RuleRow) => renderToStaticMarkup(<RuleBuilder condition={{ rows: [row] }} operands={ALL} onChange={() => {}} />);
+
+  it("keeps the unheld flags on rows never finished in both builders", () => {
+    const emptyLiteral: Leaf = leaf("data.amount", ">", undefined);
+    const emptyField: Leaf = { kind: "cmp", operand: "data.amount", op: ">", value: { kind: "field", path: "" } };
+    const emptyOperand: Leaf = leaf("", "==", undefined);
+
+    expect(render({ joiner: "&&", rows: [emptyLiteral] })).toContain(unheldValue);
+    expect(render({ joiner: "&&", rows: [emptyField] })).toContain(unheldField);
+    expect(render({ joiner: "&&", rows: [emptyOperand] })).toContain(unheldField);
+
+    expect(renderRule(emptyLiteral)).toContain(unheldValue);
+    expect(renderRule(emptyField)).toContain(unheldField);
+    expect(renderRule(emptyOperand)).toContain(unheldField);
+  });
+
+  it("shows the held value flag for an empty or wrong-type literal in both builders and in a group", () => {
+    const heldEmpty: Leaf = { ...leaf("data.amount", ">", undefined), last: saved };
+    const heldWrongType: Leaf = { ...leaf("data.count", ">", 1.5), last: { kind: "raw", src: "data.count > 1.5" } };
+
+    expect(render({ joiner: "&&", rows: [heldEmpty] })).toContain(heldValue);
+    expect(render({ joiner: "&&", rows: [heldWrongType] })).toContain(heldValue);
+    expect(render({ joiner: "&&", rows: [group("||", [heldEmpty])] })).toContain(heldValue);
+
+    expect(renderRule(heldEmpty)).toContain(heldValue);
+    expect(renderRule(heldWrongType)).toContain(heldValue);
+  });
+
+  it("shows the held field flag for an empty field picker or operand in both builders", () => {
+    const heldPicker: Leaf = { kind: "cmp", operand: "data.amount", op: ">", value: { kind: "field", path: "" }, last: saved };
+    const heldOperand: Leaf = { ...leaf("", "==", undefined), last: saved };
+
+    expect(render({ joiner: "&&", rows: [heldPicker] })).toContain(heldField);
+    expect(render({ joiner: "&&", rows: [heldOperand] })).toContain(heldField);
+
+    expect(renderRule(heldPicker)).toContain(heldField);
+    expect(renderRule(heldOperand)).toContain(heldField);
+  });
+});
+
 describe("the operand select", () => {
   const pick = (row: Extract<Leaf, { kind: "cmp" }>, path: string) => {
     let next: Leaf | undefined;

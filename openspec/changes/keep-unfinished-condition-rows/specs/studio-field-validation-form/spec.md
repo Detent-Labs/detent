@@ -33,11 +33,12 @@ and no CEL SHALL print outside the Developer view.
 ### Requirement: An unfinished rule row keeps its last finished form
 
 A rule row the author has not finished SHALL stay visible and marked
-incomplete. When the row was complete before, the written `rule` SHALL keep its
-last finished form. The author finishes or removes the row to replace that
-form. A row that was never complete SHALL stay out. An action that finishes a
-row SHALL write the builder's own form. Any other action that writes nothing
-new SHALL leave the stored `rule` character for character.
+incomplete. A row complete before SHALL keep its last finished form until
+finished or removed. A row never complete SHALL stay out. Finishing a row
+SHALL write the builder's own form; other actions writing nothing new SHALL
+leave `rule` unchanged. A held row's flag SHALL say its earlier comparison
+still counts, asking for a field over a field picker or empty operand. A row
+never finished SHALL keep its unheld flag.
 
 #### Scenario: Another field in one row keeps the rule
 
@@ -69,6 +70,17 @@ new SHALL leave the stored `rule` character for character.
 - **WHEN** a rule reads `data.count == 5.0` and "Count" is a whole number
 - **AND** an author empties the value and gives it `5` again
 - **THEN** the stored rule reads `data.count == 5`
+
+#### Scenario: A held rule row's flag states that its earlier comparison counts
+
+- **WHEN** a rule reads `data.amount > 5.0 && data.amount < 100.0`
+- **AND** an author clicks "another field" on the first row, then "a value"
+- **THEN** the flag reads "Needs a field. Until then its earlier comparison
+  counts." over the field picker and "Needs a value. Until then its earlier
+  comparison counts." over the empty value
+- **AND** a newly added row with no value reads "Needs a value before it is
+  written.", or "Needs a field before it is written." over an empty field
+  picker or operand
 
 ### Requirement: The rule sentence names a rule that waits on a row
 

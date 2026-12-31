@@ -7,6 +7,7 @@ import {
   boolChoiceOf,
   boolValueOf,
   fieldValueCandidates,
+  incompleteFlag,
   inputTypeFor,
   isComplete,
   keepLast,
@@ -283,16 +284,15 @@ interface LeafProps {
 }
 
 /** One leaf's `<li>`: the gutter, the leaf's own controls, its incomplete flag
- * and its remove control. The flag asks for a field over a field value and
- * for a value otherwise. */
+ * and its remove control. `incompleteFlag` chooses the wording for field vs
+ * value and held vs never-finished rows. */
 function LeafItem({ leaf, byPath, gutter, xstyle, onRemove, children }: Pick<LeafProps, "byPath" | "gutter" | "xstyle" | "onRemove"> & { leaf: Leaf; children: ReactNode }) {
   const complete = isComplete(leaf, byPath);
-  const flag = leaf.kind === "cmp" && leaf.value.kind === "field" ? t("condition.incompleteField") : t("condition.incomplete");
   return (
     <li {...stylex.props(styles.conditionRow, xstyle, !complete && styles.conditionRowIncomplete)}>
       {gutter}
       {children}
-      {!complete && <span {...stylex.props(styles.conditionFlag)}>{flag}</span>}
+      {!complete && <span {...stylex.props(styles.conditionFlag)}>{incompleteFlag(leaf)}</span>}
       <RemoveControl label={t("condition.removeRow")} onRemove={onRemove} />
     </li>
   );

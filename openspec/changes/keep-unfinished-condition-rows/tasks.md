@@ -52,8 +52,9 @@ All builder paths below stand under `packages/web/src/areas/studio/panels/shared
 
 Notes from the run on 2026-12-28:
 
-- 5.6: the critique scored 25/40 and the audit 15/20. `docs/decisions.md` holds the findings as UNFINISHED-1 to UNFINISHED-11. UNFINISHED-1 waits for the owner.
+- 5.6: the critique scored 25/40 and the audit 15/20. `docs/decisions.md` holds the findings as UNFINISHED-1 to UNFINISHED-11. The owner approved the held-row flags (`condition.incompleteHeld` and `condition.incompleteFieldHeld`) for both builders; `UNFINISHED-1` narrows to the wrong-type literal wording.
 - 5.7: the archive intro fails no question. An agent read it for question 10 and stopped at two points. Both now have an explanation.
+- Plain-language UI copy check (`.claude/rules/plain-language.md`, questions 1, 2, 6, 8 and 9) for `condition.incompleteHeld` and `condition.incompleteFieldHeld`: fails no question.
 
 ## Workflow follow-up
 

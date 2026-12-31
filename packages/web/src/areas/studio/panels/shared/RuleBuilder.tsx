@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { colors, fonts, space } from "form-ui/tokens.stylex";
 import { t } from "../../catalog.js";
-import { boolChoiceOf, boolValueOf, inputTypeFor, keepLast, operatorsFor, type CmpOp } from "./conditionLogic";
+import { boolChoiceOf, boolValueOf, incompleteFlag, inputTypeFor, keepLast, operatorsFor, type CmpOp } from "./conditionLogic";
 import {
   fieldValueOperandsFor,
   isRuleRowComplete,
@@ -312,7 +312,7 @@ export function RuleBuilder({ condition, operands, onChange }: Props) {
                 </>
               )}
 
-              {!complete && <span {...stylex.props(styles.conditionFlag)}>{t("condition.incomplete")}</span>}
+              {!complete && <span {...stylex.props(styles.conditionFlag)}>{incompleteFlag(row)}</span>}
 
               <button type="button" {...stylex.props(styles.conditionRemove)} aria-label={t("condition.removeRow")} onClick={() => removeRow(index)}>
                 ×
